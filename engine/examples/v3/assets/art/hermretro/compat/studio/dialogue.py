@@ -122,14 +122,18 @@ class Dialogue:
             slide=None if slide == (-1, -1) else slide,
         )
         portrait = self.avatar(args.get("avatarId"))
-        result = []
-        for i, page in enumerate(pages):
-            message = symbol("text", f"{site.path}/{i}", "page")
-            show = self.ui.dialogue(
-                message, page, box=box, portrait=portrait, frame=None if frame and clear else False, modal=modal
-            )
-            result.append(("say", message) if modal else ("do", show))
-        return result
+        # Studio opens once for the event. Confirmation replaces the text
+        # in the existing window, without unlocking input between pages.
+        message = symbol("text", f"{site.path}/0", "page")
+        show = self.ui.dialogue(
+            message,
+            pages[0] if len(pages) == 1 else pages,
+            box=box,
+            portrait=portrait,
+            frame=None if frame and clear else False,
+            modal=modal,
+        )
+        return [("say", message) if modal else ("do", show)]
 
     def menu(self, site, args, choice):
         field = self.values.field(args.get("variable"), site)

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1308,
  "symlink_count": 0,
- "total_bytes": 41443516,
+ "total_bytes": 41443647,
  "suffix_counts": {
   ".js": 480,
   ".py": 286,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "7c519192e8dd683f392a4577692d03692848e011d7d1cfb28503260cbb704ff3",
+ "aggregate_sha256": "1b1fa786df0d61d4a7d43ca28f5c49cb075050a9b7db07dfb8abe11b2b4b26d3",
  "entries": [
   {
    "path": "LICENSE",
@@ -1214,9 +1214,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/dialogue.py",
    "type": "file",
-   "size": 7765,
+   "size": 7896,
    "mode": "0o644",
-   "sha256": "7e2d907310c1ca028c04c033c45c4572ea6eed9c23b54c62cd032a5b3c601708"
+   "sha256": "dcf8b5a8c578d1387dcd3fd98cfe2fd89c347ab78b7afb8fe120404ec936219a"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/effects.py",
@@ -3820,7 +3820,7 @@
    "type": "file",
    "size": 103094,
    "mode": "0o644",
-   "sha256": "a1b6c8b0abf782ecc6d2247d5f11e65b0a2eee8b93937ef20d5ad4bc86a27926"
+   "sha256": "e3600cf0c02339abadb996e8913cba28b2c46357def0a4f994f4728480dc1655"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

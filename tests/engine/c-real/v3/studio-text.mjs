@@ -69,6 +69,50 @@ g.build()`,
   },
 );
 
+test("one Studio text event opens and closes once across three confirmed pages", { skip }, async (t) => {
+  const project = await starter(t);
+  await modify(project, "project/variables.gbsres", (row) => {
+    row.variables = [{ id: "0", name: "ready", symbol: "var_ready" }];
+  });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.script = [
+      {
+        id: "speed",
+        command: "EVENT_TEXT_SET_ANIMATION_SPEED",
+        args: { speedIn: 1, speedOut: 1, speed: 0, allowFastForward: true },
+      },
+      { id: "read", command: "EVENT_TEXT", args: { text: ["A", "AA", "AAA"], minHeight: 4, maxHeight: 4 } },
+      { id: "done", command: "EVENT_SET_TRUE", args: { variable: "0" } },
+    ];
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+g=p.game()
+assert len(g.ui.messages)==1
+ready=p.name("variable","0")
+g.test("pages","-:62",sync=True).expect(hr_pages=3,dialogue_page=0,**{ready:0}).then(
+    "a:4 -:6",dialogue_page=1,hr_ui_complete=1,**{ready:0}).then(
+    "a:4 -:6",dialogue_page=2,hr_ui_complete=1,**{ready:0}).then(
+    "a:4 -:46",dialogue=0,overflow=0,**{ready:1})
+g.build()`,
+    await archive(project),
+  );
+  const { rom, defs } = await nativeBuild(project);
+  await promisify(execFile)(
+    paths.emulatorPython,
+    [
+      "-B",
+      fileURLToPath(new URL("./studio_pages.py", import.meta.url)),
+      rom,
+      String(defs.get("_script_memory")),
+      build.rom.path,
+    ],
+    { timeout: 30000 },
+  );
+});
+
 test("a Studio dialogue stops on input, resumes at a new rate and pauses inside the line", { skip }, async (t) => {
   const project = await starter(t);
   await modify(project, "project/variables.gbsres", (row) => {
@@ -223,8 +267,9 @@ test("an unclosed notice yields to modal Studio text and a close event may be a 
     `from hermretro import StudioProject
 g=StudioProject("assets/source.zip").game()
 g.test("next","-:20",sync=True).expect(dialogue=1,dialogue_frame=0,hr_window_top=0).then(
-    "-:62",dialogue=2,dialogue_frame=1,hr_window_top=112
-).then("right:5 -:20",dialogue=3).then("start:4 -:10",dialogue=0,overflow=0)
+    "-:62",dialogue=2,dialogue_page=0,hr_pages=2,dialogue_frame=1,hr_window_top=112
+).then("right:5 -:20",dialogue=2,dialogue_page=1,hr_window_top=112).then(
+    "start:4 -:10",dialogue=0,overflow=0)
 g.build()`,
     await archive(project),
   );
