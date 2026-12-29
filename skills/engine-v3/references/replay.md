@@ -37,6 +37,11 @@ g.build()
 * `region=(x,y,width,height)` requires at least `minimum` changed pixels at the step's end.
   Choose a tight area and include time for drawing. `audio=True` requires a changing stereo signal
   during the step and a different mix from the control. A soundtrack change also counts.
+* To catch an empty ending panel, crop inside its border and append
+  `.nonblank((32,56,96,16),minimum=12,changed_from=0)` to the expectation after drawing.
+  At least 12 pixels in the final displayed frame must differ from the crop's most common color.
+  Optional `changed_from=0` also requires 12 or more pixels to differ from step zero in that crop.
+  `minimum` defaults to 1 and must be smaller than the crop's pixel count.
 * `same_as(0)` rechecks step zero's fields and pixels. Use `fields=False` to assert different values
   while comparing only the picture. Restrict `region`, mask moving decoration
   with `ignore=[(x,y,w,h)]` or set a pixel `tolerance`. A failed comparison shows both frames.

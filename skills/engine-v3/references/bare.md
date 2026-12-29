@@ -19,6 +19,8 @@ Use up to eight sequential steps and two screens by step index. A search such as
 
 [Interpret the result or replay](replay.md)
 
-For a [paired check](replay.md#prove-an-interaction), add a third item to a fixed step.
+For a [display or input check](replay.md#prove-an-interaction), add a third item to a fixed step.
 Use `["a:4 -:8",{"lit":1},{"without":"a","region":[32,56,8,8],"audio":true}]`.
 To match the opening fields and picture repeat those expectations and use `{"sameAs":0}`.
+To check an ending panel, use `{"nonblank":true,"region":[32,56,96,16],"minimum":12}`.
+Add `"changedFrom":0` to also require 12 changed pixels since step zero.

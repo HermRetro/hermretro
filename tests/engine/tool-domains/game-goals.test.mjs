@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PNG } from "pngjs";
+import { ProofRun, verifyPresentation } from "../../../engine/src/tool-domains/game-proofs.js";
 import { cGame } from "../c-game-fixture.mjs";
 import {
   fileGoal,
@@ -14,6 +16,51 @@ const project = { projectRoot: "one" };
 const search = { moves: ["left:1", "right:2 -:1"], expect: { x: 3 }, depth: 4 };
 const fixed = { steps: [{ inputs: "start:2 -:3", expect: { stage: 0, wind: -1 } }] };
 const read = (entries, routes = new Map()) => gameGoals(entries, routes, 4, 14400);
+
+test("panel checks require enough pixels and an earlier reference, with no second boot", () => {
+  const first = { inputs: "-:1", expect: { phase: 0 } };
+  const area = { nonblank: true, region: [156, 142, 4, 2] };
+  const game = (proof) => ({ panel: { steps: [first, { inputs: "a:1", expect: { phase: 1 }, proof }] } });
+  const readPanel = (proof) => gameGoals(game(proof), new Map(), 32, 2, 3).get("panel").steps[1].proof;
+  assert.deepEqual(readPanel(area), { ...area, minimum: 1 });
+  assert.equal(readPanel({ ...area, changedFrom: 0 }).changedFrom, 0);
+  assert.throws(() => read(game(area)));
+  for (const invalid of [
+    { nonblank: false }, { nonblank: 1 }, { region: undefined }, { region: [157, 142, 4, 2] },
+    { region: [0, 0, 1, 1] }, { minimum: 0 }, { minimum: 8 }, { minimum: 1.5 },
+    { changedFrom: 1 }, { changedFrom: -1 }, { changedFrom: null }, { sameAs: 0 },
+    { without: "a" }, { audio: true }, { ignore: [] },
+  ]) assert.throws(() => readPanel({ ...area, ...invalid }));
+});
+
+test("a flash, an old panel and a changed delivery frame fail different screen checks", () => {
+  const region = [156, 142, 4, 2];
+  const proof = { nonblank: true, region, minimum: 3, changedFrom: 0 };
+  const rows = [{ index: 0, frame: 10 }, { index: 1, frame: 21 }];
+  function sample(frame, colors) {
+    const image = new PNG({ width: 160, height: 144 });
+    image.data.fill(255);
+    for (const [i, color] of colors.entries()) {
+      const offset = (142 + Math.floor(i / 4)) * 160 + 156 + i % 4;
+      image.data[4 * offset] = color;
+    }
+    return { frame, pngBase64: PNG.sync.write(image).toString("base64") };
+  }
+  const before = sample(10, []);
+  const after = sample(21, [0, 0, 0, 0, 0, 200, 200, 42]);
+  const check = () => new ProofRun([{}, { proof }]);
+  const flat = check().compare(rows, [before, sample(21, Array(8).fill(0))]);
+  assert.match(flat.problem, /0 pixels differ/);
+  const stale = check().compare(rows, [sample(10, [0, 0, 0, 0, 0, 200]), after]);
+  assert.match(stale.problem, /2 pixels changed/);
+  const run = check();
+  const { problem, comparisons } = run.compare(rows, [before, after]);
+  assert.equal(problem, undefined);
+  assert.deepEqual(comparisons, [{ step: 1, frame: 21, nonblank: 3, changedFrom: 0, pixels: 8 }]);
+  assert.equal(verifyPresentation(run.receipts, rows, [before, after]), undefined);
+  assert.match(verifyPresentation(run.receipts, rows, [after, after]), /step 0.*pixels/);
+  assert.match(verifyPresentation(run.receipts, rows, [before, before]), /step 1.*pixels/);
+});
 
 test("paired comparisons revalidate whole routes including the omitted-button path", () => {
   const enter = {inputs:"-:6",expect:{lamp:0}};

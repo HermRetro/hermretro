@@ -11,3 +11,17 @@ export function picture(images, sample) {
   images.push({ type: "image", mimeType: "image/png", data: sample.pngBase64 });
   return { image: images.length, frame: sample.frame };
 }
+
+// A single-frame assertion has no control image. Some tick checks
+// compare fields only and don't request any images from the emulator.
+export function failedComparison(images, index, actual, reference) {
+  const screens = [];
+  function add(sample, label) {
+    if (!sample?.pngBase64) return;
+    if (sample.ticks !== undefined) label.ticks = sample.ticks;
+    screens.push({ ...label, ...picture(images, sample) });
+  }
+  add(reference, { control: true });
+  add(actual, { step: index });
+  return screens.length ? screens : undefined;
+}

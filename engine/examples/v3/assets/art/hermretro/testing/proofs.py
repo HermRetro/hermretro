@@ -1,4 +1,4 @@
-"""Paired video-frame checks. Only buttons, rectangles and expected names leave the converter."""
+"""Video-frame checks. The converter describes each proof for the ROM replay."""
 
 from ..compiler.contract import BUTTONS, number
 
@@ -53,6 +53,17 @@ class Proofs:
             proof["audio"] = True
         return self._attach(proof)
 
+    def nonblank(self, region, *, minimum=1, changed_from=None):
+        """Count pixels outside the region's most common color and optionally changes since an earlier step."""
+        region = box(region)
+        area = region[2] * region[3]
+        if area < 2:
+            raise ValueError("Choose a region of at least two pixels for nonblank")
+        proof = dict(nonblank=True, region=region, minimum=number(minimum, 1, area - 1, "minimum nonblank pixels"))
+        if changed_from is not None:
+            proof["changedFrom"] = number(changed_from, 0, len(self.steps) - 2, "earlier step")
+        return self._attach(proof)
+
     def same_as(self, step=0, *, region=SCREEN, ignore=(), tolerance=0, fields=True):
         """Reassert the earlier fields and match its displayed pixels, excluding optional decoration."""
         source = number(step, 0, len(self.steps) - 2, "earlier step")
@@ -80,7 +91,7 @@ class Proofs:
                     raise ValueError(f"{self.name}: step {index} does not press {key}")
                 if "field" in proof and proof["field"] not in item["expect"]:
                     raise ValueError(f"{self.name}: compare a field asserted in step {index}")
-            elif not proof.get("pixelsOnly"):
+            elif "sameAs" in proof and not proof.get("pixelsOnly"):
                 previous = steps[proof["sameAs"]]["expect"]
                 for name, value in previous.items():
                     if item["expect"].setdefault(name, value) != value:

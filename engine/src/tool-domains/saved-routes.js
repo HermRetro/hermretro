@@ -1,6 +1,6 @@
 import { debugView } from "./game-views.js";
 import { failureContext, lastPassed } from "./check-failure.js";
-import { picture } from "./check-screens.js";
+import { failedComparison, picture } from "./check-screens.js";
 import { compareChecks } from "./regression.js";
 import { readRegularBytes } from "../build/build-paths.js";
 import { cChecks } from "../debug/c-checks.js";
@@ -206,11 +206,7 @@ async function check(
     warning.comparisons = comparison.comparisons;
     if (comparison.problem) {
       const { step, problem, reference } = comparison;
-      if (images)
-        warning.screens = [
-          { control: true, ...picture(images, reference) },
-          { step: step.index, ...picture(images, observation.samples[step.index]) },
-        ];
+      if (images) warning.screens = failedComparison(images, step.index, observation.samples[step.index], reference);
       return { ...warning, status: "failed", step: step.index, frame: step.frame, observed: step.observed, problem };
     }
   }

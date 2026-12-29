@@ -3,7 +3,7 @@
 import { stepInputs } from "../emulator/emulator-validation.js";
 import { expandInputs } from "./input-sequence.js";
 import { failureContext } from "./check-failure.js";
-import { picture } from "./check-screens.js";
+import { failedComparison, picture } from "./check-screens.js";
 import { omitButton, ProofRun } from "./game-proofs.js";
 
 function probe(symbols, name) {
@@ -15,7 +15,8 @@ function captureSteps(steps, requested) {
   const capture = new Set(requested);
   for (const [index, { proof }] of steps.entries()) {
     if (proof?.region) capture.add(index);
-    if (proof?.sameAs !== undefined) capture.add(proof.sameAs);
+    const baseline = proof?.sameAs ?? proof?.changedFrom;
+    if (baseline !== undefined) capture.add(baseline);
   }
   return [...capture];
 }
@@ -100,11 +101,7 @@ export async function runSynchronized(service, symbols, steps, images, screen) {
         problem,
         reference,
       } = comparison;
-      if (images && reference.pngBase64)
-        result.screens = [
-          { control: true, ticks: reference.ticks, ...picture(images, reference) },
-          { step: index, ticks, ...picture(images, rows[index]) },
-        ];
+      if (images) result.screens = failedComparison(images, index, rows[index], reference);
       return { ...result, status: "failed", step: index, frame, ticks, observed, problem };
     }
   }

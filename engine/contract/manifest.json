@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1312,
  "symlink_count": 0,
- "total_bytes": 41498809,
+ "total_bytes": 41503417,
  "suffix_counts": {
   ".js": 480,
   ".py": 288,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "01df18a2b7d48d79cf8ffb219aa12d0834cf88e2ba76995dd043e84bd3a9396f",
+ "aggregate_sha256": "56a6122533d92b9b8eaad8f9428a88d9caa33cdc62b141063935d25a66610e23",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2048958,
+   "size": 2050233,
    "mode": "0o644",
-   "sha256": "e89f7845eb9931693d6de3eb632b66fc3bfed28f188cda23af53a5e42579787f"
+   "sha256": "2d49e06136ac01b429e3ed14de1207c665f9c172719ec0ae57f63e7929ea5b97"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -1620,9 +1620,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
    "type": "file",
-   "size": 16724,
+   "size": 16750,
    "mode": "0o644",
-   "sha256": "dfb9eb3880bcacb22948ca4e9d3e54f49046065ca7f6049c8a745edeb85f5440"
+   "sha256": "f2034dfde895ad2e28424fbdf603454cce4359cadbc55cbe53a4d4ed55f9b5f7"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
@@ -2355,9 +2355,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/testing/proofs.py",
    "type": "file",
-   "size": 4260,
+   "size": 4898,
    "mode": "0o644",
-   "sha256": "b09a5e07a587ef33959780e4bb4fea9596fc257697dd4df3b604c12fb86a67c5"
+   "sha256": "0e2c976ef277342b8c41c8fea0bbc145ab42f961f2f83eb8caa4892819200bce"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/studies.py",
@@ -3839,9 +3839,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 103101,
+   "size": 103176,
    "mode": "0o644",
-   "sha256": "ff382ef9f61e9a999771a8e7032039605569441b0b1a353b4371cd59b7dbb4fe"
+   "sha256": "67b73f298380241c602607ab17aab09d06ea4c1a26138505a717765d82bfb051"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -5918,9 +5918,9 @@
   {
    "path": "src/tool-domains/check-screens.js",
    "type": "file",
-   "size": 517,
+   "size": 1061,
    "mode": "0o644",
-   "sha256": "81699a5c4c0a9df6e31049b02e5aadffa6207ea51abfa7ad33cba96bf646e032"
+   "sha256": "415976ca7c59612a690cb6f6f62e834246d3859c09ebd0399600f9815e1a880b"
   },
   {
    "path": "src/tool-domains/chromatic.js",
@@ -5988,9 +5988,9 @@
   {
    "path": "src/tool-domains/game-proofs.js",
    "type": "file",
-   "size": 8605,
+   "size": 10792,
    "mode": "0o644",
-   "sha256": "9a0b35b6bf9323c7e6a9c506f7db7d6493a088517a6d6f77a0919593cb9b7a0f"
+   "sha256": "92f16fb47950fcc87727cc9a74fd556c45de4b36be589a397c9a096dadc8d7ff"
   },
   {
    "path": "src/tool-domains/game-studies.js",
@@ -6093,9 +6093,9 @@
   {
    "path": "src/tool-domains/saved-routes.js",
    "type": "file",
-   "size": 13888,
+   "size": 13822,
    "mode": "0o644",
-   "sha256": "561bbb89d83667ac19368e8c3ac8c3271806bc7ad69546a5623effa0d0f4a741"
+   "sha256": "f21e8f29543d1078abfa8c054dfd12589db066c45516476ba9cbb70d6aa7434b"
   },
   {
    "path": "src/tool-domains/schemas.js",
@@ -6135,9 +6135,9 @@
   {
    "path": "src/tool-domains/synchronized-steps.js",
    "type": "file",
-   "size": 4880,
+   "size": 4809,
    "mode": "0o644",
-   "sha256": "793b0e46baa161a5ebc93f20761c4ed50c1f7f6417519876a5505027e4817d69"
+   "sha256": "b8a07d28afdbc4378624f08c8dcf9e3e8ad596186c23d6945d4a3b46d8a9251b"
   },
   {
    "path": "src/tool-domains/tilemap.js",

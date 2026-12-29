@@ -25,6 +25,14 @@ export const proofSchema = z.union([
     .strict(),
   z
     .object({
+      nonblank: z.literal(true),
+      region: box,
+      minimum: count.min(1).default(1),
+      changedFrom: z.number().int().min(0).max(6).optional(),
+    })
+    .strict(),
+  z
+    .object({
       sameAs: z.number().int().min(0).max(6),
       pixelsOnly: z.literal(true).optional(),
       region: box.default([0, 0, 160, 144]),
@@ -55,6 +63,11 @@ export function proofFrames(name, steps, frames) {
       if (proof.region ? proof.minimum > proof.region[2] * proof.region[3] : proof.minimum !== undefined)
         throw new Error(label + " needs a valid changed pixel count and region.");
       extra += prefix;
+    } else if (proof.nonblank) {
+      if (proof.minimum >= proof.region[2] * proof.region[3])
+        throw new Error(label + " needs room for the background and the minimum visible pixels.");
+      if (proof.changedFrom !== undefined && proof.changedFrom >= index)
+        throw new Error(label + " needs an earlier step to compare.");
     } else {
       if (proof.sameAs >= index || proof.tolerance >= [...positions(proof)].length)
         throw new Error(label + " needs an earlier step and enough unmasked pixels.");
@@ -76,6 +89,44 @@ function pixels(sample, area) {
     offset += 4;
   }
   return bytes.subarray(0, offset);
+}
+
+function differentPixels(actual, before) {
+  let different = 0;
+  for (let i = 0; i < actual.length; i += 4) if (actual.readUInt32LE(i) !== before.readUInt32LE(i)) ++different;
+  return different;
+}
+
+// A solid flash can change every pixel without drawing a score or an ending.
+// Count pixels outside the most frequent color without assuming a palette.
+function checkPanel(proof, sample, reference, receipt, summary) {
+  const actual = pixels(sample, proof);
+  const colors = new Map();
+  let dominant = 0;
+  for (let i = 0; i < actual.length; i += 4) {
+    const color = actual.readUInt32LE(i);
+    const n = (colors.get(color) ?? 0) + 1;
+    colors.set(color, n);
+    dominant = Math.max(dominant, n);
+  }
+  summary.nonblank = actual.length / 4 - dominant;
+  if (summary.nonblank < proof.minimum)
+    return `Only ${summary.nonblank} pixels differ from the dominant color. Need ${proof.minimum}. Check the panel area and draw timing.`;
+  if (proof.changedFrom !== undefined) {
+    const before = pixels(reference, proof);
+    summary.changedFrom = proof.changedFrom;
+    summary.pixels = differentPixels(actual, before);
+    if (summary.pixels < proof.minimum)
+      return `Only ${summary.pixels} pixels changed since step ${proof.changedFrom}. Need ${proof.minimum}. Check the display update.`;
+    receipt.baseline = {
+      index: proof.changedFrom,
+      frame: reference.frame,
+      region: proof.region,
+      image: sha256Hex(before),
+    };
+  }
+  receipt.region = proof.region;
+  receipt.image = sha256Hex(actual);
 }
 
 function compareAudio(step, other, summary) {
@@ -115,6 +166,7 @@ async function alternate(steps, index, boot, signal) {
 }
 
 function compareStep(proof, step, sample, other, receipt, summary) {
+  if (proof.nonblank) return checkPanel(proof, sample, other.sample, receipt, summary);
   const omit = proof.without;
   if (omit) {
     const clock = step.ticks === undefined ? "frame" : "ticks";
@@ -136,8 +188,7 @@ function compareStep(proof, step, sample, other, receipt, summary) {
   if (proof.region) {
     const actual = pixels(sample, proof),
       before = pixels(other.sample, proof);
-    let different = 0;
-    for (let i = 0; i < actual.length; i += 4) if (actual.readUInt32LE(i) !== before.readUInt32LE(i)) ++different;
+    const different = differentPixels(actual, before);
     summary.pixels = different;
     if (omit && different < (proof.minimum ?? 1))
       return "Only " + different + " pixels changed without " + omit + ". Check the region and wait for the draw.";
@@ -182,14 +233,16 @@ export class ProofRun {
       const i = step.index,
         proof = this.steps[i].proof;
       if (!proof || step.problem) continue;
-      const other = this.controls.get(i) ?? { sample: samples[proof.sameAs] };
+      const other = this.controls.get(i) ?? { sample: samples[proof.sameAs ?? proof.changedFrom] };
       const summary = { step: i, frame: step.frame },
         receipt = { index: i, frame: step.frame };
       if (step.ticks !== undefined) summary.ticks = step.ticks;
       const problem = compareStep(proof, step, samples[i], other, receipt, summary);
       comparisons.push(summary);
       if (problem) return { comparisons, problem, step, reference: other.sample };
-      this.receipts.push(receipt);
+      const { baseline, ...current } = receipt;
+      if (baseline) this.receipts.push(baseline);
+      this.receipts.push(current);
     }
     return { comparisons };
   }

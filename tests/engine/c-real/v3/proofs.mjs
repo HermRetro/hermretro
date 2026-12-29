@@ -78,6 +78,62 @@ void main(void) {
   },
 );
 
+test("a visible signal survives frame, tick, and file-based verification on the same cartridge", { skip }, async (t) => {
+  const settings = { nonblank: true, region: [32, 56, 16, 8], minimum: 64, changedFrom: 0 };
+  const raw = [["-:10", { lit: 0 }], ["a:4 -:16", { lit: 1 }, settings]];
+  const { build, images, attempt } = await compose(t, lamp + `
+for name, sync in (("paint", False), ("signal_tick", True)):
+    g.test(name,"-:10",sync=sync).expect(lit=0).then("a:4 -:16",lit=1).nonblank(
+        (32,56,16,8),minimum=64,changed_from=0)
+g.test("visible","a:4 -:16").expect(lit=1).nonblank((32,56,16,8))
+g.build()`, { "play-routes.json": JSON.stringify({ written: raw }) });
+  assert.equal(images.length, 0);
+  assert.equal(build.routeChecks.results.length, 4);
+  for (const row of build.routeChecks.results) {
+    const [panel] = row.comparisons;
+    assert.equal(panel.nonblank, 64);
+    if (row.name === "visible") {
+      assert.equal(panel.changedFrom, undefined);
+    } else {
+      assert.equal(panel.pixels, 64);
+      assert.equal(panel.changedFrom, 0);
+    }
+    if (row.name === "signal_tick") assert.equal(panel.ticks, 30);
+  }
+  for (const route of ["paint", "written"]) {
+    const result = await attempt("emulator_run", { romPath: build.rom.path }, { ...meta, "hermretro/verify": route });
+    assert.equal(result.structuredContent?.recording?.outcome, "passed", JSON.stringify(result.content));
+  }
+});
+
+test("display failures return the panel alone or with its earlier reference", { skip }, async (t) => {
+  const { write, root, attempt } = await cStudio(t, "StalePanel", meta);
+  await write("assets/art/make.py", lamp + `
+for label, sync in (("frame", False), ("tick", True)):
+    g.test(label+"_flat","a:4 -:16",sync=sync).expect(lit=1).nonblank((32,56,8,8))
+    g.test(label+"_old","a:4 -:16",sync=sync).expect(lit=1).then("-:8",lit=1).nonblank(
+        (32,56,16,8),changed_from=0)
+g.build()`);
+  await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: root });
+  const response = await attempt("rom_build");
+  const build = response.structuredContent;
+  assert.equal(build.verification, "failed", JSON.stringify(build.routeChecks));
+  assert.equal(build.routeChecks.results.length, 4);
+  for (const row of build.routeChecks.results) {
+    assert.equal(row.status, "failed");
+    if (row.name.endsWith("_flat")) {
+      assert.match(row.problem, /0 pixels differ/);
+      assert.equal(row.screens.length, 1);
+    } else {
+      assert.match(row.problem, /0 pixels changed/);
+      assert.equal(row.screens.length, 2);
+      assert.equal(row.screens[0].control, true);
+    }
+    assert.equal(row.screens.at(-1).frame, row.frame);
+    assert.equal(row.screens.at(-1).ticks, row.ticks);
+  }
+});
+
 test("a refusal must show a dialogue and return control after the line closes", { skip }, async (t) => {
   await compose(
     t,

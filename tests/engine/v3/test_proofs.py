@@ -1,9 +1,22 @@
-"""Authoring checks for button-removal controls and restart comparisons."""
+"""Authoring checks for button-removal controls and displayed pixels."""
 
 from .fixture import PortableGame
 
 
 class Proofs(PortableGame):
+    def test_nonblank_checks_only_the_requested_pixels_and_keeps_each_steps_fields(self):
+        result = self.convert("""g=Game(page=0,score=0)
+g.test("ending","-:8").expect(page=0,score=0).nonblank((0,0,160,144)).then(
+    "a:4 -:12",page=1).nonblank([158,142,2,2],minimum=3,changed_from=0)
+g.build()""")
+        first, last = result["checks"]["ending"]["steps"]
+        self.assertEqual(first["proof"], {"nonblank": True, "region": [0, 0, 160, 144], "minimum": 1})
+        self.assertEqual(last["expect"], {"page": 1})
+        self.assertEqual(last["proof"], {"nonblank": True, "region": [158, 142, 2, 2], "minimum": 3, "changedFrom": 0})
+        self.assertIn(
+            "scenario.nonblank(region,*,minimum=1,changed_from=None)", result["manual"]["api:checks"]["calls"]
+        )
+
     def test_tick_proofs_keep_their_fields_and_allow_explicit_pixel_only_comparisons(self):
         result = self.convert("""g=Game(lit=0,page=0)
 g.test("route","-:2",sync=True).expect(lit=0,page=1).then("a:5",lit=1).prove("a").then(
@@ -35,6 +48,14 @@ g.build()""")
             ('s.prove("a",field="other")', "field"),
             ('s.prove("b")', "does not press"),
             ('s.prove("a").prove("a")', "one comparison"),
+            ('s.nonblank((159,0,2,6))', "width"),
+            ('s.nonblank((0,0,1,1))', "two pixels"),
+            ('s.nonblank((0,0,2,2),minimum=0)', "minimum"),
+            ('s.nonblank((0,0,2,2),minimum=4)', "minimum"),
+            ('s.nonblank((0,0,2,2),minimum=True)', "minimum"),
+            ('s.nonblank((0,0,2,2),changed_from=0)', "earlier step"),
+            ('s.then("-:4",lit=1).nonblank((0,0,2,2),changed_from=False)', "earlier step"),
+            ('s.prove("a").nonblank((0,0,2,2))', "one comparison"),
             ('s.same_as()', "earlier step"),
             ('s.then("-:4",lit=0).same_as()', "differs"),
             ('s.then("-:4",lit=1).same_as(ignore=[(0,0,160,144)])', "unmasked"),
