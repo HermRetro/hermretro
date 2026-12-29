@@ -11,7 +11,8 @@ from unittest import mock
 
 from backend.game import layout, project, release, saves
 from backend.install import install_locks, install_previous
-from backend.install.gateway import install_recovery, recover
+from backend.install import install_recovery, recover
+from backend.library.gateway import game_workers
 from backend.library.games import Registry
 from backend.system import paths
 from backend.system.capture_lock import capture_changes
@@ -110,7 +111,10 @@ class Stops(SwapCase):
         self.workers = Workers()
 
     def recover(self, *pending):
-        self.assertEqual(recover(self.games, self.registry, self.workers), [str(folder) for folder in pending])
+        self.assertEqual(
+            recover(self.games, self.registry, lambda path: game_workers.hold(path, self.workers)),
+            [str(folder) for folder in pending],
+        )
         self.assertFalse(self.workers.held)
 
     def stop_after(self, stop: str, kind: str = "replace", target=None) -> Path | None:

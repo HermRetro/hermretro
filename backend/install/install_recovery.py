@@ -14,20 +14,19 @@ import re
 from contextlib import ExitStack
 from pathlib import Path
 
-from ...game import layout, project, saves
-from ...library.gateway import game_workers
-from ...system import file_identity, safe_io
-from ...system.capture_lock import capture_changes
-from ...system.capture_staging import open_path
-from ...system.locks import LockBusy, file_lock
-from .. import SwapError, install_locks, install_previous
-from . import install_carry, install_journal as journal
+from ..game import layout, project, saves
+from ..system import file_identity, safe_io
+from ..system.capture_lock import capture_changes
+from ..system.capture_staging import open_path
+from ..system.locks import LockBusy, file_lock
+from . import install_carry, install_journal as journal, install_locks, install_previous
+from .install_locks import SwapError
 from .install_journal import lock_path, require, stamp
 
 _CHANGE = re.compile(r"(?P<name>[^.].*)-[0-9]{8}T[0-9]{6}Z(?:-[0-9]{1,3})?")
 
 
-def recover(games: Path, registry, workers) -> list[str]:
+def recover(games: Path, registry, hold) -> list[str]:
     """Return unresolved folders. A live change owns the same locks, so skip it without waiting."""
     place = games / install_locks.STATE / journal.RECOVERED
     try:
@@ -51,7 +50,7 @@ def recover(games: Path, registry, workers) -> list[str]:
                 ):
                     pending.append(str(folder))
                 continue
-            _resume(games, folder, registry, workers)
+            _resume(games, folder, registry, hold)
         except LockBusy:
             continue
         except SwapError as error:
@@ -101,7 +100,7 @@ def _registered(registry, root, identity):
     return entry
 
 
-def _resume(games, folder, registry, workers):
+def _resume(games, folder, registry, hold):
     record = _read(folder)
     identity = record["identity"]
     root = _game(games, record["root"])
@@ -135,7 +134,7 @@ def _resume(games, folder, registry, workers):
         try:
             for path in (root, remix):
                 if path is not None:
-                    stack.enter_context(game_workers.hold(path, workers))
+                    stack.enter_context(hold(path))
         except SwapError as error:
             # A hold can outlive a killed gateway. Show where the missing game is while we wait.
             if error.code == "GAME_BUSY" and not stamp(root):

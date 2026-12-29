@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ... import game
 from ...hermes import host
-from ...system import events, paths, trash
+from ...system import events, trash
 from ...system.locks import history_lock
 from ...system.capture_lock import capture_changes
 from ...system.capture_staging import cancel_copies, directory_identity
@@ -138,7 +138,7 @@ def files_revision(root: Path) -> str:
     return digest.hexdigest()
 
 
-def plan(identifier: str, root: Path, data: dict, *, games: Path, home_of, library: Path | None = None) -> dict:
+def plan(identifier: str, root: Path, data: dict, *, games: Path, home_of, library: Path) -> dict:
     root = Path(root)
     record = release.installed(root) or {}
     found, slot = choices(root), own_slot(identifier, root, data)
@@ -150,7 +150,7 @@ def plan(identifier: str, root: Path, data: dict, *, games: Path, home_of, libra
     chats = delete_chats.reviewed(data, identifier, home_of)
     files = files_revision(root) if refused is None else None
     previous = files_revision(slot) if refused is None and slot in moved else None
-    progress = saves.review(library or paths.library_dir(), identifier) if refused is None else ""
+    progress = saves.review(library, identifier) if refused is None else ""
     revision = {
         "files": files,
         "previous": previous,

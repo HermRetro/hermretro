@@ -10,8 +10,8 @@ import os
 import unicodedata
 from pathlib import Path
 
-from ...system import capture_staging
-from ...game import game_card, layout, play
+from ..system import capture_staging
+from ..game import game_card, layout, play
 from .install_journal import Moves
 
 # Records a change never carries: each belongs to the files it was made for (the LICENSE hermretro wrote, too).

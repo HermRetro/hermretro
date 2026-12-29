@@ -3,8 +3,8 @@ from unittest.mock import Mock, patch
 
 from backend.library import games, shelf
 from backend.hermes import host
-from backend.install import gateway as installs
-from backend.library.gateway import game_workers, rpcs
+from backend import install as installs
+from backend.library.gateway import rpcs
 from backend.system import paths
 from tests.support import direct_receipt, isolated_home, make_installed_game, make_library_game, record_build
 
@@ -59,10 +59,10 @@ class ShelfCatalog(unittest.TestCase):
     def test_studio_recovers_before_the_first_shelf_snapshot(self):
         kept = [str(paths.games_dir() / ".hermretro-installs" / "recovered" / "Orbit-1")]
 
-        def recover(folder, registry, workers):
+        def recover(folder, registry, hold):
             self.assertEqual(folder, paths.games_dir())
             self.assertEqual(registry.directory, paths.library_dir())
-            self.assertIsInstance(workers, game_workers.BrokerWorkers)
+            self.assertTrue(callable(hold))
             make_library_game(self.home, "Comet")
             return kept
 

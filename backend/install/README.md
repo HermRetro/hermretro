@@ -21,9 +21,10 @@ version (`install_previous.py`) and the update check (`install_updates.py`). Wha
 ## Front door
 
 `backend.install` exports the `install_*` modules other features use, each with its own `__all__`, and `SwapError`.
+The shelf calls `backend.install.recover` with the game folder, registry and a function that holds a
+game's worker. The filesystem recovery code stays independent of Hermes.
 `backend.install.gateway` exports the modules contributions builds on, each with
-its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`, `projects`. It also exports
-`recover` for the Games shelf.
+its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`, `projects`.
 
 ## Tests
 

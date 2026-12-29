@@ -11,9 +11,9 @@ import stat
 import time
 from pathlib import Path
 
-from ...game import game_card, layout
-from ...system import file_identity, safe_io
-from .. import install_previous
+from ..game import game_card, layout
+from ..system import file_identity, safe_io
+from . import install_previous
 
 RECEIPT = "change.json"
 MOVES = "carry.jsonl"

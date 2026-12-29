@@ -26,9 +26,10 @@ def _games_dir_made():
 
 def _recover_installs(registry: library.Registry) -> list[str]:
     # A non-studio reader needs neither the installer nor its profile-owned history.
-    from ...install.gateway import recover
+    from ...install import recover
 
-    return recover(paths.games_dir(), registry, game_workers.BrokerWorkers())
+    workers = game_workers.BrokerWorkers()
+    return recover(paths.games_dir(), registry, lambda path: game_workers.hold(path, workers))
 
 
 def _profile_name(identity) -> str | None:

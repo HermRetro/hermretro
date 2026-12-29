@@ -8,7 +8,8 @@ from unittest import mock
 from backend.hermes import host
 from backend.game import game_card, game_files, layout, layout_check, licence, release
 from backend.library import build_record, shelf
-from backend.install.gateway import install_carry, installs
+from backend.install import install_carry
+from backend.install.gateway import installs
 from backend.publish.gateway import publish_ready
 from backend.library.gateway import tools as library_tools
 from backend.game.freshness import source_digest

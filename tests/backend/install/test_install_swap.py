@@ -4,7 +4,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
 
-from backend.install.gateway import install_carry, install_swap
+from backend.install import install_carry
+from backend.install.gateway import install_swap
 from backend.install import install_previous
 from backend.game import layout
 from backend.install.gateway.install_swap import SwapError
