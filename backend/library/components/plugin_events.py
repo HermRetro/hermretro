@@ -33,8 +33,8 @@ def check_implementations(declared, source, rules):
     if not declared:
         return
     code = re.sub(rules["comments"], " ", source)
-    tokens = " " + " ".join(re.findall(rules["tokens"], code)) + " "
+    tokens = " " + " ".join(re.findall(rules["lexemes"], code)) + " "
     for event, prototype in declared.items():
-        expected = " " + " ".join(re.findall(rules["tokens"], prototype)) + " { "
+        expected = " " + " ".join(re.findall(rules["lexemes"], prototype)) + " { "
         if tokens.count(expected) != 1:
             raise ValueError(f"{event}: implement {prototype} once in src/plugin.c.")

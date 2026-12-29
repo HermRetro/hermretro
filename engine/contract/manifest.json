@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1178,
  "symlink_count": 0,
- "total_bytes": 40802864,
+ "total_bytes": 40802867,
  "suffix_counts": {
   ".js": 476,
   ".py": 196,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "2ce984bc8ce96c47113d405b11b4b6c43da961ea29f538dbbad69144b6caf062",
+ "aggregate_sha256": "f27ced1933ab9f49f35e8662ddcd8ad74ef988b07828be0079d4b5681e18d2b1",
  "entries": [
   {
    "path": "LICENSE",
@@ -1011,9 +1011,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/api.json",
    "type": "file",
-   "size": 2616,
+   "size": 2617,
    "mode": "0o644",
-   "sha256": "f7fae5452c546af6b5775aa62b383194bbd08e56c324655dcaa49574660ddeaa"
+   "sha256": "879fae76f8ef8972ffeb8e9b9516a91acd2df1f50b3e9b1bbeae53b3cf61217a"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/budgets.py",
@@ -1179,9 +1179,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/events/signature.py",
    "type": "file",
-   "size": 2517,
+   "size": 2519,
    "mode": "0o644",
-   "sha256": "5234a1dc3e84e7621c23e4d940b3db7817ea27b6ffc74c5504bbbcf35857133f"
+   "sha256": "3d5cc365993f48c65f1c80f4ae2c7519092d03c902b01846ce098eda301c1277"
   },
   {
    "path": "examples/v3/assets/art/hermretro/game.py",
@@ -2945,7 +2945,7 @@
    "type": "file",
    "size": 75924,
    "mode": "0o644",
-   "sha256": "e0a531d214c968e4208891029a833c49a4131d99d26081e2fa7595484dace715"
+   "sha256": "b17bb2e60c22bc4d081f7cc0903aa7ac62559678bd0abb2f80db489fcda6e440"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

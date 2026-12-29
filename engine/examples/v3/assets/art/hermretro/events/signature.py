@@ -55,9 +55,9 @@ def check_implementations(signatures, source):
     if not signatures:
         return
     text = re.sub(ABI["comments"], " ", source)
-    tokens = " " + " ".join(re.findall(ABI["tokens"], text)) + " "
+    tokens = " " + " ".join(re.findall(ABI["lexemes"], text)) + " "
     for label, signature in signatures.items():
         prototype = signature.declare(f"HR({label})", native=True)
-        expected = " " + " ".join(re.findall(ABI["tokens"], prototype)) + " { "
+        expected = " " + " ".join(re.findall(ABI["lexemes"], prototype)) + " { "
         if tokens.count(expected) != 1:
             raise ValueError(f"{signature.name}: implement {prototype} once in src/plugin.c")
