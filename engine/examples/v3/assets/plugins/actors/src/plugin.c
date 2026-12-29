@@ -209,9 +209,10 @@ void HR(render)(void) BANKED {
         x += hr_actor_shift[i];
 #endif
 #ifdef HR_DRAW_ORIGINS
-        if (a->kind < sizeof(hr_origins) / sizeof(hr_origins[0])) {
-            x += hr_origins[a->kind][0];
-            y += hr_origins[a->kind][1];
+        if (a->kind < HR_DRAW_ORIGINS) {
+            const int8_t *offset = hr_draw_origin(a->kind);
+            x += offset[0];
+            y += offset[1];
         }
 #endif
 #ifndef HR_SINGLE_POSES

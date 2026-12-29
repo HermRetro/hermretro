@@ -7,6 +7,82 @@ import { starter, modify, archive, add, nativeBuild } from "./native-project.mjs
 import { compose, skip, paths } from "./fixture.mjs";
 
 test(
+  "scene outfits and scripted sheet overrides preserve the original player anchor on a return trip",
+  { skip },
+  async (t) => {
+    const project = await starter(t);
+    const file = "assets/sprites/marker.png";
+    const base = JSON.parse(await readFile(project + "/" + file + ".gbsres", "utf8"));
+    const pilot = {
+      ...structuredClone(base),
+      id: "pilot",
+      name: "Pilot",
+      symbol: "sprite_pilot",
+      filename: "pilot.png",
+      boundsX: 3,
+      boundsY: -6,
+      boundsWidth: 10,
+      boundsHeight: 12,
+    };
+    const tiles = pilot.states[0].animations[0].frames[0].tiles;
+    tiles.pop();
+    tiles[0].x = 4;
+    await add(project, "assets/sprites/pilot.png", await readFile(project + "/" + file));
+    await add(project, "assets/sprites/pilot.png.gbsres", pilot);
+    const event = (id, cmd, args) => ({ id, command: "EVENT_" + cmd, args });
+    const wait = (button) => event(button, "AWAIT_INPUT", { input: [button] });
+    const number = (value) => ({ type: "number", value });
+    const go = (sceneId, x, y) =>
+      event("go" + sceneId, "SWITCH_SCENE", {
+        sceneId,
+        x: number(x),
+        y: number(y),
+        direction: "down",
+        fadeSpeed: 1,
+      });
+    let boat;
+    await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+      boat = {
+        ...scene,
+        id: "boat",
+        name: "Boat",
+        symbol: "scene_boat",
+        _index: 1,
+        playerSpriteSheetId: pilot.id,
+        script: [
+          wait("b"),
+          event("change", "PLAYER_SET_SPRITE", { spriteSheetId: base.id }),
+          wait("select"),
+          go(scene.id, 9, 9),
+        ],
+      };
+      scene.script = [wait("a"), go(boat.id, 5, 6)];
+    });
+    await add(project, "project/scenes/boat/scene.gbsres", boat);
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+g.test("boat","-:24",sync=True).expect(stage=0,hero={"x":72,"y":64,"w":16,"h":16}).then(
+    "a:4 -:65",stage=1,hero={"x":43,"y":42,"w":10,"h":12}
+).then("b:4 -:17",stage=1,hero={"x":40,"y":40,"w":16,"h":16}).then(
+    "select:4 -:66",stage=0,hero={"x":72,"y":64,"w":16,"h":16},overflow=0
+)
+g.build()`,
+      await archive(project),
+    );
+    const { rom } = await nativeBuild(project);
+    await promisify(execFile)(
+      paths.emulatorPython,
+      ["-B", fileURLToPath(new URL("./studio_outfits.py", import.meta.url)), rom, build.rom.path],
+      { timeout: 30000 },
+    );
+  },
+);
+
+test(
   "swapping sheets, freezing a state, seeking and holding the last frame agree on both cartridges",
   { skip, timeout: 120000 },
   async (t) => {

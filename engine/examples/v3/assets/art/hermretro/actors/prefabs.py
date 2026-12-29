@@ -74,10 +74,15 @@ class Actor:
     layers: list = field(default_factory=list)
     appearances: list = field(default_factory=list)
     draw_offset: tuple = (0, 0)
+    room_offsets: dict = field(default_factory=dict)
 
-    def origin(self, x, y):
-        """Offset the artwork and its attachments from the collision body in pixels."""
-        self.draw_offset = number(x, -128, 127, "artwork x"), number(y, -128, 127, "artwork y")
+    def origin(self, x, y, *, room=None):
+        """Offset artwork and attachments from the body, optionally in one room."""
+        offset = number(x, -128, 127, "artwork x"), number(y, -128, 127, "artwork y")
+        if room is None:
+            self.draw_offset = offset
+        else:
+            self.room_offsets[ident(getattr(room, "name", room))] = offset
         return self
 
     def pose(self, sprite, *, when):

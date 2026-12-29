@@ -1,6 +1,7 @@
 """Bind world geometry, the shared player and interactive scene placements."""
 
 from ...compiler.contract import number
+from .looks import player_tracks
 from .projectiles import ACTOR_HITS, PLAYER_HITS, hits
 from .catalog import items, string, symbol
 from .maps import Backgrounds, CONTROLLERS
@@ -65,8 +66,7 @@ class Scenes:
         self.sprites = Sprites(catalog, game)
         self.scripts = Scripts(catalog, game, variables, extensions, self.sprites)
         self.player = None
-        self.clips = {}
-        self.origin = None
+        self.outfits = []
 
     def convert(self):
         scenes = self.catalog.scenes()
@@ -78,6 +78,8 @@ class Scenes:
                 self.hero(scene, room, i == 0)
             except ValueError as exc:
                 self.diag.block(path, exc)
+        if self.player:
+            player_tracks(self.player, self.outfits, animation_speed(self.catalog.options.get("startAnimSpeed", 15)))
         # Destinations can refer to any scene, including those later in the project.
         for scene in scenes:
             uid = scene["id"]
@@ -151,14 +153,10 @@ class Scenes:
                 **position,
             ).origin(*body.offset)
             self.game.native(f"if (!ticks) facing=J_{facing.upper()};", phase="enter")
-            self.origin = body.offset
-            self.clips = clips
-            for group, frames in clips.items():
-                self.player.animation(group, frames, speed=animation_speed(options.get("startAnimSpeed", 15)))
         elif self.player:
-            if clips != self.clips or self.origin != body.offset:
-                raise ValueError("Use a common player sprite and palette across rooms or port per-room appearances")
             self.game.spawn(self.player, room=room, controller=controller, **floor.spawn(body))
+            self.player.origin(*body.offset, room=room)
+        self.outfits.append((room.name, body.pose, clips))
         if style == "SHMUP":
             self.game.use("shooter")
             self.diag.note("Shooters start with V3 scrolling defaults.")

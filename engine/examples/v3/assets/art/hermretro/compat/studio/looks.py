@@ -15,6 +15,26 @@ COMMANDS = {
 }
 
 
+def player_tracks(actor, sheets, speed):
+    """Select a room's default outfit before any script-controlled overrides."""
+    motions = dict.fromkeys(motion for _, _, clips in sheets for motion in clips)
+    for motion in motions:
+        groups = {}
+        for room, pose, clips in sheets:
+            frames = clips.get(motion, clips.get("idle", [pose]))
+            if isinstance(frames, dict):
+                key = tuple((face, tuple(row)) for face, row in frames.items())
+            else:
+                key = tuple(frames)
+            _, rooms = groups.setdefault(key, (frames, []))
+            rooms.append(room)
+        # Keep the most common frames as the fallback and reuse identical clips.
+        ordered = sorted(groups.values(), key=lambda item: -len(item[1]))
+        for i, (frames, rooms) in enumerate(ordered):
+            when = " || ".join(f"stage==ROOM_{room}" for room in rooms) if i else None
+            actor.animation(motion, frames, speed=speed, when=when)
+
+
 class Look:
     def __init__(self, game, catalog, sprites, uid, target, index):
         self.game = game

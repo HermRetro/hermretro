@@ -49,6 +49,7 @@ movement, save/load and text on the ROM. A ready report verifies conversion only
   including behavior outside the event such as engine hooks. The source code stays inactive.
 
 Each scene loads its own indexed background. Keep the shared font and terrain budget in mind.
+Scenes can change the player sheet, palette, body and drawing origin. Check a return trip and any scripted outfit change.
 Short compressed collision and color maps fill missing trailing cells with zero. Check `p.report()["changes"]`.
 Include any shared tileset PNG and sidecar. V3 repacks patterns per room. Target tile swaps by coordinate.
 Manual flip bits apply on color screens when automatic flips are off.

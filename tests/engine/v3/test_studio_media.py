@@ -8,6 +8,37 @@ from .tracker_fixture import uge
 
 
 class StudioMedia(StudioFixture):
+    def test_scene_player_sheets_reuse_matching_outfits_and_allow_a_transparent_title_scene(self):
+        start = self.change(SCENE)
+        path = self.root / "assets/sprites"
+        original = self.change("assets/sprites/marker.png.gbsres")
+        shutil.copyfile(path / "marker.png", path / "pilot.png")
+        original.update(id="pilot", name="Pilot", filename="pilot.png", boundsX=3, boundsWidth=10)
+        original["states"][0]["animations"][0]["frames"][0]["tiles"][0]["x"] = 2
+        self.change("assets/sprites/pilot.png.gbsres", **original)
+        for i, name in enumerate(("dock", "deck"), 1):
+            scene = dict(start, id=name, name=name, _index=i, playerSpriteSheetId="pilot")
+            self.change(f"project/scenes/{name}/scene.gbsres", **scene)
+        for kind in ("TOPDOWN", "LOGO"):
+            self.change(SCENE, type=kind)
+            self.convert(
+                IMPORT
+                + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+g=p.game()
+player=g.actors.player
+assert len(player.variants["idle"])==1,player.variants
+for room in ["dock","deck"]:
+    assert player.room_offsets[p.name("scene",room)]==(-3,0)
+g.build()"""
+            )
+
+    def test_origin_checks_room_names_before_building(self):
+        self.convert(
+            'g=Game(); g.room("home"); g.player().origin(2,1,room="absent"); g.build()',
+            fails="unknown room absent",
+        )
+
     def test_inline_font_references_are_registered_and_variable_indices_are_visible_in_preflight(self):
         path = self.root / "assets/fonts"
         shutil.copyfile(path / "mono.png", path / "signs.png")
