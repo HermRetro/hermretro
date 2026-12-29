@@ -69,7 +69,7 @@ static void pose(void) {
         return;
     }
 #endif
-#if HR_PUSH_DELAY && defined(HR_CLIP_PUSH)
+#if HR_HAS_PUSH_DELAY && defined(HR_CLIP_PUSH)
     if (hr_controls.push_held) {
         HR_CLIP(&hero, HR_CLIP_PUSH);
         return;
@@ -131,13 +131,13 @@ static void steer(uint8_t mode, int8_t x, int8_t y, uint16_t terrain, uint16_t u
     }
 #endif
     int16_t speed = HR_SPEED;
-#if HR_RUN_TOP
+#if HR_HAS_RUN_TOP
     if (hr_controls.running) speed = HR_RUN_TOP;
 #endif
     int16_t accel = HR_ACCEL;
     uint8_t air = (mode == CONTROL_PLATFORMER || mode == CONTROL_CLIMB) && !grounded;
     if ((in_water && mode != CONTROL_SWIM) || (terrain & MAT_MUD)) speed = (speed + 1) >> 1;
-#if !HR_RUN_TOP
+#if !HR_HAS_RUN_TOP
     if (hr_controls.running) speed += speed >> 1;
 #endif
     if (((terrain | under) & MAT_ICE) || mode == CONTROL_SWIM || mode == CONTROL_FLY) accel = HR_FRICTION;
@@ -235,10 +235,16 @@ void HR(before_movement)(void) BANKED {
         hero.dir = x;
     } else if (y && !HR_FACING_POLICY)
         facing = y < 0 ? J_UP : J_DOWN;
+#ifdef HR_LIVE_DASH_TAP
+    uint8_t button = HR_DASH_TAP ? double_tap() : pressed & HR_DASH_BUTTON;
+#elif HR_HAS_DASH_TAP
+    uint8_t button = double_tap();
+#else
     uint8_t button = pressed & HR_DASH_BUTTON;
+#endif
     uint8_t dash_step = 0;
 #ifdef HR_HAS_CRATE
-    if (HR(interact)(x, y) && HR_OBJECT_BUTTON == HR_DASH_BUTTON) button = 0;
+    if (HR(interact)(x, y) && !HR_DASH_TAP && HR_OBJECT_BUTTON == HR_DASH_BUTTON) button = 0;
 #endif
 #ifdef HR_MODE_GRID
     if (mode == CONTROL_GRID)

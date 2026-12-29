@@ -27,6 +27,47 @@ class StudioProjects(PortableGame):
         path.write_text(json.dumps(row))
         return row
 
+    def test_field_preflight_identifies_unknown_and_build_only_keys_in_the_script(self):
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_ENGINE_FIELD_SET", args=dict(engineFieldKey=key, value=8))
+                for key in ("plat_walk_vel", "FEAT_PLATFORM_DASH", "foo")
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=str(p.report()["unsupported"])
+assert "FEAT_PLATFORM_DASH" in bad and "foo" in bad and "plat_walk_vel" not in bad,bad
+Game().build()"""
+        )
+
+    def test_studio_controller_features_use_room_specific_buttons_and_masks(self):
+        self.change(SCENE, type="PLATFORM")
+        fields = {
+            "plat_camera_block": "PLATFORM_CAMERA_LOCK_SCREEN_BOTH",
+            "FEAT_PLATFORM_DASH": 1,
+            "plat_dash_mask": 239,
+            "INPUT_PLATFORM_RUN": "INPUT_A",
+            "FEAT_PLATFORM_FLOAT": 1,
+        }
+        self.change(
+            "project/engine_field_values.gbsres", engineFieldValues=[dict(id=k, value=v) for k, v in fields.items()]
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+p.game().build()"""
+        )
+        tuning = (self.game / "src/baked/game_tuning.c").read_text()
+        self.assertIn("gs_plat_camera_block=3", tuning)
+        self.assertIn("gs_plat_dash_mask=239", tuning)
+        header = (self.game / "src/baked/game_motion.h").read_text()
+        self.assertIn("HR_HAS_DASH_TAP 1", header)
+        self.assertIn("CONTROL_PLATFORMER ? (J_A)", header)
+
     def test_controller_callbacks_check_the_scene_kind_and_event_name(self):
         self.change(
             SCENE,

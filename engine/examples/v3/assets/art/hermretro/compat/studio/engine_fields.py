@@ -1,0 +1,113 @@
+"""Translate Studio field instructions to actual controller settings or live registers."""
+
+from .catalog import items, string
+from .controller_options import configure
+from .field_table import DIRECT, MODES, REGISTERS, SETTINGS, VELOCITY, initial, shape
+from .registers import register
+
+COMMANDS = {"EVENT_ENGINE_FIELD_SET", "EVENT_ENGINE_FIELD_STORE"}
+
+
+class EngineFields:
+    def __init__(self, catalog, game, variables):
+        self.catalog = catalog
+        self.game = game
+        self.variables = variables
+        self.configured = {}
+        self.needed = set()
+        self.regions = []
+        self.live = game.motion.tuning
+
+    def prepare(self, scenes):
+        self.scenes = {scene.get("type") for scene in scenes if isinstance(scene.get("type"), str)}
+        doc = self.catalog.singles.get("engineFieldValues", {})
+        for row in items(doc.get("engineFieldValues", []), "engine fields"):
+            key = string(row.get("id"), "engine field id")
+            if key in self.configured:
+                raise ValueError(f"Duplicate engine field {key}")
+            value = row.get("value")
+            if key in SETTINGS:
+                value = initial(key, value)
+                if value != SETTINGS[key]:
+                    self.setting(key)
+            self.configured[key] = value
+
+    def setting(self, key):
+        if key not in SETTINGS:
+            raise ValueError(f"Unknown writable engine field {key}. Compile-time options need a project setting.")
+        self.needed.add(key)
+        return "gs_" + key
+
+    def action(self, site, cmd, args):
+        key = string(args.get("engineFieldKey"), "engine field key")
+        write = cmd == "EVENT_ENGINE_FIELD_SET"
+        raw = args.get("value")
+        value = None
+        if write:
+            value = str(SETTINGS.get(key, 0)) if raw is None else self.variables.value(raw, site)
+        if key in REGISTERS:
+            # A remaining-jumps register is calculated from the active limit.
+            if key == "plat_wall_jump_counter":
+                self.setting("plat_wall_jump_max")
+            elif key == "plat_extra_jumps_counter":
+                self.setting("plat_extra_jumps")
+            expr = register(self.game, key, value)
+        else:
+            target = self.setting(key)
+            expr = f"{target}=({shape(key)})({value})" if write else target
+        if not write:
+            # VM_GET_INT8 sign extends even fields stored as UBYTE.
+            if shape(key) != "int16_t":
+                expr = f"(int8_t)({expr})"
+            expr = f"{self.variables.field(raw, site)}=({expr})"
+        return [("do", expr)]
+
+    def bind(self, key, name):
+        if key == "topdown_grid":
+            self.live.override("GRID", f"({name}==16 ? 16 : 8)")
+        elif key == "shooter_scroll_speed":
+            self.live.expressions["SCROLL_SUBPIXELS"] = name
+        elif key != "fade_style":
+            prefix, _, field = key.partition("_")
+            mode = MODES[prefix]
+            if field in VELOCITY:
+                # Nearest sixteenth. Static code and reads keep the full signed
+                # word. The controller clamps negative magnitudes to zero.
+                expr = f"({name}<0 ? 0 : (int16_t)(((uint16_t){name}+64u)>>7))"
+                self.live.override(VELOCITY[field], expr, mode)
+            elif field in DIRECT:
+                expr = name
+                if field in ("jump_buffer_frames", "coyote_frames", "extra_jumps"):
+                    # The controller reserves one count for the current step.
+                    expr = f"({name}==255 ? 254 : {name})"
+                elif field == "dash_frames":
+                    expr = f"({name} ? {name} : 1)"
+                elif field == "dash_deadzone":
+                    expr = f"({name}<0 ? 0 : {name})"
+                self.live.override(DIRECT[field], expr, mode)
+            elif field != "dash_dist":
+                raise ValueError(f"No V3 setting for {key}")
+            if field in ("knockback_frames", "knockback_vel_x", "knockback_vel_y", "blank_grav"):
+                self.game.motion.enabled = True
+
+    def finish(self):
+        configure(self)
+        for prefix in MODES:
+            dash = {prefix + "_dash_frames", prefix + "_dash_dist"}
+            if dash & self.needed:
+                self.needed.update(dash)
+                distance = f"gs_{prefix}_dash_dist"
+                speed = f"({distance}<0 ? 0 : {distance}/HR_DASH_TIME)"
+                self.live.override("DASH", speed, MODES[prefix])
+        for key in sorted(self.needed):
+            name = "gs_" + key
+            start = self.configured.get(key, SETTINGS[key])
+            self.live.register(name, start, shape(key))
+            self.bind(key, name)
+        if "DASH_MASK" in self.live.overrides:
+            self.live.expressions["STUDIO_REGION(k)"] = (
+                "(" + (" || ".join(f"(k)==KIND_{name}" for name in self.regions) or "0") + ")"
+            )
+        self.live.expressions["STUDIO_FADE"] = "gs_fade_style" if "fade_style" in self.needed else 0
+        if self.needed:
+            self.catalog.diag.note("Script fields keep Studio units. V3 rounds movement to sixteenths of a pixel.")

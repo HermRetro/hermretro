@@ -27,7 +27,7 @@ GUIDES = {
     ),
     "api:controller": (
         "Movement callbacks, landing, bounce and controller transitions.",
-        "g.motion.on g.motion.off g.motion.set g.motion.bounce",
+        "g.motion.on g.motion.off g.motion.set g.motion.bounce g.motion.tune g.motion.read",
         'g.state(bursts=0)\ng.player(at=(24,40)).ability("dash")\ng.motion.on("dashStart","++bursts")\ng.check("dash","b:2 -:8",bursts=1)',
     ),
     "api:events": (
@@ -197,7 +197,9 @@ def options(name):
     if name == "api:controller":
         from ..actors.state_events import STATES
 
-        return dict(states=STATES, events="state + Start/End (jumpStart, jumpEnd) or dashReady")
+        from ..actors.tuning import DIALS
+
+        return dict(tuning=list(DIALS), states=STATES, events="state + Start/End (jumpStart, jumpEnd) or dashReady")
     if name == "motion":
         return dict(
             controller=CONTROLS,
@@ -245,9 +247,12 @@ def topic(game, name):
 
 def call_options():
     """Explain forwarded keywords on a single lookup. Batches keep the short signatures."""
+    from ..actors.tuning import DIALS
+
     placement = OPTIONS | {"room"}
     fixed_role = placement - {"role", "controller"}
     return {
+        "g.motion.tune": sorted(DIALS),
         "g.actor": sorted(placement),
         "g.prefab": sorted(placement),
         "g.spawn": sorted(OPTIONS),

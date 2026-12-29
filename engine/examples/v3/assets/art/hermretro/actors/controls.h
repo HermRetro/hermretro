@@ -7,6 +7,12 @@ typedef struct {
 #endif
 
 typedef struct {
+#if HR_HAS_DASH_TAP
+    uint8_t tap_dir, tap_left;
+#endif
+#if HR_DASH_SAMPLE
+    uint8_t dash_frame;
+#endif
     uint8_t wait_dash, grid_left, grid_dir, dash_dir, steering;
     uint8_t grace, buffer, rising, kick;
     int8_t launch, lip;
@@ -14,7 +20,7 @@ typedef struct {
     uint8_t pulling, distance_left;
     int8_t flight_x, flight_y;
     uint8_t running, floating, wall_jumps, hold_left, dropping, on_platform;
-#if HR_PUSH_DELAY
+#if HR_HAS_PUSH_DELAY
     uint8_t push_target, push_dir, push_wait, push_held;
 #endif
 #if HR_GRID_DELAY || HR_TURN_BUFFER
@@ -23,7 +29,15 @@ typedef struct {
 } hr_controls_t;
 extern hr_controls_t hr_controls;
 #if HR_DROP_JUMP
-#define HR_DROP_ACTIVE ((held & HR_DROP_BUTTON) && (pressed & HR_JUMP_BUTTON))
+#define HR_DROP_INPUT ((held & HR_DROP_BUTTON) && (pressed & HR_JUMP_BUTTON))
 #else
-#define HR_DROP_ACTIVE (held & HR_DROP_BUTTON)
+#define HR_DROP_INPUT (held & HR_DROP_BUTTON)
+#endif
+#ifdef HR_LIVE_DROP_ENABLED
+#define HR_DROP_ACTIVE (HR_DROP_ENABLED && HR_DROP_INPUT)
+#else
+#define HR_DROP_ACTIVE HR_DROP_INPUT
+#endif
+#ifdef HR_LIVE_DASH_MASK
+#define HR_DASH_IGNORES(bit) (hr_controls.dash_frame && !(HR_DASH_MASK & (bit)))
 #endif

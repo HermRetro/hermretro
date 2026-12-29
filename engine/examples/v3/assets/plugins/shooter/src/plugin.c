@@ -31,12 +31,19 @@ void HR(enter)(void) BANKED {
 static int16_t advance(int16_t at, int16_t start, int16_t limit) {
     if (limit <= start) return start;
     if (scroll_paused || camera_locked) return at;
+#ifdef HR_SCROLL_SUBPIXELS
+    uint16_t step = scroll_wait + HR_SCROLL_SUBPIXELS;
+    scroll_wait = step & 15;
+    int16_t pixels = step >> 4;
+    return clamp(at + (REVERSE ? -pixels : pixels), start, limit);
+#else
     if (scroll_wait) {
         --scroll_wait;
         return at;
     }
     scroll_wait = HR(every) - 1;
     return clamp(at + (REVERSE ? -HR(scroll) : HR(scroll)), start, limit);
+#endif
 }
 
 /* Clamp input in screen space before collision. No screen edge can

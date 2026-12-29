@@ -28,6 +28,23 @@ Use `HR_CAMERA_XY,0` to resume both axes. `hr_shake_axes(12,3,HR_CAMERA_Y)` shak
 * Also [pointer](pointer.md), swim, fly, gravity, vehicle and none. Inspect motion for abilities. Unlock `p.ability("double_jump",unlocked=False)` with `abilities |= ABILITY_DOUBLE_JUMP`.
 * Start resets unless `restart=False`. A after loss retries from checkpoint with progress. Release before pressing again.
 
+## Change movement during play
+
+```python
+from hermretro import Game
+g=Game()
+g.player(at=(16,32),speed=2).ability("dash",button="double_tap")
+g.controls(a=g.motion.tune(speed=4,accel=64),b=g.motion.tune(speed=None,accel=None),phase="update")
+g.test("boost","a+right:2",sync=True).expect(hero={"x":24}).then("b+right:1",hero={"x":26})
+g.build()
+```
+
+Use the returned action in controls, triggers or tasks. `None` restores the starting setting.
+`g.motion.read("speed")` returns a C expression. Restart resets tuning and rewind restores it.
+Use pixels per update for speed, jump, run, climb, dash and terminal. Use sixteenths for accel,
+brake, turn and gravity. Set coyote, buffer, dash_frames and cooldown in updates, grid in pixels.
+Abilities still need unlocking. Double tap a direction within 15 updates to dash.
+
 ## Movement callbacks
 
 ```python

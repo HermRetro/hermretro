@@ -1,6 +1,19 @@
 """Route a Studio command to its built-in translator or to a small, named port."""
 
-from . import camera, dialogue, effects, flow, listeners, looks, motion, paths, presentation, projectiles, timing
+from . import (
+    camera,
+    dialogue,
+    effects,
+    engine_fields,
+    flow,
+    listeners,
+    looks,
+    motion,
+    paths,
+    presentation,
+    projectiles,
+    timing,
+)
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS
 from .catalog import string
 from .scripts import ACTIONS, ASSIGNMENTS, CONDITIONS, FLAGS, SAVES
@@ -80,7 +93,9 @@ def groups():
         "api:controller",
         "Check the controller change during play and after reentry.",
     )
-    yield port("ENGINE_FIELD_SET ENGINE_FIELD_STORE", "api:game", "Map the setting to the matching V3 system.")
+    yield group(
+        engine_fields.COMMANDS, "api:controller", "Check script values, movement and restart with the new setting."
+    )
     yield port("LINK_CLOSE LINK_HOST LINK_JOIN LINK_TRANSFER", "link", "Test both endpoints and disconnection.")
     yield port("PRINT", "printer", "Check printed pixels, busy state and error recovery.")
     yield port(

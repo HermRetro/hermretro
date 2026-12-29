@@ -2,6 +2,24 @@ from .fixture import PortableGame
 
 
 class Controls(PortableGame):
+    def test_motion_tuning_checks_units_and_generates_only_referenced_storage(self):
+        for line, hint in [
+            ("g.motion.tune()", "at least one"),
+            ("g.motion.tune(speed=17)", "speed"),
+            ("g.motion.tune(dash_frames=0)", "dash_frames"),
+            ("g.motion.read('friction')", "Unknown movement setting"),
+            ("g.motion.read([])", "Unknown movement setting"),
+        ]:
+            with self.subTest(line=line):
+                self.convert(f"g=Game()\ng.player()\n{line}\ng.build()", fails=hint)
+        self.convert("""g=Game()
+g.player()
+g.controls(a=g.motion.tune(speed=3),b=g.motion.tune(speed=None))
+g.build()""")
+        tuning = (self.game / "src/baked/game_tuning.c").read_text()
+        self.assertIn("hr_tune_speed", tuning)
+        self.assertNotIn("hr_tune_jump", tuning)
+
     def test_movement_handler_errors_point_to_the_missing_edge_or_binding(self):
         for line, hint in [
             ('g.motion.set("warp")', "Unknown movement state"),

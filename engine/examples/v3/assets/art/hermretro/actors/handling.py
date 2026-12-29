@@ -94,7 +94,8 @@ def steering(options, abilities, speed, acceleration):
 def dash_policy(dash, frames):
     grace = number(dash["jump_after"], 0, frames, "dash jump_after")
     return dict(
-        DASH_BUTTON=button(dash["button"], "dash"),
+        DASH_TAP=int(dash["button"] == "double_tap"),
+        DASH_BUTTON=0 if dash["button"] == "double_tap" else button(dash["button"], "dash"),
         DASH_FROM=index(("any", "ground", "air"), dash["from_state"], "dash from_state"),
         DASH_AXIS=index(("free", "horizontal", "vertical"), dash["axis"], "dash axis"),
         DASH_INPUT=switch(dash["require_input"], "dash require_input"),

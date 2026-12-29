@@ -1,7 +1,6 @@
 """Convert Studio window operations and blocking screen fades to cartridge tasks."""
 
 from ...compiler.contract import number
-from .catalog import items
 from .maps import colors
 from .values import literal
 
@@ -20,12 +19,7 @@ def point(args, default_y):
     return x * 8, y * 8
 
 
-def fade_color(catalog):
-    doc = catalog.singles.get("engineFieldValues", {})
-    for row in items(doc.get("engineFieldValues", []), "engine fields"):
-        if row.get("id") == "fade_style":
-            return "HR_FADE_BLACK" if number(row.get("value"), 0, 1, "fade style") else "HR_FADE_WHITE"
-    return "HR_FADE_WHITE"
+FADE_COLOR = "(HR_STUDIO_FADE ? HR_FADE_BLACK : HR_FADE_WHITE)"
 
 
 class Presentation:
@@ -39,7 +33,7 @@ class Presentation:
     def fade(self, site, cmd, args):
         self.game.transition(automatic=False)
         speed = number(literal(args.get("speed", 1)), 0, 6, "fade speed")
-        color = fade_color(self.catalog)
+        color = FADE_COLOR
         if cmd == "EVENT_FADE_IN":
             color = "HR_FADE_CLEAR"
             if site.scene not in self.reveal and site.path.startswith(
@@ -49,9 +43,7 @@ class Presentation:
                 scene = self.catalog.get("scene", site.scene)
                 if scene.get("autoFadeSpeed", 1) is None:
                     room = self.catalog.name("scene", site.scene)
-                    self.game.native(
-                        f"if(stage==ROOM_{room}) hr_screen_fade({fade_color(self.catalog)},255);", phase="enter"
-                    )
+                    self.game.native(f"if(stage==ROOM_{room}) hr_screen_fade({FADE_COLOR},255);", phase="enter")
         return [("until", f"hr_screen_fade({color},{speed})"), ("until", "!HR_FADING")]
 
     def window(self):

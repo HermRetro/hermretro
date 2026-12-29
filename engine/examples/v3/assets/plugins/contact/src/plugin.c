@@ -120,6 +120,9 @@ void HR(after_collision)(void) BANKED {
             continue;
         }
 #endif
+#ifdef HR_LIVE_DASH_MASK
+        if (HR_DASH_IGNORES(HR_STUDIO_REGION(a->kind) ? 8 : 4)) continue;
+#endif
 #ifdef HR_INTERACTIONS
         if (hr_interactions[a->kind].edge) {
 #ifdef HR_TASK_GATES

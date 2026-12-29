@@ -24,8 +24,9 @@ void hr_bounce(int16_t power) BANKED {
     hr_motion_impulse = power;
 }
 
+#define HR_PLATFORM_MODE (mode == CONTROL_PLATFORMER || mode == CONTROL_CLIMB)
+
 static void start_state(uint8_t mode, uint8_t next) {
-    uint8_t platform = mode == CONTROL_PLATFORMER || mode == CONTROL_CLIMB;
     int16_t impulse = hr_motion_impulse;
     hr_motion_next = 255;
     hr_motion_impulse = hr_motion_stun = dashing = 0;
@@ -51,13 +52,13 @@ static void start_state(uint8_t mode, uint8_t next) {
             sliding = 1;
             break;
         case HR_MOTION_KNOCKBACK:
-            hr_motion_stun = platform ? 30 : 10;
-            if (platform) {
-                hero.vx = hero.dir > 0 ? -64 : 64;
-                hero.vy = inverted ? 128 : -128;
+            hr_motion_stun = HR_KNOCK_TIME;
+            if (HR_PLATFORM_MODE) {
+                hero.vx = hero.dir > 0 ? -HR_KNOCK_X : HR_KNOCK_X;
+                hero.vy = inverted ? HR_KNOCK_Y : -HR_KNOCK_Y;
             } else {
-                hero.vx = facing == J_LEFT ? 48 : facing == J_RIGHT ? -48 : 0;
-                hero.vy = facing == J_UP ? 48 : facing == J_DOWN ? -48 : 0;
+                hero.vx = facing == J_LEFT ? HR_KNOCK_X : facing == J_RIGHT ? -HR_KNOCK_X : 0;
+                hero.vy = facing == J_UP ? HR_KNOCK_Y : facing == J_DOWN ? -HR_KNOCK_Y : 0;
             }
             break;
         case HR_MOTION_BLANK:
@@ -77,7 +78,13 @@ static void start_state(uint8_t mode, uint8_t next) {
 }
 
 static uint8_t scripted_step(uint8_t mode) {
-    if (motion_state == HR_MOTION_BLANK) return 1;
+    if (motion_state == HR_MOTION_BLANK) {
+#ifdef HR_LIVE_BLANK_GRAVITY
+        hero.vy = approach(hero.vy, inverted ? -HR_TERMINAL : HR_TERMINAL, HR_BLANK_GRAVITY);
+        if (hero.vx || hero.vy) hr_move(&hero);
+#endif
+        return 1;
+    }
     if (!hr_motion_stun) return 0;
     --hr_motion_stun;
     hr_move(&hero);

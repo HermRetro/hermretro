@@ -49,6 +49,9 @@ Math accepts Studio operators and references like `$0$`. A data table reads a ze
 row into signed variables. Missing rows leave variables unchanged. Test the first and last rows.
 Loops and switches become [tasks](tasks.md). Input and timer scripts attach when reached, even inside branches.
 [Controller callbacks](movement.md#movement-callbacks) run on V3 state changes. Check events before and after detach.
+Engine Field Set and Store use Studio units. Check both the stored value and movement.
+V3 rounds movement to sixteenths of a pixel and caps dashes at 32 pixels per update.
+Compile-time feature switches belong in the project. For new games use [movement settings](movement.md#change-movement-during-play).
 Actor moves use the V3 collision box. Check diagonal corners, pushing, fractional speeds and camera bounds in play.
 For [text and menus](screens.md#dialogue-options) check avatar, wrapping, confirmation and B.
 A list opens on the right. Dialogue menus fill four rows before moving right.

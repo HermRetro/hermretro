@@ -68,6 +68,7 @@ class Scenes:
 
     def convert(self):
         scenes = self.catalog.scenes()
+        self.scripts.fields.prepare(scenes)
         for i, scene in enumerate(scenes):
             path = self.catalog.paths["scene", scene["id"]]
             try:
@@ -106,6 +107,7 @@ class Scenes:
                     self.diag.block(path, exc)
             self.scripts.launchers.finish()
         self.scripts.actors.finish()
+        self.scripts.fields.finish()
 
     def hero(self, scene, room, first):
         uid = scene["id"]
@@ -149,8 +151,6 @@ class Scenes:
             if clips != self.clips or self.origin != body.offset:
                 raise ValueError("Use a common player sprite and palette across rooms or port per-room appearances")
             self.game.spawn(self.player, room=room, controller=controller, **floor.spawn(body))
-        if self.player and style == "PLATFORM":
-            self.player.ability("climb")
         if style == "SHMUP":
             self.game.use("shooter")
             self.diag.note("Shooters start with V3 scrolling defaults.")
@@ -209,6 +209,7 @@ class Scenes:
             name = self.catalog.name("trigger", row["id"])
             if edge == "leave":
                 name = symbol("exit", row["id"], "exit")
+            self.scripts.fields.regions.append(name)
             self.game.trigger(
                 name, action, room=room, at=at, width=width, height=height, sprite=self.sprites.blank().pose, edge=edge
             )

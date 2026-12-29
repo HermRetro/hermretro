@@ -7,9 +7,12 @@ static void motion_buttons(void) {
 #else
     hr_controls.running = !!((abilities & ABILITY_RUN) && (held & HR_RUN_BUTTON));
 #endif
+#if HR_DASH_SAMPLE
+    hr_controls.dash_frame = 0;
+#endif
     hr_controls.floating = 0;
     hr_controls.dropping = !!HR_DROP_ACTIVE;
-#if HR_PUSH_DELAY
+#if HR_HAS_PUSH_DELAY
     if (!hr_controls.push_held) hr_controls.push_target = 0;
     hr_controls.push_held = 0;
 #endif
@@ -30,8 +33,29 @@ static int16_t accelerate(int16_t now, int8_t input, int16_t speed, int16_t rate
     return approach(now, input * speed, rate);
 }
 
+#if HR_HAS_DASH_TAP
+/* A second press, not a held direction. Changing direction starts a new pair. */
+static uint8_t double_tap(void) {
+    uint8_t direction = held & (J_LEFT | J_RIGHT | J_UP | J_DOWN);
+    if (hr_controls.tap_left) --hr_controls.tap_left;
+    if (!(pressed & direction) || !(abilities & ABILITY_DASH)) return 0;
+    if (hr_controls.tap_left && direction == hr_controls.tap_dir) {
+        hr_controls.tap_left = 0;
+        return 1;
+    }
+    hr_controls.tap_dir = direction;
+    hr_controls.tap_left = 15;
+    return 0;
+}
+#endif
+
 static uint8_t can_dash(void) {
-#if HR_DASH_FROM == 1
+#ifdef HR_LIVE_DASH_ENABLED
+    if (!HR_DASH_ENABLED) return 0;
+#endif
+#ifdef HR_LIVE_DASH_STATES
+    if (!(HR_DASH_STATES & (on_ladder ? 4 : grounded ? 1 : 2))) return 0;
+#elif HR_DASH_FROM == 1
     if (!grounded) return 0;
 #elif HR_DASH_FROM == 2
     if (grounded) return 0;
@@ -63,8 +87,13 @@ static uint8_t dash(uint8_t button) {
         if (!hr_controls.wait_dash) hr_motion_event(HR_MOTION_READY);
 #endif
     }
-#if HR_DASH_JUMP
-    if (dashing && HR_DASH_TIME - dashing >= HR_DASH_JUMP && (pressed & HR_JUMP_BUTTON)) {
+#if HR_HAS_DASH_JUMP || defined(HR_LIVE_DASH_CANCEL)
+#ifdef HR_LIVE_DASH_CANCEL
+    uint8_t jump = HR_DASH_CANCEL & (grounded ? 1 : 2);
+#else
+    uint8_t jump = dashing && HR_DASH_TIME - dashing >= HR_DASH_JUMP;
+#endif
+    if (dashing && jump && (pressed & HR_JUMP_BUTTON)) {
         dashing = 0;
         hr_controls.grace = 1;
         hero.vx = hero.vy = 0;
@@ -73,14 +102,21 @@ static uint8_t dash(uint8_t button) {
 #endif
     if (button && !hr_controls.wait_dash && !dashing && (abilities & ABILITY_DASH) && can_dash()) begin_dash();
     if (!dashing) return 0;
+#if HR_DASH_SAMPLE
+    hr_controls.dash_frame = 1;
+#endif
     --dashing;
-    hero.vx = hr_controls.dash_dir == J_LEFT ? -HR_DASH : (hr_controls.dash_dir == J_RIGHT ? HR_DASH : 0);
+    int16_t speed = HR_DASH;
+#ifdef HR_LIVE_DASH
+    if (speed > 512) speed = 512;
+#endif
+    hero.vx = hr_controls.dash_dir == J_LEFT ? -speed : (hr_controls.dash_dir == J_RIGHT ? speed : 0);
 #if HR_DASH_GRAVITY
     if (hero.vx) {
         hero.vy = approach(hero.vy, inverted ? -HR_TERMINAL : HR_TERMINAL, HR_GRAVITY);
         return 1;
     }
 #endif
-    hero.vy = hr_controls.dash_dir == J_UP ? -HR_DASH : (hr_controls.dash_dir == J_DOWN ? HR_DASH : 0);
+    hero.vy = hr_controls.dash_dir == J_UP ? -speed : (hr_controls.dash_dir == J_DOWN ? speed : 0);
     return 1;
 }

@@ -8,6 +8,9 @@
 #define OPEN_FLOOR
 #else
 static uint8_t wall(hr_actor_t *a, int16_t x) {
+#ifdef HR_LIVE_DASH_MASK
+    if (a == &hero && HR_DASH_IGNORES(16)) return (uint16_t)x >= world_width;
+#endif
     if (!HR_WORLD_BODY(a)) return (uint16_t)x >= world_width;
     int16_t y = a->y, bottom = y + a->h - 1;
     for (;;) {
@@ -18,6 +21,9 @@ static uint8_t wall(hr_actor_t *a, int16_t x) {
 }
 
 static uint8_t floor_at(hr_actor_t *a, int16_t y, int8_t dir) {
+#ifdef HR_LIVE_DASH_MASK
+    if (a == &hero && HR_DASH_IGNORES(16)) return y < 0;
+#endif
     if (!HR_WORLD_BODY(a)) return y < 0;
     int16_t x = a->x, end = x + a->w - 1;
     for (;;) {
@@ -101,7 +107,7 @@ static uint8_t push(hr_actor_t *box, int8_t dx, int8_t dy) {
 #ifdef HR_MOTION_EVENTS
     hr_motion_push = 1;
 #endif
-#if HR_PUSH_DELAY
+#if HR_HAS_PUSH_DELAY
     uint8_t id = box - actors;
     uint8_t dir = dx < 0 ? J_LEFT : dx > 0 ? J_RIGHT : dy < 0 ? J_UP : J_DOWN;
     if (hr_controls.push_target != id || hr_controls.push_dir != dir) {
@@ -138,6 +144,9 @@ static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
     (void)dx;
 #endif
     if (a->role != ROLE_PLAYER || !HR_CONTACT_BODY(a)) return 0;
+#ifdef HR_LIVE_DASH_MASK
+    if (HR_DASH_IGNORES(4)) return 0;
+#endif
     hr_actor_t *b = actors + 1;
     for (uint8_t i = 1; i < actor_count; ++i, ++b) {
         if (!b->enabled || !b->awake || !HR_CONTACT_BODY(b)) continue;
@@ -252,6 +261,18 @@ void hr_move(hr_actor_t *a) BANKED {
     a->xs = vx & 15;
     a->ys = vy & 15;
     a->hits = hr_slide(a, vx >> 4, vy >> 4);
+#ifdef HR_LIVE_CAMERA_BLOCK
+    if (a == &hero && HR_CAMERA_BLOCK) {
+        if ((HR_CAMERA_BLOCK & 1) && a->x < camera_x) {
+            a->x = camera_x;
+            a->hits |= HR_LEFT;
+        }
+        if ((HR_CAMERA_BLOCK & 2) && a->x + a->w > camera_x + 160) {
+            a->x = camera_x + 160 - a->w;
+            a->hits |= HR_RIGHT;
+        }
+    }
+#endif
     if (a->hits & (HR_LEFT | HR_RIGHT)) a->vx = a->xs = 0;
     if (a->hits & (HR_CEILING | HR_FLOOR)) a->vy = a->ys = 0;
 }

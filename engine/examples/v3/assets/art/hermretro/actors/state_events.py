@@ -3,6 +3,7 @@
 from ..compiler.contract import ident, number
 from ..timeline.controls import code
 from .slots import room_id
+from .tuning import Tuning
 
 # Platform indices match Studio. Adventure reuses the same state names.
 PLATFORM = ("fall", "ground", "jump", "dash", "ladder", "wall", "knockback", "blank", "run", "float")
@@ -15,9 +16,20 @@ class Motion:
     def __init__(self, game):
         self.game = game
         self.enabled = False
+        self.tuning = Tuning()
         self.events = {}
         self.actions = []
         self.initial = {}
+
+    def tune(self, **settings):
+        """Return a C action. None restores the original setting."""
+        self.game.use("motion")
+        return self.tuning.action(settings)
+
+    def read(self, name):
+        """Read a tuning value in authoring units."""
+        self.game.use("motion")
+        return self.tuning.read(name)
 
     def slot(self, event):
         if event not in EVENTS:

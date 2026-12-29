@@ -79,7 +79,7 @@ void hr_shake_axes(uint16_t frames, uint8_t amount, uint8_t axes) BANKED {
 #define DEAD_Y HR(dead_y)
 #endif
 
-#if defined(HR_DYNAMIC_VIEW) || HR(smooth) != 1 || HR(dead_x) || HR(dead_y)
+#if defined(HR_LIVE_DASH_ZONE) || defined(HR_DYNAMIC_VIEW) || HR(smooth) != 1 || HR(dead_x) || HR(dead_y)
 #define SMOOTH_FOLLOW
 static int16_t approach(int16_t current, int16_t target, uint8_t dead) {
     /* Use the unsigned distance for both directions. Rounding magnitude
@@ -135,13 +135,20 @@ void HR(camera)(void) BANKED {
         return;
     }
 #ifdef SMOOTH_FOLLOW
+    uint8_t dead_x = DEAD_X, dead_y = DEAD_Y;
+#ifdef HR_LIVE_DASH_ZONE
+    if (hr_controls.dash_frame) {
+        dead_x = HR_DASH_ZONE;
+        if (hr_mode[stage] == CONTROL_TOPDOWN) dead_y = dead_x;
+    }
+#endif
 #ifdef HR_USE_shooter
     if (!camera_locked && hr_mode[stage] == CONTROL_SHOOTER)
         center_on(scroll_x, scroll_y);
     else
 #endif
-    center_on(approach(hr_lens.base_x, focus_x - 80, DEAD_X),
-              approach(hr_lens.base_y, focus_y - 72, DEAD_Y));
+    center_on(approach(hr_lens.base_x, focus_x - 80, dead_x),
+              approach(hr_lens.base_y, focus_y - 72, dead_y));
 #else
     center_on(focus_x - 80, focus_y - 72);
 #endif

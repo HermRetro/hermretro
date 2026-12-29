@@ -155,7 +155,11 @@ def tuning(actors, out, plan):
     buffered = options["grid_delay"] or options["turn_buffer"]
     if buffered and CONTROLS.index("grid") not in modes:
         raise ValueError("Use grid_delay and turn_buffer with a grid controller")
-    extra_controls = 6 + (4 if buffered else 0) + (4 if abilities["push"]["delay"] else 0)
+    live = actors.game.motion.tuning
+    push_wait = abilities["push"]["delay"] or "PUSH_DELAY" in live.overrides
+    dash_sample = bool(live.overrides.keys() & {"DASH_ZONE", "DASH_MASK"})
+    tap = dash["button"] == "double_tap" or "DASH_TAP" in live.overrides
+    extra_controls = 6 + (2 if tap else 0) + int(dash_sample) + (4 if buffered else 0) + (4 if push_wait else 0)
     plan.charge("motion", "wram", 48 + extra_controls)
     if "shooter" in plan.packages:
         out.remember(2, "scroll_x", "scroll_y")
@@ -183,6 +187,22 @@ def tuning(actors, out, plan):
         TURN_BUFFER=options["turn_buffer"],
         INVERTED=int(bool(options["reverse"])),
         ABILITIES=defaults,
+        KNOCK_X="(HR_PLATFORM_MODE ? 64 : 48)",
+        KNOCK_Y="(HR_PLATFORM_MODE ? 128 : 48)",
+        KNOCK_TIME="(HR_PLATFORM_MODE ? 30 : 10)",
+        BLANK_GRAVITY=0,
+        JUMP_REDUCTION=0,
+        CAMERA_BLOCK=0,
+        DROP_ENABLED=1,
+        WALL_SLIDE=0,
+        FLOAT_ENABLED=1,
+        DASH_ENABLED=1,
+        DASH_STATES=7,
+        DASH_MASK=255,
+        DASH_ZONE=0,
+        DASH_CANCEL=0,
+        DASH_SAMPLE=int(dash_sample),
+        HAS_DASH_TAP=int(tap),
         DASH=round(number(dash["distance"], 1, 128, "dash distance") * 16 / frames),
         DASH_TIME=frames,
         DASH_WAIT=number(dash["cooldown"], 0, 255, "dash cooldown"),
@@ -190,6 +210,9 @@ def tuning(actors, out, plan):
         **handling.dash_policy(dash, frames),
         **handling.jumping(options, abilities, jump),
     )
+    dynamic_jump = live.compile(values, out, plan)
+    if "JUMP" in live.overrides:
+        values["JUMP_RELEASE"] = f"((uint16_t)HR_JUMP * {options['jump_cut']}u / 100u)"
     constants.extend(f"#define HR_{key} {value}" for key, value in values.items())
     out.remember(19 + extra_controls, "hr_controls")
     out.remember(2, "abilities", "throttle")
@@ -222,7 +245,7 @@ def tuning(actors, out, plan):
     ]
     constants.extend(motion_clips(actor))
     out.files["game_motion.c"] = '#include "art.h"\n'
-    if not options["gravity"] and any(CONTROLS[i] in ("platformer", "climb") for i in modes):
+    if not dynamic_jump and not options["gravity"] and any(CONTROLS[i] in ("platformer", "climb") for i in modes):
         # Round cumulative height, then difference. This preserves the requested
         # apex even for a long, shallow jump below one gravity unit per tick.
         height = options["jump_height"] * 16
