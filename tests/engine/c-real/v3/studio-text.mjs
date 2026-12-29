@@ -113,6 +113,54 @@ g.build()`,
   );
 });
 
+test("mixed message timing resets inline speed and leaves native page turns alone", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+instant=g.ui.box(studio_timing=True,slide=(-3,-3))
+g.dialogue("normal",["A","ABC"],button="b")
+g.dialogue("fast",["!S0!A","A A"],box=instant,button="start")
+g.dialogue("slow",["A","AB"],box=instant,button="select",speed=4)
+g.test("normal","b:1 -:4 a:1",sync=True).expect(
+    dialogue_page=1,hr_ui_shown=1,hr_ui_complete=0,hr_slide_in=0,hr_slide_out=0
+).then("-:2",hr_ui_shown=3,hr_ui_complete=1)
+g.test("fast","start:1 -:4",sync=True).expect(hr_speed=0,hr_ui_complete=1).then(
+    "a:1",dialogue_page=1,hr_ui_shown=2,hr_ui_complete=0,hr_speed=1
+).then("-:1",hr_ui_shown=3,hr_ui_complete=1)
+g.test("slow","select:1 -:4 a:1",sync=True).expect(dialogue_page=1,hr_ui_shown=0).then(
+    "-:1",hr_ui_shown=1).then("-:3",hr_ui_shown=1).then("-:1",hr_ui_shown=2,hr_ui_complete=1,overflow=0)
+g.build()`,
+  );
+});
+
+test("Studio defaults slide two pixels per tick and a space takes a reveal step", { skip }, async (t) => {
+  const project = await starter(t);
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.script = [
+      { id: "wait", command: "EVENT_AWAIT_INPUT", args: { input: ["select"] } },
+      { id: "read", command: "EVENT_TEXT", args: { text: ["A", "AA AA"], minHeight: 4, maxHeight: 4 } },
+    ];
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+g.test("reveal","-:40 select:3 -:52",sync=True).expect(
+    dialogue=1,hr_window_top=112,hr_slide_in=1,hr_slide_out=1,hr_ui_complete=1
+).then("a:1",dialogue_page=1,hr_ui_shown=2).then("-:3",hr_ui_shown=5,hr_ui_complete=1).then(
+    "a:2 -:25",dialogue=0,overflow=0)
+g.build()`,
+    await archive(project),
+  );
+  const { rom } = await nativeBuild(project);
+  await promisify(execFile)(
+    paths.emulatorPython,
+    ["-B", fileURLToPath(new URL("./studio_reveal.py", import.meta.url)), rom, build.rom.path],
+    { timeout: 30000 },
+  );
+});
+
 test("a Studio dialogue stops on input, resumes at a new rate and pauses inside the line", { skip }, async (t) => {
   const project = await starter(t);
   await modify(project, "project/variables.gbsres", (row) => {
@@ -229,7 +277,7 @@ g.test("keeper","-:32 a:4 -:12",sync=True).expect(dialogue=1,dialogue_frame=2,hr
     "right:4 -:6 down:4 -:8",choice=5
 ).then("a:4 -:14",dialogue=5,choice=1,**{grid:0}).then(
     "b:4 -:24",dialogue=6,**{dismiss:0,done:0}
-).then("select:4 -:57",dialogue=0,overflow=0,**{done:1})
+).then("select:4 -:78",dialogue=0,overflow=0,**{done:1})
 g.check("decline","-:32 b:4 -:15 down:4 -:6 a:4 -:21",dialogue=3,**{answer:0})
 g.build()`,
       await archive(project),
@@ -266,10 +314,13 @@ test("an unclosed notice yields to modal Studio text and a close event may be a 
     t,
     `from hermretro import StudioProject
 g=StudioProject("assets/source.zip").game()
-g.test("next","-:20",sync=True).expect(dialogue=1,dialogue_frame=0,hr_window_top=0).then(
-    "-:62",dialogue=2,dialogue_page=0,hr_pages=2,dialogue_frame=1,hr_window_top=112
+g.test("next","-:20",sync=True).expect(
+    dialogue=1,dialogue_frame=0,hr_window_top=12,hr_slide_phase=1
+).then("-:10",hr_window_top=0,hr_slide_phase=0).then(
+    "-:52",dialogue=2,dialogue_page=0,hr_pages=2,dialogue_frame=1,hr_window_top=124,hr_slide_phase=1
+).then("-:15",hr_window_top=112,hr_slide_phase=0,hr_ui_complete=1
 ).then("right:5 -:20",dialogue=2,dialogue_page=1,hr_window_top=112).then(
-    "start:4 -:10",dialogue=0,overflow=0)
+    "start:4 -:10",dialogue=2,hr_slide_phase=2).then("-:10",dialogue=0,overflow=0)
 g.build()`,
     await archive(project),
   );

@@ -89,7 +89,7 @@ def paginate(message, font, origin, bounds):
 
 
 def emit_message(ui, message, out, name):
-    font = Typesetter(ui, opaque=message.box.retain)
+    font = Typesetter(ui, opaque=message.box.retain, count_spaces=message.box.studio_timing)
     frame = next(iter(ui.frames), False) if message.frame is None else message.frame
     if frame is not False and (not isinstance(frame, str) or frame not in ui.frames):
         raise ValueError(f"Unknown dialogue frame {frame!r}. Use g.ui.frame first or frame=False.")

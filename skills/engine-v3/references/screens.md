@@ -165,3 +165,6 @@ g.build()
 Pacing sets ticks per reveal step (0 is instant). Slide speeds range from 0 (fastest)
 to 7 (slowest). Omit either for instant movement. Override a single box with
 `g.ui.box(slide=(0,1))`. Use a short effect to hear each step. Reset it with `g.ui.voice()`.
+
+Imported text uses `g.ui.box(studio_timing=True)`. The default slide moves two pixels per tick.
+A blank text cell takes one reveal step. Page turns keep the window open.

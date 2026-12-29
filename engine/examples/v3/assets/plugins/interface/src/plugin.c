@@ -230,6 +230,9 @@ void HR(input)(void) BANKED {
 #endif
             ++dialogue_page;
             rewind_text();
+#ifdef HR_STUDIO_RATE
+            turn_studio_page();
+#endif
 #ifdef HR_BOXES
             hr_open_box(dialogue);
 #endif

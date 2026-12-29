@@ -24,6 +24,7 @@ class Art:
         self.default_used = False
         self.obj = []
         self.tiles = [bytes(16)]
+        self._text_blank = None
         self.static = {self.tiles[0]: 0}
         self.patterns = []
         self.poses = {}
@@ -61,6 +62,12 @@ class Art:
         if not sprite and not index:
             self.default_used = True
         return index
+
+    def text_blank(self):
+        """One nonzero tile ID for an intentional blank, shared across all text layers."""
+        if self._text_blank is None:
+            self._text_blank = self.allocate(bytes(16), animated=True)
+        return self._text_blank
 
     def allocate(self, data, *, animated=False):
         """Animation slots never share storage, even with identical initial art."""

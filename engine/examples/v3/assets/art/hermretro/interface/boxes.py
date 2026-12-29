@@ -18,6 +18,7 @@ class Box:
     delay: int | None = None
     fast: bool = True
     retain: bool = False
+    studio_timing: bool = False
     slide: tuple | None = None
     layout: str = "grid"
     initial: str | None = None
@@ -40,6 +41,8 @@ class Box:
             number(self.delay, 0, 65534, "automatic close delay")
         if type(self.fast) is not bool:
             raise ValueError("Use fast=True to enable quick text reveal")
+        if type(self.studio_timing) is not bool:
+            raise ValueError("Use studio_timing=True for Studio page turns and letter spacing")
         if type(self.retain) is not bool:
             raise ValueError("Use retain=True to write over the previous message")
         if self.slide is not None:

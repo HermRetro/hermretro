@@ -158,7 +158,7 @@ def _retention(ui, rows, out, plan):
         return
     # Tile zero is transparent during reveal. Give explicit spaces and numeric
     # padding a distinct blank pattern so they erase the old glyph beneath them.
-    blank = ui.game.art.allocate(bytes(16), animated=True)
+    blank = ui.game.art.text_blank()
     size = 20 * rows
     plan.charge("interface", "wram", size + 1)
     out.remember(size, "hr_previous_panel")

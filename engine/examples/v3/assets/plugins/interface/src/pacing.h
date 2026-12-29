@@ -16,6 +16,22 @@ uint8_t hr_slide_in, hr_slide_out, hr_slide_wait, hr_slide_result, hr_slide_offs
 
 enum { PAGE_READY, PAGE_OPENING, PAGE_CLOSING, PAGE_DONE };
 
+#ifdef HR_STUDIO_RATE
+/* Studio clears on confirmation. At the usual rate the first two letters
+   share a video frame. Slower pages start blank for one update, then use
+   the configured period. A native box keeps its usual first letter. */
+static void turn_studio_page(void) {
+    uint8_t rate = HR_STUDIO_RATE(dialogue);
+    if (rate == 255) return;
+    if (hr_text_interval != 255) rate = hr_text_interval;
+    if (rate == 1) hr_ui_shown = 2;
+    else if (rate > 1) {
+        hr_ui_shown = 0;
+        hr_ui_timer = rate - 1;
+    }
+}
+#endif
+
 static void open_slide(uint8_t message) {
     select_slide(message);
     hr_slide_phase = hr_slide_in ? PAGE_OPENING : PAGE_READY;

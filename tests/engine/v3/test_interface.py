@@ -102,10 +102,25 @@ g.build()""")
             ("g.ui.pacing(fast=1)", "fast=False"),
             ("g.ui.pacing(1,exit=8)", "slide speed"),
             ("g.ui.box(slide=(2,))", "slide=(enter,exit)"),
+            ("g.ui.box(studio_timing=1)", "studio_timing=True"),
             ("g.ui.box(slide=(False,2))", "slide speed"),
             ("g.ui.overlay(messages=True); g.ui.pacing(enter=3)", "window position"),
         ]:
             self.convert(f"g=Game()\n{action}\ng.build()", fails=reason)
+
+    def test_intentional_spaces_share_one_tile_across_retained_and_studio_pages(self):
+        def tiles(retain, studio):
+            info = self.convert(f"""g=Game()
+g.dialogue("first","A A",box=g.ui.box(retain={retain}))
+g.dialogue("second",["A A","A  A"],box=g.ui.box(studio_timing={studio}))
+g.build()
+""")
+            return info["profile"]["estimates"]["tiles"]
+
+        plain = tiles(False, False)
+        for retain, studio in [(True, False), (False, True), (True, True)]:
+            with self.subTest(retain=retain, studio=studio):
+                self.assertEqual(tiles(retain, studio), plain + 1)
 
     def test_text_draws_share_overlapping_cells_and_validate_all_locales(self):
         self.convert("""g=Game(score=3)

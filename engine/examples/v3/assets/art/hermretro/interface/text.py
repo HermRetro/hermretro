@@ -20,9 +20,10 @@ EXTRA = {
 
 
 class Typesetter:
-    def __init__(self, ui, *, opaque=False):
+    def __init__(self, ui, *, opaque=False, count_spaces=False):
         self.ui = ui
         self.opaque = opaque
+        self.count_spaces = count_spaces
         self.scratch = 0
         self.art = ui.game.art
         self.glyphs = {**HUD, **EXTRA, **ui.glyphs}
@@ -43,7 +44,7 @@ class Typesetter:
         if name == self.name:
             return self
         if name not in self.alternates:
-            other = Typesetter(self.ui)
+            other = Typesetter(self.ui, count_spaces=self.count_spaces)
             other.name, other.face = name, self.ui.faces[name]
             self.alternates[name] = other
         return self.alternates[name]
@@ -119,7 +120,13 @@ class Typesetter:
         tiles = []
         dynamic = []
         for literal, field, width, conversion in Formatter().parse(text):
-            tiles.extend(self.render(literal))
+            # Interior blanks take a reveal step in Studio. Outside the
+            # literal, untouched columns and numeric placeholders stay zero.
+            span = self.render(literal)
+            if self.count_spaces and 0 in span:
+                blank = self.art.text_blank()
+                span = [tile or blank for tile in span]
+            tiles.extend(span)
             if field is None:
                 continue
             columns = self.columns(field, width, conversion)

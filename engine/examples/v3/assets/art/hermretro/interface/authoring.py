@@ -175,7 +175,7 @@ class Interface:
         if not isinstance(box, Box):
             raise ValueError("Create a dialogue box with g.ui.box()")
         box.validate(self.game, modal, choices)
-        if box.slide:
+        if box.slide or box.studio_timing:
             pacing.window(self)
         if (box.position == "top" or box.width < 20) and "overlay" not in self.game.requested:
             self.game.use("overlay")

@@ -1,7 +1,7 @@
 """Optional text reveal, page travel and per-glyph sounds. No state for ordinary dialogue."""
 
 from ..compiler.contract import number
-from ..compiler.emit import module
+from ..compiler.emit import array, module
 
 
 def speed(value):
@@ -66,6 +66,21 @@ void hr_voice_tick(void) BANKED {{
 """)
 
 
+def _studio_timing(ui, plan):
+    """Keep the page's initial rate separate from inline changes made on the previous page."""
+    rates = [
+        number(message.speed, 0, 60, "text speed") if message.box.studio_timing else 255
+        for message in ui.messages.values()
+    ]
+    if not rates or all(rate == 255 for rate in rates):
+        return ""
+    if len(set(rates)) == 1:
+        return f"#define HR_STUDIO_RATE(id) {rates[0]}"
+    plan.charge("interface", "rom", len(rates) + 1)
+    table = array("hr_studio_rates", [255, *rates], private=True)
+    return table + "#define HR_STUDIO_RATE(id) hr_studio_rates[id]"
+
+
 def _slides(ui, out, plan):
     if not ui.animate:
         return
@@ -88,9 +103,15 @@ def _slides(ui, out, plan):
 extern uint8_t hr_slide_in, hr_slide_out, hr_slide_wait, hr_slide_result, hr_slide_offset, hr_slide_phase;
 """
     out.files["game_slides.h"] = f"""
+{_studio_timing(ui, plan)}
 static void select_slide(uint8_t message) {{
     hr_slide_in = hr_default_in;
     hr_slide_out = hr_default_out;
+#ifdef HR_STUDIO_RATE
+    /* Before a pace event, Studio defaults to two pixels per update.
+       An explicit message speed below still takes precedence. */
+    if (HR_STUDIO_RATE(message) != 255 && hr_text_interval == 255) hr_slide_in = hr_slide_out = 1;
+#endif
     switch(message) {{
         {chr(10).join(selectors)}
         default: break;

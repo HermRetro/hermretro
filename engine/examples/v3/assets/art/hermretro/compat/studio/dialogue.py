@@ -119,7 +119,8 @@ class Dialogue:
             retain=not clear,
             close=args.get("closeButton", "a") if close == "key" else "a",
             delay=delay(args) if close == "text" else None,
-            slide=None if slide == (-1, -1) else slide,
+            slide=slide,
+            studio_timing=True,
         )
         portrait = self.avatar(args.get("avatarId"))
         # Studio opens once for the event. Confirmation replaces the text
