@@ -186,6 +186,23 @@ g.build()
         self.assertEqual(cost([("run", 16), ("charge", 24)]), wide + 10 + 2 + 12 + 1)
         self.assertEqual(cost([("run", 16), ("rest", 16)]), wide + 2)
 
+    def test_large_pose_sets_get_a_separate_bank_without_duplicating_actor_data(self):
+        # Five cells plus a terminator and pointer per pose, 23 bytes.
+        for count, separate in ((178, False), (179, True)):
+            self.convert(f"""g=Game(sprite_height=8)
+for i in range({count}):
+    g.sprite(f"pose{{i}}",["".join(str(1+i//(3**j)%3)*8 for j in range(5))]*8)
+g.actor("guard",sprite="pose0",at=(24,32))
+g.build()
+""")
+            directory = self.index.parent
+            header = (directory / "game_runtime.h").read_text()
+            self.assertEqual("#define HR_ACTOR_GROUPS" in header, not separate)
+            self.assertEqual((directory / "art_groups.c").exists(), separate)
+            parts = (directory / "game_groups.h").read_text()
+            self.assertEqual(parts.count("static const uint8_t parts_"), count)
+            self.assertNotIn("parts_pose0", (directory / "art_tiles.c").read_text())
+
     def test_repeated_multipart_records_and_sequences_share_data(self):
         self.convert("""g=Game()
 for name in ("jump", "fly"):
@@ -197,7 +214,9 @@ hero.animation("down","jump jump jump",speed=[2,3,4])
 g.build()
 """)
         directory = self.index.parent
-        tables = (directory / "art_tiles.c").read_text()
+        self.assertIn("#define HR_ACTOR_GROUPS", (directory / "game_runtime.h").read_text())
+        self.assertNotIn("parts_jump", (directory / "art_tiles.c").read_text())
+        tables = (directory / "game_groups.h").read_text()
         self.assertIn("parts_jump, parts_jump", tables)
         self.assertNotIn("parts_fly", tables)
         clips = (directory / "game_clips.c").read_text()

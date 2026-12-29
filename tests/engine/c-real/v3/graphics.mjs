@@ -201,6 +201,24 @@ function litPixels(image) {
   return lit;
 }
 
+test("large actor sets draw their last pose from a separate bank", { skip }, async (t) => {
+  await compose(t, `from hermretro import Game
+g=Game(sprite_height=8,correct=0)
+for i in range(179):
+    g.sprite(f"pose{i}",["".join(str(1+i//(3**j)%3)*8 for j in range(5))]*8)
+g.actor("guard",sprite="pose178",at=(32,32))
+g.native("""
+hr_draw(POSE_pose178,8,72,0);
+correct=1;
+for (uint8_t i=0;i<5;++i) {
+    if (shadow_OAM[i].tile!=shadow_OAM[i+5].tile ||
+        shadow_OAM[i].x!=shadow_OAM[i+5].x+24) correct=0;
+}
+""",phase="render")
+g.check("groupbank","-:6",peak=10,dropped=0,overflow=0,correct=1)
+g.build()`);
+});
+
 for (const height of [8, 16]) {
   test(`8x${height} layered pieces preserve negative offsets and clip partial cells at the window`, { skip }, async (t) => {
     await compose(t, `from hermretro import Game
@@ -256,6 +274,36 @@ if ((pressed & J_A) && hr_reserve_sprites(33)) {
 """,phase="render")
 g.test("pair","-:6",sync=True).expect(order=1,mirrored=1,clipped=1,peak=6,dropped=0,overflow=0).then(
     "a:4",peak=40,dropped=1,overflow=2,last_piece=1)
+g.build()`);
+  });
+
+  test(`8x${height} actor and native groups agree at partial screen and window edges`, { skip }, async (t) => {
+    await compose(t, `from hermretro import Game
+g=Game(sprite_height=${height},edges=0,masked=0)
+g.sprite("pair",["1"*8+"2"*8]*${height})
+g.sprite("dot","1")
+g.actor("guard",sprite="pair",at=(32,32))
+g.actor("bell",sprite="dot",at=(64,32))
+g.native("""
+uint8_t start = hr_claim_sprites(0);
+OAM_item_t *pieces=&shadow_OAM[start];
+hr_draw(POSE_pair,-7,1-sprite_height,0);
+hr_draw(POSE_pair,151,143,0);
+hr_draw(POSE_pair,152,143,0);
+hr_draw(POSE_pair,16,-sprite_height,0);
+hr_draw(POSE_pair,-8,24,0);
+hr_draw(POSE_pair,32767,24,0);
+edges=hr_claim_sprites(0)==start+6 && pieces[0].x==1 && pieces[0].y==17-sprite_height &&
+    pieces[1].x==9 && pieces[2].x==159 && pieces[3].x==167 && pieces[3].y==159 &&
+    pieces[4].x==160 && pieces[5].x==8 && pieces[5].tile==pieces[1].tile;
+hr_window_left=1; hr_window_top=0; hr_window_bottom=32;
+hr_draw(POSE_pair,-7,1-sprite_height,0);
+hr_draw(POSE_pair,-7,32,0);
+masked=hr_claim_sprites(0)==start+9 && pieces[6].x==1 && pieces[6].y==17-sprite_height &&
+    pieces[7].x==1 && pieces[7].y==48 && pieces[8].x==9;
+hr_window_left=0; hr_window_top=hr_window_bottom=144;
+""",phase="render")
+g.check("edges","-:6",edges=1,masked=1,peak=12,dropped=0,overflow=0)
 g.build()`);
   });
 

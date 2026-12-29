@@ -199,6 +199,9 @@ void HR(animate)(void) BANKED {
 #ifdef HR_APPEARANCES
 #include "game_appearances.h"
 #endif
+#ifdef HR_ACTOR_GROUPS
+#include "pose_groups.h"
+#endif
 #include "pose_draw.h"
 #ifdef HR_DRAW_ORIGINS
 #include "game_origins.h"
@@ -235,7 +238,7 @@ void HR(render)(void) BANKED {
             y += offset[1];
         }
 #endif
-#ifndef HR_SINGLE_POSES
+#if !defined(HR_SINGLE_POSES) && (!defined(HR_ACTOR_GROUPS) || defined(HR_LAYERS))
         if ((uint16_t)(x + 128) >= 288u || (uint16_t)(y + 128) >= 272u) continue;
 #endif
 #ifdef HR_APPEARANCES

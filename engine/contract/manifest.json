@@ -2,14 +2,14 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1308,
+ "file_count": 1309,
  "symlink_count": 0,
- "total_bytes": 41455880,
+ "total_bytes": 41457528,
  "suffix_counts": {
   ".js": 480,
   ".py": 286,
   ".c": 145,
-  ".h": 136,
+  ".h": 137,
   ".json": 106,
   ".gbsres": 29,
   ".md": 24,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "e0dfeae50a57b91a28f723b2e363a7aeaed893e6c8e6d0128d1e3287f6cc1560",
+ "aggregate_sha256": "87db525a3f1f43ba7c3f084c66769122ee24d26f48bb3f4d1fb2952b9e074ee3",
  "entries": [
   {
    "path": "LICENSE",
@@ -1795,9 +1795,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/poses.py",
    "type": "file",
-   "size": 5424,
+   "size": 4772,
    "mode": "0o644",
-   "sha256": "251edf6fa534fe071a3b0677fd680fd7d7e4c8e48c36c3a00e08c044a3c05848"
+   "sha256": "ed166bd1eac4c3d2a45f698900a4bf7e368ca695d9c7f4f1042d3c3f23e2ee5a"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/printer.py",
@@ -2579,9 +2579,9 @@
   {
    "path": "examples/v3/assets/plugins/actors/src/plugin.c",
    "type": "file",
-   "size": 7548,
+   "size": 7662,
    "mode": "0o644",
-   "sha256": "261cfaf84eda48d9668659f7ad25d9908e1a0de5fd8bb132c66fdff2b0b41779"
+   "sha256": "95eae6b0f4e606daa70d0b4cbf3a3541236a63fb2765dd4be3fa0f86cbc1d6dc"
   },
   {
    "path": "examples/v3/assets/plugins/animation/plugin.json",
@@ -3813,14 +3813,14 @@
    "type": "file",
    "size": 611,
    "mode": "0o644",
-   "sha256": "4c37e4015e2951432dde229c5879c2f259a45284f3709074673a3c1785e8354b"
+   "sha256": "0df3e1f7163d2c43342d7354c392d84ee97e9f1b78b8af3bf00b8620e8207174"
   },
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
    "size": 103094,
    "mode": "0o644",
-   "sha256": "73a5c55ae02bab4bae8fe55a79b62a4b505fdc1d99dcdabe7e3d7b4e2bf5b466"
+   "sha256": "8cd45d06a8fd3865f9dd24f9142d85842499739f45e30f36ad903212b27e12a6"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -3867,9 +3867,16 @@
   {
    "path": "examples/v3/src/pose_draw.h",
    "type": "file",
-   "size": 638,
+   "size": 680,
    "mode": "0o644",
-   "sha256": "1a0e5bcfa19e1960aee49c02bbf9d031ddd28ddbf9aa13b280ee55c6e9fb2edc"
+   "sha256": "3d9727fa26b5372e7cbade359f9bc5c8e4bf4cd58e43c43cea393968009aba0d"
+  },
+  {
+   "path": "examples/v3/src/pose_groups.h",
+   "type": "file",
+   "size": 2144,
+   "mode": "0o644",
+   "sha256": "72efb1c5330d4cadc64e37dc769d7813e0e09736d9a40c4526e299b2f6ecdf89"
   },
   {
    "path": "examples/v3/src/transfers.c",

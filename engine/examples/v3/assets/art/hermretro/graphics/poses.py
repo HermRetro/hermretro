@@ -1,6 +1,10 @@
 """Pack pose tables for native drawing. One-piece games share a two-byte lookup per pose."""
 
-from ..compiler.emit import array
+from ..compiler.emit import array, module
+
+# Leave at least three quarters of an actor bank for its code, optional
+# layers, animation and appearance tables. Larger pose sets get their own.
+ACTOR_POSE_BYTES = 4096
 
 
 def relative_pieces(parts):
@@ -19,6 +23,7 @@ def emit_poses(art, out, header, definitions, plan):
         return
     header.extend(f"#define POSE_{name} {i}" for i, name in enumerate(art.poses))
     count = len(art.poses)
+    header.append(f"#define HR_POSE_COUNT {count}")
     # A shared invisible sprite is common for regions and script anchors.
     empty = [name for name, parts in art.poses.items() if not parts]
     if len(empty) == 1:
@@ -30,7 +35,6 @@ def emit_poses(art, out, header, definitions, plan):
     if all(single):
         header += [
             "#define HR_SINGLE_POSES 1",
-            f"#define HR_POSE_COUNT {count}",
             "extern const uint8_t hr_single[][2];",
         ]
         entries = ", ".join(f"{{{parts[0][2]}, {parts[0][3]}}}" for parts in art.poses.values())
@@ -50,7 +54,7 @@ void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {
     if any(single) and renderers:
         # Each renderer reads a table in its own bank. Attribute 255 is
         # outside the compiler's palette/flip bits and selects multipart art.
-        header.extend(["#define HR_MIXED_POSES 1", f"#define HR_POSE_COUNT {count}"])
+        header.append("#define HR_MIXED_POSES 1")
         entries = [
             f"{{{parts[0][2]}, {parts[0][3]}}}" if direct else "{0, 255}"
             for parts, direct in zip(art.poses.values(), single, strict=True)
@@ -59,7 +63,16 @@ void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {
         for plugin in renderers:
             plan.charge(plugin, "rom", count * 2)
 
-    emit_groups(art, definitions, plan)
+    # Only one bank owns the records. All other callers use hr_draw.
+    data, size = group_table(art)
+    plan.charge("art", "rom", size)
+    out.files["game_groups.h"] = data
+    if "actors" in renderers and size <= ACTOR_POSE_BYTES:
+        header.append("#define HR_ACTOR_GROUPS 1")
+    elif size <= ACTOR_POSE_BYTES:
+        definitions.append('#include "pose_groups.h"')
+    else:
+        out.files["art_groups.c"] = module('#include "pose_groups.h"')
 
 
 def bounds(art, name, parts):
@@ -71,12 +84,16 @@ def bounds(art, name, parts):
     return len(parts), width, height, right, bottom
 
 
-def emit_groups(art, definitions, plan):
+def group_table(art):
+    definitions = [f"#define HR_PIECE_HEIGHT {art.height}"]
     # A cast of equal-sized characters can share the same five bounds
     # in the draw routine. Mixed layouts keep them in each record.
     layouts = {name: bounds(art, name, parts) for name, parts in art.poses.items()}
     shapes = set(layouts.values())
     shared = shapes.pop() if len(shapes) == 1 and all(art.poses.values()) else None
+    if shared:
+        for field, value in zip(("COUNT", "WIDTH", "HEIGHT", "RIGHT", "BOTTOM"), shared, strict=True):
+            definitions.append(f"#define HR_GROUP_{field} {value}")
     tables = {}
     refs = []
     for name, parts in art.poses.items():
@@ -86,42 +103,5 @@ def emit_groups(art, definitions, plan):
             definitions.append(array(tables[record], record, private=True))
         refs.append(tables[record])
     definitions.append("static const uint8_t *const hr_poses[] = { " + ", ".join(refs) + " };")
-    plan.charge("art", "rom", 2 * len(refs) + sum(map(len, tables)))
-    definitions.append(draw_many(len(refs), art.height, shared))
-
-
-def draw_many(count, height, shared):
-    if shared:
-        n, w, h, right, bottom = shared
-        layout = f"uint8_t n = {n}, w = {w}, h = {h}, right = {right}, bottom = {bottom};"
-    else:
-        layout = """uint8_t n = *p++, w = *p++, h = *p++;
-    if (!n) return;
-    uint8_t right = *p++, bottom = *p++;"""
-    return f"""
-#include <gb/metasprites.h>
-void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {{
-    if (pose >= {count}) return;
-    const uint8_t *p = hr_poses[pose];
-    {layout}
-    /* One capacity check for a visible group. Fall back to individual
-       pieces at the screen, window or OAM limit to preserve priority. */
-    if (!flip && (uint16_t)x <= 160u - right && (uint16_t)y <= 144u - bottom &&
-        ((uint8_t)(y + bottom) <= hr_window_top || (uint8_t)y >= hr_window_bottom ||
-         (uint8_t)(x + right) <= hr_window_left)) {{
-        uint8_t slot = hr_claim_sprites(n);
-        if (slot != 255) {{
-            move_metasprite_ex((const metasprite_t *)p, 0, 0, slot, x + 8, y + 16);
-            return;
-        }}
-    }}
-    int8_t left = 0, top = 0;
-    for (; n; --n, p += 4) {{
-        top += (int8_t)p[0];
-        left += (int8_t)p[1];
-        int16_t dx = (flip & S_FLIPX) ? (int16_t)w - 8 - left : left;
-        int16_t dy = (flip & S_FLIPY) ? (int16_t)h - {height} - top : top;
-        hr_sprite(x + dx, y + dy, p[2], p[3] ^ flip);
-    }}
-}}
-"""
+    size = 2 * len(refs) + sum(map(len, tables))
+    return "\n".join(definitions) + "\n", size

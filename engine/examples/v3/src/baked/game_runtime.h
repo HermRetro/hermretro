@@ -16,8 +16,8 @@ void hr_art(void) BANKED;
 void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED;
 #define hr_apply_palette hr_palette
 #define POSE_moth 0
-#define HR_SINGLE_POSES 1
 #define HR_POSE_COUNT 1
+#define HR_SINGLE_POSES 1
 extern const uint8_t hr_single[][2];
 
 void hr_run(void) BANKED;
