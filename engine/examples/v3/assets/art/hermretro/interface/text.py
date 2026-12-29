@@ -20,8 +20,9 @@ EXTRA = {
 
 
 class Typesetter:
-    def __init__(self, ui):
+    def __init__(self, ui, *, opaque=False):
         self.ui = ui
+        self.opaque = opaque
         self.art = ui.game.art
         self.glyphs = {**HUD, **EXTRA, **ui.glyphs}
         self.proportional = ui.proportional
@@ -161,7 +162,7 @@ class Typesetter:
         key = None
         if tiles and any(tiles):
             key = self.strings.setdefault(tuple(tiles), f"line_{len(self.strings)}")
-        return formatting.render(tiles, dynamic, key, offset, columns, align)
+        return formatting.render(tiles, dynamic, key, offset, columns, align, opaque=self.opaque)
 
     def tables(self):
         return "\n".join("static " + array(name, tiles) for tiles, name in self.strings.items())

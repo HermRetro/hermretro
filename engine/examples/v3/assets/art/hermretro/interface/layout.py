@@ -153,6 +153,23 @@ def _digits(layouts, ui, out, plan):
     return array("hr_digit_table", [tile for face in ui.faces for tile in tables.get(face, [0] * 12)])
 
 
+def _retention(ui, rows, out, plan):
+    if not any(message.box.retain for message in ui.messages.values()):
+        return
+    # Tile zero is transparent during reveal. Give explicit spaces and numeric
+    # padding a distinct blank pattern so they erase the old glyph beneath them.
+    blank = ui.game.art.allocate(bytes(16), animated=True)
+    size = 20 * rows
+    plan.charge("interface", "wram", size + 1)
+    out.remember(size, "hr_previous_panel")
+    out.header += f"""
+#define HR_PANEL_BLANK {blank}
+extern uint8_t hr_previous_panel[{size}];
+void hr_cover_blanks(uint16_t at, uint8_t count) BANKED;
+void hr_restore_panel(void) BANKED;
+"""
+
+
 def emit_interface(ui, out, plan):
     pause = plan.packages.get("pause")
     if pause:
@@ -173,6 +190,7 @@ def emit_interface(ui, out, plan):
     layouts = list(_layouts(ui, out))
     display = _language_switch(ui, layouts, out, plan)
     rows = max(layout.rows for layout in layouts)
+    _retention(ui, rows, out, plan)
     fonts = [font for layout in layouts for font in layout.fonts]
     digits = _glyph_override(layouts, out, plan) + _digits(layouts, ui, out, plan)
     compile_characters(ui, layouts, out, plan)

@@ -72,7 +72,7 @@ def portrait(font, name, column, start):
 
 
 def emit_message(ui, message, out, name):
-    font = Typesetter(ui)
+    font = Typesetter(ui, opaque=message.box.retain)
     frame = next(iter(ui.frames), False) if message.frame is None else message.frame
     if frame is not False and (not isinstance(frame, str) or frame not in ui.frames):
         raise ValueError(f"Unknown dialogue frame {frame!r}. Use g.ui.frame first or frame=False.")
@@ -148,6 +148,8 @@ def emit_message(ui, message, out, name):
             {body}
             break;""")
     switch = "\n        ".join(cases)
+    if message.box.retain:
+        headings.append("hr_restore_panel();")
     if frame:
         headings.append(f"hr_border(FRAME_{frame});")
     elif ui.frames:

@@ -4,6 +4,27 @@ from .studio_fixture import IMPORT, SCENE, StudioFixture
 
 
 class StudioScripts(StudioFixture):
+    def test_retained_dialogue_uses_the_previous_window_only_when_requested(self):
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_TEXT", args=dict(text="BEFORE")),
+                dict(command="EVENT_TEXT", args=dict(text="AFTER", clearPrevious=False, textX=2)),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+p.game().build()"""
+        )
+        pages = [path.read_text() for path in self.index.parent.glob("game_page_*.c")]
+        self.assertEqual(sum("hr_restore_panel();" in page for page in pages), 1)
+        retained = next(page for page in pages if "hr_restore_panel();" in page)
+        self.assertNotIn("hr_border(", retained)
+        self.assertLess(retained.index("hr_reveal();"), retained.index("hr_restore_panel();"))
+        self.convert('g=Game(); g.ui.box(retain=1)', fails="retain=True")
+
     def test_inline_waits_buttons_and_tempo_are_lowered_only_in_dialogue(self):
         text = r"!S2!A%t$01$B\006\060\012C!W:8f!D"
         self.change(SCENE, script=[dict(command="EVENT_TEXT", args=dict(text=text))])
@@ -174,7 +195,7 @@ p.game()""",
             ("TEXT", dict(closeWhen="text", closeDelayFrames=-2, closeDelayUnits="frames")),
             ("TEXT", dict(avatarId="missing")),
             ("SET_DIALOGUE_FRAME", dict(tilesetId="missing")),
-            ("TEXT", dict(clearPrevious=False)),
+            ("TEXT", dict(clearPrevious="false")),
         ]
         self.change(SCENE, script=[dict(command="EVENT_" + key, args=args) for key, args in events])
         self.convert(

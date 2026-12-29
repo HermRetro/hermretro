@@ -98,8 +98,9 @@ class Dialogue:
         modal = close != "notModal"
         if not modal and len(pages) != 1:
             raise ValueError("Use one page per nonmodal text event")
-        if not args.get("clearPrevious", True):
-            raise ValueError("Compose retained text as one V3 message or window labels")
+        clear = args.get("clearPrevious", True)
+        if type(clear) is not bool:
+            raise ValueError("Use a boolean for clearPrevious")
         frame = args.get("showFrame", True)
         edge = int(bool(frame))
         x = number(args.get("textX", 1), edge, 19 - edge, "text X")
@@ -115,6 +116,7 @@ class Dialogue:
             rows=height,
             lines=lines,
             inset=(x, y),
+            retain=not clear,
             close=args.get("closeButton", "a") if close == "key" else "a",
             delay=delay(args) if close == "text" else None,
             slide=None if slide == (-1, -1) else slide,
@@ -124,7 +126,7 @@ class Dialogue:
         for i, page in enumerate(pages):
             message = symbol("text", f"{site.path}/{i}", "page")
             show = self.ui.dialogue(
-                message, page, box=box, portrait=portrait, frame=None if frame else False, modal=modal
+                message, page, box=box, portrait=portrait, frame=None if frame and clear else False, modal=modal
             )
             result.append(("say", message) if modal else ("do", show))
         return result

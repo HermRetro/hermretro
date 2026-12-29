@@ -8,6 +8,9 @@ uint8_t hr_rows;
 static uint8_t prepared[20 * HR_UI_ROWS];
 uint8_t hr_ui_timer, hr_ui_complete;
 uint16_t hr_ui_shown;
+#ifdef HR_PANEL_BLANK
+#include "retention.h"
+#endif
 #ifdef HR_PACING
 #include "pacing.h"
 #endif
@@ -58,6 +61,9 @@ void hr_show(uint8_t message) BANKED {
         hr_consume(0xff);
         hr_locks |= HR_LOCK_UI;
     }
+#ifdef HR_PANEL_BLANK
+    remember_panel();
+#endif
     dialogue = message;
     dialogue_page = 0;
     rewind_text();
@@ -69,7 +75,7 @@ void hr_show(uint8_t message) BANKED {
 #endif
 }
 
-void HR(leave)(void) BANKED {
+static void reset_dialogue(void) {
 #ifdef HR_TEXT_CUES
     clear_cues();
 #endif
@@ -86,9 +92,19 @@ void HR(leave)(void) BANKED {
     dialogue = 0;
 }
 
+void HR(leave)(void) BANKED {
+    reset_dialogue();
+#ifdef HR_PANEL_BLANK
+    forget_panel();
+#endif
+}
+
 static void dismiss_page(uint8_t selected) {
     uint8_t message = dialogue;
-    HR(leave)();
+#ifdef HR_PANEL_BLANK
+    remember_panel();
+#endif
+    reset_dialogue();
     hr_response(message, selected);
 }
 
@@ -209,6 +225,9 @@ void HR(input)(void) BANKED {
     if (hr_options) navigate(buttons);
     if (advance_page(buttons)) {
         if (dialogue_page + 1 < hr_pages) {
+#ifdef HR_PANEL_BLANK
+            remember_panel();
+#endif
             ++dialogue_page;
             rewind_text();
 #ifdef HR_BOXES
@@ -318,5 +337,8 @@ void HR(render)(void) BANKED {
 #endif
     hr_rows = hr_layout_rows;
     prepare_panel();
+#ifdef HR_PANEL_BLANK
+    panel_ready = dialogue;
+#endif
     if (!(LCDC_REG & LCDCF_ON)) hr_present_panel();
 }

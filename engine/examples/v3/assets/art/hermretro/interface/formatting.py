@@ -35,7 +35,7 @@ def shift(align, spare):
     return {"left": "0", "center": f"({spare})/2", "right": spare}[align]
 
 
-def render(tiles, fields, array, offset, columns, align="left", *, keep=None):
+def render(tiles, fields, array, offset, columns, align="left", *, keep=None, opaque=False):
     """Use literal offsets for ordinary HUD rows. Moving fields need one measured pass."""
     moving = [i for i, item in enumerate(fields) if item.flexible]
     if not moving:
@@ -46,6 +46,8 @@ def render(tiles, fields, array, offset, columns, align="left", *, keep=None):
             lines.append(f"memcpy(&hr_panel[{pos}],{array},{len(tiles)});")
         for i, item in enumerate(fields):
             lines.append(item.paint(pos + item.column, i))
+        if opaque and 0 in tiles:
+            lines.append(f"hr_cover_blanks({pos},{len(tiles)});")
         if keep is not None:
             lines.append(f"hr_keep_text({keep},{len(tiles)});")
         return " ".join(lines)
@@ -78,6 +80,8 @@ def render(tiles, fields, array, offset, columns, align="left", *, keep=None):
             lines.append(f"hr_at+=hr_span_{index};")
         first = index + 1
         start = end + 1
+    if opaque:
+        lines.append(f"hr_cover_blanks({offset}+{shift(align, f'{columns}-hr_length')},hr_length);")
     if keep is not None:
         lines.append(f"hr_keep_text({keep},hr_length);")
     lines.append("} }")

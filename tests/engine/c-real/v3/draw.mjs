@@ -76,6 +76,53 @@ g.build()`,
   );
 });
 
+test(
+  "retained pages overwrite explicit spaces and padding, ignore the HUD and expire on room change",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(n=7)
+g.room("hall")
+g.room("field")
+g.hud("SCORE {n}")
+g.dialogue("first","ABCDEF",speed=0,button="b")
+g.dialogue("patch","X Y",box=g.ui.box(retain=True,inset=(1,0)),speed=0,button="start")
+g.dialogue("plain","AX YEF",speed=0,button="select")
+patch=g.dialogue("number","{n:3}",speed=0,box=g.ui.box(retain=True,inset=(2,0)))
+full=g.dialogue("full","AX{n:3}F",speed=0)
+bare=g.dialogue("bare","X Y",box=g.ui.box(inset=(1,0)),speed=0)
+g.controls(up=patch,down=full,left=bare,right="hr_go(ROOM_field,-1,-1)")
+g.test("copy","b:3 -:10").expect(dialogue=1).then("a:3 -:10 start:3 -:12",hr_rows=1).then(
+    "a:3 -:10 select:3 -:10",dialogue=3).same_as(1).then(
+    "a:3 -:10 up:3 -:10",hr_rows=1).then("a:3 -:10 down:3 -:10",dialogue=5).same_as(3).then(
+    "a:3 -:10 right:3 -:30 start:3 -:12",stage=1,hr_rows=1).then(
+    "a:3 -:10 left:3 -:10",dialogue=6,overflow=0).same_as(5)
+g.build()`,
+    );
+  },
+);
+
+test("an unfinished notice reveals only its own glyphs and rewinds with the panel underneath", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(mask=0)
+base=g.dialogue("base","ABCDE",modal=False,speed=0)
+patch=g.dialogue("patch","XY",modal=False,speed=5,box=g.ui.box(retain=True,inset=(1,0)))
+clear=g.dialogue("other","ZZZZZ",modal=False,speed=0)
+g.controls(a=base,b=patch,start=clear,phase="input")
+g.on("dialogue==MSG_patch","mask=(hr_panel[0]==hr_previous_panel[0]) | ((hr_panel[1]!=hr_previous_panel[1])<<1) | ((hr_panel[2]!=hr_previous_panel[2])<<2) | ((hr_panel[3]==hr_previous_panel[3])<<3)")
+g.rewind(steps=10,every=1)
+g.test("page","a:3 -:10 b:2 -:2").expect(dialogue="patch",mask=11,hr_ui_complete=0).then(
+    "-:12",dialogue="patch",mask=15,hr_ui_complete=1).then(
+    "start:1 -:2",dialogue="other").then(
+    "select:8",dialogue="patch",rewinding=1,overflow=0).same_as(1)
+g.build()`,
+  );
+});
+
 function font(row = 3) {
   const image = new PNG({ width: 128, height: 112 });
   for (let y = 0; y < image.height; y++)
@@ -150,6 +197,35 @@ g.build()`,
     );
   },
 );
+
+test("retained Studio dialogue preserves glyphs on both sides of a later inset", { skip }, async (t) => {
+  const project = await starter(t);
+  await addSheet(project, "bits");
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.script = [
+      { id: "face", command: "EVENT_SET_FONT", args: { fontId: "bits" } },
+      { id: "first", command: "EVENT_TEXT", args: { text: "ABCDEF" } },
+      { id: "patch", command: "EVENT_TEXT", args: { text: "XY", textX: 3, clearPrevious: false } },
+    ];
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+g.test("patch","-:65",sync=True).expect(dialogue=1).then(
+    "a:4 -:65",dialogue=2,hr_rows=4,overflow=0)
+g.build()`,
+    await archive(project),
+  );
+  const { rom } = await nativeBuild(project);
+  await promisify(execFile)(
+    paths.emulatorPython,
+    ["-B", fileURLToPath(new URL("./studio_draw.py", import.meta.url)), rom, build.rom.path, "retain"],
+    { timeout: 30000 },
+  );
+});
 
 test("GB Studio and V3 draw both bitplanes of the selected font on the background and window", { skip }, async (t) => {
   const project = await starter(t);

@@ -26,6 +26,11 @@ def row(game, bit, x, y, runs):
 
 def trace(game):
     assert game.memory[0xFF40] & 32 and game.memory[0xFF4A] == 112
+    if "retain" in sys.argv:
+        first = row(game, 64, 1, 1, [(3, b"ABCDEF")])
+        game.button("a", 3)
+        game.tick(95, False)
+        return first + row(game, 64, 1, 1, [(3, b"ABXYEF")])
     if "inline" in sys.argv:
         first = row(game, 64, 1, 1, [(5, b"A"), (3, b"B246M"), (5, b"C246")])
         game.button("a", 3)

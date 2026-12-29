@@ -17,6 +17,7 @@ class Box:
     close: str = "a"
     delay: int | None = None
     fast: bool = True
+    retain: bool = False
     slide: tuple | None = None
     layout: str = "grid"
     initial: str | None = None
@@ -39,6 +40,8 @@ class Box:
             number(self.delay, 0, 65534, "automatic close delay")
         if type(self.fast) is not bool:
             raise ValueError("Use fast=True to enable quick text reveal")
+        if type(self.retain) is not bool:
+            raise ValueError("Use retain=True to write over the previous message")
         if self.slide is not None:
             if not isinstance(self.slide, tuple) or len(self.slide) != 2:
                 raise ValueError("Use slide=(enter,exit) for the two panel speeds")
