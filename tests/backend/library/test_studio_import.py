@@ -48,6 +48,8 @@ class ImportDiscovery(ComponentCase):
         self.assertEqual(next(iter(self.call("search", query="tween a number")["matches"])), "timers")
         guide = self.call("inspect", name="api:studio")["guide"]
         self.assertIn("StudioProject", guide["example"])
-        self.assertIn("StudioProject(source, *, overrides=None, extensions=None)", guide["calls"])
+        self.assertIn("StudioProject(source,*,overrides=None,extensions=None,repairs=())", guide["calls"])
         signature = self.call("inspect", name="api:StudioProject.name")["guide"]["calls"]
-        self.assertEqual(signature, ["StudioProject.name(kind, identifier)"])
+        self.assertEqual(signature, ["StudioProject.name(kind,identifier)"])
+        events = self.call("inspect", name="api:StudioProject.events")["guide"]["calls"]
+        self.assertEqual(events, ["StudioProject.events(command,*,source=None,**where)"])

@@ -11,7 +11,7 @@ class TypedEvents(ComponentCase):
             with self.subTest(query=query):
                 self.assertEqual(next(iter(self.call("search", query=query)["matches"])), "api:events")
         self.assertIn('g.call("award"', self.call("inspect", name="api:events")["guide"]["example"])
-        self.assertEqual(self.call("inspect", name="api:g.call")["guide"]["calls"], ["g.call(name, /, **args)"])
+        self.assertEqual(self.call("inspect", name="api:g.call")["guide"]["calls"], ["g.call(name,/,**args)"])
 
     def setUp(self):
         super().setUp()

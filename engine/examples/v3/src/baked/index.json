@@ -559,7 +559,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "6518e7fa57eeaf97cacc14665d0911d9ce51ba4628bb6c98022b66b753062190",
+    "assets/art/hermretro/compiler/reference.py": "e51d7be10fd29eea605047b850b27df84c958bf0578489bc8cfd40032c9561cd",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/events/__init__.py": "c89b55bf5e5a33bd3d13e53d51f446941eed3a5cd108896f37dbe0f70f4065bd",
@@ -1076,6 +1076,7 @@
         "StudioProject.report()",
         "StudioProject.support(command)",
         "StudioProject.ids(kind)",
+        "StudioProject.events(command,*,source=None,**where)",
         "StudioProject.name(kind,identifier)",
         "StudioProject.game()"
       ],

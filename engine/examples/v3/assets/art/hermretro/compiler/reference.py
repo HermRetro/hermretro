@@ -22,7 +22,7 @@ from .contract import BUTTONS, LIMITS, PHASES
 GUIDES = {
     "api:studio": (
         "Import a GB Studio .gbsproj zip. Preflight scenes, sprites, scripts and plugins.",
-        "StudioProject StudioProject.report StudioProject.support StudioProject.ids StudioProject.name StudioProject.game",
+        "StudioProject StudioProject.report StudioProject.support StudioProject.ids StudioProject.events StudioProject.name StudioProject.game",
         'from hermretro import StudioProject\np=StudioProject("assets/source.zip")\nassert p.report()["ready"],p.report()\ng=p.game()\ng.check("boot","-:8",overflow=0)',
     ),
     "api:events": (
