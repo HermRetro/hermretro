@@ -13,7 +13,9 @@ def signed(game, address):
 
 
 def trace(game, mode, entry, pad, read):
-    if mode == "air-wall":
+    if mode == "air-bounce":
+        route = [("b", 2), ("", 22), ("select", 2), ("", 32), ("start", 2), ("", 42)]
+    elif mode == "air-wall":
         route = [("right", 1), ("right a", 13), ("right", 6), ("right a", 6), ("a", 5), ("", 42)]
     elif mode in ("air-edge", "air-grace", "air-extra"):
         # Land first to initialize the source controller's grace timer.

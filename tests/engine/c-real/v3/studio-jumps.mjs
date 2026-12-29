@@ -1,6 +1,46 @@
 import test from "node:test";
+import { compareScript } from "./studio-script.mjs";
 import { compose, skip } from "./fixture.mjs";
 import { archive, compareInputs, controller, samplePosition } from "./native-project.mjs";
+
+test("a Studio bounce writes the velocity word immediately without queuing a jump", { skip }, async (t) => {
+  await compareScript(t, { low: -8192, medium: -16384, high: -24576, next: 1 }, (event, scene) => {
+    scene.type = "PLATFORM";
+    const read = (engineFieldKey, value) => event("ENGINE_FIELD_STORE", { engineFieldKey, value });
+    return [
+      event("PLATFORMER_STATE_SET", { state: "ground" }),
+      event("PLAYER_BOUNCE", { height: "low" }),
+      read("plat_vel_y", "0"),
+      event("PLAYER_BOUNCE", { height: "medium" }),
+      read("plat_vel_y", "1"),
+      event("PLAYER_BOUNCE", { height: "high" }),
+      read("plat_vel_y", "2"),
+      read("plat_next_state", "3"),
+    ];
+  });
+});
+
+test("Studio bounce arcs preserve launch velocity, fall and landing", { skip }, async (t) => {
+  const project = await controller(t, "PLATFORM", { plat_grav: 2048 }, (scene) => {
+    scene.script = Object.entries({ b: "low", select: "medium", start: "high" }).map(([key, height]) => ({
+      id: "bind" + height,
+      command: "EVENT_SET_INPUT_SCRIPT",
+      // Keep the raw button visible to the paired input-update probe.
+      args: { input: [key], override: false },
+      children: { true: [{ id: height, command: "EVENT_PLAYER_BOUNCE", args: { height } }] },
+    }));
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+${samplePosition}
+g.test("bounce","-:24 b:3",sync=True).expect(grounded=0).then("-:30",grounded=1,hero={"y":64})
+g.build()`,
+    await archive(project),
+  );
+  await compareInputs(project, build, "air-bounce");
+});
 
 test("the platform jump arc agrees through a held jump, a tap and landing", { skip }, async (t) => {
   const project = await controller(t, "PLATFORM", {});

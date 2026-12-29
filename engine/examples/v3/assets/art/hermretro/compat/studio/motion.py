@@ -2,6 +2,7 @@
 
 from ...actors.state_events import ADVENTURE, PLATFORM
 from .catalog import string, symbol
+from .registers import register
 
 ATTACH = {"EVENT_SET_ADVENTURE_CALLBACK_SCRIPT", "EVENT_SET_PLATFORMER_CALLBACK_SCRIPT"}
 REMOVE = {"EVENT_REMOVE_ADVENTURE_CALLBACK_SCRIPT", "EVENT_REMOVE_PLATFORMER_CALLBACK_SCRIPT"}
@@ -16,7 +17,10 @@ def lower(game, catalog, site, cmd, args, branch):
         key = string(args.get("height", "medium"), "bounce height")
         if key not in ("low", "medium", "high"):
             raise ValueError("Choose low, medium or high for a bounce")
-        return [("do", game.motion.bounce({"low": 4, "medium": 8, "high": 12}[key]))]
+        # Studio writes a velocity word immediately. A jump request would
+        # replace the next state and hide the impulse from this script.
+        velocity = {"low": -8192, "medium": -16384, "high": -24576}[key]
+        return [("do", register(game, "plat_vel_y", str(velocity)))]
     platform = "PLATFORMER" in cmd
     expected = "PLATFORM" if platform else "ADVENTURE"
     if scene_type != expected:

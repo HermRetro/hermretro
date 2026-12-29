@@ -180,6 +180,43 @@ static void run(uint8_t id, uint8_t group, uint8_t bit) {
     job->step = next;
 }
 
+/* The button mask takes effect before movement. Only Studio callbacks
+   execute later, from this same snapshot. Check ready on every turn so
+   a task stopped and restarted during a tick waits for the next tick. */
+static void run_ready(uint8_t late) {
+    for (uint8_t group = 0; group < HR_TASK_GROUPS; ++group) {
+        if (!ready[group]) continue;
+#ifdef HR_TASK_LATE_INPUT
+        uint8_t selected = late ? late_inputs[group] : ~late_inputs[group];
+        if (!(ready[group] & selected)) continue;
+#else
+        (void)late;
+        const uint8_t selected = 0xff;
+#endif
+        uint8_t id = (group << 3) + 1;
+        for (uint8_t bit = 1; bit; bit <<= 1, ++id) {
+            if (hr_locks) return;
+            if (ready[group] & bit & selected) {
+                run(id, group, bit);
+#ifdef HR_TASK_GATES
+                if (HR_TASK_OWNS(id)) return;
+#endif
+            }
+        }
+    }
+}
+
+#ifdef HR_TASK_LATE_INPUT
+void HR(late_input)(void) BANKED {
+#ifdef HR_TASK_GATES
+    if (!hr_script_owner) run_ready(1);
+#else
+    run_ready(1);
+#endif
+    memset(ready, 0, sizeof(ready));
+}
+#endif
+
 /* Snapshot before invoking anything. New starts wait a tick, and a stop
    clears its queued turn even if the same ID immediately starts again.
    Empty groups skip eight tasks at a time, including every inactive room. */
@@ -191,6 +228,9 @@ void HR(update)(void) BANKED {
         uint8_t group = GROUP(id);
         ready[group] = hr_runnable[group];
         run(id, group, MASK(id));
+#ifdef HR_TASK_LATE_INPUT
+        memset(ready, 0, sizeof(ready));
+#endif
         return;
     }
 #endif
@@ -201,17 +241,5 @@ void HR(update)(void) BANKED {
     dispatch_timers();
 #endif
     memcpy(ready, hr_runnable, sizeof(ready));
-    for (uint8_t group = 0; group < HR_TASK_GROUPS; ++group) {
-        if (!ready[group]) continue;
-        uint8_t id = (group << 3) + 1;
-        for (uint8_t bit = 1; bit; bit <<= 1, ++id) {
-            if (hr_locks) return;
-            if (ready[group] & bit) {
-                run(id, group, bit);
-#ifdef HR_TASK_GATES
-                if (HR_TASK_OWNS(id)) return;
-#endif
-            }
-        }
-    }
+    run_ready(0);
 }

@@ -8,9 +8,9 @@
 /* The launch edge is queued at ground contact. A held jump receives a
    separate impulse for its first frames and lower gravity until the apex. */
 static void studio_fall(void) {
-    if (grounded) {
-        /* Grounded motion applies gravity before the floor probe. Walking
-           off a ledge must preserve that first fractional falling step. */
+    if (grounded && !hero.vy) {
+        /* Probe the floor with gravity unless a script has set a launch
+           velocity since landing. Keep the fractional step off a ledge. */
         gs_plat_vel_y = HR_PLAT_GRAV;
         hero.vy = gs_plat_vel_y >> 8;
         return;

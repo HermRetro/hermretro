@@ -32,14 +32,18 @@ def lower(game, catalog, site, cmd, args, branch):
     if cmd == "EVENT_SET_INPUT_SCRIPT":
         keys = buttons(args.get("input"))
         steps = branch("true") or [("wait", 1)]
+        name = symbol("key", site.path, "input")
         bind = game.listen(
-            symbol("key", site.path, "input"),
+            name,
             *steps,
             button=keys,
             consume=args.get("override", True),
             room=room,
             start=False,
         )
+        # Studio consumes overrides before moving, then executes the input
+        # script against the completed controller update.
+        game.tasks.listeners.after_movement(name)
         catalog.diag.note("A new input script replaces only the selected buttons. It runs on the next press.")
         return [("write", bind)]
     timer = alarm_id(args.get("timer", 1))

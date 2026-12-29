@@ -25,6 +25,12 @@ class Listeners:
         self.sources = {}
         self.attach = []
         self.buttons = self.timers = False
+        self.late = set()
+
+    def after_movement(self, name):
+        if not self.late:
+            self.tasks.game.native("hrp_tasks_late_input();", phase="after_collision")
+        self.late.add(name)
 
     def add(self, name, steps, button, timer, room, consume, start, local):
         if (button is None) == (timer is None):
@@ -77,3 +83,14 @@ class Listeners:
             out.files["game_listeners.h"] = (
                 "static void hr_bind_initial(void) {\n    " + "\n    ".join(self.attach) + "\n}\n"
             )
+        if self.late:
+            # Task IDs are assigned in declaration order. Only imported
+            # callbacks need a second phase of the same scheduling snapshot.
+            masks = bytearray((len(self.tasks.items) + 7) // 8)
+            for i, name in enumerate(self.tasks.items):
+                if name in self.late:
+                    masks[i // 8] |= 1 << (i % 8)
+            out.header += "\n#define HR_TASK_LATE_INPUT 1\nvoid hrp_tasks_late_input(void) BANKED;\n"
+            values = ",".join(map(str, masks))
+            out.files["game_listeners.h"] += f"static const uint8_t late_inputs[] = {{{values}}};\n"
+            plan.charge("tasks", "rom", len(masks))

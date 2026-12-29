@@ -2,6 +2,26 @@ import test from "node:test";
 import { starter, modify, archive, add } from "./native-project.mjs";
 import { compose, skip } from "./fixture.mjs";
 
+test("early and late input tasks share one snapshot across task groups", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(before=0,after=0,calls=0)
+g.player(at=(24,48),restart=False)
+for i in range(7):
+    g.task("idle"+str(i),("wait",1),start=False)
+g.listen("early",("do","before=hero.x"),button="a")
+g.listen("late",("do","after=hero.x; ++calls"),button="b")
+g.tasks.listeners.after_movement("late")
+g.native("if (pressed & J_START) { hr_task_stop(TASK_late); hr_task_start(TASK_late); }",phase="before_movement")
+g.test("move","right+a+b:1",sync=True).expect(before=24,after=26,calls=1).then(
+    "right:2",hero={"x":30},calls=1)
+g.test("cancel","b+start:1",sync=True).expect(after=0,calls=0).then(
+    "-:2",after=24,calls=1,overflow=0)
+g.build()`,
+  );
+});
+
 test("nested task locks stop steering and input callbacks, then release on cancellation", { skip }, async (t) => {
   await compose(
     t,
