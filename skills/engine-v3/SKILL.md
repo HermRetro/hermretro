@@ -46,4 +46,4 @@ Run `chromatic_rom_build {"convert":true}` or `{}` for bare C. Check `verificati
 
 ## Lookups
 
-Find mechanics with `chromatic_component_search`. Built-ins activate on use. Batch lookups with `chromatic_component_inspect {"names":["encounters","api:g.enemy","api:actor.pose"]}`. One name shows options. Open one [topic](references/topics.md) or [write a plugin](references/plugins.md).
+`chromatic_component_search` takes a mechanic or exact call. Use the returned `calls` or open `inspect`. Built-ins activate on use. Batch with `chromatic_component_inspect {"names":["encounters","api:g.enemy","api:actor.pose"]}`. One name shows options. Open one [topic](references/topics.md) or [write a plugin](references/plugins.md).

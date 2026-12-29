@@ -143,6 +143,21 @@ class Guidance:
     def source(self):
         return "conversion" if self.project else "template"
 
+    def exact(self, query):
+        """Recognize an exported method, including a trailing empty argument list."""
+        path = query.removesuffix("()")
+        if path in GUIDES:
+            return None
+        if not re.fullmatch(r"(?:api:)?[a-z_][a-z0-9_.]{0,95}", path):
+            return None
+        if not path.startswith("api:") and "." not in path and path != "studioproject":
+            return None
+        key = "api:" + path.removeprefix("api:")
+        for name, signature in self.signatures.items():
+            if name.casefold() == key and len(signature) <= 512:
+                return name, signature
+        return None
+
     def _hint(self, name):
         method = name.removeprefix("api:").split("(")[0].split(".")[-1]
         if method.isidentifier():

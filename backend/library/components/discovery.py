@@ -4,6 +4,7 @@ import re
 
 from ...system import engines
 from .. import source_files, workspace
+from . import topics
 from .catalog import Catalog
 from .packages import Packages
 from .shipped import SHIPPED
@@ -16,7 +17,7 @@ IGNORE = frozenset(FILLER.split())
 def singular(word):
     if word.endswith("ies"):
         return word[:-3] + "y"
-    if word.endswith(("xes", "ches", "shes")):
+    if word.endswith(("xes", "ches", "shes")) or word in ("zeroes", "heroes", "echoes"):
         return word[:-2]
     if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
         return word[:-1]
@@ -52,7 +53,7 @@ BOILERPLATE = frozenset(
 )
 
 
-def ranked(catalog, query, brief="", suggestions=()):
+def ranked(catalog, query, brief="", suggestions=(), *, preferred=None):
     explicit = terms(query)
     words = explicit | (terms(brief) - BOILERPLATE)
     candidates = []
@@ -64,7 +65,7 @@ def ranked(catalog, query, brief="", suggestions=()):
         usage = meta.use if name in SHIPPED else ""
         matched = direct | description | tags | (terms(usage) & explicit)
         # Keep partial lookups such as "invuln" and C function fragments useful.
-        if not matched and name != query and name not in wanted:
+        if not matched and name != query and name != preferred and name not in wanted:
             text = f"{name} {meta.description} {meta.keywords} {usage}"
             if len(query) < 3 or query not in text.casefold():
                 continue
@@ -75,6 +76,7 @@ def ranked(catalog, query, brief="", suggestions=()):
         score = (
             name == query,
             name in wanted,
+            name == preferred,
             len(declared & explicit) >= 2 or bool(direct & declared & explicit),
             len(matched & explicit),
             len(matched),
@@ -91,7 +93,7 @@ def ranked(catalog, query, brief="", suggestions=()):
     alternatives = []
     covered = set()
     for _, matched, name, meta in sorted(candidates, key=lambda item: item[0], reverse=True):
-        if name == query or name in wanted or matched - covered:
+        if name in (query, preferred) or name in wanted or matched - covered:
             covered.update(matched)
             yield name, meta
         else:
@@ -109,6 +111,11 @@ def _results(catalog, brief, query="", offset=0, namesOnly=False):
     if type(namesOnly) is not bool:
         raise ValueError("namesOnly must be true or false.")
     query = query.strip().casefold()
+    if isinstance(catalog, Packages) and (call := catalog.guidance.exact(query)):
+        name, signature = call
+        if namesOnly:
+            return {"names": [] if offset else [name]}
+        return {"matches": {}} if offset else {"matches": {name: signature}, "inspect": [name]}
     if isinstance(catalog, Packages) and (event := catalog.guidance.event(query)):
         key = "studio:" + event["command"]
         if namesOnly:
@@ -119,10 +126,19 @@ def _results(catalog, brief, query="", offset=0, namesOnly=False):
         label = "Check arguments with p.report()" if event["route"] == "import" else "Port this event"
         return {"matches": {key: label + ". " + event["verify"]}, "inspect": [key, event["inspect"], next_step]}
     suggestions = catalog.suggestions(query or brief) if isinstance(catalog, Packages) else ()
-    matches = ranked(catalog, query, brief, suggestions) if query or brief else catalog.summaries()
+    focus = None
+    if isinstance(catalog, Packages) and query and not brief and not suggestions:
+        focus = topics.focus(terms(topics.positive(query)), catalog.guidance)
+    if query or brief:
+        matches = ranked(catalog, query, brief, suggestions, preferred=focus.topic if focus else None)
+    else:
+        matches = catalog.summaries()
     size = 6 if query or brief else 16
     if isinstance(catalog, Packages) and query and not brief:
-        size = 3
+        # For a single recognized mechanic, give the call first and keep
+        # alternatives one page away. Compound requests still need breadth.
+        single = focus and not offset and not re.search(r"\b(and|or|plus|also)\b|[,;/+&]", query)
+        size = 1 if single else 3
     end = offset + (64 if namesOnly else size)
     page = {}
     result = {}
@@ -138,6 +154,8 @@ def _results(catalog, brief, query="", offset=0, namesOnly=False):
         inspect = [tip.name for tip in suggestions if tip.package in page]
         if inspect:
             result["inspect"] = inspect[:3]
+        elif focus and next(iter(page), None) == focus.topic:
+            result.update(focus.hint(catalog.guidance))
     return {"matches": page, **result}
 
 

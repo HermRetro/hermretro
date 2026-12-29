@@ -1,0 +1,99 @@
+"""Check short natural-language lookups through the V3 project selected by Hermes."""
+
+import json
+
+from backend.library.components import topics
+from backend.library.components.packages import Packages
+from backend.system import paths
+
+from .plugin_fixture import ComponentCase
+
+
+class ComponentTopics(ComponentCase):
+    def test_exact_methods_return_one_signature_including_mixed_case_and_do_not_run_code(self):
+        # The api:game guide is distinct from the Game constructor.
+        self.assertEqual(next(iter(self.call("search", query="api:game")["matches"])), "api:game")
+        for query, method in [
+            ("g.player()", "g.player"),
+            ("api:actor.origin", "actor.origin"),
+            ("studioproject.report", "StudioProject.report"),
+            ("api:encode_tiles", "encode_tiles"),
+        ]:
+            name = "api:" + method
+            signature = self.call("inspect", name=name)["guide"]["calls"][0]
+            self.assertEqual(self.call("search", query=query)["matches"], {name: signature})
+            self.assertEqual(self.call("search", query=query, namesOnly=True)["names"], [name])
+            self.assertEqual(self.call("search", query=query, offset=1)["matches"], {})
+
+    def test_similar_words_do_not_override_specific_mechanics(self):
+        for query, first in [
+            ("control a cursor with the D-pad", "drift"),
+            ("the guard notices noise and investigates", "encounters"),
+            ("a timed notice without locking game input", "interface"),
+            ("migrate a gbsproj", "api:studio"),
+        ]:
+            with self.subTest(query=query):
+                self.assertEqual(first, next(iter(self.call("search", query=query)["matches"])))
+
+    def test_shortcuts_reference_real_calls_in_the_right_guide(self):
+        guidance = Packages(self.one, None).guidance
+        cues = set()
+        for tip in topics.FOCUS:
+            with self.subTest(topic=tip.topic, method=tip.method):
+                self.assertTrue(tip.supported(guidance))
+                if tip.page:
+                    path = paths.PLUGIN_ROOT / "skills/engine-v3/references" / (tip.page + ".md")
+                    self.assertTrue(path.is_file(), path)
+                for cue in tip.cues:
+                    key = frozenset(cue.split())
+                    self.assertNotIn(key, cues)
+                    cues.add(key)
+
+    def test_first_page_supplies_an_action_and_only_short_signatures(self):
+        for query, first, call in [
+            ("pin the score bug to the screen", "actors", "g.actor"),
+            ("select a costume for my NPC", "actors", "actor.pose"),
+            ("Tiled map JSON", "api:maps", "g.world.load"),
+            ("compare screen pixels", "api:checks", "scenario.same_as"),
+            ("custom event with two arguments", "api:events", "g.event"),
+            ("mute music channel 3", "audio", "g.audio.intensity"),
+            ("move the cursor over an icon", "pointer", "g.hotspot"),
+            ("sliding window panel", "overlay", "g.ui.overlay"),
+            ("parallel cutscene", "tasks", "g.sequence"),
+        ]:
+            with self.subTest(query=query):
+                found = self.call("search", query=query)
+                target = "api:" + call
+                self.assertEqual(first, next(iter(found["matches"])))
+                self.assertEqual([target], found["inspect"])
+                signature = self.call("inspect", name=target)["guide"]["calls"][0]
+                self.assertEqual(found.get("calls"), [signature] if len(signature) <= 136 else None)
+                self.assertLess(len(json.dumps(found)), 760)
+                self.assertNotIn("inspect", self.call("search", query=query, offset=1))
+                self.assertNotIn("calls", self.call("search", query=query, namesOnly=True))
+        self.assertEqual(self.call("search", query="pin icon to screen")["use"], "pinned=True")
+
+    def test_single_requests_keep_alternatives_and_compound_requests_keep_both_topics(self):
+        query = "select a costume for my NPC"
+        first = self.call("search", query=query)
+        self.assertEqual(list(first["matches"]), ["actors"])
+        self.assertEqual(first["next"], 1)
+        rest = self.call("search", query=query, offset=first["next"])
+        names = self.call("search", query=query, namesOnly=True)["names"]
+        self.assertEqual(list(rest["matches"]), names[1:4])
+        both = self.call("search", query="pinned actor and branching dialogue")
+        self.assertTrue({"actors", "interface"} <= set(both["matches"]), both)
+
+    def test_no_help_for_an_unavailable_keyword_or_excluded_action(self):
+        index = self.one / "src/baked/index.json"
+        index.parent.mkdir(parents=True, exist_ok=True)
+        manual = dict(actors=dict(calls=["g.actor(name,**options)"]))
+        for options in (None, ["room"], "pinned", {"pinned": True}):
+            data = dict(version=3, manual=manual, callOptions={"g.actor": options})
+            index.write_text(json.dumps(data))
+            found = self.call("search", query="a pinned badge")
+            self.assertNotIn("use", found)
+            self.assertNotIn("inspect", found)
+        self.assertNotIn("use", self.call("search", chat="two", query="no pinned icon"))
+        query = "without pinned icons, compare screens"
+        self.assertEqual(self.call("search", chat="two", query=query)["inspect"], ["api:scenario.same_as"])
