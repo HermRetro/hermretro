@@ -142,11 +142,19 @@ uint8_t hr_edge(int16_t x, int16_t y, uint8_t span, uint8_t face) BANKED {
 #endif
 
 #if defined(HR_USE_bodies) || defined(HR_RESIZABLE) || defined(HR_ROOM_CHECKS) || HR_TASK_MOVES
+#ifdef HR_OPEN_ROWS
+#include "game_clearance.h"
+#endif
 /* Validate a complete placement in one bank call. A tile-aligned 16px
    grid square starting on an even tile cannot cross a region boundary. */
 uint8_t hr_terrain_clear(int16_t x, int16_t y, uint8_t w, uint8_t h) BANKED {
     if (!w || !h || x < 0 || y < 0 || x > world_width - w || y > world_height - h) return 0;
 #ifdef HR_TERRAIN_SOLID
+#ifdef HR_OPEN_ROWS
+    /* The index describes the original map. An edit anywhere sends all
+       probes through the live tiles until the journal is empty again. */
+    if (!hr_progress.changed && (y & 7) + h <= hr_open_pixels[HR_FIRST_ROW + (y >> 3)]) return 1;
+#endif
     if (w == 16 && h == 16 && !((x | y) & 15)) {
         const uint8_t *top = hr_tile_ptr(x >> 3, y >> 3);
         return !((hr_kinds[top[0]] | hr_kinds[top[1]] | hr_kinds[top[HR_ROW_STRIDE]] |

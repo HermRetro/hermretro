@@ -788,14 +788,14 @@
     "assets/art/hermretro/world/layout.py": "3e6ccd9736cc247097ea7ac49dd495f5b8bee4bfc53617d8e425ccd5acc915e1",
     "assets/art/hermretro/world/machinery.py": "5bd679bcba9a0d36db3f9f90fbb40ddf8802f7e486e08b2c9bef0e5ed9c0ebca",
     "assets/art/hermretro/world/map_files.py": "c77a42f2af23f370a22871e0fbf5038ab681c09e25ded0db3c6d4779f125810b",
-    "assets/art/hermretro/world/maps.py": "4938e9e227310fb7b1cf0a587a206a78ec5dae083f51c357f6941775f10f7a3a",
+    "assets/art/hermretro/world/maps.py": "38c18001ebc512729dfbc8a6060cf7afc123a62c2d466f0f5249cd7022b07124",
     "assets/art/hermretro/world/materials.py": "78638742a1d954308e37dfb089c4b5ef6bbb4c3476f4a47aa201488f31f4d987",
     "assets/art/hermretro/world/paths.py": "7827e1412ddab5f5b63e2fe87f227d9fcd9448b23eec8a8c895dc4dd83860aca",
     "assets/art/hermretro/world/platforms.py": "218f5c8b995eaebf558cc1e6ee80cccd064bc0504e77949a1eaaedbd586f6d06",
     "assets/art/hermretro/world/progress.h": "15f4e33d6dfde244a2b32335fc96eda4c326a118b6b7b68d57da469639ca5cc1",
     "assets/art/hermretro/world/push_history.py": "881a6927ab322a6ae5c7996f9af48e4c469db5e7d7288d0323edacdd2bd2502f",
     "assets/art/hermretro/world/puzzle.py": "f3a409718489a3d032bb2634ebc7803e09080ce2884cf1ae05420b20557cac9f",
-    "assets/art/hermretro/world/regions.py": "cabb4e89790cd4a57a5812453ad3055dae1a19a72b69c8c958bcb0dd61041d55",
+    "assets/art/hermretro/world/regions.py": "731cc4498a323509fb9e4105df9ddfbd857a2fb8155521dd681bf7aedc7c87e6",
     "assets/art/hermretro/world/room.py": "a9ffb92d971516b0161c8b32fa95260c4759b49b4dd66b59e3c030030edb9063",
     "assets/art/hermretro/world/screens.py": "ff2a4bf70e90194a88ac178600251d57d176f80ab42c4a3eb1b4f7ef1c2fee71",
     "assets/art/hermretro/world/signals.py": "eac98acbe0e9348ed05b16b631e209de8f8af2b10d1ac463db376f97193be1a7",
@@ -970,7 +970,7 @@
     "assets/plugins/world/src/direct.h": "ef67c1af61ee41080e560dd8bcc6f1cde08aadc945f7c83693af1fc84750bcbd",
     "assets/plugins/world/src/plugin.c": "ee03354ad748cfad3f5e8fe3165094c3ce8e0b3e7667d3ef4d9c0a1cf86ea732",
     "assets/plugins/world/src/stream.h": "2000d6831d6922b17778289b58b34ff1d970116b8ff3ff4efcd007324c43bd25",
-    "assets/plugins/world/src/terrain.h": "c42ef2b8dd49ce52da8fe09cef051106ecf67fc9b8e7ca6c890c2d63ff103ea8"
+    "assets/plugins/world/src/terrain.h": "f445b61c0c93daaf67e45d8e4175768a272c7859dae001fe3a8a82e4d34dd4a6"
   },
   "manual": {
     "actors": {

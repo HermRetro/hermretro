@@ -37,6 +37,36 @@ def regions(rows):
             )
 
 
+def open_rows(cells, records, solid):
+    """At each tile row, count consecutive pixels with no solid tile anywhere across the map."""
+    result = bytearray(len(cells))
+    span = 0
+    for y in reversed(range(len(cells))):
+        span = 0 if any(records[t][2] & solid for t in cells[y]) else min(255, span + 8)
+        result[y] = span
+    return result
+
+
+def emit_clearance(out, rows, costs):
+    """Keep the acceleration table local to the terrain reader. Every room start fits in a byte."""
+    if not rows or all(max(spans) < 16 for spans in rows.values()):
+        return
+    offsets = []
+    data = bytearray()
+    for name, spans in rows.items():
+        offsets.append(len(data))
+        data.extend(spans)
+        costs[name]["mapBytes"] += len(spans) + (len(rows) > 1)
+    code = array("hr_open_pixels", data, private=True)
+    if len(rows) > 1:
+        code += array("hr_first_row", offsets, private=True)
+        code += "\n#define HR_FIRST_ROW hr_first_row[stage]\n"
+    else:
+        code += "\n#define HR_FIRST_ROW 0\n"
+    out.header += "\n#define HR_OPEN_ROWS 1\n"
+    out.files["game_clearance.h"] = code
+
+
 def direct(out, cells, cost):
     """Keep one dense scrolling map beside its reader when packing would cost more."""
     width, height = len(cells[0]), len(cells)

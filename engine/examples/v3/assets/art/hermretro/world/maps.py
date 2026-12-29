@@ -12,7 +12,7 @@ from .inspect import Review
 from .layers import Painter
 from .layout import Layout, dungeon, symbol
 from .map_files import load_layers
-from .regions import direct, pack, regions
+from .regions import direct, emit_clearance, open_rows, pack, regions
 from .room import Room
 from .screens import ScreenCache
 from .terrain import DEFAULTS, mask, properties
@@ -259,7 +259,11 @@ class World:
         in_place = False
         local_art = bool(self.scenery)
         scrolling = False
-        review = Review(self, solid=mask("solid"), hurt=mask("hurt"), ledge=mask("ledge"))
+        solid = mask("solid")
+        clearance = {}
+        check_bodies = self.check_arrivals or self.game.actors.resize or not {"bodies", "tasks"}.isdisjoint(plan.packages)
+        index_rows = check_bodies and sum(len(room.rows) for room in self.rooms) <= 256
+        review = Review(self, solid=solid, hurt=mask("hurt"), ledge=mask("ledge"))
         for i, room in enumerate(self.rooms):
             w, h = len(room.rows[0]), len(room.rows)
             scrolling |= w > 20 or h > 18
@@ -289,6 +293,8 @@ class World:
                     if not attributes & LOCAL:
                         scenery.shared.add((tile, attributes & 7))
             review.room(i, room, cells)
+            if index_rows:
+                clearance[room.name] = open_rows(cells, self.records, solid)
             if i == 0:
                 for y in range(min(18, h)):
                     for x in range(min(20, w)):
@@ -316,6 +322,8 @@ class World:
         number(len(slots), 1, 6000, "region index size")
         if not in_place:
             pack(out, unique, slots)
+        if any(flags & solid for _, _, flags in self.records):
+            emit_clearance(out, clearance, self.costs)
         self.size = sum(row["mapBytes"] for row in self.costs.values())
         for mark, record in self.terrain.items():
             self.indices[mark] = self.index(record)

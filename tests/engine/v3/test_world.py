@@ -4,6 +4,31 @@ from .fixture import PortableGame
 
 
 class World(PortableGame):
+    def test_empty_row_index_is_bounded_and_charged_once_per_room(self):
+        room = """g=Game()
+g.room("lower",["."*20]*127+["#"*20])
+g.room("upper",["#"*20]+["."*20]*height)
+"""
+
+        def compile_size(height, check):
+            request = 'g.world.clear("lower",0,0,16,16)\n' if check else ""
+            info = self.convert(f"height={height}\n" + room + request + "g.build()")
+            compiled = self.index.parent / "game_clearance.h"
+            self.assertEqual(compiled.exists(), check and height == 127)
+            return info["profile"]["mapBytes"]
+
+        # Two offsets and 256 rows. The next row would exceed the small-world budget.
+        self.assertEqual(compile_size(127, True) - compile_size(127, False), 258)
+        self.assertEqual(compile_size(128, True), compile_size(128, False))
+
+    def test_empty_row_index_skips_rooms_without_a_clear_span(self):
+        self.convert("""g=Game()
+g.room("steps", ["#"+19*".", "."*20]*9)
+g.world.clear("steps",0,0,16,16)
+g.build()
+""")
+        self.assertFalse((self.index.parent / "game_clearance.h").exists())
+
     def test_paths_obey_only_newly_crossed_faces_and_find_the_open_approach(self):
         self.convert("""
 g=Game()

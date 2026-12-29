@@ -122,6 +122,41 @@ g.build()`,
   );
 });
 
+test("room clearance respects partial rows, region boundaries and live edits after a return", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(probes=0,dirty=0)
+for name,wall in (("north",16),("south",4)):
+    rows=["."*24]*40
+    rows[wall]="."*16+"#"+"."*7
+    g.room(name,rows)
+g.world.clear("north",0,0,16,16)
+g.on("pressed & J_A","dirty=hr_put(128,8,TERRAIN_u35)")
+g.on("pressed & J_DOWN","hr_go(ROOM_south,-1,-1)")
+g.on("pressed & J_UP","hr_go(ROOM_north,-1,-1)")
+g.on("pressed & J_START","hr_reset_world()")
+g.native("""
+    probes = hr_room_clear(stage,112,113,16,16)
+           + 2 * hr_room_clear(stage,113,112,16,16)
+           + 4 * hr_room_clear(stage,113,113,16,16)
+           + 8 * hr_room_clear(stage,113,17,16,16)
+           + 16 * hr_room_clear(stage,128,8,1,1)
+           + 32 * hr_room_clear(stage,128,25,8,32)
+           + 64 * hr_room_clear(stage,0,318,8,3)
+           + 128 * hr_room_clear(stage,128,2,8,255);
+""",phase="events")
+g.route("rows",("-:16",{"stage":0,"probes":59}),
+        ("down:4 -:40",{"stage":1,"probes":23}),
+        ("up:4 -:40",{"stage":0,"probes":59}),
+        ("a:4 -:16",{"dirty":1,"probes":43}),
+        ("down:4 -:40",{"stage":1,"probes":23}),
+        ("up:4 -:40",{"stage":0,"probes":43}),
+        ("start:4 -:40",{"stage":0,"probes":59,"overflow":0}))
+g.build()`,
+  );
+});
+
 test("a dense bank-local map survives scrolling, a corner edit, eviction and reset", { skip }, async (t) => {
   let seed = 17;
   const rows = Array.from({ length: 47 }, () =>
