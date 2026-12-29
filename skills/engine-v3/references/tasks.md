@@ -48,6 +48,16 @@ Use `("track",)` to release the camera. Pause holds ownership. A dialogue suspen
 A cutscene can borrow the camera, and cancels if its actor is already walking for a task.
 Read `camera_task`, `dialogue_task` and `input_task` (consumed this update). Zero means unowned.
 
+Use `("lock",)` and `("unlock",)` around a cutscene to hold player movement and other tasks.
+For a locked opening use `g.task("intro", *steps, locked=True)`. Its first step runs on the same tick as the lock.
+A join yields to other tasks while keeping movement blocked. Locks nest and release on exit or
+cancellation. For player controls alone use `("controller",False)`, then `("controller",True)`.
+
+A task with `handle="worker"` stores its ID there until finished or stopped, then sets the high bit.
+Another task can use `("terminate","worker")`. Each task runs once at a time. To limit a repeating
+action use `g.state(ready=0)` and `("rate","ready",30,[("do","++hits")])`. The field stores the
+next allowed tick, with delays up to 32767.
+
 With `g.save.enable()`, add `("save","bridge",0,[("do","++written")],[("do","++loaded")])` to a
 task without locals. Reusing the slot with `hr_restore(0)` runs the load branch and continues
 after the bookmark. Keep the label stable across edits. Other room tasks start fresh.

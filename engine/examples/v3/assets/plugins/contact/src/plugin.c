@@ -122,6 +122,9 @@ void HR(after_collision)(void) BANKED {
 #endif
 #ifdef HR_INTERACTIONS
         if (hr_interactions[a->kind].edge) {
+#ifdef HR_TASK_GATES
+            if (HR_CONTROLLER_BLOCKED) continue;
+#endif
             sense(a, i);
             continue;
         }

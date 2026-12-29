@@ -19,6 +19,7 @@ extern hr_progress_t hr_progress;
 #ifdef HR_USE_motion
 extern uint8_t hr_arrival_face, hr_return_faces[hrp_world_stack];
 #endif
+uint8_t hr_remember_room(void) BANKED;
 void hr_pop_all(void) BANKED;
 void hr_clear_returns(void) BANKED;
 uint8_t hr_drop_return(void) BANKED;

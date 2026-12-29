@@ -5,6 +5,20 @@
 #define HR_TASK_STOPPED 4
 #define HR_TASK_FAILED 5
 #define HR_TASK_BUSY 255
+#ifdef HR_TASK_WAITS
+#define HR_CONTROLLER_BLOCKED (hr_script_owner || hr_waiting || hr_scene_paused)
+#define HR_TASK_WAITING(id) hr_wait_depth[(id)-1u]
+#define HR_TASK_WAIT(id,other) hr_task_wait(id,other)
+#else
+#define HR_CONTROLLER_BLOCKED (hr_script_owner || hr_scene_paused)
+#define HR_TASK_WAITING(id) 0
+#define HR_TASK_WAIT(id,other) hr_task_active(other)
+#endif
+#ifdef HR_TASK_GATES
+#define HR_TASK_OWNS(id) (hr_script_owner == (id))
+#else
+#define HR_TASK_OWNS(id) 0
+#endif
 
 typedef struct {
     uint16_t frame;

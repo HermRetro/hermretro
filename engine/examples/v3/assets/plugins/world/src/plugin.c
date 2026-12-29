@@ -28,11 +28,11 @@ void hr_go(uint8_t room, int16_t x, int16_t y) BANKED {
 #endif
 }
 
-void hr_push(uint8_t room, int16_t x, int16_t y) BANKED {
+uint8_t hr_remember_room(void) BANKED {
     hr_return_t *back;
-    if (hr_progress.depth >= HR(stack) || room >= HR_ROOMS || next_room != 255) {
+    if (hr_progress.depth >= HR(stack) || next_room != 255) {
         overflow |= 8;
-        return;
+        return 0;
     }
 #ifdef HR_USE_motion
     hr_return_faces[hr_progress.depth] = facing | (heading << 4);
@@ -46,7 +46,15 @@ void hr_push(uint8_t room, int16_t x, int16_t y) BANKED {
     back->x = camera_x;
     back->y = camera_y;
 #endif
-    hr_go(room, x, y);
+    return 1;
+}
+
+void hr_push(uint8_t room, int16_t x, int16_t y) BANKED {
+    if (room >= HR_ROOMS) {
+        overflow |= 8;
+        return;
+    }
+    if (hr_remember_room()) hr_go(room, x, y);
 }
 
 /* Keep the stack intact if another transition owns this frame. */

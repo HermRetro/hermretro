@@ -1,6 +1,6 @@
 """Route a Studio command to its built-in translator or to a small, named port."""
 
-from . import camera, dialogue, flow, listeners, paths, presentation
+from . import camera, dialogue, flow, listeners, paths, presentation, timing
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS
 from .catalog import string
 from .scripts import ACTIONS, ASSIGNMENTS, CONDITIONS, FLAGS, SAVES
@@ -45,6 +45,7 @@ def groups():
         "tasks",
         "Check the next step after each wait, loop or branch.",
     )
+    yield group(timing.COMMANDS, "tasks", "Check script locks, controller state and cancellation on room exit.")
     yield group(listeners.COMMANDS, "api:g.listen", "Check repeat input, cancellation and room entry.")
     yield group({"EVENT_CALL_CUSTOM_EVENT"}, "api:events", "Check caller variables and actor parameters.")
     yield group({"EVENT_GBVM_SCRIPT"}, "api:gbvm", "Preflight supported opcodes and test the final variables.")
@@ -88,11 +89,6 @@ def groups():
         "Check rendered labels, user input and the result field.",
     )
     yield port(
-        "RATE_LIMIT SCENE_UPDATE_PAUSE SCENE_UPDATE_RESUME SCRIPT_LOCK SCRIPT_UNLOCK THREAD_START THREAD_STOP",
-        "tasks",
-        "Check task ownership and cleanup on room exit.",
-    )
-    yield port(
         "LAUNCH_PROJECTILE LAUNCH_PROJECTILE_SLOT LOAD_PROJECTILE_SLOT",
         "combat",
         "Check firing direction, lifetime, hit and destruction.",
@@ -102,7 +98,6 @@ def groups():
         "tile_stream",
         "Verify tile indices, screen pixels and collision behavior.",
     )
-    yield port("SCENE_PUSH_STATE", "world", "Return through two rooms and check the player position.")
 
 
 def support(command):

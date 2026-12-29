@@ -531,12 +531,13 @@
     "assets/art/hermretro/compat/studio/maps.py": "f070fd931a366a91fd8e049d520915b13e2c20fb02d107ce354c13921c75679f",
     "assets/art/hermretro/compat/studio/paths.py": "6ab88e56b7a9f4ac0a8a264c3490d5a743dfc86aad6e750c567cc42b66dc1965",
     "assets/art/hermretro/compat/studio/presentation.py": "4c9fab552f4bf879a8f83753d83d0b615b6cdc1f865372c5901fc2b8a7cf68f4",
-    "assets/art/hermretro/compat/studio/scenes.py": "90f0c7067d507a953823f15edd93930dedfe1fe1c9afebfb0e17bf4395d30383",
-    "assets/art/hermretro/compat/studio/scripts.py": "41e724f1a056a82b084ddb5b0e115869d19acc3cabf7cd708e88a25c9894602b",
+    "assets/art/hermretro/compat/studio/scenes.py": "d10d4ae1d9a92d76ea8e73a5c46e46a228d90432a647256c0ef63564e9f75d3e",
+    "assets/art/hermretro/compat/studio/scripts.py": "2fbde9d9d703c6bdcf0b09470059ffb974441283503cc114279295119f81b6ef",
     "assets/art/hermretro/compat/studio/sound.py": "33d16f98eead05871667eead006ebe8183928d759e865a4a5cbef784036875bc",
     "assets/art/hermretro/compat/studio/sprites.py": "4797b4dc6c58f5a2e5378152d6804101242c8cb921f2b84d5b591b0d4fe490e3",
-    "assets/art/hermretro/compat/studio/support.py": "e4fa389a7884030721889aee3d94baac639f447c1005a1afa7b11b55cd17e2c4",
+    "assets/art/hermretro/compat/studio/support.py": "54314d101d060204030712f952940ca67fa3754b926b14b531d35a4941333cf6",
     "assets/art/hermretro/compat/studio/targets.py": "5feddc68b347f020349375913d124eb14c39911199fbbc26d55b8edd736f1bf7",
+    "assets/art/hermretro/compat/studio/timing.py": "1361e04f275033428e12165ad8f3001b34425d64ddd8fd491cb550e8f0683c7b",
     "assets/art/hermretro/compat/studio/values.py": "1b3d2a912741116c36ce0c31baf01018db82ffdb43ab050f660664c3d7abf554",
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
     "assets/art/hermretro/compiler/api.json": "879fae76f8ef8972ffeb8e9b9516a91acd2df1f50b3e9b1bbeae53b3cf61217a",
@@ -545,7 +546,7 @@
     "assets/art/hermretro/compiler/contract.py": "4a2eea72edae47f772828664bb13712ab4472c548aa4edcb7205ed778aaddff2",
     "assets/art/hermretro/compiler/data.c": "098693e9016633bf5fe2bcae8fe60f809de9b72dc4369ed97fba00032391d97b",
     "assets/art/hermretro/compiler/data.h": "8484c356367baaf811cd865c99588872f0d4ac3d7c20723293aebc9fb6b832f7",
-    "assets/art/hermretro/compiler/data.py": "866ada66764ae5cdc1c789bc9832bd768eea4637488302e1634a72691066dbce",
+    "assets/art/hermretro/compiler/data.py": "52e4a78f426319a9f00432cf88bf4aeaaeacbf8025ccd3e1235f1ec5be9a57c8",
     "assets/art/hermretro/compiler/emit.py": "bc09d552c355ac28dcfcaa3536e5d8403a1a104bacb242e7462338215d1ae0a3",
     "assets/art/hermretro/compiler/flow.py": "49075e3d3b3b82e6127fa09715e9477bae05a11853aea5463cac1b3785750955",
     "assets/art/hermretro/compiler/helpers.py": "f67e9effca814aa3f2e7496cb1e351b9653af5b8191538baffe5453055b170a2",
@@ -556,7 +557,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "95a852ae26d3e224f7362e8d6328ce4324a6e80a405f82e894ae489cba8576db",
+    "assets/art/hermretro/compiler/reference.py": "3b12e6786b5c5571d3193583e357a234facce1b2e5fc2c85c91b49b41e7e59fc",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/events/__init__.py": "c89b55bf5e5a33bd3d13e53d51f446941eed3a5cd108896f37dbe0f70f4065bd",
@@ -564,7 +565,7 @@
     "assets/art/hermretro/events/authoring.py": "76907cc1a351102a14ec8589f6cf8546eca2d11e4376a84e056598ec19ce432c",
     "assets/art/hermretro/events/program.py": "a90aea3d0a9803b99c855ff9f7c0a663fe53a43e8562115626808ba3daadf447",
     "assets/art/hermretro/events/signature.py": "3d5cc365993f48c65f1c80f4ae2c7519092d03c902b01846ce098eda301c1277",
-    "assets/art/hermretro/game.py": "3ae2b460069a292d48f38328d155838316ed4e94590d094a0ace8e16441d93f0",
+    "assets/art/hermretro/game.py": "7cf4dc0f75839a7c3a377428e57051a7c3b9cb18fc9af4690623a9c4bd73adec",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "d9b9536c7516fc0e7090657a30c87d579565f8d3edede7f34ec49796591efddb",
     "assets/art/hermretro/graphics/art.py": "ade7a668bea471b4a826d3345412fd5512cc9cb9961dba3d6163be5ce61fe5db",
@@ -629,10 +630,11 @@
     "assets/art/hermretro/sequence/bookmarks.py": "e637217cba93c3eb20dad9567de99faeff55927eafe262f64c84c33b315ecefd",
     "assets/art/hermretro/sequence/destinations.py": "e300d084abf0b5a60f11ec0900b449e45891a1cfcaff420f25863456c79228fb",
     "assets/art/hermretro/sequence/listeners.py": "dff52bbff3db637f391401b7fed62aa5c2d39bd06c5f66efa3c27560885f622a",
+    "assets/art/hermretro/sequence/scheduling.py": "04d9173c71af30c39aa0293f0bcb61c86b40544b793704036a61c55887218c72",
     "assets/art/hermretro/sequence/steps.py": "e3e42be4d5b82beb3fdc0613892b9667f51ff2ead565f2fc4541de2a267fb159",
-    "assets/art/hermretro/sequence/task_steps.py": "35d5ba2e3a7f8e992226e7ed9313c054acc71fec81b6a7f938cfae4a9aa3f3ea",
-    "assets/art/hermretro/sequence/tasks.h": "d4ff3d6b5729bfe154b5e4951e8a8ca13da27679be7033a7ee7eec53c4968efa",
-    "assets/art/hermretro/sequence/tasks.py": "ec3f7ae677ee853fc75db7e2056f46944e8e9f76a0bfa039e9421d88e96cc274",
+    "assets/art/hermretro/sequence/task_steps.py": "7892e7a49a84bb552d7365a01b3e57af5577ac232a70934134f5e2a16be08db9",
+    "assets/art/hermretro/sequence/tasks.h": "cb6c32545914613638d9e71b917eb10604966ce035b18dc3309606a5c71bdcd1",
+    "assets/art/hermretro/sequence/tasks.py": "f1df6df57142abe68c3c25d9746c4d3ccd883b8f1e081fac7af113985233e39b",
     "assets/art/hermretro/strategy/__init__.py": "fe9eb605fbb743d6d110812714bbc054c979eb9f92e2fbf5877d7845f573dc72",
     "assets/art/hermretro/strategy/cards.h": "6c9784adc56281d46145230c3bd509facd12c7277a2375aabdaeadf6637d950f",
     "assets/art/hermretro/strategy/cards.py": "e1b16e9c9b7eb0a2699f6cd7c891e42b55895b97f557efcc57a6cc215d0cd322",
@@ -665,7 +667,7 @@
     "assets/art/hermretro/world/materials.py": "78638742a1d954308e37dfb089c4b5ef6bbb4c3476f4a47aa201488f31f4d987",
     "assets/art/hermretro/world/paths.py": "28963bf9932d69f68209e16f2a2affb89c495b2bb7c2d1aa045981329bbadddd",
     "assets/art/hermretro/world/platforms.py": "218f5c8b995eaebf558cc1e6ee80cccd064bc0504e77949a1eaaedbd586f6d06",
-    "assets/art/hermretro/world/progress.h": "9bf40af4155109969f97921b9400c27420c10c621f529719ab9df052d97d8928",
+    "assets/art/hermretro/world/progress.h": "15f4e33d6dfde244a2b32335fc96eda4c326a118b6b7b68d57da469639ca5cc1",
     "assets/art/hermretro/world/push_history.py": "881a6927ab322a6ae5c7996f9af48e4c469db5e7d7288d0323edacdd2bd2502f",
     "assets/art/hermretro/world/puzzle.py": "f3a409718489a3d032bb2634ebc7803e09080ce2884cf1ae05420b20557cac9f",
     "assets/art/hermretro/world/regions.py": "cabb4e89790cd4a57a5812453ad3055dae1a19a72b69c8c958bcb0dd61041d55",
@@ -705,7 +707,7 @@
     "assets/plugins/contact/plugin.json": "83d2820769c1cd99ee020b2cc7c042d06bed74787ff9740ecfb624654565422a",
     "assets/plugins/contact/src/geometry.c": "a0ad35215785feac53e11ca22ea3ea1df6b3bbf21362597d5075221ee3e3abdc",
     "assets/plugins/contact/src/interactions.h": "55c04e10b16c29219cffa77a9f073b69f4ac4730e3330db8693e46f848d232ac",
-    "assets/plugins/contact/src/plugin.c": "b2c3e314e83da115cf1fb05c2f02175cfa2e6a164f8510d0638e9c1f870f5350",
+    "assets/plugins/contact/src/plugin.c": "7ef2b4748463be3c7a9cf54f671f7df245a84b6f81977e463c0a683cbbbe5b41",
     "assets/plugins/drift/plugin.json": "e52138c3fb6e4df0f528116379eadb3d315f55bccc13bb6c5a76c9c9327dd063",
     "assets/plugins/drift/src/plugin.c": "e1a13531cdfb8ab1ef0d102e9cc1b2234bb9da3704047b899f68ef3f977dcfce",
     "assets/plugins/encounters/plugin.json": "25e27080e37c78925f393a26887b96aa39ecfb751d0a07a70831e39669ddc2ef",
@@ -742,7 +744,7 @@
     "assets/plugins/motion/src/handling.h": "3524d655e46fe4a5c5c066c52d5166574c28fcdbf448deba84ee092d053a9d19",
     "assets/plugins/motion/src/objects.c": "fa67874d19920ad2ea5c8e2e6b796c5a2b93ddf2cb0b4d0864789f678a71a4a7",
     "assets/plugins/motion/src/platform.c": "dcc4a909bee297c5bb1e2db1b0c5b14af7598a0c2f6aab7bd1f695adb6574970",
-    "assets/plugins/motion/src/plugin.c": "8636586ecf4cc50fdc46de2c1432a244fc4ce1eee2bca2231c3402ff6c8e2248",
+    "assets/plugins/motion/src/plugin.c": "0b2e8f1787991244866cd2babf30ebbd4fdfa2410752ddee2bb21e07bda5a3f4",
     "assets/plugins/motion/src/steering.c": "40046457c79bee769a8097f868e0c1ec1ea2820743f74ce92a4a120823434858",
     "assets/plugins/numbers/plugin.json": "34f80a2e06fa44cfdac736f383d57c1914ebdf5a145b5126b83a6b26f355a965",
     "assets/plugins/numbers/src/api.h": "18ea27122b804f729e314f1baed6f5eae16039cd9b29efb2d9e73910f07af412",
@@ -790,11 +792,12 @@
     "assets/plugins/shooter/src/plugin.c": "8843d5822d7a04f936bdc0783bfac7165f2c50fc162e7cde991dab079d1035a9",
     "assets/plugins/tactics/plugin.json": "a8aaf86d0a030cf131b19414acf5f1446212b687fe93e1c32b923c73951ee43c",
     "assets/plugins/tactics/src/plugin.c": "46b97214c1831ec9f4320a6ae8d8e51088badeeba88eb01a84def946ea717a7c",
-    "assets/plugins/tasks/plugin.json": "3b2fae23574fb5276522eaf64a077be510b3ee343e878ea29d2295850546cac3",
+    "assets/plugins/tasks/plugin.json": "2d5e39e07fd15bb3d0932faa737dab76453a7fa8ad2becc4f6c43b4e95485748",
+    "assets/plugins/tasks/src/gates.h": "d588b895b0983fc58243314544ae6313e29dfe28204c3bec1f02eee845b31072",
     "assets/plugins/tasks/src/listeners.h": "237cd7d6b4712cd9d7fbe4680a6877e9997db7ad01d1069febc42efe83edb3c1",
     "assets/plugins/tasks/src/motion.c": "943e2b831c1820c7d7276427d76c17190c05d32b5eb83fc4f3f35851b1180ead",
     "assets/plugins/tasks/src/paths.h": "afc7749f779c6aade60366a72cf523d85e8c659269c53d63ea94db863ec49047",
-    "assets/plugins/tasks/src/plugin.c": "de39ca93a656c21537d3182811b30f8cdb9ec48c9b90f3b618d5ee1966b45224",
+    "assets/plugins/tasks/src/plugin.c": "727a2d0b329b6258bafdd70f3fed799f0f0b09d6675bcf8c7420c9cb6f9ff586",
     "assets/plugins/tile_stream/plugin.json": "266045f1776fd903b267947a28a0f7bfd189ef99af4a11e5e7cbe445d87a5c10",
     "assets/plugins/tile_stream/src/api.h": "6862d15f19790df0114699fc8d6688177a7f1d41a279bd6adc7afbae99ecb7c8",
     "assets/plugins/tile_stream/src/map.c": "94bbacc9153c6e02b19714931eaaaeae194ab1e6cc6c41263f6ec7bf13ecd82c",
@@ -818,7 +821,7 @@
     "assets/plugins/world/plugin.json": "af8f2c7e9e1a3d63bffbb23f5a040f0116a15b66427879aaaf5f78f01016e708",
     "assets/plugins/world/src/changes.h": "72829970caeec0bcf530471ee75cc54eaa84885366d8bd34bd32c9d49211cbb2",
     "assets/plugins/world/src/direct.h": "ef67c1af61ee41080e560dd8bcc6f1cde08aadc945f7c83693af1fc84750bcbd",
-    "assets/plugins/world/src/plugin.c": "05604a2093214c8cad18e89bb69cfbba20d58ae09ac11ec142e8bf0ae0beda88",
+    "assets/plugins/world/src/plugin.c": "389189d9e6b5397687e8b5815239865210a2bf40b55a6a8c148adb723437ab9f",
     "assets/plugins/world/src/stream.h": "306113bf19d3c4883e5ae13b90d74842b1ba926315ae2630c102931e71e2debc",
     "assets/plugins/world/src/terrain.h": "6c32f2fb7892b2fc2ed61db260da2047b786750e88d53ea4ecd43bcb8bfa8e45"
   },
@@ -843,21 +846,21 @@
         "seek"
       ],
       "calls": [
-        "g.actor(name, **options)",
-        "g.actor_ref(name, *, room=None)",
-        "g.prefab(name, **options)",
+        "g.actor(name,**options)",
+        "g.actor_ref(name,*,room=None)",
+        "g.prefab(name,**options)",
         "actor.configure(**defaults)",
-        "g.spawn(actor, *, room=None, **values)",
+        "g.spawn(actor,*,room=None,**values)",
         "g.pool(extra)",
-        "room.spawn(actor, **values)",
-        "actor.on(when, action, *, phase='events')",
-        "actor.collisions(*, world=True, actors=True)",
-        "actor.animation(name, frames, *, speed=6, loop=True, events=None, then=None, boxes=None, sockets=None, when=None)",
+        "room.spawn(actor,**values)",
+        "actor.on(when,action,*,phase='events')",
+        "actor.collisions(*,world=True,actors=True)",
+        "actor.animation(name,frames,*,speed=6,loop=True,events=None,then=None,boxes=None,sockets=None,when=None)",
         "actor.layer(sprite, *, offset=(0, 0), socket=None, when='1')",
-        "actor.pose(sprite, *, when)",
-        "actor.origin(x, y)",
+        "actor.pose(sprite,*,when)",
+        "actor.origin(x,y)",
         "actor.hitboxes(*boxes)",
-        "actor.fit_hitbox(*, inset=0)"
+        "actor.fit_hitbox(*,inset=0)"
       ],
       "options": [
         "at",
@@ -896,57 +899,57 @@
     },
     "animation": {
       "calls": [
-        "g.animated_tile(name, frames, colors='default', *, speed=8, when='1')",
-        "g.terrain(mark, pixels, material='', colors='default', *, variants=None, name=None)",
-        "actor.animation(name, frames, *, speed=6, loop=True, events=None, then=None, boxes=None, sockets=None, when=None)",
+        "g.animated_tile(name,frames,colors='default',*,speed=8,when='1')",
+        "g.terrain(mark,pixels,material='',colors='default',*,variants=None,name=None)",
+        "actor.animation(name,frames,*,speed=6,loop=True,events=None,then=None,boxes=None,sockets=None,when=None)",
         "actor.layer(sprite, *, offset=(0, 0), socket=None, when='1')"
       ]
     },
     "api:art": {
       "calls": [
-        "g.palette(name, colors)",
-        "g.background(name, image, *, markers=None, materials=None, terrain='', slots=None, protect=(), dither=False, proof=None, controller=None, local=None)",
-        "g.canvas(width=160, height=144, colors='default')",
-        "canvas.rect(x, y, width, height, color, *, outline=False)",
-        "canvas.stamp(x, y, rows, *, flip_x=False, flip_y=False)",
-        "canvas.pixel(x, y, color)",
-        "canvas.line(x, y, end_x, end_y, color)",
-        "canvas.text(x, y, text, color=3, *, scale=1, spacing=1, align='left', shadow=None)",
-        "canvas.palette(colors, *, x=0, y=0, width=None, height=None)",
-        "g.tiles(image, colors='default', material='')",
-        "g.tile(name, pixels, colors='default')",
-        "g.paint(name, x, y, *, phase='render', when='1')",
-        "g.sprite(name, pixels, colors='default')",
-        "g.draw(pose, x, y, flip=0, *, when='1')",
-        "g.art.sheet(name, source, *, width=8, height=None, colors='default', frames=None, lazy=False)",
-        "g.art.swap(name, pose, colors)",
-        "encode_tiles(rows, *, height=8, colors='10182e 346483 79ccad ffe7aa', sprite=False)",
-        "decode_tiles(data, *, columns=1, height=8)",
+        "g.palette(name,colors)",
+        "g.background(name,image,*,markers=None,materials=None,terrain='',slots=None,protect=(),dither=False,proof=None,controller=None,local=None)",
+        "g.canvas(width=160,height=144,colors='default')",
+        "canvas.rect(x,y,width,height,color,*,outline=False)",
+        "canvas.stamp(x,y,rows,*,flip_x=False,flip_y=False)",
+        "canvas.pixel(x,y,color)",
+        "canvas.line(x,y,end_x,end_y,color)",
+        "canvas.text(x,y,text,color=3,*,scale=1,spacing=1,align='left',shadow=None)",
+        "canvas.palette(colors,*,x=0,y=0,width=None,height=None)",
+        "g.tiles(image,colors='default',material='')",
+        "g.tile(name,pixels,colors='default')",
+        "g.paint(name,x,y,*,phase='render',when='1')",
+        "g.sprite(name,pixels,colors='default')",
+        "g.draw(pose,x,y,flip=0,*,when='1')",
+        "g.art.sheet(name,source,*,width=8,height=None,colors='default',frames=None,lazy=False)",
+        "g.art.swap(name,pose,colors)",
+        "encode_tiles(rows,*,height=8,colors='10182e 346483 79ccad ffe7aa',sprite=False)",
+        "decode_tiles(data,*,columns=1,height=8)",
         "encode_palette(colors)",
-        "preview_tiles(data, colors='10182e 346483 79ccad ffe7aa', *, columns=1, height=8, sprite=False)"
+        "preview_tiles(data,colors='10182e 346483 79ccad ffe7aa',*,columns=1,height=8,sprite=False)"
       ],
       "description": "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds, palettes and reusable tile stamps.",
       "example": "g.sprite(\"dot\",\"..11.. .1221. ..11..\")\ng.draw(\"dot\",72,64)\ng.check(\"lit\",\"-:8\",peak=1,screen=True)"
     },
     "api:checks": {
       "calls": [
-        "g.check(name, inputs, *, screen=False, sync=False, **fields)",
-        "g.test(name, inputs='-:1', *, screen=False, sync=False)",
+        "g.check(name,inputs,*,screen=False,sync=False,**fields)",
+        "g.test(name,inputs='-:1',*,screen=False,sync=False)",
         "scenario.expect(**values)",
-        "scenario.then(inputs, **values)",
-        "scenario.prove(without, *, field=None, region=None, minimum=1, audio=False)",
+        "scenario.then(inputs,**values)",
+        "scenario.prove(without,*,field=None,region=None,minimum=1,audio=False)",
         "scenario.same_as(step=0, *, region=(0, 0, 160, 144), ignore=(), tolerance=0)",
-        "g.route(name, *steps, screen=False, sync=False)",
-        "g.plugin_checks(plugin, *names, prefix='')",
-        "g.goal(name, moves, expect, *, setup=None, depth=12, screen=False)",
-        "g.idle(field='won', *, name='idle', frames=300, value=1, policy='forbid', setup=None)",
-        "g.measure(name, inputs, *, room=None, enemy=None, observe=None, expect=None, landing=None, max_late=None, max_damage=None, max_gap=None, setup=None)",
-        "g.response(name, button, variable, *, hold=2, within=12, offsets=8, value=None)",
-        "g.timing(name, inputs, *, vary, expect, minimum=1, setup=None)",
-        "g.milestones(name, inputs, *events, setup=None, presses=None, screen=False)",
-        "g.reboot(name, inputs, *, expect, after='-:12', corrupt=None, boot=120, unchanged=False)",
-        "g.covers(name, *systems)",
-        "g.debug(name, *, actors=None, room=None, tiles=(), terrain=True, read=())"
+        "g.route(name,*steps,screen=False,sync=False)",
+        "g.plugin_checks(plugin,*names,prefix='')",
+        "g.goal(name,moves,expect,*,setup=None,depth=12,screen=False)",
+        "g.idle(field='won',*,name='idle',frames=300,value=1,policy='forbid',setup=None)",
+        "g.measure(name,inputs,*,room=None,enemy=None,observe=None,expect=None,landing=None,max_late=None,max_damage=None,max_gap=None,setup=None)",
+        "g.response(name,button,variable,*,hold=2,within=12,offsets=8,value=None)",
+        "g.timing(name,inputs,*,vary,expect,minimum=1,setup=None)",
+        "g.milestones(name,inputs,*events,setup=None,presses=None,screen=False)",
+        "g.reboot(name,inputs,*,expect,after='-:12',corrupt=None,boot=120,unchanged=False)",
+        "g.covers(name,*systems)",
+        "g.debug(name,*,actors=None,room=None,tiles=(),terrain=True,read=())"
       ],
       "description": "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route.",
       "example": "g.player(at=(8,8))\ng.test(\"walk\",\"right:4\",sync=True).expect(hero={\"x\":16}).then(\"-:1 left:4\",hero={\"x\":8})"
@@ -954,44 +957,44 @@
     "api:device": {
       "calls": [
         "g.sgb.detect()",
-        "g.sgb.style(name, *palettes, areas=())",
-        "g.sgb.area(x, y, width, height, palette)",
-        "g.sgb.border(image, *, palettes=())"
+        "g.sgb.style(name,*palettes,areas=())",
+        "g.sgb.area(x,y,width,height,palette)",
+        "g.sgb.border(image,*,palettes=())"
       ],
       "description": "Detect Game Boy Color or Advance and Super Game Boy. Send SGB palettes, color regions and a border.",
       "example": "g=Game(target=\"compatible\",color=0)\ng.sgb.style(\"sea\",\"ffffff 55aaff 113366 000000\")\ng.on(\"HR_CGB\",\"color=1\")\ng.check(\"boot\",\"-:8\",color=1,hr_sgb=0)"
     },
     "api:events": {
       "calls": [
-        "g.event(name, *actions, params=None)",
-        "g.call(name, /, **args)"
+        "g.event(name,*actions,params=None)",
+        "g.call(name,/,**args)"
       ],
       "description": "Reusable scripts, custom events, typed parameters, field references, nested calls and plugin actions.",
       "example": "g.state(gold=0)\ng.event(\"award\",(\"add\",\"$to\",\"$n\"),params={\"to\":\"field\",\"n\":\"i16\"})\ng.controls(a=g.call(\"award\",to=\"gold\",n=3))\ng.check(\"pay\",\"a:4\",gold=3)"
     },
     "api:game": {
       "calls": [
-        "Game(title='', *, target='gbc', seed=1, sprite_height=8, **state)",
+        "Game(title='',*,target='gbc',seed=1,sprite_height=8,**state)",
         "g.state(**fields)",
-        "g.states(name, labels, *, initial=None)",
+        "g.states(name,labels,*,initial=None)",
         "states.is_(label)",
         "states.set(label)",
         "states.value(label)",
-        "g.controls(when='1', *, phase='events', consume=True, after='', **buttons)",
-        "g.use(plugin, **settings)",
-        "g.on(when, action, *, phase='events', edge=None)",
-        "g.native(code, *, phase='update')",
-        "g.helper(code=None, *, file=None)",
-        "g.data(name, values, *, check_tiles=None, tile_height=8)",
-        "g.pause(button='start', *, step='none', music=True)",
-        "g.freeze(system, *, when, phases=None)",
-        "g.replace(phase, code, *, system=None)",
+        "g.controls(when='1',*,phase='events',consume=True,after='',**buttons)",
+        "g.use(plugin,**settings)",
+        "g.on(when,action,*,phase='events',edge=None)",
+        "g.native(code,*,phase='update')",
+        "g.helper(code=None,*,file=None)",
+        "g.data(name,values,*,check_tiles=None,tile_height=8)",
+        "g.pause(button='start',*,step='none',music=True)",
+        "g.freeze(system,*,when,phases=None)",
+        "g.replace(phase,code,*,system=None)",
         "g.describe(name)",
         "g.validate()",
         "g.inspect()",
-        "g.review(key='', *, start=None, region=None)",
-        "g.revise(changes, *, revision=None, preview=False)",
-        "g.build(*, upgrade=(), own=())"
+        "g.review(key='',*,start=None,region=None)",
+        "g.revise(changes,*,revision=None,preview=False)",
+        "g.build(*,upgrade=(),own=())"
       ],
       "description": "Start a game, name states, bind controls, run native C, bank data, inspect costs and references, bulk edit assets and build.",
       "example": "g.state(ink=2)\ng.controls(a=(\"ink\",\"--ink\"))\ng.check(\"use\",\"a:8\",ink=1)",
@@ -1036,40 +1039,40 @@
     },
     "api:gbvm": {
       "calls": [
-        "g.gbvm(name, script, *, variables=None, constants=None, room=None, start=True, finish='', cancel='')"
+        "g.gbvm(name,script,*,variables=None,constants=None,room=None,start=True,finish='',cancel='')"
       ],
       "description": "Translate GBVM scripts with stack, integer, input and wait operations to tasks.",
       "example": "g.state(score=0)\ng.gbvm(\"award\",\"VM_SET_CONST VAR_REWARD, 7\",variables={\"VAR_REWARD\":\"score\"})\ng.check(\"gift\",\"-:5\",score=7)"
     },
     "api:maps": {
       "calls": [
-        "g.world.layout(width, height, fill='.', *, seed=None)",
-        "layout.rect(x, y, width, height, mark, *, outline=False)",
-        "layout.stamp(x, y, rows, *, transparent=None)",
-        "layout.scatter(marks, *, chance=12, over='.')",
-        "layout.road(start, end, mark, *, vertical_first=False)",
-        "g.world.dungeon(name, width=40, height=28, *, seed=None, **options)",
+        "g.world.layout(width,height,fill='.',*,seed=None)",
+        "layout.rect(x,y,width,height,mark,*,outline=False)",
+        "layout.stamp(x,y,rows,*,transparent=None)",
+        "layout.scatter(marks,*,chance=12,over='.')",
+        "layout.road(start,end,mark,*,vertical_first=False)",
+        "g.world.dungeon(name,width=40,height=28,*,seed=None,**options)",
         "g.world.biome(definitions)",
-        "g.world.connected(mark, pattern, material='', colors='default', *, edge=3)",
+        "g.world.connected(mark,pattern,material='',colors='default',*,edge=3)",
         "g.world.import_rooms(path)",
-        "g.world.load(name, path, legend, *, layer_name=None, level=None, layers=None, controller=None, ending=False)",
-        "room.layer(name, rows, *, role='art', empty='.', ink=None, priority=False, materials=None)",
-        "room.material(x, y)",
+        "g.world.load(name,path,legend,*,layer_name=None,level=None,layers=None,controller=None,ending=False)",
+        "room.layer(name,rows,*,role='art',empty='.',ink=None,priority=False,materials=None)",
+        "room.material(x,y)",
         "room.path(start, goal, *, blocked=None, body=(8, 8))",
-        "room.inputs(start, goal, *, blocked=None, speed=None, body=None)",
+        "room.inputs(start,goal,*,blocked=None,speed=None,body=None)",
         "room.reachable(start, goal, *, blocked=None, body=(8, 8))",
-        "room.buffer(name, count, kind='u8')"
+        "room.buffer(name,count,kind='u8')"
       ],
       "description": "Generate room layouts, dungeons, paths and connected terrain. Layer foreground tiles, collision and markers. Import LDtk maps.",
       "example": "r=g.world.layout(20,18).stamp(2,4,[\"@..k\"])\ng.room(\"pier\",r)\ng.player(at=\"@\")\ng.pickup(\"key\",at=\"k\")\ng.check(\"get\",\"right:16\",key=1)"
     },
     "api:studio": {
       "calls": [
-        "StudioProject(source, *, overrides=None, extensions=None)",
+        "StudioProject(source,*,overrides=None,extensions=None)",
         "StudioProject.report()",
         "StudioProject.support(command)",
         "StudioProject.ids(kind)",
-        "StudioProject.name(kind, identifier)",
+        "StudioProject.name(kind,identifier)",
         "StudioProject.game()"
       ],
       "description": "Import a GB Studio .gbsproj zip. Preflight scenes, sprites, scripts and plugins.",
@@ -1077,39 +1080,39 @@
     },
     "audio": {
       "calls": [
-        "g.sfx(name, pattern=None, *, channel=None, priority=1, scope='game')",
-        "g.audio.sample(name, source, *, priority=1, scope='game')",
-        "g.audio.load_effect(name, source, *, slot=None, priority=1, scope='game')",
+        "g.sfx(name,pattern=None,*,channel=None,priority=1,scope='game')",
+        "g.audio.sample(name,source,*,priority=1,scope='game')",
+        "g.audio.load_effect(name,source,*,slot=None,priority=1,scope='game')",
         "g.audio.active(name=None)",
         "g.audio.stop(name=None)",
-        "g.audio.ambience(name, *, when='1')",
-        "g.audio.footsteps(sounds, *, interval=12, when=None)",
+        "g.audio.ambience(name,*,when='1')",
+        "g.audio.footsteps(sounds,*,interval=12,when=None)",
         "g.audio.score(text)",
-        "g.audio.play(name, *, sync='now')",
+        "g.audio.play(name,*,sync='now')",
         "g.audio.load(path)",
         "g.audio.intensity(*parts)",
-        "g.audio.region(room, name, *, sync='now')",
-        "g.audio.vary(base, name, *, pitch=0, length=1.0, volume=0)",
-        "g.audio.on_beat(action, *, track=None, bar=None, beat=None, every=1, offset=0, when='1')",
+        "g.audio.region(room,name,*,sync='now')",
+        "g.audio.vary(base,name,*,pitch=0,length=1.0,volume=0)",
+        "g.audio.on_beat(action,*,track=None,bar=None,beat=None,every=1,offset=0,when='1')",
         "g.audio.cue(name)",
         "g.audio.reserve(*parts)"
       ]
     },
     "battle": {
       "calls": [
-        "g.battle.hero(*, health=12, mana=0, speed=4, escape=True, title=None)",
-        "g.battle.ability(label, *, damage=0, heal=0, cost=0, guard=False, poison=0, stun=0, quick=False, when='1', effect='')",
-        "g.battle.foe(name, *, health, damage=1, speed=2, pattern=None, reward=None, win='', lose='')"
+        "g.battle.hero(*,health=12,mana=0,speed=4,escape=True,title=None)",
+        "g.battle.ability(label,*,damage=0,heal=0,cost=0,guard=False,poison=0,stun=0,quick=False,when='1',effect='')",
+        "g.battle.foe(name,*,health,damage=1,speed=2,pattern=None,reward=None,win='',lose='')"
       ]
     },
     "bodies": {
       "calls": [
-        "g.player(name='player', *, controller='topdown', **options)",
-        "g.crate(name='crate', **options)",
-        "g.platform(name, *, vertical=False, **options)",
+        "g.player(name='player',*,controller='topdown',**options)",
+        "g.crate(name='crate',**options)",
+        "g.platform(name,*,vertical=False,**options)",
         "actor.hitboxes(*boxes)",
-        "actor.fit_hitbox(*, inset=0)",
-        "g.terrain(mark, pixels, material='', colors='default', *, variants=None, name=None)"
+        "actor.fit_hitbox(*,inset=0)",
+        "g.terrain(mark,pixels,material='',colors='default',*,variants=None,name=None)"
       ],
       "material": [
         "solid",
@@ -1132,24 +1135,24 @@
     },
     "camera": {
       "calls": [
-        "g.camera.follow(actor=None, *, lookahead=0, smooth=1, dead_x=0, dead_y=0, runtime=False)",
-        "g.camera.bounds(room, *, x=None, y=None, advance=None)"
+        "g.camera.follow(actor=None,*,lookahead=0,smooth=1,dead_x=0,dead_y=0,runtime=False)",
+        "g.camera.bounds(room,*,x=None,y=None,advance=None)"
       ]
     },
     "cards": {
       "calls": [
-        "g.cards.add(name, *, copies=1, cost=1, when='1', play='', exhaust=False)",
-        "g.cards.deck(*, hand=5, energy=3, capacity=None, shuffle=True)"
+        "g.cards.add(name,*,copies=1,cost=1,when='1',play='',exhaust=False)",
+        "g.cards.deck(*,hand=5,energy=3,capacity=None,shuffle=True)"
       ]
     },
     "combat": {
       "calls": [
-        "actor.attack(style='melee', **options)",
+        "actor.attack(style='melee',**options)",
         "actor.resist(**defenses)",
-        "actor.drop(field, amount=1)",
+        "actor.drop(field,amount=1)",
         "actor.on_defeat(*actions)",
-        "g.combat.block(button='b', *, parry=5)",
-        "g.combat.shield(button='b', *, frames=20, cooldown=60, parry=0)"
+        "g.combat.block(button='b',*,parry=5)",
+        "g.combat.shield(button='b',*,frames=20,cooldown=60,parry=0)"
       ],
       "direction": [
         "auto",
@@ -1199,23 +1202,23 @@
     },
     "contact": {
       "calls": [
-        "g.pickup(name, *, field=None, amount=1, effect='', **options)",
+        "g.pickup(name,*,field=None,amount=1,effect='',**options)",
         "g.door(name, *, to=None, requires=None, when=None, destination=(-1, -1), push=False, pop_all=False, open_sprite=None, block=False, **options)",
-        "g.checkpoint(name, **options)",
-        "g.trigger(name, action, *, once=False, button=None, reach=0, facing=False, priority=0, consume=None, edge='stay', when=None, **options)",
-        "g.npc(name, text, *, speaker='', choices=None, schedule=None, reactions=None, button='a', reach=0, facing=False, priority=0, consume=None, when=None, **options)",
-        "g.platform(name, *, vertical=False, **options)",
-        "g.crate(name='crate', **options)",
+        "g.checkpoint(name,**options)",
+        "g.trigger(name,action,*,once=False,button=None,reach=0,facing=False,priority=0,consume=None,edge='stay',when=None,**options)",
+        "g.npc(name,text,*,speaker='',choices=None,schedule=None,reactions=None,button='a',reach=0,facing=False,priority=0,consume=None,when=None,**options)",
+        "g.platform(name,*,vertical=False,**options)",
+        "g.crate(name='crate',**options)",
         "actor.hitboxes(*boxes)",
-        "actor.fit_hitbox(*, inset=0)",
-        "actor.recovery(frames=36, *, knockback=None)"
+        "actor.fit_hitbox(*,inset=0)",
+        "actor.recovery(frames=36,*,knockback=None)"
       ]
     },
     "drift": {
       "calls": [
-        "g.use(plugin, **settings)",
-        "g.sprite(name, pixels, colors='default')",
-        "g.draw(pose, x, y, flip=0, *, when='1')"
+        "g.use(plugin,**settings)",
+        "g.sprite(name,pixels,colors='default')",
+        "g.draw(pose,x,y,flip=0,*,when='1')"
       ]
     },
     "encounters": {
@@ -1238,12 +1241,12 @@
         "seek"
       ],
       "calls": [
-        "g.enemy(name, *, behavior='patrol', **options)",
-        "g.boss(name, *, health=12, **options)",
-        "actor.react(behavior, *, health=None, near=None, seen=None, alerted=None, when=None)",
+        "g.enemy(name,*,behavior='patrol',**options)",
+        "g.boss(name,*,health=12,**options)",
+        "actor.react(behavior,*,health=None,near=None,seen=None,alerted=None,when=None)",
         "actor.path(points)",
-        "actor.attack(style='melee', **options)",
-        "actor.drop(field, amount=1)"
+        "actor.attack(style='melee',**options)",
+        "actor.drop(field,amount=1)"
       ],
       "keywords": [
         "api:g.enemy",
@@ -1253,37 +1256,37 @@
     },
     "ghost": {
       "calls": [
-        "g.ghost(sprite=None, *, at=None, flip=None, samples=120, every=2, loop=False, record='pressed & J_A', play='pressed & J_B', stop='0')"
+        "g.ghost(sprite=None,*,at=None,flip=None,samples=120,every=2,loop=False,record='pressed & J_A',play='pressed & J_B',stop='0')"
       ]
     },
     "illustration": {
       "calls": [
-        "g.illustration(name, image, *, protect=(), dither=False, proof=None, duration=0)"
+        "g.illustration(name,image,*,protect=(),dither=False,proof=None,duration=0)"
       ]
     },
     "infrared": {
       "calls": [
-        "g.use(plugin, **settings)"
+        "g.use(plugin,**settings)"
       ]
     },
     "interface": {
       "box": "g.ui.box with position=top/bottom, close=a/b/any or delay in ticks. Menu layout=grid/list/columns/choice.",
       "calls": [
-        "g.hud(text, *, row=0, when='1', align='left')",
-        "g.ui.hearts(maximum, field='hero.health', **options)",
-        "g.ui.meter(field, maximum, *, row=0, x=0, width=8, full='|', empty='.', when='1')",
-        "g.dialogue(name, text, *, speaker='', portrait=None, box=None, frame=None, modal=True, duration=0, choices=None, speed=1, columns=1, cancel=False, on_close='', button=None, marks=None, marker='*', stay=False)",
-        "g.menu(name, options, *, title='', result=None, box=None, frame=None, button=None, columns=1, cancel=True, on_close='', marks=None, marker='*', stay=False)",
-        "g.ui.box(*, position='bottom', width=20, rows=1, lines=None, inset=None, close='a', delay=None, fast=True, layout='grid', initial=None)",
-        "g.ui.portrait(name, source)",
-        "g.ui.style(*, palette='default', proportional=False, lines=3, cursor='>')",
-        "g.ui.frame(name, source=None, *, color=3)",
-        "g.ui.glyph(char, rows)",
+        "g.hud(text,*,row=0,when='1',align='left')",
+        "g.ui.hearts(maximum,field='hero.health',**options)",
+        "g.ui.meter(field,maximum,*,row=0,x=0,width=8,full='|',empty='.',when='1')",
+        "g.dialogue(name,text,*,speaker='',portrait=None,box=None,frame=None,modal=True,duration=0,choices=None,speed=1,columns=1,cancel=False,on_close='',button=None,marks=None,marker='*',stay=False)",
+        "g.menu(name,options,*,title='',result=None,box=None,frame=None,button=None,columns=1,cancel=True,on_close='',marks=None,marker='*',stay=False)",
+        "g.ui.box(*,position='bottom',width=20,rows=1,lines=None,inset=None,close='a',delay=None,fast=True,layout='grid',initial=None)",
+        "g.ui.portrait(name,source)",
+        "g.ui.style(*,palette='default',proportional=False,lines=3,cursor='>')",
+        "g.ui.frame(name,source=None,*,color=3)",
+        "g.ui.glyph(char,rows)",
         "g.ui.localize(text)",
         "g.ui.translate(translations)",
-        "g.ui.locale(name, translations)",
-        "g.ui.pause(options, *, name='pause_menu', button='start', title='', columns=1)",
-        "g.ui.settings(name, switches, *, button=None, title='', marker='*', on_change='')"
+        "g.ui.locale(name,translations)",
+        "g.ui.pause(options,*,name='pause_menu',button='start',title='',columns=1)",
+        "g.ui.settings(name,switches,*,button=None,title='',marker='*',on_change='')"
       ],
       "check": "dialogue='shop', choice='Buy' (original label), dialogue_page=0 (first), dialogue=0 (closed).",
       "portrait": "g.ui.portrait or sprite name in the window palette.",
@@ -1291,46 +1294,46 @@
     },
     "inventory": {
       "calls": [
-        "g.inventory.add(name, *, label=None, maximum=99, initial=0, price=0, heal=0, slot=None, attack=0, defense=0, use='')",
-        "g.inventory.recipe(product, ingredients, *, count=1)",
-        "g.inventory.wallet(field='gold', *, initial=0)",
-        "g.inventory.menu(name='bag', *, action='use', items=None, button='select', columns=1, title='', stay=False, marker='*')",
-        "g.pickup(name, *, field=None, amount=1, effect='', **options)"
+        "g.inventory.add(name,*,label=None,maximum=99,initial=0,price=0,heal=0,slot=None,attack=0,defense=0,use='')",
+        "g.inventory.recipe(product,ingredients,*,count=1)",
+        "g.inventory.wallet(field='gold',*,initial=0)",
+        "g.inventory.menu(name='bag',*,action='use',items=None,button='select',columns=1,title='',stay=False,marker='*')",
+        "g.pickup(name,*,field=None,amount=1,effect='',**options)"
       ]
     },
     "lighting": {
       "calls": [
-        "g.lighting.tint(name, color, *, strength=8, scope='both')",
-        "g.lighting.cycle(phases, *, every=4)",
-        "g.lighting.fade(name='base', *, every=2)",
-        "g.flash(color='ffffff', *, duration=4, strength=6, scope='both')"
+        "g.lighting.tint(name,color,*,strength=8,scope='both')",
+        "g.lighting.cycle(phases,*,every=4)",
+        "g.lighting.fade(name='base',*,every=2)",
+        "g.flash(color='ffffff',*,duration=4,strength=6,scope='both')"
       ]
     },
     "link": {
       "calls": [
-        "g.use(plugin, **settings)"
+        "g.use(plugin,**settings)"
       ]
     },
     "machine": {
       "calls": [
-        "g.machine(name, body, *, at, room=None)",
-        "machine.part(name, *, offset, role='actor', **options)",
-        "machine.weakpoint(name, *, offset, health=1, **options)",
-        "machine.variant(name, rows)",
+        "g.machine(name,body,*,at,room=None)",
+        "machine.part(name,*,offset,role='actor',**options)",
+        "machine.weakpoint(name,*,offset,health=1,**options)",
+        "machine.variant(name,rows)",
         "machine.show(name='base')"
       ]
     },
     "market": {
       "calls": [
-        "g.market.stall(name, item, *, stock=0, capacity=99, price=None, scarcity=0, spread=0)",
-        "g.market.producer(name, outputs, *, inputs=None, every=0)",
-        "g.inventory.wallet(field='gold', *, initial=0)"
+        "g.market.stall(name,item,*,stock=0,capacity=99,price=None,scarcity=0,spread=0)",
+        "g.market.producer(name,outputs,*,inputs=None,every=0)",
+        "g.inventory.wallet(field='gold',*,initial=0)"
       ]
     },
     "materials": {
       "calls": [
-        "g.simulate(*, room=None, area=None, pause=2, empty='.', **marks)",
-        "g.terrain(mark, pixels, material='', colors='default', *, variants=None, name=None)"
+        "g.simulate(*,room=None,area=None,pause=2,empty='.',**marks)",
+        "g.terrain(mark,pixels,material='',colors='default',*,variants=None,name=None)"
       ]
     },
     "motion": {
@@ -1394,9 +1397,9 @@
         }
       },
       "calls": [
-        "g.player(name='player', *, controller='topdown', **options)",
+        "g.player(name='player',*,controller='topdown',**options)",
         "actor.movement(**values)",
-        "actor.ability(name, **values)"
+        "actor.ability(name,**values)"
       ],
       "controller": [
         "none",
@@ -1569,142 +1572,142 @@
     },
     "numbers": {
       "calls": [
-        "g.lookup(name, index, fields, rows)",
-        "g.use(plugin, **settings)"
+        "g.lookup(name,index,fields,rows)",
+        "g.use(plugin,**settings)"
       ]
     },
     "overlay": {
       "calls": [
-        "g.ui.overlay(*, x=0, y=0, cutoff=144, messages=False)",
-        "g.ui.fill(shade=0, *, rows=18, when='1')"
+        "g.ui.overlay(*,x=0,y=0,cutoff=144,messages=False)",
+        "g.ui.fill(shade=0,*,rows=18,when='1')"
       ]
     },
     "palettes": {
       "calls": [
-        "g.palette(name, colors)"
+        "g.palette(name,colors)"
       ]
     },
     "particles": {
       "calls": [
-        "g.burst(kind, x, y, *, count=5, duration=14, sprite=None, colors='default')",
-        "g.trail(*, when='1', interval=3, duration=9, sprite=None, actor='hero')"
+        "g.burst(kind,x,y,*,count=5,duration=14,sprite=None,colors='default')",
+        "g.trail(*,when='1',interval=3,duration=9,sprite=None,actor='hero')"
       ]
     },
     "pause": {
       "calls": [
-        "g.pause(button='start', *, step='none', music=True)",
-        "g.freeze(system, *, when, phases=None)"
+        "g.pause(button='start',*,step='none',music=True)",
+        "g.freeze(system,*,when,phases=None)"
       ]
     },
     "pointer": {
       "calls": [
-        "g.pointer(name='player', *, confirm='a', cancel='b', cycle='select', on_cancel='', hover=None, **options)",
-        "g.hotspot(name, action, *, at=None, size=None, actor=None, room=None, priority=0, when='1', enter='', leave='')"
+        "g.pointer(name='player',*,confirm='a',cancel='b',cycle='select',on_cancel='',hover=None,**options)",
+        "g.hotspot(name,action,*,at=None,size=None,actor=None,room=None,priority=0,when='1',enter='',leave='')"
       ]
     },
     "printer": {
       "calls": [
-        "g.printer.image(name, image)"
+        "g.printer.image(name,image)"
       ]
     },
     "progression": {
       "calls": [
-        "g.progress.levels(thresholds, *, points=1, on_level='')",
-        "g.progress.skill(name, *, requires=None, cost=1, unlock='')",
-        "g.quest(name, objectives, *, start=None, reward=None, on_complete='')",
-        "g.achievement(name, when, **options)"
+        "g.progress.levels(thresholds,*,points=1,on_level='')",
+        "g.progress.skill(name,*,requires=None,cost=1,unlock='')",
+        "g.quest(name,objectives,*,start=None,reward=None,on_complete='')",
+        "g.achievement(name,when,**options)"
       ]
     },
     "push_history": {
       "calls": [
-        "g.puzzle.undo(*, steps=16, button='b', fields=())",
-        "g.player(name='player', *, controller='topdown', **options)",
-        "actor.ability(name, **values)",
-        "g.crate(name='crate', **options)"
+        "g.puzzle.undo(*,steps=16,button='b',fields=())",
+        "g.player(name='player',*,controller='topdown',**options)",
+        "actor.ability(name,**values)",
+        "g.crate(name='crate',**options)"
       ]
     },
     "puzzle": {
       "calls": [
-        "g.puzzle.undo(*, steps=16, button='b', fields=())",
-        "g.puzzle.plate(name, *, at, room=None, roles='player crate', minimum=1, **timing)",
-        "g.puzzle.switch(name, *, at, room=None, button='a', reach=8)",
-        "g.puzzle.connect(name, *signals, how='all', **timing)",
-        "g.puzzle.signal(name, when, **timing)",
+        "g.puzzle.undo(*,steps=16,button='b',fields=())",
+        "g.puzzle.plate(name,*,at,room=None,roles='player crate',minimum=1,**timing)",
+        "g.puzzle.switch(name,*,at,room=None,button='a',reach=8)",
+        "g.puzzle.connect(name,*signals,how='all',**timing)",
+        "g.puzzle.signal(name,when,**timing)",
         "g.puzzle.gate(name, source, *, at, room=None, size=(1, 1), closed='#', opened='.')"
       ]
     },
     "race": {
       "calls": [
-        "g.race.track(name, width=38, height=28, *, points=None, radius=2, laps=3, road=':', edge='#', finish='|', finish_direction='forward', clock='updates')",
-        "g.race.course(points, *, room=None, laps=3, reach=14, finish_direction='forward', clock='updates')",
-        "g.race.driver(name='driver', *, sprite=None, **options)",
-        "g.race.rival(name, *, sprite=None, speed=1.5, lane=1)"
+        "g.race.track(name,width=38,height=28,*,points=None,radius=2,laps=3,road=':',edge='#',finish='|',finish_direction='forward',clock='updates')",
+        "g.race.course(points,*,room=None,laps=3,reach=14,finish_direction='forward',clock='updates')",
+        "g.race.driver(name='driver',*,sprite=None,**options)",
+        "g.race.rival(name,*,sprite=None,speed=1.5,lane=1)"
       ]
     },
     "raster": {
       "calls": [
-        "g.band(y, rows, *, parallax=2, drift=0, every=4, wave=0, reflect=False, when='1')"
+        "g.band(y,rows,*,parallax=2,drift=0,every=4,wave=0,reflect=False,when='1')"
       ]
     },
     "rewind": {
       "calls": [
-        "g.rewind(*, steps=16, every=3, button='select', fields=None, terrain=False)",
-        "g.history.include(symbol, size)"
+        "g.rewind(*,steps=16,every=3,button='select',fields=None,terrain=False)",
+        "g.history.include(symbol,size)"
       ]
     },
     "save": {
       "calls": [
-        "g.save.enable(*, slots=3, version=1, fields=None, namespace='main', autosave=None, autoload=False)",
-        "g.save.menu(name='files', *, action='restore', button=None, title='', labels=None, confirm=True)",
-        "g.save.migrate(version, *, rename=None, after='')",
-        "g.save.blob(name, size)",
-        "g.reboot(name, inputs, *, expect, after='-:12', corrupt=None, boot=120, unchanged=False)"
+        "g.save.enable(*,slots=3,version=1,fields=None,namespace='main',autosave=None,autoload=False)",
+        "g.save.menu(name='files',*,action='restore',button=None,title='',labels=None,confirm=True)",
+        "g.save.migrate(version,*,rename=None,after='')",
+        "g.save.blob(name,size)",
+        "g.reboot(name,inputs,*,expect,after='-:12',corrupt=None,boot=120,unchanged=False)"
       ]
     },
     "scoring": {
       "calls": [
-        "g.scoring(*, window=30, maximum=5, limit=32767)"
+        "g.scoring(*,window=30,maximum=5,limit=32767)"
       ]
     },
     "sequence": {
       "calls": [
-        "g.sequence(name, *steps, **options)",
-        "g.sequences.add(name, steps, *, skip='start', finish='', cancel='')",
-        "g.on(when, action, *, phase='events', edge=None)"
+        "g.sequence(name,*steps,**options)",
+        "g.sequences.add(name,steps,*,skip='start',finish='',cancel='')",
+        "g.on(when,action,*,phase='events',edge=None)"
       ]
     },
     "shooter": {
       "calls": [
-        "g.shooter(name='player', *, direction='right', scroll=1, every=1, movement='free', walls='stop', damage=1, aim='forward', fire=True, **options)",
-        "actor.attack(style='melee', **options)",
-        "g.wave(name, actor, *, every=60, live=1, count=0, when='1', **placement)"
+        "g.shooter(name='player',*,direction='right',scroll=1,every=1,movement='free',walls='stop',damage=1,aim='forward',fire=True,**options)",
+        "actor.attack(style='melee',**options)",
+        "g.wave(name,actor,*,every=60,live=1,count=0,when='1',**placement)"
       ]
     },
     "tactics": {
       "calls": [
-        "g.tactics.board(*, room=None, area=None, costs=None, obstacles='actor enemy npc crate player')",
-        "g.tactics.path(start, goal, *, budget=65535)",
-        "g.tactics.reach(start, budget)"
+        "g.tactics.board(*,room=None,area=None,costs=None,obstacles='actor enemy npc crate player')",
+        "g.tactics.path(start,goal,*,budget=65535)",
+        "g.tactics.reach(start,budget)"
       ]
     },
     "tasks": {
       "calls": [
-        "g.task(name, *steps, room=None, start=True, loop=False, local=None, finish='', cancel='')",
-        "g.sequence(name, *steps, **options)",
-        "g.listen(name, *steps, button=None, timer=None, room=None, consume=True, start=True, local=None)"
+        "g.task(name,*steps,room=None,start=True,loop=False,local=None,finish='',cancel='',handle=None,locked=False)",
+        "g.sequence(name,*steps,**options)",
+        "g.listen(name,*steps,button=None,timer=None,room=None,consume=True,start=True,local=None)"
       ]
     },
     "tile_stream": {
       "calls": [
-        "g.data(name, values, *, check_tiles=None, tile_height=8)",
-        "g.upload(table, first, count=1, *, offset=0, sprites=False, immediate=False, bank=0)",
-        "g.upload_map(table, x, y, width, height, *, offset=0, window=False, attributes=False)"
+        "g.data(name,values,*,check_tiles=None,tile_height=8)",
+        "g.upload(table,first,count=1,*,offset=0,sprites=False,immediate=False,bank=0)",
+        "g.upload_map(table,x,y,width,height,*,offset=0,window=False,attributes=False)"
       ]
     },
     "timers": {
       "calls": [
-        "g.timer(name, frames, then, *, repeat=False, start=True, when='1', ready='1', room=False)",
-        "g.tween(name, start, end, frames, *, curve='linear', repeat=False, when='1', room=False)"
+        "g.timer(name,frames,then,*,repeat=False,start=True,when='1',ready='1',room=False)",
+        "g.tween(name,start,end,frames,*,curve='linear',repeat=False,when='1',room=False)"
       ],
       "curve": [
         "linear",
@@ -1720,51 +1723,51 @@
     },
     "town": {
       "calls": [
-        "g.town.clock(*, hour=6, ticks=1800)",
-        "g.town.relationship(field, *, initial=0, minimum=0, maximum=100)",
-        "g.town.schedule(actor, positions)",
-        "g.npc(name, text, *, speaker='', choices=None, schedule=None, reactions=None, button='a', reach=0, facing=False, priority=0, consume=None, when=None, **options)"
+        "g.town.clock(*,hour=6,ticks=1800)",
+        "g.town.relationship(field,*,initial=0,minimum=0,maximum=100)",
+        "g.town.schedule(actor,positions)",
+        "g.npc(name,text,*,speaker='',choices=None,schedule=None,reactions=None,button='a',reach=0,facing=False,priority=0,consume=None,when=None,**options)"
       ]
     },
     "transition": {
       "calls": [
-        "g.transition(*, fade=8, hold=4, reveal=None, retries=False, automatic=True)"
+        "g.transition(*,fade=8,hold=4,reveal=None,retries=False,automatic=True)"
       ]
     },
     "travel": {
       "calls": [
         "g.travel.add(room, *, at=(-1, -1), label=None, known=False)",
-        "g.travel.map(name, rows, rooms, *, title='', button=None, here='@', unknown='.')",
-        "g.travel.menu(name='atlas', *, button='select', **options)"
+        "g.travel.map(name,rows,rooms,*,title='',button=None,here='@',unknown='.')",
+        "g.travel.menu(name='atlas',*,button='select',**options)"
       ]
     },
     "undo": {
       "calls": [
-        "g.undo(*fields, steps=1, button='b')"
+        "g.undo(*fields,steps=1,button='b')"
       ]
     },
     "waves": {
       "calls": [
-        "g.prefab(name, **options)",
+        "g.prefab(name,**options)",
         "actor.configure(**defaults)",
-        "g.wave(name, actor, *, every=60, live=1, count=0, when='1', **placement)",
+        "g.wave(name,actor,*,every=60,live=1,count=0,when='1',**placement)",
         "g.pool(extra)"
       ]
     },
     "weather": {
       "calls": [
-        "g.weather(kind, *, count=6, speed=None, wind=None, interval=1, when='1', sprite=None, colors='default')"
+        "g.weather(kind,*,count=6,speed=None,wind=None,interval=1,when='1',sprite=None,colors='default')"
       ]
     },
     "world": {
       "calls": [
-        "g.room(name, rows=None, *, controller=None, ending=False)",
-        "g.terrain(mark, pixels, material='', colors='default', *, variants=None, name=None)",
+        "g.room(name,rows=None,*,controller=None,ending=False)",
+        "g.terrain(mark,pixels,material='',colors='default',*,variants=None,name=None)",
         "g.world.reference(mark)",
         "room.positions(mark)",
-        "room.spawn(actor, **values)",
+        "room.spawn(actor,**values)",
         "room.point(value)",
-        "room.buffer(name, count, kind='u8')"
+        "room.buffer(name,count,kind='u8')"
       ],
       "material": [
         "solid",
@@ -1996,6 +1999,7 @@
       "commands": [
         "EVENT_SCENE_POP_ALL_STATE",
         "EVENT_SCENE_POP_STATE",
+        "EVENT_SCENE_PUSH_STATE",
         "EVENT_SCENE_RESET_STATE",
         "EVENT_SWITCH_SCENE"
       ],
@@ -2019,6 +2023,20 @@
       "inspect": "tasks",
       "route": "import",
       "verify": "Check the next step after each wait, loop or branch."
+    },
+    {
+      "commands": [
+        "EVENT_RATE_LIMIT",
+        "EVENT_SCENE_UPDATE_PAUSE",
+        "EVENT_SCENE_UPDATE_RESUME",
+        "EVENT_SCRIPT_LOCK",
+        "EVENT_SCRIPT_UNLOCK",
+        "EVENT_THREAD_START",
+        "EVENT_THREAD_STOP"
+      ],
+      "inspect": "tasks",
+      "route": "import",
+      "verify": "Check script locks, controller state and cancellation on room exit."
     },
     {
       "commands": [
@@ -2177,20 +2195,6 @@
     },
     {
       "commands": [
-        "EVENT_RATE_LIMIT",
-        "EVENT_SCENE_UPDATE_PAUSE",
-        "EVENT_SCENE_UPDATE_RESUME",
-        "EVENT_SCRIPT_LOCK",
-        "EVENT_SCRIPT_UNLOCK",
-        "EVENT_THREAD_START",
-        "EVENT_THREAD_STOP"
-      ],
-      "inspect": "tasks",
-      "route": "port",
-      "verify": "Check task ownership and cleanup on room exit."
-    },
-    {
-      "commands": [
         "EVENT_LAUNCH_PROJECTILE",
         "EVENT_LAUNCH_PROJECTILE_SLOT",
         "EVENT_LOAD_PROJECTILE_SLOT"
@@ -2207,14 +2211,6 @@
       "inspect": "tile_stream",
       "route": "port",
       "verify": "Verify tile indices, screen pixels and collision behavior."
-    },
-    {
-      "commands": [
-        "EVENT_SCENE_PUSH_STATE"
-      ],
-      "inspect": "world",
-      "route": "port",
-      "verify": "Return through two rooms and check the player position."
     }
   ],
   "version": 3

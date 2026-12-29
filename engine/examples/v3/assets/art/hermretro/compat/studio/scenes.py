@@ -90,7 +90,7 @@ class Scenes:
             )
             try:
                 check_scripts(scene, {"script"})
-                self.scripts.task(uid, path + ".script", scene.get("script", []), start=True)
+                self.scripts.opening(uid, path + ".script", scene, children)
             except ValueError as exc:
                 self.diag.block(path, exc)
             for kind, path, row in children:
@@ -171,7 +171,6 @@ class Scenes:
             self.diag.note("Fractional actor speeds round to whole pixels per update.")
         options["speed"] = number(max(1, int(speed + 0.5)), 1, 12, "actor movement speed")
         owner = row["id"]
-        self.scripts.task(uid, path + ".startScript", row.get("startScript", []), start=True, owner=owner)
         self.scripts.task(uid, path + ".updateScript", row.get("updateScript", []), start=True, loop=True, owner=owner)
         action = self.scripts.task(uid, path + ".script", row.get("script", []), owner=owner)
         if action and scene["type"] != "POINTNCLICK":

@@ -9,9 +9,10 @@ class TaskProgram(Program):
     # 254 and 255 are the finish and cancellation entry points.
     limit = 253
 
-    def __init__(self, game, name, bookmarks):
+    def __init__(self, game, name, bookmarks, schedule):
         super().__init__(game, name)
         self.bookmarks = bookmarks
+        self.schedule = schedule
         self.handle = "TASK_" + name
         self.clock = f"hr_tasks[{self.handle}-1].frame"
         self.signature = f"uint8_t hr_run_{name}(uint8_t step) BANKED"
@@ -29,6 +30,9 @@ class TaskProgram(Program):
 
     def action(self, step, after, depth):
         handle = self.handle
+        scheduling = self.schedule.step(self, step, after, depth)
+        if scheduling is not None:
+            return scheduling
         match step:
             case ("stop",):
                 return self.case(f"hr_task_stop({handle}); return 0;")
@@ -46,7 +50,8 @@ class TaskProgram(Program):
             case ("join", str(name)):
                 if name == self.name or name not in self.game.tasks.items:
                     raise ValueError(f"{self.name}: join must name a different declared task, got {name}")
-                return self.case(f"return hr_task_active(TASK_{name}) ? step : {after};")
+                self.schedule.joins = True
+                return self.case(f"return HR_TASK_WAIT({handle},TASK_{name}) ? step : {after};")
             case ("track",):
                 self.pans = True
                 return self.case(f"hr_task_track({handle}); return {after};")
@@ -86,7 +91,14 @@ class TaskProgram(Program):
             pointer = f"hr_local_{self.name}_t *local=&task_{self.name};"
             setup = " ".join(f"local->{name}={value};" for name, value in task.local.items())
         cases = list(self.cases)
+        if task.locked:
+            self.schedule.gates = True
+            setup += f" {self.clock}=0;"
+        if task.handle:
+            setup += f" {task.handle}={self.handle};"
         for entry, callback in ((254, task.finish), (255, task.cancel)):
+            if task.handle:
+                callback = f"if ({task.handle}=={self.handle}) {task.handle}|=0x8000u; " + callback
             if callback:
                 cases.append(f"case {entry}: {{ {callback}; break; }}")
         return f"""{self.signature} {{

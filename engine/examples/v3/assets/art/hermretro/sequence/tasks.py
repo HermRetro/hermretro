@@ -7,6 +7,7 @@ from ..compiler.contract import ident, number
 from ..compiler.emit import module
 from .bookmarks import Bookmarks
 from .listeners import Listeners
+from .scheduling import Schedule
 from .task_steps import TaskProgram
 
 
@@ -19,6 +20,8 @@ class Task:
     local: dict
     finish: str
     cancel: str
+    handle: str | None
+    locked: bool
 
 
 class Tasks:
@@ -27,13 +30,15 @@ class Tasks:
         self.items = {}
         self.listeners = Listeners(self)
 
-    def add(self, name, steps, room, start, loop, local, finish, cancel):
+    def add(self, name, steps, room, start, loop, local, finish, cancel, handle=None, locked=False):
         if ident(name) in self.items:
             raise ValueError(f"Duplicate task {name}")
         if not steps:
             raise ValueError(f"{name}: give the task at least one step")
         if type(start) is not bool or type(loop) is not bool:
             raise ValueError(f"{name}: use booleans for start and loop")
+        if type(locked) is not bool:
+            raise ValueError(f"{name}: use locked=True to lock before the first step")
         if not isinstance(finish, str) or not isinstance(cancel, str):
             raise ValueError(f"{name}: finish and cancel must be C actions")
         if local is None:
@@ -44,7 +49,9 @@ class Tasks:
         if values.keys() & {"step", "state", "frame"}:
             raise ValueError(f"{name}: step, state and frame are reserved task fields")
         room = None if room is None else ident(getattr(room, "name", room))
-        self.items[name] = Task(steps, room, start, loop, values, finish, cancel)
+        if handle is not None and ident(handle) not in self.game.fields:
+            self.game.state(**{handle: 0})
+        self.items[name] = Task(steps, room, start, loop, values, finish, cancel, handle, locked)
         self.game.use("tasks")
         return f"hr_task_start(TASK_{name})"
 
@@ -57,10 +64,11 @@ class Tasks:
         calls, rows, ids, variables = [], [], [], []
         walks = pans = focus = moves = False
         bookmarks = Bookmarks(self.game)
+        schedule = Schedule(self.game)
         for index, (name, task) in enumerate(self.items.items(), 1):
             if task.room is not None and task.room not in rooms:
                 raise ValueError(f"{name}: unknown task room {task.room}")
-            script = TaskProgram(self.game, name, bookmarks)
+            script = TaskProgram(self.game, name, bookmarks, schedule)
             first = script.block(task.steps)
             walks |= script.walks
             pans |= script.pans
@@ -84,6 +92,7 @@ class Tasks:
             else:
                 out.files[f"game_task_{name}.c"] = module(code)
 
+        schedule.compile(out, plan)
         bookmarks.compile()
         self.listeners.compile(out, plan)
         # Each slot has a frame, step and state. Motion adds two coordinates

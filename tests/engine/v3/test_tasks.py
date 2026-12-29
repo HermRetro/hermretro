@@ -2,6 +2,18 @@ from .fixture import PortableGame
 
 
 class TaskCompilation(PortableGame):
+    def test_script_ownership_and_joins_charge_only_participating_builds(self):
+        code = 'g=Game(); g.task("one",("wait",3)); '
+        unused = self.convert(code + 'g.task("two",("wait",4)); g.build()')
+        gates = self.convert(code + 'g.task("two",("lock",),("wait",4)); g.build()')
+        joins = self.convert(code + 'g.task("two",("lock",),("join","one"),handle="title"); g.build()')
+
+        def size(result):
+            return result["profile"]["estimates"]["wram"]
+
+        self.assertEqual(size(gates), size(unused) + 3)
+        self.assertEqual(size(joins), size(gates) + 3 + 2)
+
     def test_listeners_reserve_only_selected_state_and_conflicting_bindings_fail_early(self):
         self.convert("g=Game()\ng.build()")
         before = self.index.read_bytes()
@@ -55,6 +67,12 @@ class TaskCompilation(PortableGame):
             ("g.save.enable(slots=1); g.task('a',('save','gate',1,[],[]))", "save slot"),
             ("g.save.enable(); g.task('a',('save','gate',0,[],[]),local={'n':1})", "task locals"),
             ("g.save.enable(); g.task('a',('save','key',0,[],[]),('save','key',1,[],[]))", "unique save label"),
+            ("g.task('bell',('controller',0))", "True or False"),
+            ("g.task('bell',('terminate','missing'))", "task field"),
+            ("g.task('bell',('rate','absent',1,[]))", "task field"),
+            ("g.state(at=0);g.task('bell',('rate','at',32768,[]))", "rate limit"),
+            ("g.task('bell',('wait',1),handle='bad id')", "short C name"),
+            ("g.task('bell',('wait',1),locked='no')", "locked=True"),
             ("g.task('bell',('press','none'))", "bad task step"),
             ("g.task('bell',('do',3))", "bad task step"),
             ("g.task('bell',('if','',[],[]))", "bad task step"),

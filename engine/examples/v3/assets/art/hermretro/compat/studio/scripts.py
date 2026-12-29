@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from ...compiler.contract import number
-from . import camera, dialogue, flow, listeners, presentation
+from . import camera, dialogue, flow, listeners, presentation, timing
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS, ActorEvents
 from .catalog import items, string, symbol
 from .sound import SoundEvents
@@ -37,11 +37,12 @@ CONDITIONS = ACTOR_CONDITIONS | {
 }
 FLAGS = {"EVENT_SET_FLAGS": "=", "EVENT_ADD_FLAGS": "|=", "EVENT_CLEAR_FLAGS": "&=~"}
 ACTIONS = {
+    "EVENT_SCENE_PUSH_STATE": "hr_remember_room()",
     "EVENT_SCENE_POP_STATE": "hr_pop()",
     "EVENT_SCENE_POP_ALL_STATE": "hr_pop_all()",
     "EVENT_SCENE_RESET_STATE": "hr_clear_returns()",
 }
-BRANCHES = flow.LOOPS | {"EVENT_GROUP", "EVENT_SET_INPUT_SCRIPT"}
+BRANCHES = flow.LOOPS | timing.BRANCHES | {"EVENT_GROUP", "EVENT_SET_INPUT_SCRIPT"}
 SAVES = {"EVENT_SAVE_DATA", "EVENT_LOAD_DATA", "EVENT_IF_SAVED_DATA", "EVENT_PEEK_DATA", "EVENT_CLEAR_DATA"}
 
 
@@ -61,13 +62,27 @@ class Scripts:
         self.players = {}
         self.remaining = 4096
 
+    def opening(self, uid, path, scene, children):
+        # Studio runs actor initializers in scene order, then the scene's own
+        # events in the same locked script. Keep each actor's self binding.
+        targets = self.targets[uid]
+        steps = []
+        for kind, resource, row in children:
+            if kind == "actor" and row.get("startScript"):
+                site = Site(uid, resource + ".startScript", targets, row["id"])
+                steps.extend(self.block(site, row["startScript"]))
+        steps.extend(self.block(Site(uid, path, targets, "player"), scene.get("script", [])))
+        if steps:
+            room = self.catalog.name("scene", uid)
+            self.game.task(task_name(path), *steps, room=room, locked=True)
+
     def task(self, uid, where, rows, *, start=False, loop=False, owner="player"):
         steps = self.block(Site(uid, where, self.targets[uid], owner), rows)
         if not steps:
             return ""
         name = task_name(where)
         room = self.catalog.name("scene", uid)
-        return self.game.task(name, *steps, room=room, start=start, loop=loop)
+        return self.game.task(name, *steps, room=room, start=start, loop=loop, locked=not loop)
 
     def block(self, site, rows):
         if site.depth > 18:
@@ -132,7 +147,7 @@ class Scripts:
         if cmd in presentation.COMMANDS:
             return self.presentation.action(site, cmd, args)
         if cmd == "EVENT_DATA_TABLE":
-            return variables.table(args,site)
+            return variables.table(args, site)
         if cmd in ASSIGNMENTS:
             return [("write", variables.assignment(cmd, args, site))]
         if cmd in FLAGS:
@@ -165,6 +180,8 @@ class Scripts:
                 return [("press", keys[0])]
             bits = mask(keys)
             return [("until", f"pressed & {bits}"), ("do", f"hr_consume({bits})")]
+        if cmd in timing.COMMANDS:
+            return timing.lower(self.game, self.catalog, variables, site, cmd, args, branch)
         if cmd in listeners.COMMANDS:
             return listeners.lower(self.game, self.catalog, site, cmd, args, branch)
         if cmd in dialogue.COMMANDS:

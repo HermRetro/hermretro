@@ -152,9 +152,21 @@ class Game(Checks, Gameplay):
     def sequence(self, name, *steps, **options):
         return self.sequences.add(name, steps, **options)
 
-    def task(self, name, *steps, room=None, start=True, loop=False, local=None, finish="", cancel=""):
+    def task(
+        self,
+        name,
+        *steps,
+        room=None,
+        start=True,
+        loop=False,
+        local=None,
+        finish="",
+        cancel="",
+        handle=None,
+        locked=False,
+    ):
         """Define a room-local script. The returned C action starts it manually."""
-        return self.tasks.add(name, steps, room, start, loop, local, finish, cancel)
+        return self.tasks.add(name, steps, room, start, loop, local, finish, cancel, handle, locked)
 
     def listen(self, name, *steps, button=None, timer=None, room=None, consume=True, start=True, local=None):
         """Bind a task on room entry. Run the returned action to attach or replace it later."""

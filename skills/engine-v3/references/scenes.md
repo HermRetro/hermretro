@@ -37,7 +37,7 @@ releases both locks on cancellation. Inspect `scene`, `scene_frame` and `scene_r
 
 `g.door("inn",at="D",to="shop",push=True)` remembers room, position and facing. Use `to="return"` to pop one visit, with `pop_all=True` to return to the oldest. Step off an arrival door before reentering.
 
-Set capacity with `g.use("world",stack=4)`. Call `hr_push(ROOM_shop,-1,-1)`, `hr_pop()` or `hr_pop_all()`. A full push, empty pop or competing trip sets overflow bit 8 without changing the stack. `hr_drop_return()` discards one visit (0 if empty) and `hr_clear_returns()` discards all. Neither moves the player.
+Set capacity with `g.use("world",stack=4)`. `hr_remember_room()` saves a return without leaving. Call `hr_push(ROOM_shop,-1,-1)`, `hr_pop()` or `hr_pop_all()`. A full push, empty pop or competing trip sets overflow bit 8 without changing the stack. `hr_drop_return()` discards one visit (0 if empty) and `hr_clear_returns()` discards all. Neither moves the player.
 
 `g.transition(fade=8,hold=4,reveal=8)` fades doors, `hr_go`, `hr_push` and `hr_pop` through black.
 Set fade and reveal to 1–255 frames and hold to 0–255. Omit reveal to match fade.

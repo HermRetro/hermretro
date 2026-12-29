@@ -62,7 +62,7 @@ def register_lookup(game, name, index, fields, rows):
     for i, row in enumerate(rows):
         if not isinstance(row, (list, tuple)) or len(row) != len(fields):
             raise ValueError(f"{name}: row {i} needs {len(fields)} values")
-        for key, value in zip(fields, row):
+        for key, value in zip(fields, row, strict=True):
             number(value, -32768, 32767, f"{name} row {i} column {key}")
             data.extend(value.to_bytes(2, "little", signed=True))
     symbol = register_table(game, name, data, None, 8)

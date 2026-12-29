@@ -171,7 +171,11 @@ def call(game, name):
     if params and params[0].name in ("self", "game"):
         params = params[1:]
     shape = shape.replace(parameters=[p.replace(annotation=p.empty) for p in params], return_annotation=shape.empty)
-    return name + str(shape)
+    # Keep commas inside defaults intact, including strings and nested structures.
+    text = str(shape)
+    if all(", " not in repr(p.default) for p in params):
+        text = text.replace(", ", ",")
+    return name + text
 
 
 def options(name):

@@ -136,6 +136,44 @@ test(
   },
 );
 
+test(
+  "Studio script locks, cancellable threads and a shared rate-limit field agree in both builds",
+  {
+    skip,
+    timeout: 120000,
+  },
+  async (t) => {
+    await script(t, { visits: 2, stageflag: 9, nexttime: 0, worker: 0, done: 1 }, (event) => {
+      const wait = (frames) => event("WAIT", { units: "frames", frames: number(frames) });
+      const set = (id, value) => event("SET_VALUE", { variable: String(id), value: number(value) });
+      const limited = () =>
+        event(
+          "RATE_LIMIT",
+          { variable: "2", units: "frames", frames: number(12) },
+          {
+            true: [event("INC_VALUE", { variable: "0" })],
+          },
+        );
+      return [
+        event("SCRIPT_LOCK"),
+        event("SCRIPT_UNLOCK"),
+        event("SCENE_UPDATE_PAUSE"),
+        event("THREAD_START", { variable: "3" }, { true: [set(1, 9), wait(32), set(1, 7)] }),
+        limited(),
+        limited(),
+        wait(15),
+        limited(),
+        event("THREAD_STOP", { variable: "3" }),
+        event("SCENE_UPDATE_RESUME"),
+        set(2, 0),
+        set(3, 0),
+        wait(32),
+        set(4, 1),
+      ];
+    });
+  },
+);
+
 async function script(t, expected, make, settings) {
   const project = await starter(t);
   if (settings) await modify(project, "project/settings.gbsres", (row) => Object.assign(row, settings));

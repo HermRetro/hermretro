@@ -28,6 +28,13 @@ static uint8_t in_room(uint8_t id) {
 #include "listeners.h"
 #endif
 
+#ifdef HR_TASK_GATES
+#include "gates.h"
+#endif
+#ifdef HR_TASK_THREADS
+#include "game_threads.h"
+#endif
+
 uint8_t hr_task_active(uint8_t id) BANKED {
     return VALID(id) && (SLOT(id).state == HR_TASK_RUNNING || SLOT(id).state == HR_TASK_PAUSED);
 }
@@ -43,7 +50,8 @@ uint8_t hr_task_start(uint8_t id) BANKED {
 }
 
 uint8_t hr_task_pause(uint8_t id) BANKED {
-    if (!VALID(id) || SLOT(id).state != HR_TASK_RUNNING) return 0;
+    if (!VALID(id) || SLOT(id).state != HR_TASK_RUNNING ||
+        HR_TASK_OWNS(id) || HR_TASK_WAITING(id)) return 0;
     SLOT(id).state = HR_TASK_PAUSED;
     hr_runnable[GROUP(id)] &= ~MASK(id);
     return 1;
@@ -62,6 +70,12 @@ static void end(uint8_t id, uint8_t state) {
     hr_runnable[GROUP(id)] &= ~MASK(id);
     job->state = state;
     job->step = 0;
+#ifdef HR_TASK_GATES
+    if (hr_script_owner == id) release_script();
+#endif
+#ifdef HR_TASK_WAITS
+    drop_wait(id);
+#endif
 #if HR_TASK_WALKS
     if (job->target) {
         hr_actor_task[job->target - 1] = 0;
@@ -97,6 +111,14 @@ void HR(leave)(void) BANKED {
 void HR(enter)(void) BANKED {
     memset(hr_tasks, 0, sizeof(hr_tasks));
     camera_task = dialogue_task = input_task = 0;
+#ifdef HR_TASK_GATES
+    release_script();
+    hr_scene_paused = 0;
+#endif
+#ifdef HR_TASK_WAITS
+    hr_waiting = 0;
+    memset(hr_wait_depth, 0, sizeof(hr_wait_depth));
+#endif
     memset(ready, 0, sizeof(ready));
     memset(hr_runnable, 0, sizeof(hr_runnable));
 #if defined(HR_TASK_BUTTONS) || defined(HR_TASK_TIMERS)
@@ -127,6 +149,14 @@ void HR(restart)(void) BANKED {
 static void run(uint8_t id, uint8_t group, uint8_t bit) {
     hr_task_t *job = &SLOT(id);
     if (job->state != HR_TASK_RUNNING) return;
+#ifdef HR_TASK_GATES
+    /* Frame zero requests a lock before the first step. Setup events must
+       finish before the first draw, even when another task queued them. */
+    if (!job->frame) {
+        if (!hr_script_lock(id)) return;
+        job->frame = 1;
+    }
+#endif
     uint8_t next = invoke(id, job->step);
     if (!(ready[group] & bit) || next == HR_TASK_BUSY) return;
     if (!next) {
@@ -149,6 +179,15 @@ static void run(uint8_t id, uint8_t group, uint8_t bit) {
    Empty groups skip eight tasks at a time, including every inactive room. */
 void HR(update)(void) BANKED {
     input_task = 0;
+#ifdef HR_TASK_GATES
+    if (hr_script_owner) {
+        uint8_t id = hr_script_owner;
+        uint8_t group = GROUP(id);
+        ready[group] = hr_runnable[group];
+        run(id, group, MASK(id));
+        return;
+    }
+#endif
 #ifdef HR_TASK_BUTTONS
     dispatch_buttons();
 #endif
@@ -161,7 +200,10 @@ void HR(update)(void) BANKED {
         uint8_t id = (group << 3) + 1;
         for (uint8_t bit = 1; bit; bit <<= 1, ++id) {
             if (hr_locks) return;
-            if (ready[group] & bit) run(id, group, bit);
+            if (ready[group] & bit) {
+                run(id, group, bit);
+                if (HR_TASK_OWNS(id)) return;
+            }
         }
     }
 }

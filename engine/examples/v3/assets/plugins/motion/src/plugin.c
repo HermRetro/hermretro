@@ -182,6 +182,9 @@ void HR(before_movement)(void) BANKED {
         return;
     }
 #endif
+#ifdef HR_TASK_GATES
+    if (HR_CONTROLLER_BLOCKED) return;
+#endif
     if (won || lost || !hero.enabled || mode == CONTROL_NONE) return;
     motion_buttons();
 #ifdef HR_USE_pointer
