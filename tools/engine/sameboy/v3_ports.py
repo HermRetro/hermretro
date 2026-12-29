@@ -137,9 +137,41 @@ def paper(probe: Probe, rom: Path):
     print("V3 printed all 5120 dots in order and stopped a second transfer before printing.")
 
 
+def live_paper(probe: Probe, rom: Path):
+    fields = symbols(rom)
+    for key, height, feed in [("a", 144, 4), ("start", 16, 2)]:
+        stats, (player,), pixels = exercise(probe, rom, "print", f"-:180 {key}:6 -:2080")
+        state = player[fields["print_state"]]
+        require(
+            state == 2
+            and stats["done"] == 1
+            and stats["prints"] == 1
+            and stats["lines"] == height
+            and stats["feed"] == [0, feed],
+            f"Live print state {state}, {stats}",
+        )
+        for i, (dot,) in enumerate(struct.iter_unpack("=I", pixels)):
+            y, x = divmod(i, 160)
+            if key == "start":
+                shade = 3 - (x % 4 if y < 8 else 1)
+            else:
+                n = y // 8 * 20 + x // 8
+                u, v = x % 8, y % 8
+                if not n:
+                    u, v = 7 - u, 7 - v
+                lit = not (u or v) or (1 <= u <= 3 and 1 <= v <= 3 and n & (1 << (3 * (v - 1) + u - 1)))
+                shade = 3 if lit else 1
+            require(dot == (3 - shade) * 0x555555, f"Live print {key} at {x},{y}: {dot:#x}, shade {shade}")
+    stats, (player,), _ = exercise(probe, rom, "print", "-:180 a:6 -:32 b:4 -:240")
+    require(player[fields["print_state"]] == 6 and not stats["prints"], "B must cancel the held frame")
+    print("V3 printed 25,600 live dots including both VRAM banks, tile flips, row cropping and inversion.")
+
+
 def ports(probe: Probe, work: Path, toolchain: Path):
     link, printer, packet = cartridges(work, toolchain, [("ports", ""), ("printer", ""), ("cable", "")])
     cable(probe, link)
     packets(probe, packet)
     interoperable(probe, work, toolchain)
     paper(probe, printer)
+    (view,) = cartridges(work, toolchain, [("print_view", "")])
+    live_paper(probe, view)

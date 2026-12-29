@@ -215,5 +215,14 @@ for ticket in ("north","east"):
         info = self.convert(basic + "g.build()")
         self.assertEqual(info["profile"]["systems"]["printer"]["rom"], 640)
         self.convert(basic + 'g.use("link");g.build()', fails="both own serial")
+        self.convert(basic + 'g.link.join();g.build()', fails="both own serial")
+        for args, reason in [
+            ('"sprites"', "background or overlay"),
+            ('"overlay",y=15,height=4', "printer height"),
+            ("height=3", "even number"),
+            ("margin=16", "paper feed"),
+            ("invert=1", "boolean invert"),
+        ]:
+            self.convert(f"g=Game();g.printer.capture({args})", fails=reason)
         self.convert('g=Game();g.printer.image("x",["0"*160]*8)', fails="multiple of 16")
         self.convert('Game(target="compatible").use("infrared").build()', fails="does not support compatible")

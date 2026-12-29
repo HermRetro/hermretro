@@ -2,7 +2,7 @@
   "id": "printer",
   "api": 1,
   "version": "1.0.0",
-  "description": "Print four-shade artwork over serial. Experimental.",
+  "description": "Print four-shade artwork, background rows or a window over serial. Experimental.",
   "example": "ticket=g.printer.image(\"ticket\",[[0,1,2,3]*40]*16); g.on(\"pressed & J_A\",ticket)",
   "keywords": [
     "printer",
@@ -16,22 +16,17 @@
     "picture",
     "experimental",
     "printing",
-    "strip"
+    "strip",
+    "screen",
+    "capture"
   ],
-  "hooks": [
-    "input",
-    "restart"
-  ],
+  "hooks": ["input", "restart"],
   "requires": [],
   "type": "experimental",
   "exports": "api.h",
-  "exclusive": [
-    "serial"
-  ],
+  "exclusive": ["serial"],
   "cost": {
     "wram": 22
   },
-  "checks": [
-    "g.check(\"demo\", \"a:100\", print_state=5)"
-  ]
+  "checks": ["g.check(\"demo\", \"a:100\", print_state=5)"]
 }

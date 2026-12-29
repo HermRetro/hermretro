@@ -13,6 +13,7 @@ from . import (
     listeners,
     motion,
     palettes,
+    paper,
     presentation,
     projectiles,
     tiles,
@@ -125,7 +126,7 @@ class Scripts:
                     raise ValueError("Expected branch lists")
                 allowed = (
                     {"true", "false"}
-                    if cmd in CONDITIONS or cmd == "EVENT_IF_SAVED_DATA"
+                    if cmd in CONDITIONS or cmd in {"EVENT_IF_SAVED_DATA", "EVENT_PRINT"}
                     else {"true"}
                     if cmd in BRANCHES
                     else set()
@@ -208,6 +209,8 @@ class Scripts:
             return timing.lower(self.game, self.catalog, variables, site, cmd, args, branch)
         if cmd in link.COMMANDS:
             return self.packets.action(site, cmd, args)
+        if cmd == "EVENT_PRINT":
+            return paper.lower(self.game, self.catalog, args, branch)
         if cmd in listeners.COMMANDS:
             return listeners.lower(self.game, self.catalog, site, cmd, args, branch)
         if cmd in dialogue.COMMANDS:

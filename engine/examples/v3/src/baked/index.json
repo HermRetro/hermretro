@@ -561,17 +561,18 @@
     "assets/art/hermretro/compat/studio/maps.py": "1f51ea27dabcdd7bccf78a4a9788721e1f11be95d95079c9416c5bb3e269d063",
     "assets/art/hermretro/compat/studio/motion.py": "31ee8a20452998eaad893b6d34a5b4b0040f05a72afd8e586ca9e2dc2c390160",
     "assets/art/hermretro/compat/studio/palettes.py": "90cc8be3241345ddba830ca99d5428aacf089af56f80e2eb1a7bb7dbceebf971",
+    "assets/art/hermretro/compat/studio/paper.py": "b64d6cce09d015f0fbbe45dc70533c5a905b0009d7f4acadd1b0295fd5df7866",
     "assets/art/hermretro/compat/studio/paths.py": "3e26b372cf8f11e5cc8047a10af1154412eccffdbcb728a713195680788c6f88",
     "assets/art/hermretro/compat/studio/presentation.py": "7078817c82cd52ab83268b3efe3f4990d1ac6f54197b4fd4c65fd7de17b56813",
     "assets/art/hermretro/compat/studio/projectiles.py": "f89e26ab15ccb54a0f70dd45099b072f147cec689df2dfebd3d01a5cc10280d7",
     "assets/art/hermretro/compat/studio/registers.py": "ce2dafcfae40a7ca9f1007abbd37cd8edb343398882ee10813089d08f69837b7",
     "assets/art/hermretro/compat/studio/repairs.py": "a4d4bbbfbf090ebb3de1f2208bfab9f008390e7d3b7287f29178b2c5f6909fd0",
     "assets/art/hermretro/compat/studio/scenes.py": "b06ff67b26df6bcbf78b7116076b9fed79e412dc26e56d0c79dd478417159e66",
-    "assets/art/hermretro/compat/studio/scripts.py": "99753532dbd3872398be2dc0710c2c802e94bdd5ee9587df777100462a214e0d",
+    "assets/art/hermretro/compat/studio/scripts.py": "bd558d3df798042895870c2872aed892e58e88ad162ee1d53abe13ca01d65820",
     "assets/art/hermretro/compat/studio/sound.py": "c25d2e53031eaf0d56918e1f6f9213ba4fb2fe214504d980ebd8218a23925502",
     "assets/art/hermretro/compat/studio/source_events.py": "250ee4f84f81b1c01fdb7b0c2287eb3287116c51c57ccac074ca978678c52279",
     "assets/art/hermretro/compat/studio/sprites.py": "d62d6b79df9694355783d4979e5978a4acb203ad5bd54de6f22b4a088f6db805",
-    "assets/art/hermretro/compat/studio/support.py": "8d2c325700f28db974bc1536781d4fe88a6be88bcc75dc7096a1a277efe6d576",
+    "assets/art/hermretro/compat/studio/support.py": "09cfce3324db76d227d4bd4d79290538e3454414c1f1b38bbecff294ee84c913",
     "assets/art/hermretro/compat/studio/targets.py": "4da02c352abda21560580810e4d0badf285ba762e8033234bbb8a943e83d146d",
     "assets/art/hermretro/compat/studio/tiles.py": "8ccb608cdfdcd1514f79f8e0cc497e456aeb228368352eb03ea0a38f88083bab",
     "assets/art/hermretro/compat/studio/timing.py": "1361e04f275033428e12165ad8f3001b34425d64ddd8fd491cb550e8f0683c7b",
@@ -594,7 +595,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "9746f014988d0ebcd9acc11ea898f69a6303cc3676924b75d831f0e3145d70a1",
+    "assets/art/hermretro/compiler/reference.py": "aaf9587131148882fdd4ab1b48f9fc22a5c32f80a21dd5651ba97990c19527cd",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/devices/__init__.py": "7fab427447a388353486babf0dad1e95686b233aba03e2310b1ce5ebceb24ae2",
@@ -620,7 +621,7 @@
     "assets/art/hermretro/graphics/particles.py": "c1a0cb6caa886b378d0e1230991cc7a7a0f548246c82988e802e655f5e7300cf",
     "assets/art/hermretro/graphics/pixels.py": "759db9c5eee01b91ab295f7a7b44b0ac9edf1e93773b7479d8b33b4fa00e8558",
     "assets/art/hermretro/graphics/poses.py": "97b80b0573a0fe4f271d9a82d28d4693da165ec3370e9624c35015107ff4a03f",
-    "assets/art/hermretro/graphics/printer.py": "938222288b9e686125e6fb93a72787b4461e4b3ddfb89b22fff6f420e4a801fc",
+    "assets/art/hermretro/graphics/printer.py": "b6651e14f30369297abf45f770e9d61970a52e2dadb1f4fb88eb5b43b4201d21",
     "assets/art/hermretro/graphics/quantize.py": "a887f903b23a66f6a6a3366eccb108b1056458fde022ddc460bc32c0c4aeb38f",
     "assets/art/hermretro/graphics/raster.py": "a19393cdc6438f1915c4a299fc81c886d52659a1468c3570f745a5cd3c22d4e0",
     "assets/art/hermretro/graphics/recolor.py": "32aa9660fcf06e4bafabfdb90e151bbb6eb6b527886e17557795c4bb299ee7f9",
@@ -814,9 +815,10 @@
     "assets/plugins/pointer/plugin.json": "95b9399557cf0d655afe50cfa6325f6cabc21f5abc6d8d9d30fd57a5e9beeebe",
     "assets/plugins/pointer/src/api.h": "f92926a99f0553b0c4605e9f4b919708fcca77db9a15015eb82931cbba94f2ac",
     "assets/plugins/pointer/src/plugin.c": "8eaccd7d51a78ef3325bbb651f59878d11b241bfe2a6e6ac935ba7a016f90768",
-    "assets/plugins/printer/plugin.json": "d2fc2c6ec55d248aa71edc6aafc3d7eb09b23cc4015d8a6b061d76beb1d06993",
+    "assets/plugins/printer/plugin.json": "9a7ac19cb0adc2be90e7c6395b999094cb983e1d34280eb34fcda35ac1eddd68",
     "assets/plugins/printer/src/api.h": "a96c0829ec1e476b3be829f82e55f2413a306b833495f97e2415fcaa46cb8e0d",
-    "assets/plugins/printer/src/plugin.c": "2d83fccd753eddcb13c77d2f839ad04eeee8ff1364d79740ff397b85ccffb95e",
+    "assets/plugins/printer/src/plugin.c": "948c824a4d234cef2e734043d4d1c1a814f7f15a1bff43f1dfb4ab9983d47b15",
+    "assets/plugins/printer/src/screen.h": "3c21da91074473b206ba1d4284d7b3ea5f03251a0804368a91c2465844a1781b",
     "assets/plugins/progression/plugin.json": "53a620123c47362e005fe938303f25636fa5ed5a6901d4d28ecc1ef107325122",
     "assets/plugins/progression/src/plugin.c": "fd2c3b7f06d552d6f7d211dcefe7e2caf8a0ccbc634c827e3afe99c74c735361",
     "assets/plugins/projectiles/plugin.json": "02d47f8320599a054f86c39b1043ace07ce6e0515188d9210fdcf77d008b628f",
@@ -1728,7 +1730,8 @@
     },
     "printer": {
       "calls": [
-        "g.printer.image(name,image)"
+        "g.printer.image(name,image)",
+        "g.printer.capture(source='background',*,y=0,height=18,margin=2,invert=False)"
       ]
     },
     "progression": {
@@ -2313,7 +2316,7 @@
         "EVENT_PRINT"
       ],
       "inspect": "printer",
-      "route": "port",
+      "route": "import",
       "verify": "Check printed pixels, busy state and error recovery."
     },
     {

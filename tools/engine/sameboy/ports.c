@@ -19,6 +19,7 @@ static unsigned frames, bits, pulses;
 static bool wire[2], damaged;
 static uint32_t paper[160 * 200];
 static unsigned lines, prints, completed;
+static unsigned feed_top, feed_bottom;
 
 static void quiet(GB_gameboy_t *gb, const char *message, GB_log_attributes_t attr) {}
 
@@ -51,6 +52,8 @@ static void infrared(GB_gameboy_t *gb, bool on) {
 static void print_image(GB_gameboy_t *gb, uint32_t *image, uint8_t height, uint8_t top, uint8_t bottom,
                         uint8_t exposure) {
     ++prints;
+    feed_top = top;
+    feed_bottom = bottom;
     if (height > 200)
         return;
     lines = height;
@@ -108,8 +111,8 @@ int ports(const char *mode, const char *boot, const char *rom, const char *peer,
         if (p->cycles > limit)
             return 4;
     }
-    printf("{\"bits\":%u,\"pulses\":%u,\"prints\":%u,\"lines\":%u,\"done\":%u}\n", bits, pulses, prints,
-           lines, completed);
+    printf("{\"bits\":%u,\"pulses\":%u,\"prints\":%u,\"lines\":%u,\"done\":%u,\"feed\":[%u,%u]}\n",
+           bits, pulses, prints, lines, completed, feed_top, feed_bottom);
     for (unsigned i = 0; i < count; ++i) {
         Console *p = &player[i];
         fwrite(p->gb->ram, 1, 0x2000, stdout);

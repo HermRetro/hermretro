@@ -9,6 +9,20 @@ class Printer:
     def __init__(self, game):
         self.game = game
         self.pictures = {}
+        self.live = False
+
+    def capture(self, source="background", *, y=0, height=18, margin=2, invert=False):
+        """Print full tile rows of the displayed background or overlay. B cancels."""
+        if source not in ("background", "overlay") or type(invert) is not bool:
+            raise ValueError("Choose background or overlay and a boolean invert flag")
+        number(y, 0, 16, "first printer row")
+        number(height, 2, 18 - y, "printer height")
+        if height % 2:
+            raise ValueError("Print an even number of tile rows")
+        number(margin, 0, 15, "paper feed")
+        self.game.use("printer")
+        self.live = True
+        return f"hr_print_screen({1 if source == 'background' else 2},{y},{height // 2},{margin},{int(invert)})"
 
     def image(self, name, image):
         if ident(name) in self.pictures:
@@ -25,7 +39,16 @@ class Printer:
     def compile(self, out, plan):
         if "printer" not in plan.packages:
             return
-        number(len(self.pictures), 1, 64, "printable pictures, use g.printer.image")
+        number(
+            len(self.pictures),
+            0 if self.live else 1,
+            64,
+            "printable pictures, use g.printer.image or g.printer.capture",
+        )
+        if self.live:
+            plan.charge("printer", "wram", 5)
+            out.header += "\n#define HR_PRINT_SCREEN 1\n"
+            out.header += "uint8_t hr_print_screen(uint8_t layer, uint8_t row, uint8_t count, uint8_t feed, uint8_t invert) BANKED;\n"
         sources = {}
         reads = []
         sizes = []

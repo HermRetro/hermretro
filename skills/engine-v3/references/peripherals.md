@@ -60,3 +60,19 @@ shares the serial port with link games, so select one. Start a transfer once.
 Watch print_state for PRINT_BUSY, PRINT_DONE, PRINT_MISSING, PRINT_ERROR,
 PRINT_TIMEOUT or PRINT_CANCELLED. Cancelling stops the transfer. Paper already
 sent to the printer cannot be recalled.
+
+### Print the current picture
+
+```python
+from hermretro import Game
+g=Game()
+g.room("postcard")
+g.controls(a=g.printer.capture(margin=4))
+g.check("absent","a:6 -:90",print_state=5)
+g.build()
+```
+
+A capture holds the frame until completion, B or an error. It reads a single tile
+layer without sprites or color palettes, starting at the camera's whole tile.
+For two rows of window tiles use `g.printer.capture("overlay",y=1,height=2)`.
+Choose even heights and 0–15 units of trailing feed. Use `invert=True` for dark paper.

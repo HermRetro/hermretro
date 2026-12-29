@@ -104,7 +104,7 @@ def groups():
         engine_fields.COMMANDS, "api:controller", "Check script values, movement and restart with the new setting."
     )
     yield group(link.COMMANDS, "cable", "Start the host first. Test both endpoints and disconnection.")
-    yield port("PRINT", "printer", "Check printed pixels, busy state and error recovery.")
+    yield group({"EVENT_PRINT"}, "printer", "Check printed pixels, busy state and error recovery.")
     yield group(
         projectiles.COMMANDS,
         "projectiles",
