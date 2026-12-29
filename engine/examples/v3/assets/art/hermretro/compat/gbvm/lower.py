@@ -22,6 +22,7 @@ class Frame:
     def __init__(self, name, fields, variables, constants):
         self.task = "TASK_" + name
         self.gates = False
+        self.breakpoint = False
         self.fields = fields
         self.variables = variables
         self.slots = Slots(variables)
@@ -153,6 +154,12 @@ class Frame:
             case "VM_UNLOCK":
                 self.gates = True
                 return f"hr_script_unlock({self.task});"
+            case "VM_TEST_TERMINATE":
+                # GB Studio emits an emulator breakpoint. A normal cartridge
+                # continues with the next instruction, including after a wait.
+                self.breakpoint = True
+                flags = 1 if args[0] == ".TEST_WAIT_VBL" else number(cmd, args[0], self.constants, 0, 255)
+                return ("vsync();\n" if flags & 1 else "") + "EMU_BREAKPOINT;"
             case "VM_IDLE":
                 pass
             case _:

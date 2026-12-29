@@ -12,6 +12,8 @@ class GBVM(PortableGame):
             ("VM_FLY 3", "GBVM line 1 (VM_FLY)"),
             ("VM_LOCK 0", "expected 0"),
             ("VM_UNLOCK .ARG0", "expected 0"),
+            ("VM_TEST_TERMINATE 256", "from 0 to 255"),
+            ("VM_TEST_TERMINATE .UNAVAILABLE", "expected an integer"),
             ("VM_GET_TLOCAL v, 0", "thread local 0 exceeds depth 0"),
             ("VM_RESERVE 1\nVM_GET_TLOCAL v, -2", "thread local -2 exceeds depth 1"),
             ("VM_RATE_LIMIT_CONST 65536, v, 1$\n1$:", "from 0 to 65535"),
@@ -69,6 +71,7 @@ g.build()""")
         source = (self.game / "src/baked/game_gbvm_power.c").read_text()
         self.assertIn("GBVM line 4", source)
         self.assertNotIn("PRICE", source)
+        self.assertNotIn("emu_debug", source)
         self.assertNotIn("HR_TASK_GATES", (self.game / "src/baked/art.h").read_text())
 
     def test_bindings_are_values_and_never_unchecked_source(self):

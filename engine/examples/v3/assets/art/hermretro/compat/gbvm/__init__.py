@@ -66,6 +66,8 @@ def program(name, instructions, blocks, frame):
         validate += frame.slots.resolver(name, frame.maximum)
         slot = "\n    int16_t *hr_slot;"
         fail = "\n            hr_bad_slot:"
+    if frame.breakpoint:
+        validate = "#include <gbdk/emu_debug.h>\n" + validate
     return f"""{validate}
 uint8_t hr_gbvm_{name}(void) BANKED {{
     hr_local_{name}_t *hr_regs = &task_{name};{slot}

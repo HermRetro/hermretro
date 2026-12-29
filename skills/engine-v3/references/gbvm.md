@@ -33,3 +33,5 @@ Map names or numeric slots to declared fields. A field name works directly. Labe
 Check a stopped or waiting instruction with `tasks={"reward":{"state":"running","line":2}}`. Use the opening VM_RPN line for a calculation.
 
 Other commands, arbitrary memory, asset pointers and plugin opcodes require a native implementation or the original project. This translates a subset of operations. It does not run GBVM bytecode or preserve exact scheduler timing.
+
+GB Studio test projects can use `VM_TEST_TERMINATE 0` for an emulator breakpoint or `.TEST_WAIT_VBL` to wait one refresh first. On hardware execution continues.

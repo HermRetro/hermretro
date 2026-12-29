@@ -246,6 +246,26 @@ finally:
   },
 );
 
+test("GBVM test markers survive conversion and continue outside a debugger", { skip }, async (t) => {
+  const { root } = await compose(
+    t,
+    `from hermretro import Game
+g=Game(seen=0)
+g.gbvm("marks","""
+VM_TEST_TERMINATE 0
+VM_SET_CONST seen, 1
+VM_TEST_TERMINATE .TEST_WAIT_VBL
+VM_SET_CONST seen, 2
+VM_STOP""")
+g.check("pass","-:30",seen=2,tasks={"marks":"done"})
+g.build()`,
+  );
+  const code = await readFile(path.join(root, "src/baked/game_gbvm_marks.c"), "utf8");
+  assert.equal(code.match(/EMU_BREAKPOINT/g)?.length, 2);
+  assert.equal(code.match(/vsync\(\)/g)?.length, 1);
+  assert.match(code, /vsync\(\);\s+EMU_BREAKPOINT/);
+});
+
 test("GBVM cooldowns reopen on the deadline across a 16-bit clock wrap", { skip }, async (t) => {
   await compose(
     t,

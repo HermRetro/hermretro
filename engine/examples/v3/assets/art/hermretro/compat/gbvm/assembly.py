@@ -29,6 +29,7 @@ ARITY = {
     "VM_IDLE": 0,
     "VM_LOCK": 0,
     "VM_UNLOCK": 0,
+    "VM_TEST_TERMINATE": 1,
     "VM_STOP": 0,
     "VM_INPUT_GET": 2,
     "VM_INPUT_WAIT": 1,
