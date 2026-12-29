@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1310,
  "symlink_count": 0,
- "total_bytes": 41467718,
+ "total_bytes": 41469154,
  "suffix_counts": {
   ".js": 480,
   ".py": 286,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "c3a4b6f32fa09b956ec9e998ec5b4a17bb5dd8e6a711bb6e6a8fc57bef65bb9f",
+ "aggregate_sha256": "5b3fa21df90ecb36fe4f0edf9bac8be9086af47f92b38d85b003ddcb1bb9e68e",
  "entries": [
   {
    "path": "LICENSE",
@@ -731,9 +731,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/animation.py",
    "type": "file",
-   "size": 7263,
+   "size": 7479,
    "mode": "0o644",
-   "sha256": "32c8cdfb0f4c00788c16f4a8dc9bdc028a8497839be4be82b4706ea1b42d60b5"
+   "sha256": "b867ba38972baf7050d2d43495a6bea66302e0c55ca5d7c553b1773df984d0b7"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/authoring.py",
@@ -871,9 +871,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/projectiles.py",
    "type": "file",
-   "size": 10063,
+   "size": 10753,
    "mode": "0o644",
-   "sha256": "dd04b6f639de7c4a8eabc72f68b81340df151cb0ac384aa9eb0dd7db81cc7763"
+   "sha256": "918d0a11478f6b80ed091591de68f16a57fa593e8d5be8c4cfed4e9c3d4115a8"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/reactions.py",
@@ -1361,9 +1361,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/projectiles.py",
    "type": "file",
-   "size": 7877,
+   "size": 8035,
    "mode": "0o644",
-   "sha256": "a4ee5bacd58f8059ebb2da34e36d6289c8f5175e6d87e3ac60cd16250815d9b9"
+   "sha256": "9a1fab8c0d33929f6ec8df78848a6459aefcd21f50361a5920aea5a9ab94c653"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/registers.py",
@@ -2579,16 +2579,16 @@
   {
    "path": "examples/v3/assets/plugins/actors/src/animation.h",
    "type": "file",
-   "size": 2157,
+   "size": 2084,
    "mode": "0o644",
-   "sha256": "8fa0342f7462737d82444260ab5a83bf0983c176e9ab339e93e86eb67745ac8a"
+   "sha256": "717de84399238e1df3de6c1ec2c5c833bee917bf7882b1397ea631838e4011ce"
   },
   {
    "path": "examples/v3/assets/plugins/actors/src/plugin.c",
    "type": "file",
-   "size": 7269,
+   "size": 7320,
    "mode": "0o644",
-   "sha256": "a0ed0aa33f592712a98fee04d92908564b5ceac3022384914a23b5d32b4e2cfb"
+   "sha256": "4c1e89467d09b6e96900dbe46a07913fd14472ef48e4f3ac004d39fb29108676"
   },
   {
    "path": "examples/v3/assets/plugins/animation/plugin.json",
@@ -3314,16 +3314,16 @@
   {
    "path": "examples/v3/assets/plugins/projectiles/src/flight.h",
    "type": "file",
-   "size": 3587,
+   "size": 3630,
    "mode": "0o644",
-   "sha256": "fffb274cfd900294539aaec551a59067da5d29182cdeb1388915ec42c769d245"
+   "sha256": "32ffe05a7a83b798ca41156b5c5c1a6c18834db62f674a6d7c519aa66d829348"
   },
   {
    "path": "examples/v3/assets/plugins/projectiles/src/impacts.h",
    "type": "file",
-   "size": 3976,
+   "size": 4327,
    "mode": "0o644",
-   "sha256": "75f9b41bd1ef7705f2c101041a8c6738d00a26e30b83914b4b2cddf5bab2c620"
+   "sha256": "d718d5eda694115c7dce0f004c6e7b15b5bc4eb7b12eb2ff105c1ad2b37c517a"
   },
   {
    "path": "examples/v3/assets/plugins/projectiles/src/plugin.c",
@@ -3827,7 +3827,7 @@
    "type": "file",
    "size": 103227,
    "mode": "0o644",
-   "sha256": "f1329c2f5cab2f5163d51af9c7e8334cd2d7e64020810bb73db5acb6c32c91e0"
+   "sha256": "decf56cbb7217f93e71f7b95b2f7402c91353ec30fac34aeaa26cf650fb9a3c2"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

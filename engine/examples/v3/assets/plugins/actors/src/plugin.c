@@ -1,6 +1,6 @@
 hr_actor_t actors[HR_CAPACITY];
 uint8_t actor_count;
-#ifdef HR_SYNC_CLIPS
+#ifdef HR_FRAME_CLOCK
 uint8_t hr_clip_tick;
 #endif
 uint8_t collected[(HR_PLACEMENTS + 7) / 8];
@@ -34,7 +34,7 @@ void HR(enter)(void) BANKED {
     reset_effects();
     memset(actors, 0, sizeof(actors));
     actor_count = 0;
-#ifdef HR_SYNC_CLIPS
+#ifdef HR_FRAME_CLOCK
     hr_clip_tick = 0;
 #endif
     hr_place();
@@ -187,6 +187,9 @@ void HR(update)(void) BANKED {
 void HR(animate)(void) BANKED {
 #ifdef HR_CLIPS
     play_clips(CLIPS_LIVE);
+#endif
+#ifdef HR_FRAME_CLOCK
+    ++hr_clip_tick;
 #endif
 }
 

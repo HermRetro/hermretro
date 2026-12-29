@@ -69,6 +69,17 @@ static uint8_t impact(hr_flight_t *s, const projectile_t *p, int8_t dx, int8_t d
     return 1;
 }
 
+static inline uint8_t next_frame(hr_flight_t *s, const projectile_t *p) {
+#ifdef HR_SYNC_SHOTS
+    /* Studio checks projectile masks even at 255, so they advance when
+       the low byte of the scene clock wraps. */
+    if (p->flags & SHOT_SYNC) return !(hr_clip_tick & p->period);
+#endif
+    if (!p->period || ++s->clock != p->period) return 0;
+    s->clock = 0;
+    return 1;
+}
+
 static uint8_t advance(hr_flight_t *s, const projectile_t *p, uint8_t slot) {
     int8_t dx = 0, dy = 0;
     if (s->dx || s->dy) {
@@ -97,10 +108,9 @@ static uint8_t advance(hr_flight_t *s, const projectile_t *p, uint8_t slot) {
 #endif
     if (outside) return 0;
     --s->life;
-    if (p->period && ++s->clock == p->period) {
-        s->clock = 0;
+    if (next_frame(s,p)) {
         if (s->frame + 1 < p->tracks[s->dir].count) ++s->frame;
-        else if (p->loop) s->frame = 0;
+        else if (p->flags & SHOT_LOOP) s->frame = 0;
     }
     return 1;
 }

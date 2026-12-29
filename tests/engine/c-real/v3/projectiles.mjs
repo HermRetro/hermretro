@@ -1,6 +1,26 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("scene and per-shot clocks share a pool without changing native periods", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+from hermretro.actors.clips import FrameMask
+g=Game(native_frame=0,synced_frame=0)
+g.player()
+g.sprite("off","1")
+g.sprite("lit","2")
+for name,period in [("lamp",3),("flash",FrameMask(0))]:
+    g.shots.define(name,["off","lit"],period=period,speed=0,life=60,mask=[])
+g.controls(a=g.shots.launch("lamp",48,32,0)+";"+g.shots.launch("flash",88,32,0),phase="input")
+g.native("native_frame=hr_flights[0].frame;synced_frame=hr_flights[1].frame;",phase="render")
+g.test("clocks","a:1",sync=True).expect(flights=2,native_frame=0,synced_frame=1).then(
+    "-:1",native_frame=0,synced_frame=0).then("-:1",native_frame=1,synced_frame=1
+).then("-:1",native_frame=1,synced_frame=0,overflow=0)
+g.build()`,
+  );
+});
+
 for (const [spread, wait] of [
   ["every", 0],
   ["two", 1],

@@ -5,6 +5,7 @@ from math import isfinite
 
 from ..compiler.contract import ident, number
 from ..timeline.controls import code
+from .clips import FrameMask
 from .combat import ORB
 from .receivers import Receivers
 
@@ -42,12 +43,16 @@ class Projectile:
     mask: int
     pierce: int
     advance: int
-    period: int
+    period: int | FrameMask
     loop: bool
     box: tuple
     origin: tuple
 
     def encode(self, offsets):
+        synced = isinstance(self.period, FrameMask)
+        flags = ["SHOT_LOOP"] if self.loop else []
+        if synced:
+            flags.append("SHOT_SYNC")
         values = (
             self.speed,
             self.life,
@@ -55,8 +60,8 @@ class Projectile:
             self.mask,
             self.pierce,
             self.advance,
-            self.period,
-            int(self.loop),
+            self.period.value if synced else self.period,
+            "|".join(flags) or "0",
             *self.box,
             *self.origin,
         )
@@ -73,6 +78,10 @@ class Projectiles:
         self.slots = 0
         self.defaults = {}
         self.needs_player = False
+
+    @property
+    def synchronized(self):
+        return any(isinstance(spec.period, FrameMask) for spec in self.types.values())
 
     def define(
         self,
@@ -116,15 +125,22 @@ class Projectiles:
             bits |= 1 << number(hit, 0, 7, "target group")
         offset = (-255, 255)
         size = (1, 128)
+        rows = tracks(sprite)
+        if isinstance(period, FrameMask):
+            number(period.value, 0, 255, "frame mask")
+            if all(len(track) == 1 for track in rows):
+                period = 0
+        else:
+            number(period, 0, 255, "frame period")
         self.types[name] = Projectile(
-            tracks(sprite),
+            rows,
             int(speed * 16),
             number(life, 0, 255, "projectile life"),
             number(group, 1, 7, "projectile group"),
             bits,
             2 if pierce == "repeat" else int(pierce),
             number(advance, 0, 256, "initial distance"),
-            number(period, 0, 255, "frame period"),
+            period,
             loop,
             vector(box, "projectile box", offset, offset, size, size),
             vector(origin, "projectile origin", offset, offset),
@@ -230,6 +246,8 @@ class Projectiles:
         out.remember(storage, "hr_flights")
         if self.slots:
             out.remember(self.slots, "hr_launchers")
+        if self.synchronized:
+            out.header += "\n#define HR_SYNC_SHOTS 1\n"
         if len(offsets) == 1:
             out.header += "\n#define HR_SHARED_TRACK 1\n"
         rows = ",\n    ".join(p.encode(offsets) for p in self.types.values())

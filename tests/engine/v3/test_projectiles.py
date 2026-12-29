@@ -4,6 +4,25 @@ from .fixture import PortableGame
 
 
 class Projectiles(PortableGame):
+    def test_projectiles_share_the_actor_timer_only_for_animated_masked_shots(self):
+        setup = """from hermretro.actors.clips import FrameMask
+g=Game()
+g.sprite("off","1")
+g.sprite("lit","2")
+lamp=g.actor("lamp",sprite="lit",at=(8,16))
+g.rewind(steps=3)
+"""
+
+        def blocks(poses, actor=""):
+            shot = f'g.shots.define("spark",{poses},period=FrameMask(5))'
+            return self.convert(setup + "\n".join((actor, shot, "g.build()")))["profile"]["rewind"]["blocks"]
+
+        self.assertNotIn("hr_clip_tick", blocks('["lit"]'))
+        single = blocks('["off","lit"]')
+        self.assertEqual(single["hr_clip_tick"], 1)
+        both = blocks('["off","lit"]', 'lamp.animation("idle","lit off",speed=FrameMask(1))')
+        self.assertEqual(single, both)
+
     def test_deferred_hit_checks_charge_only_the_games_that_use_them(self):
         def cost(mode):
             reply = self.convert(f"""g=Game()

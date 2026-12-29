@@ -56,9 +56,6 @@ static inline void play_clips(uint8_t mode) {
         if (HR_DIRECTED(a)) a->flip &= ~S_FLIPX;
 #endif
     }
-#ifdef HR_SYNC_CLIPS
-    if (mode != CLIPS_ENTER) ++hr_clip_tick;
-#endif
 }
 
 #ifdef HR_SYNC_CLIPS

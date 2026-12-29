@@ -1,6 +1,61 @@
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { starter, modify, archive, add, bell, compare } from "./native-project.mjs";
-import { compose, skip } from "./fixture.mjs";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { starter, modify, archive, add, bell, compare, nativeBuild } from "./native-project.mjs";
+import { compose, paths, skip } from "./fixture.mjs";
+
+test("projectile frames use the scene clock from launch through wrap", { skip, timeout: 120000 }, async (t) => {
+  const project = await starter(t);
+  const marker = "assets/sprites/marker.png";
+  const sheet = JSON.parse(await readFile(project + "/" + marker + ".gbsres", "utf8"));
+  Object.assign(sheet, { id: "signal", name: "Signal", symbol: "sprite_signal", filename: "signal.png" });
+  const track = sheet.states[0].animations[0];
+  const piece = track.frames[0].tiles[0];
+  track.frames = [0, 2, 4].map((x, i) => ({ id: "pulse" + i, tiles: [{ ...piece, id: "bulb" + i, x }] }));
+  await add(project, "assets/sprites/signal.png", await readFile(project + "/" + marker));
+  await add(project, "assets/sprites/signal.png.gbsres", sheet);
+  const shot = (x, animSpeed) => ({
+    command: "EVENT_LAUNCH_PROJECTILE",
+    args: {
+      spriteSheetId: sheet.id,
+      spriteStateId: "",
+      actorId: "player",
+      directionType: "direction",
+      direction: "right",
+      x,
+      y: 16,
+      speed: 0,
+      animSpeed,
+      loopAnim: true,
+      initialOffset: 0,
+      lifeTime: 4,
+      destroyOnHit: false,
+      collisionGroup: "3",
+      collisionMask: [],
+    },
+  });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    const once = shot(16, 5);
+    delete once.args.loopAnim;
+    scene.script = [{ command: "EVENT_AWAIT_INPUT", args: { input: ["a"] } }, shot(32, 5), shot(56, 255), once];
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+g=p.game()
+g.test("launch","-:40 a:4 -:40").expect(flights=3).then("-:250",flights=0,overflow=0)
+g.build()`,
+    await archive(project),
+  );
+  const { rom, defs } = await nativeBuild(project);
+  const probe = fileURLToPath(new URL("./studio_shot_clock.py", import.meta.url));
+  await promisify(execFile)(paths.emulatorPython, ["-B", probe, rom, build.rom.path, String(defs.get("_game_time"))], {
+    timeout: 30000,
+  });
+});
 
 test("a stationary Studio shot can hit again once its handler finishes", { skip }, async (t) => {
   const { project, spriteSheetId } = await bell(t, ["pulses"], {
@@ -28,7 +83,7 @@ test("a stationary Studio shot can hit again once its handler finishes", { skip 
           animSpeed: 255,
           initialOffset: 0,
           lifeTime: 0.2,
-          destroyOnHit: false,
+          // Older files may omit destroyOnHit. Studio keeps this shot alive.
           collisionGroup: "3",
           collisionMask: ["1"],
         },

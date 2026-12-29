@@ -73,23 +73,31 @@ void hr_animate(hr_actor_t *a) BANKED {{
 """
 
 
-def compile_clock(masks, out, plan, names, player):
-    """Only animated Studio clips need the shared clock. Native clips keep their own delays."""
-    if all(mask is None for mask in masks):
+def compile_clock(actors, masks, out, plan, names):
+    """Share one rewindable scene timer for all synchronized tracks."""
+    synced = any(mask is not None for mask in masks)
+    if not (synced or actors.game.shots.synchronized):
         return
-    names.extend(("#define HR_SYNC_CLIPS 1", "extern uint8_t hr_clip_tick;", "void hr_prime_clips(void) BANKED;"))
+    names.extend(("#define HR_FRAME_CLOCK 1", "extern uint8_t hr_clip_tick;"))
+    out.remember(1, "hr_clip_tick")
+    plan.charge("actors", "wram", 1)
+    if "interface" in plan.packages:
+        # Dispatch after input. The regular animation phase is skipped while
+        # the dialogue owns the simulation lock.
+        step = "++hr_clip_tick;"
+        if synced:
+            names.extend(("#define HR_UI_CLIPS 1", "void hr_ui_clips(void) BANKED;"))
+            step = "hr_ui_clips(); " + step
+        out.after["input"] = out.after.get("input", "") + f"\nif (hr_locks == HR_LOCK_UI && !paused) {{ {step} }}"
+    if not synced:
+        return
+    names.extend(("#define HR_SYNC_CLIPS 1", "void hr_prime_clips(void) BANKED;"))
     # Studio draws active actors during room setup, before its first timed update.
+    player = actors.player
     prime = ""
     if player and any(c.mask is not None and len(c.frames) > 1 for c in player.clips.values()):
         prime = "#ifdef HR_CLIP_IDLE\nif (!hero.clip) HR_CLIP(&hero,HR_CLIP_IDLE);\n#endif\n"
     out.after["enter"] = out.after.get("enter", "") + "\n" + prime + "hr_prime_clips();"
-    if "interface" in plan.packages:
-        names.extend(("#define HR_UI_CLIPS 1", "void hr_ui_clips(void) BANKED;"))
-        # Dispatch after the UI has consumed input. The ordinary animation
-        # step is skipped while the dialogue owns the simulation lock.
-        out.after["input"] = out.after.get("input", "") + "\nif (hr_locks == HR_LOCK_UI && !paused) hr_ui_clips();"
-    out.remember(1, "hr_clip_tick")
-    plan.charge("actors", "wram", 1)
     if len(set(masks)) == 1:
         out.files["game_clip_masks.h"] = f"#define HR_FRAME_MASK(clip) {masks[0]}u\n"
         return
@@ -138,9 +146,9 @@ def compile_clips(actors, out, plan):
         ++a->frame;
         {event}
         break;""")
+    compile_clock(actors, masks, out, plan, names)
     if cases:
         names += ["#define HR_CLIPS 1", "void hr_animate(hr_actor_t *a) BANKED;"]
-        compile_clock(masks, out, plan, names, actors.player)
         branches = "\n        ".join(cases)
         if actors.playback.uses:
             names.append(playback.DECLARATIONS)

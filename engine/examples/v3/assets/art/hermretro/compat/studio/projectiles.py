@@ -1,5 +1,6 @@
 """Lower launch definitions, scene equipment and grouped collision handlers."""
 
+from ...actors.clips import FrameMask
 from ...actors.projectiles import DIRECTIONS
 from ...compiler.contract import number
 from .catalog import string, symbol
@@ -96,19 +97,21 @@ class Launchers:
         speed = literal(args.get("speed", 2), fraction=True)
         life = literal(args.get("lifeTime", 1), fraction=True)
         speed_mask = number(args.get("animSpeed", 15), 0, 255, "projectile animation speed")
-        period = 0 if speed_mask == 255 else speed_mask + 1
+        period = FrameMask(speed_mask)
         advance = number(args.get("initialOffset", 0), 0, 256, "projectile offset")
         source = group(args.get("collisionGroup", "3"))
         raw = args.get("collisionMask", ["1"])
         if not isinstance(raw, list):
             raise ValueError("Expected a list of collision groups for the projectile mask")
         mask = tuple(group(item, player=True) for item in raw)
-        destroy = args.get("destroyOnHit", True)
-        loop = args.get("loopAnim", True)
+        # The editor writes both checkboxes. When an older project omits
+        # them the Studio compiler negates each missing flag.
+        destroy = args.get("destroyOnHit", False)
+        loop = args.get("loopAnim", False)
         if type(destroy) is not bool or type(loop) is not bool:
             raise ValueError("Choose boolean projectile looping and destruction")
         ticks = number(int(life * 60 + 0.5), 0, 255, "projectile life in frames")
-        key = (site.scene, uid, state, speed, ticks, period, advance, source, mask, destroy, loop)
+        key = (site.scene, uid, state, speed, ticks, speed_mask, advance, source, mask, destroy, loop)
         if key in self.types:
             return self.types[key]
         scene = self.catalog.get("scene", site.scene)

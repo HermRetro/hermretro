@@ -1,10 +1,12 @@
 /* World pixels stay signed 16-bit like actors, even in a 4095-tile room.
    Only the remainder and velocity use sixteenths. */
+#define SHOT_LOOP 1u
+#define SHOT_SYNC 2u
 typedef struct { uint16_t offset; uint8_t count; } track_t;
 typedef struct {
     uint8_t speed, life, group, mask, pierce;
     uint16_t advance;
-    uint8_t period, loop;
+    uint8_t period, flags;
     int16_t left, top;
     uint8_t w, h;
     int16_t ox, oy;

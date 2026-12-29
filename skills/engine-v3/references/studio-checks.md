@@ -47,6 +47,7 @@ Missing explicit references still block import.
   follow V3 state changes. Test before and after detach.
 * [Projectiles](combat.md#scripted-shots) use positive-up offsets. Check groups on staggered hits.
   V3 checks by slot and sweeps skipped movement. A surviving shot can restart a finished hit script.
+  Projectile speed mask 255 advances every 256 scene updates. Omitted `loopAnim` and `destroyOnHit` are false.
 * Local slots L0–L5 belong to a scene, actor or trigger. Use `p.name("variable",id+"__L0")`.
   T0 and T1 are shared. Math accepts Studio operators and references such as `$0$`.
   Data tables count from zero. Missing rows leave signed variables unchanged.
