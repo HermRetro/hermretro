@@ -7,12 +7,12 @@ from .layers import compile_layers
 from .prefabs import index
 
 
-def lookup(tables, values, name):
+def lookup(tables, values, name, offset="a->frame"):
     """Use immediates for constant clips and one table for each distinct sequence."""
     if len(set(values)) == 1:
         return str(values[0])
     label = tables.setdefault(tuple(values), name)
-    return f"{label}[a->frame]"
+    return f"{label}[{offset}]"
 
 
 def compile_appearances(actors, out, names):
@@ -56,8 +56,26 @@ def directional_ranges(actors):
         yield first, last
 
 
+def still_player(tables, stills):
+    """One-frame loops need a pose and a period per clip, even when several actors share the art."""
+    poses, periods = zip(*stills, strict=True)
+    pose = lookup(tables, poses, "hr_still_pose", "slot")
+    period = lookup(tables, periods, "hr_still_period", "slot")
+    return f"""
+void hr_animate(hr_actor_t *a) BANKED {{
+    if (a->clock && --a->clock) return;
+    uint8_t slot = a->clip - 1u;
+    if (slot >= {len(stills)}) return;
+    a->pose = {pose};
+    a->clock = {period};
+    a->frame = 1;
+}}
+"""
+
+
 def compile_clips(actors, out):
     tables = {}
+    stills = []
     cases = []
     names = []
     for actor in actors.types.values():
@@ -70,6 +88,8 @@ def compile_clips(actors, out):
             names.append(f"#define {label} {len(names) + 1}")
             ids = [index(list(actors.game.art.poses), p, "sprite") for p in poses]
             event = " ".join(f"if (a->frame == {i + 1}) {{ {v}; }}" for i, v in events.items())
+            if len(ids) == 1 and loop and not clip.then and not events:
+                stills.append((ids[0], delays[0]))
             pose = lookup(tables, ids, label + "_frames")
             delay = lookup(tables, delays, label + "_delays")
             end = "a->frame = 0;" if loop else "a->clip = 0; return;"
@@ -93,6 +113,8 @@ def compile_clips(actors, out):
         if actors.playback.uses:
             names.append(playback.DECLARATIONS)
             player = playback.controlled_player(branches)
+        elif len(stills) == len(cases):
+            player = still_player(tables, stills)
         else:
             player = f"""
 void hr_animate(hr_actor_t *a) BANKED {{

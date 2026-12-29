@@ -539,7 +539,7 @@
     "assets/art/hermretro/__init__.py": "02ce50687825cf8fc43e508d135864ebe0b3dcec26bceff314469b298c4948af",
     "assets/art/hermretro/actors/__init__.py": "33a2af3ca00b4c4031c96e262905d4e4f20194f404dea536e4a09d7708fd6941",
     "assets/art/hermretro/actors/actors.h": "1de2d172205486afa61306e23c90c3362531ad91ba8014404a1967aad862bf43",
-    "assets/art/hermretro/actors/animation.py": "2a55039120013f3b74b3671e4356df6598645f2c948c121fdc431123401b6f60",
+    "assets/art/hermretro/actors/animation.py": "558d80ed78d17496d2d47134104e4c664db2d09a5dd9440b11dbf892779650a4",
     "assets/art/hermretro/actors/authoring.py": "2a9b37caeba2b99fc3add7f2bb0ca3f41e91aebfcd5934415da0cb870196944c",
     "assets/art/hermretro/actors/behavior.py": "1f2b8d01d411ba5bcbf3addbd263b835693f5ac84631ade93be055a94fa3d368",
     "assets/art/hermretro/actors/camera.py": "c8f06337b835fc2a7e9821efc5e238cb556c62e5a87a8e46c6ee78c2e0ba509b",

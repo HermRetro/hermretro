@@ -172,6 +172,31 @@ g.build()
         self.assertLess(mirror.index("CLIP_mirror_frame7"), mirror.index("CLIP_mirror_frame0"))
         self.assertIn("set>=2", (directory / "game_tracks_4.c").read_text())
 
+    def test_single_frame_loops_share_lookups_without_optimizing_away_events_or_playback(self):
+        source = """g=Game(hits=0)
+g.sprite("off","1")
+g.sprite("lit","2")
+p=g.actor("light",sprite="off",at=(24,24))
+p.animation("idle","off",speed=3)
+"""
+
+        def compiled(extra):
+            self.convert(source + extra + "\ng.build()")
+            return (self.index.parent / "game_clips.c").read_text()
+
+        table = compiled('p.animation("signal","lit",speed=3)')
+        self.assertIn("hr_still_pose[slot]", table)
+        self.assertIn("a->clock = 3;", table)
+        self.assertNotIn("switch", table)
+        for extra in (
+            'p.animation("signal","lit",events={0:"++hits"})',
+            'p.animation("signal","lit",loop=False)',
+            'p.animation("signal","lit",loop=False,then="idle")',
+            'g.controls(a=g.playback(p,speed=0))',
+        ):
+            with self.subTest(extra=extra):
+                self.assertIn("case CLIP_light_idle:", compiled(extra))
+
     def test_pose_budget_counts_only_one_copy_of_a_shared_record(self):
         def cost(sprites):
             source = "\n".join(f'g.sprite("{name}",["1"*{width}]*8)' for name, width in sprites)

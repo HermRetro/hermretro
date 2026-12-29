@@ -1,6 +1,32 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("one-frame clips keep independent clocks and switch poses on the first tick", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(first=0,second=0,shown=0)
+g.sprite("off","1")
+g.sprite("lit","2")
+for i,name in enumerate(("west","east")):
+    lamp=g.actor(name,sprite="off",at=(24+32*i,48))
+    lamp.animation("idle","off",speed=4)
+    lamp.animation("flash","lit",speed=3+2*i)
+g.controls(a="HR_CLIP(&actors[0],CLIP_west_flash); HR_CLIP(&actors[1],CLIP_east_flash)",
+    b="HR_CLIP(&actors[0],CLIP_west_idle)",phase="input")
+g.native("""
+    first=actors[0].clock;
+    second=actors[1].clock;
+    shown=(actors[0].pose==POSE_lit)+2*(actors[1].pose==POSE_lit);
+""",phase="render")
+g.test("flash","a:1",sync=True).expect(first=3,second=5,shown=3).then(
+    "-:2",first=1,second=3,shown=3).then("-:1",first=3,second=2,shown=3).then(
+    "b:1",first=4,second=1,shown=2).then("-:1",first=3,second=5,shown=2,
+        actors={"west":{"frame":1},"east":{"frame":1}},overflow=0)
+g.build()`,
+  );
+});
+
 test("seeking wraps a paused track without firing events and rewind restores its rate", { skip }, async (t) => {
   await compose(
     t,
