@@ -5,6 +5,23 @@ sixteenths from −2048 to just under 2048 pixels. Use `HR_PX4(x)` for drawing.
 For a large map use `hr_world_t x=HR_Q8(5000);` and `HR_PX8(x)`.
 Keep the scale consistent when adding velocity. Check 127, 128, 159 and both offscreen edges.
 
+For a PNG use `chromatic_graphics_to_c`. For hand-packed graphics, pair low then high
+bytes **on every row**. Bit 7 is the left pixel. Test an asymmetric glyph before
+generating the full font. This converter takes eight rows of eight palette indices.
+
+```python
+def tile(rows):
+    if len(rows) != 8 or any(len(row) != 8 or set(row) - set("0123") for row in rows):
+        raise ValueError("Use eight strings of eight digits from 0 to 3")
+    data = bytearray()
+    for row in rows:
+        for bit in (0, 1):
+            data.append(sum(((int(c) >> bit) & 1) << (7-x) for x, c in enumerate(row)))
+    return bytes(data)
+
+assert tile(["10000002","30000000"] + ["00000000"]*6) == bytes([128,1,128,128]) + bytes(12)
+```
+
 Write play-routes.json in the game root. Build directly. Each step pairs held inputs with 1–8 integer expectations on visible globals.
 
 ```json

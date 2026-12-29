@@ -209,7 +209,8 @@ def observe(state, tool, args, data, *, response=None):
         if chosen.game_plugins:
             if args.get("foundation") == "bare":
                 return (
-                    'Edit src/main.c. Check your C globals in play-routes.json, e.g. {"idle":[["-:60",{"ready":1}]]}.'
+                    'Edit src/main.c. Test globals in play-routes.json, e.g. {"idle":[["-:60",{"ready":1}]]}. '
+                    "Raw tiles pair low then high bytes per row (lo0,hi0,…,lo7,hi7), bit 7 left."
                 )
             return (
                 "Keep hr_run(). In assets/art/make.py use `from hermretro import Game` and g.helper for custom C. "

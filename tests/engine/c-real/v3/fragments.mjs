@@ -20,6 +20,7 @@ for track in ["port","chase","found"]:
 const cases = {
   bands: [`g.palette("sky","141934 99d4e1 5af5dd ffffff")
 clouds=["1"*8]*8`],
+  bare: [""],
   buffers: [""],
   canvas: [""],
   diagnostics: [`g.state(score=0)

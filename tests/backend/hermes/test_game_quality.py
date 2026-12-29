@@ -62,7 +62,7 @@ class GameQuality(unittest.TestCase):
                     "assets/art/make.py",
                 ):
                     self.assertEqual(tip in notice, foundation == "runtime", notice)
-                for tip in ("src/main.c", "play-routes.json", '["-:60",{"ready":1}]'):
+                for tip in ("src/main.c", "play-routes.json", '["-:60",{"ready":1}]', "lo0,hi0", "bit 7 left"):
                     self.assertEqual(tip in notice, foundation == "bare", notice)
 
     def test_only_v2_opens_with_legacy_studio_game(self):
