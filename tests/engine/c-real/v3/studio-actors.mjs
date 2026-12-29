@@ -1,0 +1,68 @@
+/** Compare script-visible positions and update lifetimes with the Studio cartridge. */
+import test from "node:test";
+import { archive, bell, compare, modify } from "./native-project.mjs";
+import { compose, skip } from "./fixture.mjs";
+
+async function verify(t, project, expected) {
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+values=${JSON.stringify(Object.values(expected))}
+g.check("result","-:92",overflow=0,**{p.name("variable",str(i)):n for i,n in enumerate(values)})
+g.build()`,
+    await archive(project),
+  );
+  await compare(project, build, ...Object.keys(expected));
+}
+
+test("Studio pushes an actor two tiles, then slides it to the first wall", { skip }, async (t) => {
+  const expected = { shortx: 13, shorty: 9, wallx: 14, wally: 9 };
+  const position = (i) => ({
+    command: "EVENT_ACTOR_GET_POSITION",
+    args: { actorId: "$self$", vectorX: String(i), vectorY: String(i + 1), units: "tiles" },
+  });
+  const { project } = await bell(t, Object.keys(expected), {
+    x: 11,
+    y: 9,
+    startScript: [
+      { command: "EVENT_ACTOR_PUSH", args: { continue: false } },
+      position(0),
+      { command: "EVENT_ACTOR_PUSH", args: { continue: true } },
+      position(2),
+    ],
+  });
+  await modify(project, "project/settings.gbsres", (settings) => {
+    settings.startDirection = "right";
+  });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.collisions = Array.from({ length: 360 }, (_, i) => (i % 20 === 16 ? "0f!" : "00!")).join("");
+  });
+  await verify(t, project, expected);
+});
+
+test("Studio stops a suspended update script and restarts it from the first event", { skip }, async (t) => {
+  const expected = { visits: 2, missed: 0, done: 1 };
+  const wait = (value) => ({ command: "EVENT_WAIT", args: { units: "frames", frames: { type: "number", value } } });
+  const increment = (variable) => ({ command: "EVENT_INC_VALUE", args: { variable } });
+  const start = () => ({ command: "EVENT_ACTOR_START_UPDATE", args: { actorId: "bell" } });
+  const stop = () => ({ command: "EVENT_ACTOR_STOP_UPDATE", args: { actorId: "bell" } });
+  const visit = () => [start(), wait(6), stop(), wait(16)];
+  const { project } = await bell(t, Object.keys(expected), {
+    updateScript: [increment("0"), wait(12), increment("1")],
+  });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.script = [
+      stop(),
+      { command: "EVENT_SCRIPT_UNLOCK" },
+      wait(3),
+      { command: "EVENT_SET_VALUE", args: { variable: "0", value: { type: "number", value: 0 } } },
+      ...visit(),
+      ...visit(),
+      increment("2"),
+    ];
+  });
+  await verify(t, project, expected);
+});

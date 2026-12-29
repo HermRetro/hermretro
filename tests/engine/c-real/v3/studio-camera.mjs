@@ -35,7 +35,10 @@ g.build()`,
   );
 });
 
-async function wideProject(t) {
+const number = (value) => ({ type: "number", value });
+const point = (x, y) => ({ x: number(x), y: number(y), units: "tiles" });
+
+async function wideProject(t, events = []) {
   const project = await starter(t);
   const blank = new PNG({ width: 320, height: 240 });
   blank.data.fill(255);
@@ -68,6 +71,10 @@ async function wideProject(t) {
     hit2Script: [],
     hit3Script: [],
   });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    const script = events.map(([key, args], i) => ({ id: "c" + i, command: "EVENT_" + key, args }));
+    Object.assign(scene, { width: 40, height: 30, collisions: "004b0+", script });
+  });
   return project;
 }
 
@@ -86,9 +93,6 @@ test("Studio follows the sprite origin with an asymmetric player box before the 
   await modify(project, "assets/sprites/marker.png.gbsres", (row) => {
     Object.assign(row, { boundsX: 3, boundsY: -8, boundsWidth: 8, boundsHeight: 16 });
   });
-  await modify(project, "project/scenes/start/scene.gbsres", (row) => {
-    Object.assign(row, { width: 40, height: 30, collisions: "004b0+", script: [] });
-  });
   const { build } = await compose(
     t,
     `from hermretro import StudioProject
@@ -100,32 +104,39 @@ g.build()`,
   await compareViews(project, build);
 });
 
+test("Studio returns from a pan to the player and follows just the requested axis", { skip, timeout: 120000 }, async (t) => {
+  const project = await wideProject(t, [
+    ["CAMERA_SET_POSITION", point(5, 3)],
+    ["CAMERA_LOCK", { speed: 2, axis: ["x"] }],
+    ["AWAIT_INPUT", { input: ["a"] }],
+    ["ACTOR_SET_POSITION", { actorId: "player", ...point(24, 10) }],
+  ]);
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+g.test("follow","-:60").expect(camera_x=88,camera_y=64,camera_locked=0).then(
+    "a:4 -:48",camera_x=120,camera_y=64,camera_locked=0,overflow=0)
+g.build()`,
+    await archive(project),
+  );
+  await compareViews(project, build);
+});
+
 test("Studio pans, holds, bounds and one-way follow agree at both stops", { skip, timeout: 120000 }, async (t) => {
-  const project = await wideProject(t);
-  let index = 0;
-  const event = (key, args) => ({ id: "c" + index++, command: "EVENT_" + key, args });
-  const number = (value) => ({ type: "number", value });
-  const point = (x, y) => ({ x: number(x), y: number(y), units: "tiles" });
-  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
-    Object.assign(scene, {
-      width: 40,
-      height: 30,
-      collisions: "004b0+",
-      script: [
-        event("CAMERA_SET_BOUNDS", { ...point(2, 1), width: number(36), height: number(28) }),
-        event("CAMERA_SET_POSITION", point(5, 3)),
-        event("CAMERA_MOVE_TO", { ...point(10, 6), speed: 4 }),
-        event("CAMERA_SHAKE", { shakeDirection: "vertical", magnitude: number(3), units: "frames", frames: 4 }),
-        event("AWAIT_INPUT", { input: ["a"] }),
-        event("CAMERA_PROPERTY_SET", { property: "camera_deadzone_x", value: number(2) }),
-        event("CAMERA_PROPERTY_SET", { property: "camera_offset_x", value: number(8) }),
-        event("CAMERA_SET_LOCK", { axis: ["x"], preventScroll: ["left"] }),
-        event("ACTOR_SET_POSITION", { actorId: "player", ...point(25, 12) }),
-        event("WAIT", { units: "frames", frames: number(6) }),
-        event("ACTOR_SET_POSITION", { actorId: "player", ...point(19, 12) }),
-      ],
-    });
-  });
+  const project = await wideProject(t, [
+    ["CAMERA_SET_BOUNDS", { ...point(2, 1), width: number(36), height: number(28) }],
+    ["CAMERA_SET_POSITION", point(5, 3)],
+    ["CAMERA_MOVE_TO", { ...point(10, 6), speed: 4 }],
+    ["CAMERA_SHAKE", { shakeDirection: "vertical", magnitude: number(3), units: "frames", frames: 4 }],
+    ["AWAIT_INPUT", { input: ["a"] }],
+    ["CAMERA_PROPERTY_SET", { property: "camera_deadzone_x", value: number(2) }],
+    ["CAMERA_PROPERTY_SET", { property: "camera_offset_x", value: number(8) }],
+    ["CAMERA_SET_LOCK", { axis: ["x"], preventScroll: ["left"] }],
+    ["ACTOR_SET_POSITION", { actorId: "player", ...point(25, 12) }],
+    ["WAIT", { units: "frames", frames: number(6) }],
+    ["ACTOR_SET_POSITION", { actorId: "player", ...point(19, 12) }],
+  ]);
   const { build } = await compose(
     t,
     `from hermretro import StudioProject

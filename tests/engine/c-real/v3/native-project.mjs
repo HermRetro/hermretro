@@ -55,6 +55,41 @@ export async function controller(t, style, values, setup) {
   return project;
 }
 
+/** A visible test actor with optional distinct frames and named script variables. */
+export async function bell(t, fields, placement, frames = 1) {
+  const project = await starter(t);
+  let spriteSheetId;
+  await modify(project, "project/variables.gbsres", (row) => {
+    row.variables = fields.map((name, i) => ({ id: String(i), name, symbol: "var_" + name }));
+  });
+  await modify(project, "assets/sprites/marker.png.gbsres", (sheet) => {
+    spriteSheetId = sheet.id;
+    if (frames > 1) {
+      const idle = sheet.states[0].animations[0];
+      const tile = idle.frames[0].tiles[0];
+      idle.frames = Array.from({ length: frames }, (_, i) => ({
+        id: "step" + i,
+        tiles: [{ ...tile, id: "piece" + i, x: 2 * i }],
+      }));
+    }
+  });
+  await add(project, "project/scenes/start/actors/bell.gbsres", {
+    _resourceType: "actor",
+    _index: 0,
+    name: "Bell",
+    id: "bell",
+    symbol: "actor_bell",
+    spriteSheetId,
+    x: 9,
+    y: 10,
+    direction: "down",
+    animSpeed: 15,
+    moveSpeed: 1,
+    ...placement,
+  });
+  return { project, spriteSheetId };
+}
+
 export async function nativeBuild(project) {
   const native = await buildRom({
     projectRoot: project,

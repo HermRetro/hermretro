@@ -191,11 +191,18 @@ test(
     await compareScript(
       t,
       { color: 1, advance: 2, adapter: 2 },
-      (event) =>
-        ["IF_COLOR_SUPPORTED", "IF_DEVICE_GBA", "IF_DEVICE_SGB"].map((command, i) => {
+      (event) => [
+        event("PALETTE_SET_SGB", {
+          palette1: "keep", palette2: "default-bg-1", palette3: "keep", palette4: "default-bg-2",
+        }),
+        event("SET_SGB_COLOR_AREA", {
+          x: 2, y: 3, width: 4, height: 6, fill: "2", border: "none", outside: "3",
+        }),
+        ...["IF_COLOR_SUPPORTED", "IF_DEVICE_GBA", "IF_DEVICE_SGB"].map((command, i) => {
           const set = (value) => event("SET_VALUE", { variable: String(i), value: number(value) });
           return event(command, {}, { true: [set(1)], false: [set(2)] });
         }),
+      ],
       { colorMode: "mixed", sgbEnabled: true },
     );
   },
