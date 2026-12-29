@@ -24,6 +24,81 @@ g.build()`,
   });
 }
 
+test("a piercing field catches late arrivals and re-arms individually after they leave", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(near_hits=0,far_hits=0)
+g.player(at=(16,56))
+g.actor("nearplate",at=(56,56))
+g.shots.target("nearplate",7,hits={3:"++near_hits"})
+for i in range(7):
+    g.actor("post"+str(i),at=(80+i*8,88))
+g.actor("farplate",at=(88,56))
+g.shots.target("farplate",7,hits={3:"++far_hits"})
+far=g.actor_ref("farplate")
+g.shots.define("field",speed=0,life=48,mask=[7],pierce=True)
+g.controls(a=g.shots.launch("field",56,56,64),b=f"{far}.x=56",start=f"{far}.x=88",phase="input")
+g.test("visits","a:2 -:2",sync=True).expect(near_hits=1,far_hits=0).then(
+    "b:3 -:4",near_hits=1,far_hits=1).then(
+    "start:3 -:4 b:3 -:5",near_hits=1,far_hits=2,flights=1,overflow=0)
+g.build()`,
+  );
+});
+
+test("a lingering field recognizes new enemies in the same wave slot", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(hits=0)
+g.player(at=(16,56),restart=False)
+bird=g.prefab("bird",role="enemy",behavior="still")
+g.wave("flock",bird,at=(56,56),every=1,live=1,count=3)
+g.shots.target(bird,1,hits={3:"++hits; hr_take(a)"})
+g.shots.define("field",speed=0,life=30,pierce=True)
+g.controls(a=g.shots.launch("field",56,56,64),phase="input")
+g.test("wave","-:8 a:1 -:12",sync=True).expect(flock=3,hits=3,flights=1,overflow=0)
+g.build()`,
+  );
+});
+
+test("rewinding a piercing field restores its contacts with its position", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(hits=0)
+g.player(at=(16,56))
+g.actor("plate",at=(56,56))
+g.shots.target("plate",1,hits={3:"++hits"})
+g.shots.define("field",speed=0,life=60,pierce=True)
+plate=g.actor_ref("plate")
+g.controls(a=g.shots.launch("field",56,56,64),b=f"{plate}.x=88",phase="input")
+g.rewind(steps=8,every=1)
+g.test("undo","a:1 -:5 b:1",sync=True).expect(hits=1,actors={"plate":{"x":88}}).then(
+    "select:3 -:4",hits=1,actors={"plate":{"x":56}},flights=1,overflow=0)
+g.build()`,
+  );
+});
+
+test("a repeating field honors a multipart gap and defers shots fired by a hit", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(hits=0,returns=0)
+g.player(at=(16,56))
+g.actor("arch",at=(56,48),width=16,height=24).hitboxes((0,0,16,8),(0,16,16,8))
+g.shots.define("field",speed=0,life=5,mask=[2],pierce="repeat")
+g.shots.define("echo",speed=0,life=1,mask=[0],group=2)
+g.shots.target("arch",2,hits={3:"++hits; "+g.shots.launch("echo",16,56,0)})
+g.shots.target("player",0,hits={2:"++returns"})
+g.controls(a=g.shots.launch("field",56,56,0),b=g.shots.launch("field",56,48,0),phase="input")
+g.test("gap","a:1 -:6",sync=True).expect(hits=0,returns=0,flights=0)
+g.test("pulse","b:1",sync=True).expect(hits=1,returns=0,flights=2).then(
+    "-:4",hits=5,returns=4).then("-:2",hits=5,returns=5,flights=0,overflow=0)
+g.build()`,
+  );
+});
+
 test("four stationary piercing shots take separate turns and fire once when a slot is reused", { skip }, async (t) => {
   await compose(
     t,

@@ -1,6 +1,51 @@
 import test from "node:test";
-import { starter, modify, archive, add, compare } from "./native-project.mjs";
+import { starter, modify, archive, add, bell, compare } from "./native-project.mjs";
 import { compose, skip } from "./fixture.mjs";
+
+test("a stationary Studio shot can hit again once its handler finishes", { skip }, async (t) => {
+  const { project, spriteSheetId } = await bell(t, ["pulses"], {
+    x: 13,
+    y: 9,
+    collisionGroup: "1",
+    hit3Script: [{ command: "EVENT_INC_VALUE", args: { variable: "0" } }],
+  });
+  await modify(project, "project/engine_field_values.gbsres", (row) => {
+    row.engineFieldValues = [{ id: "PROJECTILES_COLLISION_SPREAD", value: "EVERY_FRAME" }];
+  });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.script = [
+      {
+        command: "EVENT_LAUNCH_PROJECTILE",
+        args: {
+          spriteSheetId,
+          spriteStateId: "",
+          actorId: "player",
+          directionType: "direction",
+          direction: "right",
+          x: 32,
+          y: 0,
+          speed: 0,
+          animSpeed: 255,
+          initialOffset: 0,
+          lifeTime: 0.2,
+          destroyOnHit: false,
+          collisionGroup: "3",
+          collisionMask: ["1"],
+        },
+      },
+    ];
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+g=p.game()
+g.check("settled","-:90",flights=0,overflow=0,**{p.name("variable","0"):12})
+g.build()`,
+    await archive(project),
+  );
+  await compare(project, build, "pulses");
+});
 
 test(
   "Studio launches use resource slot order and dispatch the matching actor and player hit scripts",

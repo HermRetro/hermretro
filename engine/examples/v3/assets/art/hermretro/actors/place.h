@@ -13,6 +13,9 @@ static uint8_t hr_place_rows(const hr_spawn_t *rows, uint16_t base, uint8_t coun
 #ifdef HR_USE_waves
         if (group) {
             if (a->wave != group || a->enabled) continue;
+#if HR_FLIGHT_CONTACTS
+            hr_forget_target(i);
+#endif
             memset(a, 0, sizeof(*a));
         }
         a->wave = s->wave;

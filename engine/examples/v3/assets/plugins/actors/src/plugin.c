@@ -121,6 +121,9 @@ uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
     }
     if (i < HR_CAPACITY) {
         if (i == actor_count) ++actor_count;
+#if HR_FLIGHT_CONTACTS
+        hr_forget_target(i);
+#endif
         hr_actor_t *a = actors + i;
         memset(a, 0, sizeof(*a));
         a->kind = kind;

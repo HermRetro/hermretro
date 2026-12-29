@@ -40,7 +40,7 @@ class Projectile:
     life: int
     group: int
     mask: int
-    pierce: bool
+    pierce: int
     advance: int
     period: int
     loop: bool
@@ -53,7 +53,7 @@ class Projectile:
             self.life,
             self.group,
             self.mask,
-            int(self.pierce),
+            self.pierce,
             self.advance,
             self.period,
             int(self.loop),
@@ -90,7 +90,7 @@ class Projectiles:
         box=(0, 0, 8, 8),
         origin=(0, 0),
     ):
-        """Describe a flight. Speed is pixels per update, period is updates per frame."""
+        """Speed is pixels per update. Pierce once per crossing with True or on every check with "repeat"."""
         if ident(name) in self.types:
             raise ValueError(f"Duplicate projectile {name}")
         number(len(self.types), 0, 126, "previous projectile definitions")
@@ -105,8 +105,10 @@ class Projectiles:
             or int(speed * 16) != speed * 16
         ):
             raise ValueError("Use projectile speed in sixteenths from 0 through 15.9375")
-        if type(pierce) is not bool or type(loop) is not bool:
-            raise ValueError("Choose True or False for projectile pierce and loop")
+        if type(pierce) is not bool and pierce != "repeat":
+            raise ValueError('Choose pierce=False, True or "repeat"')
+        if type(loop) is not bool:
+            raise ValueError("Choose True or False for projectile loop")
         if not isinstance(mask, (list, tuple)):
             raise ValueError("Use a list of target groups, 0 for the player")
         bits = 0
@@ -120,7 +122,7 @@ class Projectiles:
             number(life, 0, 255, "projectile life"),
             number(group, 1, 7, "projectile group"),
             bits,
-            pierce,
+            2 if pierce == "repeat" else int(pierce),
             number(advance, 0, 256, "initial distance"),
             number(period, 0, 255, "frame period"),
             loop,
@@ -201,7 +203,11 @@ class Projectiles:
         settings = plan.packages["projectiles"].values
         slots = settings["slots"]
         spread = 1 << settings["spread"]
-        storage = slots * (18 if spread > 1 else 15)
+        # Only one-hit-per-crossing shots remember which actors were
+        # inside on their last collision check. Any slot can hold one.
+        crossings = any(p.pierce == 1 and p.mask for p in self.types.values())
+        contact_bytes = (self.game.actors.capacity + 7) // 8 if crossings else 0
+        storage = slots * (15 + (2 if spread > 1 else 0) + contact_bytes)
         poses = []
         offsets = {}
         pieces = 0
@@ -219,15 +225,18 @@ class Projectiles:
         number(len(poses), 1, 4096, "projectile frames")
         plan.charge("projectiles", "sprites", slots * pieces)
         plan.charge("projectiles", "wram", storage + self.slots + 4)
-        plan.charge("projectiles", "rom", len(poses) + len(self.types) * 31 + 65)
+        plan.charge("projectiles", "rom", len(poses) + len(self.types) * 31 + 65 + 8)
         out.remember(1, "flights", "flight_drops")
         out.remember(storage, "hr_flights")
         if self.slots:
             out.remember(self.slots, "hr_launchers")
+        if len(offsets) == 1:
+            out.header += "\n#define HR_SHARED_TRACK 1\n"
         rows = ",\n    ".join(p.encode(offsets) for p in self.types.values())
         out.header += f"""
 #define HR_FLIGHTS {slots}
 #define HR_IMPACT_SPREAD {spread}
+#define HR_FLIGHT_CONTACTS {contact_bytes}
 #define HR_LAUNCHERS {self.slots}
 #define HR_PROJECTILE_TYPES {len(self.types)}
 #if HR_LAUNCHERS
@@ -238,9 +247,14 @@ typedef struct {{
     uint8_t fx, fy, kind, life, dir, frame, clock;
 #if HR_IMPACT_SPREAD > 1
     int8_t travel_x, travel_y;
-    uint8_t checked;
+#endif
+#if HR_FLIGHT_CONTACTS
+    uint8_t touching[HR_FLIGHT_CONTACTS];
 #endif
 }} hr_flight_t;
+#if HR_FLIGHT_CONTACTS
+void hr_forget_target(uint8_t slot) BANKED;
+#endif
 extern hr_flight_t hr_flights[HR_FLIGHTS];
 extern uint8_t flights, flight_drops;
 uint8_t hr_launch(uint8_t kind,int16_t x,int16_t y,uint8_t angle) BANKED;

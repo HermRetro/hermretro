@@ -124,7 +124,7 @@ class Launchers:
             group=source,
             mask=mask,
             advance=advance,
-            pierce=not destroy,
+            pierce=False if destroy else "repeat",
             loop=loop,
             period=period,
             box=(body.left, body.top, body.width, body.height),
@@ -132,7 +132,7 @@ class Launchers:
         )
         self.types[key] = name
         self.catalog.diag.note(
-            "V3 sweeps the full path between collision checks. Piercing shots trigger once per crossing."
+            "V3 sweeps between collision checks. A surviving shot can retrigger a completed hit script."
         )
         return name
 

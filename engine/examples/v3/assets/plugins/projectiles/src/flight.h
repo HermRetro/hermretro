@@ -13,6 +13,12 @@ typedef struct {
 
 #include "game_projectiles.h"
 
+#if HR_PROJECTILE_TYPES == 1
+#define SHOT_TYPE(id) types
+#else
+#define SHOT_TYPE(id) (&types[(id) - 1])
+#endif
+
 #if HR_LAUNCHERS
 uint8_t hr_launchers[HR_LAUNCHERS];
 #endif
@@ -20,6 +26,17 @@ uint8_t flights, flight_drops;
 hr_flight_t hr_flights[HR_FLIGHTS];
 static uint8_t updating, pending;
 #define PENDING 128u
+
+static const uint8_t hr_group_bits[] = {1, 2, 4, 8, 16, 32, 64, 128};
+
+#if HR_FLIGHT_CONTACTS
+/* A newly spawned actor may reuse a target slot before the next check. */
+void hr_forget_target(uint8_t slot) BANKED {
+    if (!flights) return;
+    uint8_t keep = ~hr_group_bits[slot & 7];
+    for (uint8_t i = 0; i < HR_FLIGHTS; ++i) hr_flights[i].touching[slot >> 3] &= keep;
+}
+#endif
 
 static const uint8_t quadrant[] = {
     0, 3, 6, 9, 12, 16, 19, 22, 25, 28, 31, 34, 37, 40, 43, 46,
@@ -73,7 +90,7 @@ static void aim(hr_flight_t *s, const projectile_t *p, uint8_t angle) {
 
 uint8_t hr_launch(uint8_t kind, int16_t x, int16_t y, uint8_t angle) BANKED {
     if (!kind || kind > HR_PROJECTILE_TYPES) return 0;
-    const projectile_t *p = &types[kind - 1];
+    const projectile_t *p = SHOT_TYPE(kind);
     if (!p->life) return 0;
     hr_flight_t *s = hr_flights;
     for (uint8_t i = 0; i < HR_FLIGHTS; ++i, ++s) {
@@ -85,7 +102,10 @@ uint8_t hr_launch(uint8_t kind, int16_t x, int16_t y, uint8_t angle) BANKED {
         s->life = p->life;
         s->frame = s->clock = 0;
 #if HR_IMPACT_SPREAD > 1
-        s->travel_x = s->travel_y = s->checked = 0;
+        s->travel_x = s->travel_y = 0;
+#endif
+#if HR_FLIGHT_CONTACTS
+        memset(s->touching, 0, sizeof(s->touching));
 #endif
         aim(s, p, angle);
         ++flights;

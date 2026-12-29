@@ -54,10 +54,12 @@ void HR(after_collision)(void) BANKED {
 #ifdef HR_FLIGHTS
     if (!flights) return;
     updating = 1;
+    uint8_t count = flights;
     hr_flight_t *s = hr_flights;
-    for (uint8_t i = 0; i < HR_FLIGHTS; ++i, ++s) {
+    for (uint8_t i = 0; count && i < HR_FLIGHTS; ++i, ++s) {
         if (!s->kind || (s->kind & PENDING)) continue;
-        const projectile_t *p = &types[s->kind - 1];
+        --count;
+        const projectile_t *p = SHOT_TYPE(s->kind);
         if (!s->life || !advance(s,p,i)) {
             s->kind = 0;
             --flights;
@@ -80,8 +82,12 @@ void HR(render)(void) BANKED {
     for (uint8_t i = 0; count && i < HR_FLIGHTS; ++i, ++s) {
         if (!s->kind) continue;
         --count;
-        const projectile_t *p = &types[s->kind - 1];
+        const projectile_t *p = SHOT_TYPE(s->kind);
+#ifdef HR_SHARED_TRACK
+        uint8_t pose = poses[s->frame];
+#else
         uint8_t pose = poses[p->tracks[s->dir].offset + s->frame];
+#endif
         hr_draw_pose(pose, s->x - camera_x + p->ox, s->y - camera_y + p->oy, 0);
     }
 #endif

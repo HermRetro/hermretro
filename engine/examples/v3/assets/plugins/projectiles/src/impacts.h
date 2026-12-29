@@ -32,22 +32,36 @@ static uint8_t impact(hr_flight_t *s, const projectile_t *p, int8_t dx, int8_t d
     hr_actor_t *a = actors;
     for (uint8_t i = 0; i < actor_count; ++i, ++a) {
         uint8_t group = hr_groups[a->kind];
-        if (group == 255 || !(p->mask & (1u << group))) continue;
+#if HR_FLIGHT_CONTACTS
+        /* Clear stale contacts even for a target that left the group,
+           moved away or became inactive since the previous check. */
+        uint8_t *touching = &s->touching[i >> 3];
+        uint8_t bit = hr_group_bits[i & 7];
+        uint8_t previous = *touching & bit;
+        *touching &= ~bit;
+#endif
+        if (group > 7 || !(p->mask & hr_group_bits[group])) continue;
         if (a->x >= right || a->y >= bottom || left - a->x >= a->w || top - a->y >= a->h) continue;
         if (!a->enabled || !a->awake || !HR_CONTACT_BODY(a)) continue;
+        /* For a stationary rectangle the swept box is already exact. */
+#ifdef HR_CUSTOM_HITS
         uint8_t distance = first_hit(a,p,x,y,dx,dy,nearest);
+#else
+        uint8_t distance = (dx || dy) ? first_hit(a,p,x,y,dx,dy,nearest) : 0;
+#endif
         if (distance == 255) continue;
         if (p->pierce) {
-            /* Once per crossing, even when the projectile is stationary. */
-#if HR_IMPACT_SPREAD > 1
-            uint8_t first = !s->checked;
-#else
-            uint8_t first = s->life == p->life;
+#if HR_FLIGHT_CONTACTS
+            if (p->pierce == 1) {
+                if (inside(a,p,x+dx,y+dy)) *touching |= bit;
+                if (previous && !distance) continue;
+            }
 #endif
-            if (distance || first) hr_impact(a,p->group);
+            hr_impact(a,p->group);
         } else {
             nearest = distance;
             receiver = a;
+            if (!distance) break;
         }
     }
     if (!receiver) return 0;
@@ -56,26 +70,30 @@ static uint8_t impact(hr_flight_t *s, const projectile_t *p, int8_t dx, int8_t d
 }
 
 static uint8_t advance(hr_flight_t *s, const projectile_t *p, uint8_t slot) {
-    int16_t x = s->fx + s->dx, y = s->fy + s->dy;
-    s->fx = x & 15;
-    s->fy = y & 15;
-    s->x += x >> 4;
-    s->y += y >> 4;
+    int8_t dx = 0, dy = 0;
+    if (s->dx || s->dy) {
+        int16_t x = s->fx + s->dx, y = s->fy + s->dy;
+        s->fx = x & 15;
+        s->fy = y & 15;
+        dx = x >> 4;
+        dy = y >> 4;
+        s->x += dx;
+        s->y += dy;
+    }
     uint8_t outside = (uint16_t)(s->x - camera_x + 16) >= 192u ||
                       (uint16_t)(s->y - camera_y + 16) >= 176u;
 #if HR_IMPACT_SPREAD > 1
     /* Stable slots keep a shot's phase when another shot expires. Speed is
        under 16 px/update, so four updates fit in signed bytes on each axis. */
-    s->travel_x += x >> 4;
-    s->travel_y += y >> 4;
+    s->travel_x += dx;
+    s->travel_y += dy;
     if (outside || s->life == 1 || !((updates + slot) & (HR_IMPACT_SPREAD - 1))) {
         if (p->mask && impact(s,p,s->travel_x,s->travel_y)) return 0;
         s->travel_x = s->travel_y = 0;
-        s->checked = 1;
     }
 #else
     (void)slot;
-    if (p->mask && impact(s,p,x >> 4,y >> 4)) return 0;
+    if (p->mask && impact(s,p,dx,dy)) return 0;
 #endif
     if (outside) return 0;
     --s->life;
