@@ -50,6 +50,7 @@ FOCUS = (
     ),
     Focus("api:studio", "StudioProject", ("studio plugin", "studio port", "studio extension"), page="studio-ports"),
     Focus("api:studio", "StudioProject", ("gbsproj", "gb studio", "studio import", "project zip"), page="studio"),
+    Focus("api:gbvm", "g.gbvm", ("gbvm", "vm", "rpn"), page="gbvm"),
     Focus("api:events", "g.call", ("native event", "typed plugin", "c plugin", "plugin scaffold"), page="plugin-api"),
     Focus("api:events", "g.event", ("custom event", "typed event", "custom action", "event argument")),
     Focus("api:events", "g.call", ("invoke event", "plugin event", "plugin action", "call event")),
@@ -70,7 +71,17 @@ FOCUS = (
     Focus(
         "api:device",
         "g.sgb.pad",
-        ("second controller", "second joypad", "four controllers", "sgb multiplayer", "sgb controller"),
+        (
+            "second controller",
+            "extra controller",
+            "separate controller",
+            "two controller",
+            "four controller",
+            "2 controller",
+            "4 controller",
+            "sgb multiplayer",
+            "sgb controller",
+        ),
         page="devices",
     ),
     Focus("api:art", "g.art.sheet", ("sprite png", "sprite sheet", "bitmap frame")),
@@ -120,7 +131,15 @@ FOCUS = (
     Focus(
         "world",
         "g.terrain",
-        ("change wall", "change terrain", "edit terrain", "destructible wall", "replace tile", "turn wall"),
+        (
+            "change wall",
+            "change terrain",
+            "edit terrain",
+            "destructible wall",
+            "replace tile",
+            "turn wall",
+            "tagged tile",
+        ),
         page="terrain",
     ),
     Focus("motion", "actor.movement", ("move after release", "stop slide", "inertia", "acceleration", "friction")),
@@ -128,6 +147,8 @@ FOCUS = (
 
 
 _FORMS = {
+    "gamepad": "controller",
+    "joypad": "controller",
     "automatically": "auto",
     "scrolling": "scroll",
     "colour": "color",

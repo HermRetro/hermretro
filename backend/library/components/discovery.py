@@ -15,6 +15,8 @@ IGNORE = frozenset(FILLER.split())
 
 
 def singular(word):
+    if word == "always":
+        return word
     if word.endswith("ies"):
         return word[:-3] + "y"
     if word.endswith(("xes", "ches", "shes")) or word in ("zeroes", "heroes", "echoes"):

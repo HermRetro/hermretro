@@ -2,7 +2,7 @@
 
 import json
 
-from backend.library.components import topics
+from backend.library.components import discovery, topics
 from backend.library.components.packages import Packages
 from backend.system import paths
 
@@ -10,6 +10,12 @@ from .plugin_fixture import ComponentCase
 
 
 class ComponentTopics(ComponentCase):
+    def test_lookup_cues_use_tokens_reachable_by_their_own_query(self):
+        for item in topics.FOCUS:
+            for cue in item.cues:
+                with self.subTest(cue=cue):
+                    self.assertEqual(set(cue.split()), discovery.terms(cue))
+
     def test_shared_choices_resolve_once_from_the_selected_game(self):
         guidance = Packages(self.one, None).guidance
         for pair, key, choice in [
@@ -84,6 +90,12 @@ class ComponentTopics(ComponentCase):
             ("sliding window panel", "overlay", "g.ui.overlay"),
             ("parallel cutscene", "tasks", "g.sequence"),
             ("read the second controller", "api:device", "g.sgb.pad"),
+            ("two players using separate gamepads", "api:device", "g.sgb.pad"),
+            ("read four joypads", "api:device", "g.sgb.pad"),
+            ("4 controllers", "api:device", "g.sgb.pad"),
+            ("keep my enemies always awake", "actors", "g.actor"),
+            ("import VM_MEMCPY", "api:gbvm", "g.gbvm"),
+            ("mark tagged tiles", "world", "g.terrain"),
         ]:
             with self.subTest(query=query):
                 found = self.call("search", query=query)
