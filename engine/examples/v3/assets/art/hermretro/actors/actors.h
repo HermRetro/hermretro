@@ -22,6 +22,9 @@ typedef struct {
 #ifdef HR_PLAYBACK
     uint8_t play, period;
 #endif
+#ifdef HR_RESIZABLE
+    int16_t box_dx, box_dy;
+#endif
 #ifdef HR_REACTIONS
     uint8_t base_ai;
 #endif
@@ -40,6 +43,19 @@ typedef struct {
     uint8_t recoil_at;
 #endif
 } hr_actor_t;
+
+#ifdef HR_RESIZABLE
+#define HR_BOX_X(a) ((a)->box_dx)
+#define HR_BOX_Y(a) ((a)->box_dy)
+#define HR_SHEET_BODY(a,x,y,w,h) hr_resize_actor(a,x,y,w,h,0)
+uint8_t hr_resize_actor(hr_actor_t *a, int16_t dx, int16_t dy, int16_t w, int16_t h, uint8_t clear) BANKED;
+#else
+#define HR_BOX_X(a) 0
+#define HR_BOX_Y(a) 0
+#define HR_SHEET_BODY(a,x,y,w,h) ((void)0)
+#endif
+#define HR_ANCHOR_X(a) ((a)->x - HR_BOX_X(a))
+#define HR_ANCHOR_Y(a) ((a)->y - HR_BOX_Y(a))
 
 #ifdef HR_CUSTOM_RECOVERY
 #define HR_RECOILING(a) ((a)->recoil_at && (a)->hurt >= (a)->recoil_at)

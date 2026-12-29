@@ -7,6 +7,9 @@
   "keywords": [
     "solids",
     "collisions",
+    "collision box",
+    "crouch",
+    "resize body",
     "slopes",
     "platforms",
     "crates",

@@ -39,10 +39,15 @@ class Look:
         if cmd in ("EVENT_ACTOR_SET_SPRITE", "EVENT_PLAYER_SET_SPRITE"):
             self.changing = True
             uid = args.get("spriteSheetId")
-            self.catalog.get("sprite", uid)
+            sheet = self.catalog.get("sprite", uid)
             if uid not in self.sheets:
                 self.sheets.append(uid)
-            return [("write", f"{self.sheet}={self.sheets.index(uid)}; {self.state}=0; {self.select}")]
+            dx = number(sheet.get("boundsX", 0), -128, 127, "sprite left") - target.left
+            dy = number(sheet.get("boundsY", 0), -128, 127, "sprite top") - target.top
+            w = number(sheet.get("boundsWidth", 16), 1, 128, "sprite width")
+            h = number(sheet.get("boundsHeight", 16), 1, 128, "sprite height")
+            body = f"HR_SHEET_BODY(&{ref},{dx},{dy},{w},{h})"
+            return [("write", f"{self.sheet}={self.sheets.index(uid)}; {self.state}=0; {body}; {self.select}")]
         self.game.actors.playback.bind(target.name)
         if cmd == "EVENT_ACTOR_SET_STATE":
             self.changing = True
@@ -74,10 +79,18 @@ class Look:
                 body, clips = self.sprites.load(scene, uid, self.target.face, player=True, state_name=actual)
                 if original is None:
                     original = body
-                if body.offset != original.offset:
+                if (body.left + body.offset[0], body.top + body.offset[1]) != (
+                    original.left + original.offset[0],
+                    original.top + original.offset[1],
+                ):
                     raise ValueError("Use the same drawing origin across sprite sheets")
-                if (body.width, body.height) != (original.width, original.height):
-                    self.catalog.diag.note("Sprite changes preserve the original collision box.")
+                if (body.left, body.top, body.width, body.height) != (
+                    original.left,
+                    original.top,
+                    original.width,
+                    original.height,
+                ):
+                    self.game.actors.resize = True
                 yield i, j, clips
         for name, where in self.states.items():
             if name and name not in used:

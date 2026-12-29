@@ -69,7 +69,7 @@ CALLS = {
     "animation": "g.animated_tile g.terrain actor.animation actor.layer g.playback",
     "audio": "g.sfx g.audio.sample g.audio.load_effect g.audio.active g.audio.stop g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve",
     "battle": "g.battle.hero g.battle.ability g.battle.foe",
-    "bodies": "g.player g.crate g.platform actor.hitboxes actor.fit_hitbox g.terrain",
+    "bodies": "g.player g.crate g.platform g.resize actor.hitboxes actor.fit_hitbox g.terrain",
     "camera": "g.camera.follow g.camera.bounds",
     "cards": "g.cards.add g.cards.deck",
     "combat": "actor.attack actor.resist actor.drop actor.on_defeat g.combat.block g.combat.shield",

@@ -28,12 +28,12 @@ def options(args):
 
 def snapped(target, axis):
     origin = target.axis(axis, "pixels")
-    offset = target.left if axis == "x" else target.top
+    offset = target.offset(axis)
     return f"((({origin}+4) & ~7)+({offset}))"
 
 
 def destination(target, axis, units, amount, relative):
-    offset = target.left if axis == "x" else target.top
+    offset = target.offset(axis)
     factor = 1 if units == "pixels" else 8
     if relative:
         origin = target.axis(axis, units)

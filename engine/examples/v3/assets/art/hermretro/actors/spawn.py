@@ -31,6 +31,9 @@ def compile_actors(actors, out, plan):
     flags = (count + 7) // 8
     custom_recovery = any(actor.hit_recovery for actor in actors.types.values())
     base_size = 49 + int(custom_recovery)
+    if actors.resize:
+        out.header += "\n#define HR_RESIZABLE 1\n"
+        base_size += 4
     if actors.playback.uses:
         actors.playback.validate(actors)
         out.header += "\n#define HR_PLAYBACK 1\n"

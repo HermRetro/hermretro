@@ -25,6 +25,19 @@ class Gameplay:
         ref = self.actor_ref(name, room=room)
         return self.actors.playback.action(name, ref, clip, frame, speed, loop)
 
+    def resize(self, name, width, height, *, offset=(0, 0), room=None, clear=True):
+        """Change a body relative to its initial shape, preserving its visual origin. Returns a C success expression."""
+        number(width, 1, 128, "collision width")
+        number(height, 1, 128, "collision height")
+        if type(clear) is not bool:
+            raise ValueError("Choose clear=True to check walls before resizing")
+        if not isinstance(offset, (list, tuple)) or len(offset) != 2:
+            raise ValueError("Use an (x,y) pixel offset for the body")
+        dx, dy = [number(n, -255, 255, "body offset") for n in offset]
+        ref = self.actor_ref(name, room=room)
+        self.actors.resize = True
+        return f"hr_resize_actor(&{ref},{dx},{dy},{width},{height},{int(clear)})"
+
     def actor_ref(self, name, *, room=None):
         """C expression for the unique placement in this room. Use only while the room owns the slot."""
         label = ident(getattr(name, "name", name))

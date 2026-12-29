@@ -22,6 +22,7 @@ ACTOR_EVENTS = (
         "EVENT_ACTOR_SHOW",
         "EVENT_ACTOR_COLLISIONS_ENABLE",
         "EVENT_ACTOR_COLLISIONS_DISABLE",
+        "EVENT_ACTOR_SET_COLLISION_BOX",
         "EVENT_ACTOR_GET_POSITION",
         "EVENT_ACTOR_GET_DIRECTION",
         "EVENT_ACTOR_SET_POSITION",
@@ -101,7 +102,7 @@ class ActorEvents:
             if cmd == "EVENT_ACTOR_SET_POSITION_RELATIVE":
                 amount = f"(uint16_t){old[i]} + (uint16_t)({amount})"
             factor = 1 if units == "pixels" else 8
-            offset = target.left if axis == "x" else target.top
+            offset = target.offset(axis)
             lines.append(f"int16_t gs_{axis}=(int16_t)((uint16_t)({amount})*{factor}u + ({offset}))")
         lines.extend(f"{target.ref}.{axis}=gs_{axis}" for axis in "xy")
         return [("write", "{ " + "; ".join(lines) + "; }")]
@@ -133,6 +134,23 @@ class ActorEvents:
         if cmd in looks.COMMANDS:
             return self.looks.for_actor(site.scene, target).action(site, cmd, args, self.variables)
         a = target.ref
+        if cmd == "EVENT_ACTOR_SET_COLLISION_BOX":
+            raw = []
+            for key in ("x", "y", "width", "height"):
+                item = args.get(key)
+                if type(item) is int or isinstance(item, dict) and item.get("type") == "number":
+                    amount = literal(item)
+                    if key in ("x", "y"):
+                        number(amount, -128, 127, "collision offset")
+                    else:
+                        number(amount, 1, 128, "collision size")
+                raw.append(self.variables.value(item, site))
+            x, y, w, h = raw
+            self.game.actors.resize = True
+            self.catalog.diag.note(
+                "Body changes keep the visual anchor. Invalid boxes or changes during a scripted move leave the body unchanged."
+            )
+            return [("write", f"hr_resize_actor(&{a},({x})-({target.left}),({y})-({target.top}),{w},{h},0)")]
         if cmd in ("EVENT_ACTOR_HIDE", "EVENT_ACTOR_SHOW"):
             return [("write", f"{a}.hidden={int(cmd.endswith('_HIDE'))}")]
         if cmd in ("EVENT_ACTOR_COLLISIONS_ENABLE", "EVENT_ACTOR_COLLISIONS_DISABLE"):

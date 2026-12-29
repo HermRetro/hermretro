@@ -51,6 +51,7 @@ class Actors:
         self.records = []
         self.references = {}
         self.playback = Playback()
+        self.resize = False
         self.track_maps = {}
         self.on_contact = {}
         self.interactions = {}

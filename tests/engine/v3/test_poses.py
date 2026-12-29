@@ -2,6 +2,21 @@ from .fixture import PortableGame
 
 
 class SpriteData(PortableGame):
+    def test_checked_body_offsets_have_a_fixed_charge_per_placement(self):
+        init = 'g=Game();g.player(at=(24,32));g.actor("bell",at=(64,24));'
+
+        def size(command):
+            return self.convert(init + command + 'g.build()')["profile"]["estimates"]["wram"]
+
+        self.assertEqual(size('g.controls(a=g.resize("player",4,8,offset=(-2,2)));'), size("") + 8)
+        for raw, problem in [
+            ("0,8", "collision width"),
+            ("8,129", "collision height"),
+            ("8,8,offset=(0,256)", "body offset"),
+            ("1,1,clear=1", "clear=True"),
+        ]:
+            self.convert(init + f'g.resize("player",{raw})', fails=problem)
+
     def test_playback_is_optional_and_binds_after_the_actors_are_declared(self):
         recipe = """g=Game()
 g.sprite("orb","1")

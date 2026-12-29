@@ -36,6 +36,12 @@ Use one named placement in the task's room. `("sprites",False)` hides all object
 
 ## Hitboxes
 
+Change the movement body with `duck=g.resize("player",8,8,offset=(0,8))`. Use
+`g.controls(down=duck,up=g.resize("player",8,16))` for a 16-pixel tall player. Offsets are absolute
+from the original body. Drawing stays anchored. The expression returns zero on a wall, outside
+the room or during a scripted move. Check this before changing the pose. `clear=False` skips
+the wall check. Entering a room restores the authored shape.
+
 `fit_hitbox` trims transparency then the inset, using the overlap of all poses and flips. Frame boxes override it. Check with `g.debug`.
 
 For a safe gap use `g.enemy("arch",at=(48,40),width=24,height=24,behavior="still").hitboxes((0,0,24,6),(0,16,24,8))`. Each box takes left, top, width, height within the actor. Contacts and shots use boxes. Terrain uses the full body. Fast contacts sweep up to 192 pixels.

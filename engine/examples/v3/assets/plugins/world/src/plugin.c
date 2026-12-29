@@ -40,8 +40,8 @@ uint8_t hr_remember_room(void) BANKED {
     back = &hr_progress.stack[hr_progress.depth++];
     back->stage = stage;
 #ifdef HR_PLAYER
-    back->x = hero.x;
-    back->y = hero.y;
+    back->x = HR_ANCHOR_X(&hero);
+    back->y = HR_ANCHOR_Y(&hero);
 #else
     back->x = camera_x;
     back->y = camera_y;

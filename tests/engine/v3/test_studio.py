@@ -27,6 +27,15 @@ class StudioProjects(PortableGame):
         path.write_text(json.dumps(row))
         return row
 
+    def test_an_invalid_studio_collision_box_reports_the_bad_extent(self):
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_ACTOR_SET_COLLISION_BOX", args=dict(actorId="player", x=0, y=0, width=0, height=8))
+            ],
+        )
+        self.convert(IMPORT + 'StudioProject("source").game().build()', fails="collision size")
+
     def test_unknown_animation_states_and_bad_frame_speeds_are_located(self):
         self.change(
             SCENE,

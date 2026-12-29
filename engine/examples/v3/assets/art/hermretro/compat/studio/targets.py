@@ -23,8 +23,12 @@ class Target:
     player: bool = False
     row: dict = field(default_factory=dict)
 
+    def offset(self, axis):
+        base = self.left if axis == "x" else self.top
+        return f"({base}+HR_BOX_{axis.upper()}(&{self.ref}))"
+
     def axis(self, axis, units):
-        offset = self.left if axis == "x" else self.top
+        offset = self.offset(axis)
         position = f"({self.ref}.{axis} - ({offset}))"
         if units == "pixels":
             return position

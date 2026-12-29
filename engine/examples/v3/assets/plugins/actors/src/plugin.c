@@ -53,6 +53,36 @@ void hr_collisions(hr_actor_t *a, uint8_t world, uint8_t contacts) BANKED {
                 (world ? 0 : HR_IGNORE_WORLD) | (contacts ? 0 : HR_IGNORE_ACTORS);
 }
 
+#ifdef HR_RESIZABLE
+/* Every offset is relative to the original body. Repeated crouches must not
+   accumulate drift or turn an expansion into a sweep from the old origin. */
+uint8_t hr_resize_actor(hr_actor_t *a, int16_t dx, int16_t dy, int16_t w, int16_t h, uint8_t clear) BANKED {
+    if (dx < -255 || dx > 255 || dy < -255 || dy > 255 || w < 1 || w > 128 || h < 1 || h > 128)
+        return 0;
+#if HR_TASK_WALKS
+    if (hr_actor_task[a - actors]) return 0;
+#endif
+    int16_t next_x = HR_ANCHOR_X(a) + dx, next_y = HR_ANCHOR_Y(a) + dy;
+    if (next_x < 0 || next_y < 0 || next_x > world_width - w || next_y > world_height - h)
+        return 0;
+    if (clear && HR_WORLD_BODY(a) && !hr_terrain_clear(next_x, next_y, (uint8_t)w, (uint8_t)h))
+        return 0;
+    a->start_x += dx - a->box_dx;
+    a->start_y += dy - a->box_dy;
+#ifdef HR_USE_contact
+    a->old_x += dx - a->box_dx;
+    a->old_y += dy - a->box_dy;
+#endif
+    a->x = next_x;
+    a->y = next_y;
+    a->w = (uint8_t)w;
+    a->h = (uint8_t)h;
+    a->box_dx = dx;
+    a->box_dy = dy;
+    return 1;
+}
+#endif
+
 void hr_take(hr_actor_t *a) BANKED {
     if (a->persistent) collected[a->id >> 3] |= (uint8_t)(1u << (a->id & 7));
     a->enabled = 0;
@@ -164,8 +194,8 @@ void HR(render)(void) BANKED {
     if (hr_bubble_slot && hr_bubble_slot <= actor_count) {
         hr_actor_t *owner = actors + hr_bubble_slot - 1;
         if (owner->enabled)
-            hr_draw_pose(hr_bubble_pose, owner->x + hr_bubble_x - camera_x,
-                         owner->y + hr_bubble_y - camera_y, 0);
+            hr_draw_pose(hr_bubble_pose, HR_ANCHOR_X(owner) + hr_bubble_x - camera_x,
+                         HR_ANCHOR_Y(owner) + hr_bubble_y - camera_y, 0);
     }
 #endif
     for (i = 0; i < actor_count; ++i, ++a) {
@@ -173,7 +203,7 @@ void HR(render)(void) BANKED {
 #ifdef HR_USE_combat
         if ((a->windup & 2) && !a->clip) continue;
 #endif
-        int16_t x = a->x - camera_x, y = a->y - camera_y;
+        int16_t x = HR_ANCHOR_X(a) - camera_x, y = HR_ANCHOR_Y(a) - camera_y;
 #ifdef HR_SKIP_ACTOR
         if (hr_actor_shift[i] == HR_SKIP_ACTOR) continue;
         x += hr_actor_shift[i];

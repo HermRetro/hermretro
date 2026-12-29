@@ -19,7 +19,7 @@ def groups():
     # automatic translation. A particular project still needs preflight.
     yield group(paths.COMMANDS, "tasks", "Check body position, direction and collisions after the move.")
     yield group(
-        ACTOR_EVENTS - paths.COMMANDS - looks.COMMANDS | ACTOR_CONDITIONS,
+        ACTOR_EVENTS - paths.COMMANDS - looks.COMMANDS - {"EVENT_ACTOR_SET_COLLISION_BOX"} | ACTOR_CONDITIONS,
         "actors",
         "Check actor state and position by source ID, including the collision box offset.",
     )
@@ -59,7 +59,7 @@ def groups():
     )
     yield group({"EVENT_SOUND_PLAY_EFFECT"}, "audio", "Check effect ownership, routing and audible response.")
 
-    yield port("ACTOR_SET_COLLISION_BOX", "bodies", "Check the resized box at a wall and a doorway.")
+    yield group({"EVENT_ACTOR_SET_COLLISION_BOX"}, "bodies", "Check the resized box at a wall and a doorway.")
     yield port(
         "MUSIC_PLAY MUSIC_STOP MUTE_CHANNEL SET_MUSIC_ROUTINE TEXT_SET_SOUND_EFFECT",
         "audio",

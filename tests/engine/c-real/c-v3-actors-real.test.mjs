@@ -7,5 +7,6 @@ import "./v3/camera.mjs";
 import "./v3/shooter.mjs";
 import "./v3/combat.mjs";
 import "./v3/playback.mjs";
+import "./v3/bounds.mjs";
 import "./v3/waves.mjs";
 import "./v3/doors.mjs";

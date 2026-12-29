@@ -36,8 +36,8 @@ uint8_t hr_store(uint8_t slot) BANKED {
     hr_resume.valid = 1;
     hr_resume.stage = stage;
 #ifdef HR_PLAYER
-    hr_resume.x = hero.x;
-    hr_resume.y = hero.y;
+    hr_resume.x = HR_ANCHOR_X(&hero);
+    hr_resume.y = HR_ANCHOR_Y(&hero);
     hr_resume.health = hero.health;
 #else
     hr_resume.x = camera_x;

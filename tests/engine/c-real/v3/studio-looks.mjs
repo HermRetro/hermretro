@@ -16,7 +16,14 @@ test(
       primary = sheet.id;
       other = structuredClone(sheet);
     });
-    Object.assign(other, { id: "second", name: "Second", filename: "second.png", symbol: "sprite_second" });
+    Object.assign(other, {
+      id: "second",
+      name: "Second",
+      boundsX: 2,
+      boundsWidth: 12,
+      filename: "second.png",
+      symbol: "sprite_second",
+    });
     const blank = structuredClone(other.states[0]);
     blank.id = "base";
     blank.animations[0].frames[0].tiles.pop();
@@ -72,8 +79,8 @@ p=StudioProject("assets/source.zip")
 assert p.report()["ready"],p.report()
 g=p.game()
 bell=p.name("actor","bell")
-g.test("blink","a:4 -:30").expect(actors={bell:{"frame":2,"x":32}}).then(
-   "b:5 -:38",actors={bell:{"frame":3,"x":32}}
+g.test("blink","a:4 -:30").expect(actors={bell:{"frame":2,"x":34}}).then(
+   "b:5 -:38",actors={bell:{"frame":3,"x":34}}
 ).then("select:4 -:26",actors={bell:{"frame":1,"x":32}},overflow=0)
 g.build()`,
       await archive(project),
