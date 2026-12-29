@@ -4,7 +4,7 @@ import json
 from hashlib import sha256
 
 from .. import source_files
-from . import plugin_events
+from . import plugin_events, recipes
 from .guidance import INDEX
 from .packages import MAX_PACKAGES, encode, plugin_id, selector, validate
 from .plugin_contract import contract
@@ -66,7 +66,7 @@ class GamePlugins:
     def install(self, names, *, preview, events=None):
         plan = PluginPlan(self.catalog)
         active = self.active()
-        result = plan.prepare(_names(names), locked=active, target=self.target, events=events)
+        result = plan.prepare(names, locked=active, target=self.target, events=events)
         if preview:
             return {**result, "files": sorted(plan.after), "retired": sorted(plan.before.keys() - plan.after.keys())}
         return {**result, "changed": _apply(self.root, plan.before, plan.after, self.authorize)}
@@ -133,7 +133,16 @@ def project_action(catalog, action, args, authorize):
     if action == "validate" and "names" not in args:
         return PluginPlan(catalog).check(game.active())
     if action in ("add", "validate"):
-        return game.install(args["names"], preview=action == "validate", events=args.get("events"))
+        names = _names(args["names"])
+        if any(name.startswith("recipe:") for name in names):
+            if len(args["names"]) != 1 or set(args) != {"names"}:
+                raise ValueError("Start with just one recipe. Add plugins separately.")
+            before, after = recipes.prepare(catalog, names[0])
+            if action == "validate":
+                return {"recipe": names[0], "files": sorted(after), "retired": []}
+            changed = _apply(game.root, before, after, authorize)
+            return {"recipe": names[0], "changed": changed, "next": 'chromatic_rom_build {"convert":true}'}
+        return game.install(names, preview=action == "validate", events=args.get("events"))
     if action == "remove":
         return game.remove(args["name"])
     if action == "save":

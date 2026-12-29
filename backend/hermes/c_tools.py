@@ -24,10 +24,10 @@ _ADAPTED = frozenset(
 def composed_schema(name, advertised, policy):
     descriptions = {
         "search": "Find V3 mechanics by query or plan:true. Inspect suggested names. Use next as offset, namesOnly for IDs.",
-        "inspect": "Use name or batch names. Try motion, api:g.sprite, or recipe:platformer, recipe:shooter, recipe:bookmark, recipe:undo for playable code.",
+        "inspect": "Use name or batch names. Try motion, api:g.sprite, or recipe:platformer for playable code.",
         "list": "List plugins, or search files by inventory. For V3 resources use inventory:{folder:'game',query:'room:yard',references:true}.",
-        "add": "Install a personal plugin by id@version with dependencies, or scaffold new:local.wind.",
-        "validate": "Preview named plugin installs or check active dependencies. Convert for hardware budgets.",
+        "add": "Fresh runtime only: recipe:platformer starts playable code. Plugins: id@version, new:local.wind, new:meter:local.energy.",
+        "validate": "Preview a recipe or plugin, or check active dependencies. Convert for hardware budgets.",
         "save": "Save a project plugin by name to the local library at its declared version.",
         "remove": "Remove an inactive custom plugin with a clean saved copy.",
     }

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from ...system import paths
 from .. import source_files
+from .guidance import INDEX
 
 
 @dataclass(frozen=True)
@@ -114,3 +115,24 @@ def describe(name, guidance):
     if len(examples) != 1:
         raise ValueError(f"Open {page} for the current example.")
     return {**reply, "reference": page, "example": examples[0].strip(), "uses": recipe.budget}
+
+
+def prepare(catalog, name):
+    """Offer one edit against the shipped V3 starter. Never adopt a game's example as source."""
+    source = "assets/art/make.py"
+    template = paths.PLUGIN_ROOT / "engine/examples/v3"
+    reply = describe(name, catalog.guidance)
+    example = (reply["example"] + "\n").encode()
+    refused = f"{name} needs a fresh V3 runtime. Inspect it to adapt the example to this game."
+    try:
+        current = source_files.read(catalog.root / source, 256 << 10)
+        # A repeat after a successful conversion must also be harmless.
+        if current != example:
+            if current != source_files.read(template / source):
+                raise ValueError(refused)
+            for key in ("src/main.c", INDEX):
+                if source_files.read(catalog.root / key, 2 << 20) != source_files.read(template / key, 2 << 20):
+                    raise ValueError(refused)
+    except FileNotFoundError:
+        raise ValueError(refused) from None
+    return {source: current}, {source: example}

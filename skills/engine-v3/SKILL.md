@@ -14,11 +14,11 @@ metadata:
 Prove one interaction early. Player and endings are optional.
 
 * Resume with `chromatic_project_inspect {"summary":true}`. [Check uses](references/resources.md) before bulk edits.
-* Start with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}` for built-ins and native plugins. Use `"foundation":"bare"` for a custom loop in `src/main.c`.
+* Start `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. Use `"foundation":"bare"` for a custom loop in `src/main.c`.
 
 ## First ROM
 
-Edit `assets/art/make.py`. For tested starts use `chromatic_component_inspect {"name":"recipe:platformer"}` or recipe:shooter, recipe:bookmark, recipe:undo, recipe:pointer, recipe:tasks.
+Write `assets/art/make.py` or start a fresh runtime with `chromatic_component_add {"names":["recipe:platformer"]}`. Also recipe:shooter, recipe:bookmark, recipe:undo, recipe:pointer and recipe:tasks.
 
 ```python
 from hermretro import Game
@@ -42,7 +42,7 @@ Run `chromatic_rom_build {"convert":true}` or `{}` for bare C. Check `verificati
 * **Input** — `g.state(energy=3,turns=0)` declares counters. `g.controls(b=("energy","--energy"))` pairs a C guard and action. `g.on("held & J_B","++turns")` runs while held.
 * **Actors** — Use pixels or 8×8 tile markers. `#` is solid. Defaults are speed 2 and Start to retry. `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
 * **Art** — `c=g.canvas()` is 160×144. Try `c.rect(0,80,160,64,1).text(8,88,"PIER")` then `g.background("bay",c)`. Painted walls need [materials](references/art.md). Sprites fit 64×64. Dots are transparent. HUD rows fit 20 cells.
-* **Tests** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)` captures both steps. Use 1–8 fields per step. For exact ticks add `sync=True`.
+* **Tests** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)` checks both steps. `.until(lit=1)` stops when lit becomes 1. Use `sync=True` for exact ticks.
 
 ## Lookups
 
