@@ -14,6 +14,12 @@ typedef struct {
     uint8_t dash_frame;
 #endif
     uint8_t wait_dash, grid_left, grid_dir, dash_dir, steering;
+#ifdef HR_STUDIO_GRID_SPEED
+    uint8_t grid_fraction;
+#endif
+#ifdef HR_STUDIO_POINTER_SPEED
+    uint8_t pointer_half_x, pointer_half_y;
+#endif
     uint8_t grace, buffer, rising, kick;
     int8_t launch, lip;
     int16_t old_x, old_y;

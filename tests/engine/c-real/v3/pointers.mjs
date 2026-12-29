@@ -1,6 +1,19 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("an empty cursor scene can move, cancel and handle its own action button", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(back=0,clicks=0)
+g.pointer(at=(8,32),speed=2,on_cancel="++back")
+g.controls(a="++clicks")
+g.test("empty","right:5 a:3 -:3 b:4 -:4",sync=True).expect(
+    hero={"x":18,"y":32},pointer_focus=0,back=1,clicks=1,overflow=0)
+g.build()`,
+  );
+});
+
 test("cursor focus selects a single live hotspot and does not fire clicks through dialogue", { skip }, async (t) => {
   await compose(
     t,

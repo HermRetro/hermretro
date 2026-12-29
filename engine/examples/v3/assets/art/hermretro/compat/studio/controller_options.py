@@ -82,10 +82,9 @@ def defaults(fields, style):
             fields.live.override(DIRECT[key], value, MODES[prefix])
 
 
-def shooter(fields, direction, speed):
+def shooter(fields, direction):
     options = fields.configured
     group = options["SHOOTER_WALL_COLLISION_GROUP"]
-    fields.live.expressions["STUDIO_SHIP_SPEED"] = speed
     fields.game.use(
         "shooter",
         direction=direction,

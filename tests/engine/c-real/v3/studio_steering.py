@@ -39,7 +39,11 @@ def trace(game, mode, entry, pad, read):
         route = [("right", 6), ("right up", 5), ("up", 5), ("", 5), ("left", 6), ("", 5)]
     elif mode == "adventure-run":
         route = [("right a", 12), ("right", 3), ("", 5), ("up b", 6), ("", 3)]
-    elif mode == "shooter":
+    elif mode == "path":
+        route = [("a", 4), ("", 72)]
+    elif mode == "grid":
+        route = [("left", 4), ("", 14), ("right", 2), ("", 16), ("up", 7), ("", 10), ("down", 17)]
+    elif mode in ("shooter", "pointer"):
         route = [("left up", 7), ("right", 5), ("right down", 9), ("up", 6), ("left", 2)]
     else:
         route = [("right b", 8), ("left b", 8), ("", 4)]
@@ -48,6 +52,13 @@ def trace(game, mode, entry, pad, read):
     samples = []
 
     def capture(_):
+        if mode == "path":
+            # Script handoff time is engine-specific. Compare every move,
+            # including the last partial step and the new rate after a turn.
+            point = read()
+            if point != (samples[-1] if samples else (0, 0)):
+                samples.append(point)
+            return
         keys = game.memory[pad]
         if keys or samples:
             samples.append((keys, *read()))
@@ -63,6 +74,9 @@ def trace(game, mode, entry, pad, read):
         held = active
         game.tick(ticks, False)
     game.tick(3, False)
+    if mode == "path":
+        assert len(samples) == 47 and samples[-1] == (512, -512), samples
+        return samples
     count = sum(ticks for _, ticks in route)
     assert len(samples) >= count, samples
     return samples[:count]

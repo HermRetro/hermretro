@@ -161,6 +161,8 @@ def tuning(actors, out, plan, *, solid=False):
     tap = dash["button"] == "double_tap" or "DASH_TAP" in live.overrides
     extra_controls = 6 + (2 if tap else 0) + int(dash_sample) + (4 if buffered else 0) + (4 if push_wait else 0)
     extra_controls += int(options["axis_priority"] != "horizontal")
+    extra_controls += int("STUDIO_GRID_SPEED" in live.expressions)
+    extra_controls += 2 * int("STUDIO_POINTER_SPEED" in live.expressions)
     if solid and "STUDIO_ADVENTURE" in live.expressions:
         constants.append("#define HR_STUDIO_SOLID_CONTACT 1")
         extra_controls += 4

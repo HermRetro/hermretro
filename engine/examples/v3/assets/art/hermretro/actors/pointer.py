@@ -75,7 +75,7 @@ class Hotspots:
     def compile(self, out, plan):
         if "pointer" not in plan.packages:
             return
-        count = number(len(self.items), 1, 96, "pointer hotspots")
+        count = number(len(self.items), 0, 96, "pointer hotspots")
         player = self.game.actors.player
         if player.tuning.get("restart", True) and "start" in self.buttons.values():
             raise ValueError("Set restart=False to use Start for pointer actions")
@@ -100,7 +100,8 @@ class Hotspots:
         plan.charge("pointer", "rom", count * 11)
         out.remember(1, "pointer_focus")
         out.header += "\n" + "\n".join(definitions) + "\n"
-        out.files["game_hotspots.h"] = "static const Target targets[] = {\n" + ",\n".join(entries) + "\n};\n"
+        if entries:
+            out.files["game_hotspots.h"] = "static const Target targets[] = {\n" + ",\n".join(entries) + "\n};\n"
         out.callbacks.append(f"""
 uint8_t hr_pointer_event(uint8_t id, uint8_t event) BANKED {{
     switch (id) {{

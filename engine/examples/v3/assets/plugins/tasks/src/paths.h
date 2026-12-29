@@ -9,6 +9,10 @@
 #define STORE_DIRECTION 64u
 #define RELATIVE 128u
 
+#ifdef HR_FINE_PATHS
+#include "fine.h"
+#endif
+
 static int16_t endpoint(int16_t current, int16_t value, int16_t limit, uint8_t flags) {
     int32_t target = value;
     if (flags & RELATIVE) target += current;
@@ -68,15 +72,16 @@ uint8_t hr_task_move(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint8_t rat
         job->fraction = a->hits = 0;
         a->vx = a->vy = a->xs = a->ys = 0;
     }
-    if (!rate) {
-        if (!a->speed || a->speed > 15) {
-            HR(fail)(id);
-            return 0;
-        }
-        rate = a->speed << 4;
+    if (!rate && (!a->speed || a->speed > 15)) {
+        HR(fail)(id);
+        return 0;
     }
     int8_t dx = a->x == job->x ? 0 : (a->x < job->x ? 1 : -1);
     int8_t dy = a->y == job->y ? 0 : (a->y < job->y ? 1 : -1);
+#ifdef HR_FINE_PATHS
+    if (!dx && (a->xs || (job->fraction & 1))) dx = -1;
+    if (!dy && (a->ys || (job->fraction & 2))) dy = -1;
+#endif
     if (!(flags & BOTH_AXES) && dx && dy) {
         if (flags & VERTICAL_FIRST) dx = 0;
         else dy = 0;
@@ -85,28 +90,47 @@ uint8_t hr_task_move(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint8_t rat
 #if defined(HR_HAS_PLATFORM) && defined(HR_PLAYER)
     int16_t old_x = a->x, old_y = a->y;
 #endif
+#ifdef HR_FINE_PATHS
+    int16_t speed = rate ? (uint16_t)rate << 1 : hr_path_rate(a);
+    uint8_t horizontal = path_pixels(a->x, job->x, dx * speed, &a->xs, &job->fraction, 1);
+    uint8_t vertical = path_pixels(a->y, job->y, dy * speed, &a->ys, &job->fraction, 2);
+#else
+    if (!rate) rate = a->speed << 4;
     uint16_t distance = job->fraction + rate;
     job->fraction = distance & 15;
-    for (uint8_t left = distance >> 4; left && (dx || dy); --left) {
-        if (dx) {
+    uint8_t horizontal = distance >> 4, vertical = horizontal;
+#endif
+    for (uint8_t i = 0; (dx && i < horizontal) || (dy && i < vertical); ++i) {
+        if (dx && i < horizontal) {
             if (open_at(a, a->x + dx, a->y, flags)) a->x += dx;
             else {
                 a->hits |= dx < 0 ? HR_LEFT : HR_RIGHT;
                 job->x = a->x;
+#ifdef HR_FINE_PATHS
+                a->xs = 0;
+                job->fraction &= ~1;
+#endif
             }
             if (a->x == job->x) dx = 0;
         }
-        if (dy) {
+        if (dy && i < vertical) {
             if (open_at(a, a->x, a->y + dy, flags)) a->y += dy;
             else {
                 a->hits |= dy < 0 ? HR_CEILING : HR_FLOOR;
                 job->y = a->y;
+#ifdef HR_FINE_PATHS
+                a->ys = 0;
+                job->fraction &= ~2;
+#endif
             }
             if (a->y == job->y) dy = 0;
         }
     }
 #if defined(HR_HAS_PLATFORM) && defined(HR_PLAYER)
     if (HR_PLATFORM_ACTOR(a)) hr_carry_rider(a, old_x, old_y);
+#endif
+#ifdef HR_FINE_PATHS
+    if (a->xs || a->ys || job->fraction) return job->step;
 #endif
     if (a->x != job->x || a->y != job->y) return job->step;
     release_actor(job);

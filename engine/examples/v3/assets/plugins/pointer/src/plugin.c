@@ -1,5 +1,13 @@
 /* The tip of the cursor is the player's top-left world pixel. Hotspots
    use no OAM, actor slots or WRAM rectangles. */
+uint8_t pointer_focus;
+
+void HR(enter)(void) BANKED {
+    pointer_focus = 0;
+    if (hr_mode[stage] == CONTROL_POINTER) hr_collisions(&hero, 0, 0);
+}
+
+#if HR_HOT_COUNT
 typedef struct {
     uint8_t room, priority, kind;
     int16_t x, y, w, h;
@@ -9,7 +17,6 @@ typedef struct {
 } Rect;
 #include "game_hotspots.h"
 
-uint8_t pointer_focus;
 static uint8_t changing;
 
 static uint8_t bounds(const Target *target, Rect *rect) {
@@ -58,15 +65,6 @@ static void change(uint8_t id) {
     changing = 0;
 }
 
-void HR(enter)(void) BANKED {
-    pointer_focus = 0;
-    if (hr_mode[stage] == CONTROL_POINTER) hr_collisions(&hero, 0, 0);
-}
-
-void HR(leave)(void) BANKED {
-    change(0);
-}
-
 static uint8_t focus_target(uint8_t id) {
     Rect r;
     if (!id || id > HR_HOT_COUNT || !bounds(targets + id - 1, &r)) return 0;
@@ -74,6 +72,9 @@ static uint8_t focus_target(uint8_t id) {
     if (x < 0 || x >= world_width || y < 0 || y >= world_height || hit(x, y) != id) return 0;
     hero.x = x;
     hero.y = y;
+#ifdef HR_STUDIO_POINTER_SPEED
+    hero.xs = hero.ys = hr_controls.pointer_half_x = hr_controls.pointer_half_y = 0;
+#endif
     change(id);
     return 1;
 }
@@ -82,21 +83,51 @@ uint8_t hr_focus(uint8_t id) BANKED {
     if (changing || hr_mode[stage] != CONTROL_POINTER) return 0;
     return focus_target(id);
 }
+#else
+uint8_t hr_focus(uint8_t id) BANKED {
+    (void)id;
+    return 0;
+}
+#endif
 
+void HR(leave)(void) BANKED {
+#if HR_HOT_COUNT
+    change(0);
+#endif
+}
+
+#ifdef HR_STUDIO_POINTER_SPEED
+static int16_t adjust(int16_t at, int16_t step, int16_t limit, uint8_t *sub, uint8_t *half) {
+    int16_t position = step + (*sub << 1) + *half;
+    at += position >> 5;
+    if (at < 0 || at >= limit) {
+        *sub = *half = 0;
+        return at < 0 ? 0 : limit;
+    }
+    *sub = (position & 31) >> 1;
+    *half = position & 1;
+    return at;
+}
+#else
 static int16_t adjust(int16_t at, int8_t input, int16_t limit) {
     const uint8_t step = (HR_SPEED + 15) >> 4;
     if (input < 0) return at <= step ? 0 : at - step;
     if (input > 0) return at >= limit - step ? limit - 1 : at + step;
     return at;
 }
+#endif
 
 void hr_pointer_step(void) BANKED {
-    hero.vx = hero.vy = hero.xs = hero.ys = 0;
+    hero.vx = hero.vy = 0;
+#ifndef HR_STUDIO_POINTER_SPEED
+    hero.xs = hero.ys = 0;
+#endif
     if (pressed & HR_POINT_KEY_CANCEL) {
         hr_consume(HR_POINT_KEY_CANCEL);
         hr_pointer_event(0, HR_POINT_CANCEL);
         return;
     }
+#if HR_HOT_COUNT
     if (pressed & HR_POINT_KEY_CYCLE) {
         hr_consume(HR_POINT_KEY_CYCLE);
         uint8_t id = pointer_focus;
@@ -107,11 +138,22 @@ void hr_pointer_step(void) BANKED {
         change(0);
         return;
     }
+#endif
+#ifdef HR_STUDIO_POINTER_SPEED
+    int8_t x = held & J_LEFT ? -1 : !!(held & J_RIGHT);
+    int8_t y = held & J_UP ? -1 : !!(held & J_DOWN);
+    int16_t scale = (x && y ? 90 : 127) * HR_STUDIO_POINTER_SPEED;
+    hero.x = adjust(hero.x, (x * scale) >> 7, world_width - hero.w, &hero.xs, &hr_controls.pointer_half_x);
+    hero.y = adjust(hero.y, -((-y * scale) >> 7), world_height - hero.h, &hero.ys, &hr_controls.pointer_half_y);
+#else
     hero.x = adjust(hero.x, !!(held & J_RIGHT) - !!(held & J_LEFT), world_width);
     hero.y = adjust(hero.y, !!(held & J_DOWN) - !!(held & J_UP), world_height);
+#endif
+#if HR_HOT_COUNT
     change(hit(hero.x, hero.y));
     if ((pressed & HR_POINT_KEY_CONFIRM) && !hr_locks) {
         hr_consume(HR_POINT_KEY_CONFIRM);
         if (pointer_focus) hr_pointer_event(pointer_focus, HR_POINT_PRESS);
     }
+#endif
 }

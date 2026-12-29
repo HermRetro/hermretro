@@ -83,18 +83,55 @@ static void grid(int8_t x, int8_t y) {
             return;
         }
         hr_controls.grid_left = HR_GRID;
+#ifdef HR_STUDIO_GRID_SPEED
+        hr_controls.grid_fraction = 0;
+#endif
     }
-    uint8_t step = (HR_SPEED + 15) >> 4;
-    if (step > hr_controls.grid_left) step = hr_controls.grid_left;
     facing = hr_controls.grid_dir;
     x = (facing == J_RIGHT) - (facing == J_LEFT);
     y = (facing == J_DOWN) - (facing == J_UP);
+#ifdef HR_STUDIO_GRID_SPEED
+    /* Count distance along the grid edge separately from pixels crossed.
+       Negative motion crosses its first pixel as soon as the tip leaves
+       the origin. Its last fraction must still finish before turning. */
+    uint8_t old = hr_controls.grid_fraction;
+    uint16_t distance = old + (uint16_t)HR_STUDIO_GRID_SPEED;
+    uint8_t left = hr_controls.grid_left;
+    uint8_t step = distance >> 5;
+    if (step > left) step = left;
+    left -= step;
+    uint8_t part = left ? distance & 31 : 0;
+    uint8_t backwards = x < 0 || y < 0;
+    if (backwards) {
+        if (part) ++step;
+        if (old) {
+            --step;
+            --hr_controls.grid_left;
+        }
+    }
+    hero.xs = hero.ys = 0;
+#else
+    uint8_t step = (HR_SPEED + 15) >> 4;
+    if (step > hr_controls.grid_left) step = hr_controls.grid_left;
+#endif
     int8_t dx = grid_delta(x, step), dy = grid_delta(y, step);
     hero.vx = dx * 16;
     hero.vy = dy * 16;
+    if (!step) hero.hits = 0;
 #ifdef HR_FLAT_GRID
-    if (!grid_step(dx, dy))
+    else if (!grid_step(dx, dy)) hr_move(&hero);
+#else
+    else hr_move(&hero);
 #endif
-        hr_move(&hero);
+#ifdef HR_STUDIO_GRID_SPEED
+    hr_controls.grid_left = hero.hits ? 0 : left;
+    hr_controls.grid_fraction = hero.hits ? 0 : part;
+    if (!hero.hits && part) {
+        uint8_t sub = (backwards ? 32 - part : part) >> 1;
+        if (x) hero.xs = sub;
+        else hero.ys = sub;
+    }
+#else
     hr_controls.grid_left = hero.hits ? 0 : hr_controls.grid_left - step;
+#endif
 }

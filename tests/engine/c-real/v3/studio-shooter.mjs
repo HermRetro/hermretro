@@ -28,10 +28,11 @@ async function shooter(t, direction, values) {
 test("Studio shooter diagonals, turns and fractional input match in 32nds", { skip }, async (t) => {
   const project = await shooter(t, "right", { shooter_scroll_speed: 0 });
   await modify(project, "project/settings.gbsres", (row) => {
-    row.startMoveSpeed = 1.5;
+    row.startMoveSpeed = 0.5;
   });
   await modify(project, "project/scenes/start/scene.gbsres", (row) => {
     row.collisions = "00168+";
+    row.script = [{ id: "boost", command: "EVENT_ACTOR_SET_MOVEMENT_SPEED", args: { actorId: "player", speed: 1.5 } }];
   });
   const { build } = await compose(
     t,

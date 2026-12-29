@@ -10,7 +10,7 @@ from .palettes import Palettes
 from .scripts import Scripts
 from .sprites import Sprites, animation_speed, direction
 from .targets import DIRECTIONS, placements
-from .values import coordinate, literal
+from .values import coordinate
 
 
 def overridden(nodes, changes, depth=0):
@@ -134,11 +134,10 @@ class Scenes:
         floor = self.backgrounds.floors[uid]
         controller = "none" if floor.stationary else CONTROLLERS[style]
         self.scripts.players[uid] = (sprite, body, floor)
+        speeds = self.scripts.actors.speeds
+        speeds.controllers.add(controller)
         if first:
-            speed = literal(options.get("startMoveSpeed", 1), fraction=True)
-            if speed != int(speed) and self.scripts.fields.scenes - {"SHMUP"}:
-                self.diag.note("Fractional player speed rounds to whole pixels per update.")
-            speed = number(max(1, int(speed + 0.5)), 1, 12, "movement speed")
+            speed = speeds.place("player", options.get("startMoveSpeed", 1))
             x, y = coordinate(options.get("startX", 0)), coordinate(options.get("startY", 0))
             position = body.placement(x, y)
             if not floor.clear(body, *position["at"]):
@@ -161,9 +160,7 @@ class Scenes:
             self.player.origin(*body.offset, room=room)
         self.outfits.append((room.name, body.pose, clips))
         if style == "SHMUP":
-            speed = literal(options.get("startMoveSpeed", 1), fraction=True)
-            rate = number(int(speed * 32), 0, 255, "ship speed in 32nds")
-            shooter(self.scripts.fields, facing, rate)
+            shooter(self.scripts.fields, facing)
         if style == "POINTNCLICK":
             self.game.use("pointer")
 
@@ -199,10 +196,7 @@ class Scenes:
             if type(value) is not bool:
                 raise ValueError(f"{key} needs a boolean")
             options[option] = value
-        speed = literal(row.get("moveSpeed", 1), fraction=True)
-        if int(speed) != speed:
-            self.diag.note("Fractional actor speeds round to whole pixels per update.")
-        options["speed"] = number(max(1, int(speed + 0.5)), 1, 12, "actor movement speed")
+        options["speed"] = self.scripts.actors.speeds.place(name, row.get("moveSpeed", 1))
         owner = row["id"]
         self.scripts.task(uid, path + ".updateScript", row.get("updateScript", []), start=True, loop=True, owner=owner)
         hits(self.scripts, uid, path, row, name)

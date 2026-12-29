@@ -25,6 +25,52 @@ p.game()""",
             fails="GB Studio import blocked",
         )
 
+    def test_studio_speeds_cost_storage_only_when_written_and_follow_the_right_actor(self):
+        self.change("project/settings.gbsres", startMoveSpeed=0.78125)
+        self.change(
+            SCENE,
+            script=[dict(command="EVENT_ACTOR_MOVE_RELATIVE", args=dict(actorId="player", x=1, y=0))],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+g=p.game()
+assert g.tasks.rates=={"player":25},g.tasks.rates
+assert g.motion.tuning.expressions["STUDIO_GRID_SPEED"]==25
+assert not any(k.startswith("gs_move_rate_") for k in g.motion.tuning.values)
+g.build()"""
+        )
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_ACTOR_MOVE_RELATIVE", args=dict(actorId="player", x=1, y=0)),
+                dict(command="EVENT_ACTOR_SET_MOVEMENT_SPEED", args=dict(actorId="player", speed=1.5)),
+                dict(command="EVENT_ACTOR_SET_MOVEMENT_SPEED", args=dict(actorId="player", speed=0.25)),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """g=StudioProject("source").game()
+rate=g.tasks.rates["player"]
+assert g.motion.tuning.expressions["STUDIO_GRID_SPEED"]==rate
+assert {k:v for k,v in g.motion.tuning.values.items() if k.startswith("gs_move_rate_")}=={rate:("uint8_t",25)}
+g.build()"""
+        )
+
+    def test_unrepresentable_actor_speed_is_located_in_the_event(self):
+        self.change(
+            SCENE, script=[dict(command="EVENT_ACTOR_SET_MOVEMENT_SPEED", args=dict(actorId="player", speed=8))]
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+[item]=p.report()["unsupported"]
+assert item["at"].endswith(".script[0]") and "32nds" in item["reason"],item
+p.game()""",
+            fails="GB Studio import blocked",
+        )
+
     def test_project_options_are_validated_at_their_source_row(self):
         fields = [
             ("INPUT_ADVENTURE_INTERACT", "INPUT_UP"),

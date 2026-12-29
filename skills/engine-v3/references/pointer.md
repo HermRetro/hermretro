@@ -12,7 +12,8 @@ g.test("inspect","right:12 a:5 -:4",sync=True).expect(found=1,focus="key").then(
 g.build()
 ```
 
-D-pad moves the tip in world pixels. A selects once per press. Select cycles enabled targets.
+D-pad moves the tip in world pixels. Hotspots are optional. With targets, A selects once per press
+and Select cycles enabled targets.
 B runs `on_cancel=`. Remap `confirm`, `cycle` and `cancel`. Use None to disable cycling or cancel.
 Use `sprite=` and `hover=` for custom cursors. Add `room=` for other rooms. Switch to ordinary
 movement with `g.room(...,controller="topdown")` and spawn the same player there.

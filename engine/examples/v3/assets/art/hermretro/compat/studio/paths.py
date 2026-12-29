@@ -46,6 +46,7 @@ class Paths:
         self.catalog = catalog
         self.variables = variables
         self.movers = {}
+        self.targets = set()
 
     def action(self, site, cmd, args):
         if cmd == "EVENT_ACTOR_PUSH" and site.owner == "player":
@@ -53,6 +54,7 @@ class Paths:
             return []
         target = site.actor("$self$" if cmd == "EVENT_ACTOR_PUSH" else args.get("actorId"))
         steps = self.steps(site, cmd, args, target)
+        self.targets.add(target.name)
         if steps and not target.player and target.row.get("spriteSheetId"):
             self.movers[site.scene, target.name] = target
         return steps

@@ -28,6 +28,7 @@ class Tasks:
     def __init__(self, game):
         self.game = game
         self.items = {}
+        self.rates = {}
         self.listeners = Listeners(self)
 
     def add(self, name, steps, room, start, loop, local, finish, cancel, handle=None, locked=False):
@@ -95,6 +96,17 @@ class Tasks:
         schedule.compile(out, plan)
         bookmarks.compile()
         self.listeners.compile(out, plan)
+        if moves and self.rates:
+            cases = [f"case KIND_{name}: return {rate};" for name, rate in self.rates.items()]
+            out.header += "\n#define HR_FINE_PATHS 1\n"
+            out.files["game_path_rates.h"] = f"""
+static uint16_t hr_path_rate(const hr_actor_t *a) {{
+    switch (a->kind) {{
+        {chr(10).join(cases)}
+        default: return (uint16_t)a->speed << 5;
+    }}
+}}
+"""
         # Each slot has a frame, step and state. Motion adds two coordinates
         # and a target. Rewind the running set, but not the current tick's work queue.
         size = count * ((9 if walks or pans else 4) + int(focus or moves))

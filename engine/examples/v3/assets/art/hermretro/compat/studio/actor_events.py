@@ -3,6 +3,7 @@
 from ...compiler.contract import number
 from .arithmetic import COMPARE
 from . import looks, paths
+from .speeds import Speeds
 from .targets import DIRECTIONS
 from .values import literal
 
@@ -69,6 +70,7 @@ class ActorEvents:
         self.looks = looks.Looks(game, catalog, sprites)
         self.updates = {}
         self.paths = paths.Paths(catalog, variables)
+        self.speeds = Speeds(game, catalog)
 
     def condition(self, site, cmd, args):
         target = site.actor(args.get("actorId"))
@@ -164,11 +166,7 @@ class ActorEvents:
         if cmd == "EVENT_ACTOR_SET_DIRECTION":
             return self.rotate(site, target, args.get("direction"))
         if cmd == "EVENT_ACTOR_SET_MOVEMENT_SPEED":
-            speed = literal(args.get("speed"), fraction=True)
-            if int(speed) != speed:
-                self.catalog.diag.note("Fractional movement speed rounds to whole pixels per update.")
-            speed = number(max(1, int(speed + 0.5)), 1, 12, "actor movement speed")
-            return [("write", f"{a}.speed={speed}")]
+            return [("write", self.speeds.change(site, target, args.get("speed")))]
         start = cmd in ("EVENT_ACTOR_ACTIVATE", "EVENT_ACTOR_START_UPDATE")
         enable = ""
         if cmd in ("EVENT_ACTOR_ACTIVATE", "EVENT_ACTOR_DEACTIVATE"):
@@ -183,6 +181,7 @@ class ActorEvents:
 
     def finish(self):
         self.looks.finish(self.paths.movers)
+        self.speeds.finish(self.paths.targets)
         for task, where in self.updates.items():
             if task not in self.game.tasks.items:
                 self.catalog.diag.block(where, "An actor update event needs a nonempty updateScript")

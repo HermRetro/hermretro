@@ -1,6 +1,71 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
-import { starter, modify, add, archive, compare } from "./native-project.mjs";
+import { starter, modify, add, archive, compare, compareInputs, controller } from "./native-project.mjs";
+
+for (const [mode, style] of [["grid", "TOPDOWN"], ["pointer", "POINTNCLICK"]]) {
+  test(`Studio ${mode} keeps subpixels across opposing inputs`, { skip }, async (t) => {
+    const project = await controller(t, style, {}, (scene) => {
+      scene.collisions = "00168+";
+      scene.script = mode === "grid" ? [{
+        id: "slow", command: "EVENT_ACTOR_SET_MOVEMENT_SPEED", args: { actorId: "player", speed: 0.5 },
+      }] : [];
+    });
+    await modify(project, "project/settings.gbsres", (row) => {
+      row.startMoveSpeed = 1.03125;
+    });
+    const low = mode === "grid" ? ["0", "0"] : ["hr_controls.pointer_half_x", "hr_controls.pointer_half_y"];
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+g.state(samplex=0,sampley=0)
+g.native("samplex=hero.x*32+hero.xs*2+${low[0]};sampley=hero.y*32+hero.ys*2+${low[1]};",phase="after_collision")
+g.check("start","-:40",overflow=0)
+g.build()`,
+      await archive(project),
+    );
+    await compareInputs(project, build, mode);
+  });
+}
+
+test("Studio diagonal script preserves odd subpixels, clamps each axis and changes rate", { skip }, async (t) => {
+  const project = await controller(t, "TOPDOWN", {}, (scene) => {
+    const by = (id, dx, dy) => ({
+      id,
+      command: "EVENT_ACTOR_MOVE_RELATIVE",
+      args: {
+        actorId: "player", units: "tiles", moveType: "diagonal", collideWith: [],
+        x: { type: "number", value: dx }, y: { type: "number", value: dy },
+      },
+    });
+    scene.collisions = "00168+";
+    scene.script = [
+      { id: "wait", command: "EVENT_AWAIT_INPUT", args: { input: ["a"] } },
+      by("diagonal", 3, -2),
+      { id: "slow", command: "EVENT_ACTOR_SET_MOVEMENT_SPEED", args: { actorId: "player", speed: 0.5 } },
+      by("left", -1, 0),
+    ];
+  });
+  await modify(project, "project/settings.gbsres", (row) => {
+    row.startMoveSpeed = 0.78125;
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+g.state(samplex=0,sampley=0)
+g.native("""{
+uint8_t owner=hr_actor_task[0];
+uint8_t low=owner ? hr_tasks[owner-1].fraction : 0;
+samplex=hero.x*32+hero.xs*2+(low&1);
+sampley=hero.y*32+hero.ys*2+((low>>1)&1);
+}""",phase="after_collision")
+g.test("arrive","-:35 a:4 -:74",sync=True).expect(hero={"x":88,"y":48},overflow=0)
+g.build()`,
+    await archive(project),
+  );
+  await compareInputs(project, build, "path");
+});
 
 test("fast moves stop on a wall, slide on the open axis and honor independent contact masks", { skip }, async (t) => {
   await compose(
@@ -67,7 +132,7 @@ test(
       x: 2,
       y: 4,
       direction: "down",
-      moveSpeed: 2,
+      moveSpeed: 2.5,
       animSpeed: 15,
       startScript: [],
       script: [],
@@ -96,6 +161,7 @@ test(
       scene.script = [
         event("MOVE_TO", move("guard", 8, 6, "horizontal")),
         event("GET_DIRECTION", { actorId: "guard", direction: "6" }),
+        event("SET_MOVEMENT_SPEED", { actorId: "guard", speed: 1.25 }),
         event("MOVE_RELATIVE", move("guard", -2, 0, "diagonal")),
         ...read("guard", 0),
         event("MOVE_TO", move("player", 11, 7, "vertical", ["x"])),

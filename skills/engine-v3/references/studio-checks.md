@@ -25,6 +25,8 @@ Missing explicit references still block import.
 
 ## Actors and scripts
 
+* Move speed uses 32nds of a pixel per update for paths, grid turns, pointers and ships.
+  Zero stops progress until another script changes the speed. Test both directions and a short final step.
 * State events use the Studio **name**. Speed 255 pauses. [Frame offsets](animation.md#playback)
   wrap within a track. Check a direction change and the held final frame.
   Test controller poses again after changing player sheets. An explicit state wins until reset.
