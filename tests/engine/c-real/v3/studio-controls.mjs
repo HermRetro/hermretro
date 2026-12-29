@@ -1,22 +1,6 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
-import { archive, compareInputs, modify, starter } from "./native-project.mjs";
-
-const samplePosition = `g.state(samplex=0,sampley=0)
-g.native("samplex=hero.x*32+hero.xs*2+gs_half_x;sampley=hero.y*32+hero.ys*2+gs_half_y;",phase="after_collision")`;
-
-async function controller(t, style, values, setup) {
-  const project = await starter(t);
-  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
-    scene.type = style;
-    if (style === "PLATFORM") scene.collisions = "00c8+0fa0+";
-    setup?.(scene);
-  });
-  await modify(project, "project/engine_field_values.gbsres", (row) => {
-    row.engineFieldValues = Object.entries(values).map(([id, value]) => ({ id, value }));
-  });
-  return project;
-}
+import { archive, compareInputs, controller, modify, samplePosition } from "./native-project.mjs";
 
 async function source(...args) {
   return archive(await controller(...args));
@@ -126,42 +110,6 @@ g.build()`,
     await compareInputs(project, build, "platform-default");
   },
 );
-
-test("the platform jump arc agrees through a held jump, a tap and landing", { skip }, async (t) => {
-  const project = await controller(t, "PLATFORM", {});
-  const { build } = await compose(
-    t,
-    `from hermretro import StudioProject
-g=StudioProject("assets/source.zip").game()
-${samplePosition}
-g.test("land","-:20 a:12 -:39",sync=True).expect(grounded=1,hero={"y":64})
-g.build()`,
-    await archive(project),
-  );
-  await compareInputs(project, build, "platform-jump");
-});
-
-test("a running jump integrates partial gravity and holds the launch boost", { skip }, async (t) => {
-  const project = await controller(t, "PLATFORM", {
-    plat_run_boost: 2048,
-    plat_jump_vel: 9811,
-    plat_jump_hold_vel: 631,
-    plat_jump_hold_frames: 3,
-    plat_hold_grav: 612,
-    plat_grav: 1273,
-    plat_max_fall_vel: 7830,
-  });
-  const { build } = await compose(
-    t,
-    `from hermretro import StudioProject
-g=StudioProject("assets/source.zip").game()
-${samplePosition}
-g.test("boost","-:20 right:9 right+a:6",sync=True).expect(grounded=0).then("-:44",grounded=1)
-g.build()`,
-    await archive(project),
-  );
-  await compareInputs(project, build, "boost-jump");
-});
 
 for (const [style, prefix] of [
   ["ADVENTURE", "adv"],
@@ -318,7 +266,8 @@ g.native("ramp=hero.y+hero.h<88;",phase="after_collision")
 g.controls(select=g.motion.set("blank"),start=g.motion.set("knockback"))
 g.motion.on("blankStart","++blanks")
 g.motion.on("knockbackStart","++stuns")
-g.test("blank","-:28",sync=True).expect(grounded=1,ramp=${bit}).then("select:2 -:2",blanks=${bit})
+g.test("blank","-:28",sync=True).expect(grounded=1,ramp=${bit}).then(
+    "-:1",grounded=1,ramp=${bit}).then("-:1",grounded=1,ramp=${bit}).then("select:2 -:2",blanks=${bit})
 g.test("stun","-:28 start:2 -:2",sync=True).expect(stuns=${bit})
 g.build()`,
       files,

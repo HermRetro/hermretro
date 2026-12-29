@@ -20,7 +20,12 @@ def steering(fields, style):
         fields.live.register(f"gs_half_{axis}", 0, "uint8_t")
     keys = ["walk_vel", "walk_acc", "turn_acc", "dec", "run_vel", "run_acc"]
     if style == "PLATFORM":
-        fields.live.register("gs_jump_pending", 0, "uint8_t")
+        fields.live.register("gs_jump_phase", 0, "uint8_t")
+        fields.live.expressions["STUDIO_BUFFER"] = "HR_BUFFER" if fields.configured["FEAT_PLATFORM_COYOTE_TIME"] else 0
+        if fields.configured["FEAT_PLATFORM_WALL_JUMP"]:
+            fields.live.register("gs_wall_grace", 0, "uint8_t")
+            fields.live.expressions["STUDIO_WALL_JUMP"] = 1
+            keys.append("wall_kick")
         if "plat_run_boost" in fields.needed:
             fields.live.register("gs_jump_force", 0)
             keys.append("run_boost")

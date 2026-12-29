@@ -57,6 +57,7 @@ void HR(enter)(void) BANKED {
 
 #include "poses.h"
 #include "studio_walk.h"
+#include "studio_air.h"
 #include "studio_step.h"
 
 static void steer(uint8_t mode, int8_t x, int8_t y, uint16_t terrain, uint16_t under) {
@@ -81,6 +82,7 @@ static void steer(uint8_t mode, int8_t x, int8_t y, uint16_t terrain, uint16_t u
 #endif
 #ifdef HR_STUDIO_PLATFORM
     if (mode == CONTROL_PLATFORMER) {
+        if (studio_fall_press()) return;
         platform_walk(x);
         HR(platform)(y, terrain, under);
         return;

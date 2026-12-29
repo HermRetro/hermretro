@@ -39,6 +39,22 @@ export async function archive(project) {
   return { "assets/source.zip": await readFile(destination) };
 }
 
+export const samplePosition = `g.state(samplex=0,sampley=0)
+g.native("samplex=hero.x*32+hero.xs*2+gs_half_x;sampley=hero.y*32+hero.ys*2+gs_half_y;",phase="after_collision")`;
+
+export async function controller(t, style, values, setup) {
+  const project = await starter(t);
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.type = style;
+    if (style === "PLATFORM") scene.collisions = "00c8+0fa0+";
+    setup?.(scene);
+  });
+  await modify(project, "project/engine_field_values.gbsres", (row) => {
+    row.engineFieldValues = Object.entries(values).map(([id, value]) => ({ id, value }));
+  });
+  return project;
+}
+
 export async function nativeBuild(project) {
   const native = await buildRom({
     projectRoot: project,
@@ -63,6 +79,7 @@ export async function compareInputs(project, build, mode) {
   const addresses = [ram("_actors") + 1, ram("_actors") + 3];
   if (mode !== "shooter" && !mode.endsWith("-jump") && !mode.endsWith("-dash")) {
     if (mode.startsWith("adventure")) addresses.push(ram("_adv_vel_x"), ram("_adv_vel_y"));
+    else if (mode.startsWith("air-")) addresses.push(ram("_plat_vel_x"), ram("_plat_vel_y"));
     else addresses.push(ram("_plat_vel_x"), ram("_plat_run_stage"));
   }
   const probe = fileURLToPath(new URL("./studio_steering.py", import.meta.url));

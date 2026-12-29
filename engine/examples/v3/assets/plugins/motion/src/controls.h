@@ -5,6 +5,10 @@ static int16_t approach(int16_t value, int16_t target, int16_t step) {
     return target;
 }
 
+#ifdef HR_STUDIO_PLATFORM
+enum { STUDIO_JUMP_NONE, STUDIO_JUMP_GROUND, STUDIO_JUMP_AIR, STUDIO_JUMP_RISING, STUDIO_JUMP_AFTER_MOVE };
+#endif
+
 #ifdef HR_STUDIO_MOTION
 static int16_t velocity_word(int16_t stored, int16_t current) {
     /* A collision, warp or other controller can replace the visible speed. */

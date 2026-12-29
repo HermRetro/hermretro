@@ -74,6 +74,12 @@ static int16_t platform_axis(int16_t value, int8_t x) {
 }
 
 static void platform_walk(int8_t x) {
+#ifdef HR_STUDIO_WALL_JUMP
+    if (hr_controls.kick) {
+        --hr_controls.kick;
+        return;
+    }
+#endif
     gs_plat_vel_x = platform_axis(velocity_word(gs_plat_vel_x, hero.vx), x);
     hero.vx = gs_plat_vel_x >> 8;
 }

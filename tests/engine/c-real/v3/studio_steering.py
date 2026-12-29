@@ -13,7 +13,17 @@ def signed(game, address):
 
 
 def trace(game, mode, entry, pad, read):
-    if mode == "boost-jump":
+    if mode == "air-wall":
+        route = [("right", 1), ("right a", 13), ("right", 6), ("right a", 6), ("a", 5), ("", 42)]
+    elif mode in ("air-edge", "air-grace", "air-extra"):
+        # Land first to initialize the source controller's grace timer.
+        route = [("a", 1), ("", 25)] if mode == "air-grace" else []
+        route += [("right", 13), ("right a", 2), ("right", 10), ("", 15)]
+    elif mode == "air-rising":
+        route = [("a", 3), ("", 3), ("a", 4), ("", 30)]
+    elif mode in ("air-buffer", "air-disabled"):
+        route = [("right", 16), ("right a", 1), ("right", 7), ("", 30)]
+    elif mode == "boost-jump":
         route = [("right", 9), ("right a", 6), ("", 44)]
     elif mode == "platform-jump":
         route = [("a", 12), ("", 39), ("right a", 2), ("right", 18), ("", 8)]
@@ -58,6 +68,7 @@ def trace(game, mode, entry, pad, read):
 
 style, original, imported, x, y, *registers, entry_point, buttons = sys.argv[1:]
 adventure = style.startswith("adventure")
+air = style.startswith("air-")
 x, y = int(x), int(y)
 if registers:
     vx, other = map(int, registers)
@@ -71,7 +82,7 @@ def source_state():
     position = (signed(native, x) - start_x, signed(native, y) - start_y)
     if not registers:
         return position
-    return (*position, signed(native, vx), signed(native, other) if adventure else native.memory[other])
+    return (*position, signed(native, vx), signed(native, other) if adventure or air else native.memory[other])
 
 
 def converted_state():
@@ -80,6 +91,8 @@ def converted_state():
     position = (signed(game, symbols["samplex"]) - start_x, signed(game, symbols["sampley"]) - start_y)
     if not registers:
         return position
+    if air:
+        return (*position, signed(game, symbols["gs_plat_vel_x"]), signed(game, symbols["gs_plat_vel_y"]))
     second = signed(game, symbols["gs_adv_vel_y"]) if adventure else game.memory[symbols["gs_plat_run_stage"]]
     return (*position, signed(game, symbols["gs_adv_vel_x" if adventure else "gs_plat_vel_x"]), second)
 

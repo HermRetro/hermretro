@@ -31,7 +31,10 @@ static void start_state(uint8_t mode, uint8_t next) {
     gs_dash_pending = 0;
 #endif
 #ifdef HR_STUDIO_PLATFORM
-    gs_jump_pending = 0;
+    gs_jump_phase = STUDIO_JUMP_NONE;
+#ifdef HR_STUDIO_WALL_JUMP
+    gs_wall_grace = hr_controls.kick = 0;
+#endif
 #endif
     int16_t impulse = hr_motion_impulse;
     hr_motion_next = 255;

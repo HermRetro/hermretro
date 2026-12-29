@@ -1,13 +1,22 @@
+#ifdef HR_STUDIO_WALL_JUMP
+#define STUDIO_WALL_CONTROL (hr_mode[stage] == CONTROL_PLATFORMER)
+#else
+#define STUDIO_WALL_CONTROL 0
+#endif
+
 #ifdef HR_STUDIO_PLATFORM
 /* The launch edge is queued at ground contact. A held jump receives a
    separate impulse for its first frames and lower gravity until the apex. */
 static void studio_fall(void) {
     if (grounded) {
-        gs_plat_vel_y = 0;
-        hero.vy = 16;
+        /* Grounded motion applies gravity before the floor probe. Walking
+           off a ledge must preserve that first fractional falling step. */
+        gs_plat_vel_y = HR_PLAT_GRAV;
+        hero.vy = gs_plat_vel_y >> 8;
         return;
     }
     int16_t velocity = velocity_word(gs_plat_vel_y, hero.vy);
+    if (velocity >= 0 && gs_jump_phase == STUDIO_JUMP_RISING) gs_jump_phase = STUDIO_JUMP_NONE;
     uint8_t holding = (held & HR_JUMP_BUTTON) && velocity < 0;
     int16_t limit = sliding ? HR_PLAT_WALL_SLIDE_VEL : HR_PLAT_MAX_FALL_VEL;
     if (hr_controls.floating && velocity >= 0) velocity = HR_PLAT_FLOAT_VEL;
@@ -49,8 +58,40 @@ static void studio_charge_jump(void) {
 #endif
 
 static void studio_launch(void) {
-    gs_plat_vel_y = -HR_PLAT_JUMP_VEL;
+    gs_jump_phase = STUDIO_JUMP_RISING;
+    if (gs_plat_vel_y > -HR_PLAT_JUMP_VEL) gs_plat_vel_y = -HR_PLAT_JUMP_VEL;
     hero.vy = gs_plat_vel_y >> 8;
     studio_fall();
+}
+
+/* A new ground jump still moves on the ground this frame. An air
+   jump has already consumed that frame before horizontal input. */
+static uint8_t studio_prepare_jump(void) {
+    if (gs_jump_phase == STUDIO_JUMP_AIR) {
+#ifdef HR_PLAT_RUN_BOOST
+        studio_charge_jump();
+#endif
+        hr_controls.hold_left = HR_JUMP_HOLD;
+        studio_launch();
+        return 1;
+    }
+    if (gs_jump_phase == STUDIO_JUMP_GROUND) {
+        hr_controls.grace = hr_controls.buffer = 1;
+    } else if (grounded && hr_controls.buffer) {
+#ifdef HR_PLAT_RUN_BOOST
+        studio_charge_jump();
+#endif
+        gs_jump_phase = STUDIO_JUMP_GROUND;
+        hr_controls.buffer = 0;
+    } else if (!grounded && !on_ladder && !in_water && (pressed & HR_JUMP_BUTTON)) {
+        if (gs_jump_phase == STUDIO_JUMP_RISING) {
+            gs_jump_phase = STUDIO_JUMP_AFTER_MOVE;
+            hr_controls.buffer = 0;
+        } else {
+            /* A falling press consumes the first tick of the buffer now. */
+            hr_controls.buffer = HR_STUDIO_BUFFER;
+        }
+    }
+    return 0;
 }
 #endif

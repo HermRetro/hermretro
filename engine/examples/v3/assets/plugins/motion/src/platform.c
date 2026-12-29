@@ -4,7 +4,10 @@
 
 void HR(reset_jump)(void) BANKED {
 #ifdef HR_STUDIO_PLATFORM
-    gs_jump_pending = 0;
+    gs_jump_phase = STUDIO_JUMP_NONE;
+#ifdef HR_STUDIO_WALL_JUMP
+    gs_wall_grace = 0;
+#endif
 #endif
     hr_controls.hold_left = 0;
     hr_controls.grace = hr_controls.buffer = hr_controls.rising = hr_controls.kick = hanging = sliding = 0;
@@ -92,6 +95,10 @@ static uint8_t launch(uint8_t wall, int8_t sign) {
 #endif
     uint8_t extra = !hr_controls.grace && !on_ladder && !in_water && !kick;
     if (extra && (!(abilities & ABILITY_DOUBLE_JUMP) || jumps > HR_EXTRA_JUMPS)) return 0;
+#ifdef HR_STUDIO_PLATFORM
+    /* Studio resolves air jumps on the correct side of collision. */
+    if (extra && hr_mode[stage] == CONTROL_PLATFORMER) return 0;
+#endif
     if (kick) {
         hr_controls.launch = hero.dir = (wall & HR_LEFT) ? 1 : -1;
         hero.vx = hero.dir * (HR_WALL_KICK ? HR_WALL_KICK : HR_SPEED);
@@ -189,7 +196,7 @@ void HR(platform)(int8_t y, uint16_t terrain, uint16_t under) BANKED {
     }
     int8_t sign = inverted ? -1 : 1;
     if ((abilities & ABILITY_LEDGE_GRAB) && ledge(y)) return;
-    if (hr_controls.kick) {
+    if (hr_controls.kick && !STUDIO_WALL_CONTROL) {
         --hr_controls.kick;
         hero.vx = hr_controls.launch * (HR_WALL_KICK ? HR_WALL_KICK : HR_SPEED);
     }
@@ -212,16 +219,8 @@ void HR(platform)(int8_t y, uint16_t terrain, uint16_t under) BANKED {
     if (ladder(y, terrain, sign)) return;
 #ifdef HR_STUDIO_PLATFORM
     if (hr_mode[stage] == CONTROL_PLATFORMER) {
-#ifdef HR_PLAT_RUN_BOOST
-        if (!gs_jump_pending && hr_controls.buffer) studio_charge_jump();
-#endif
-        if (gs_jump_pending) {
-            gs_jump_pending = 0;
-            hr_controls.grace = hr_controls.buffer = 1;
-        } else if (grounded && hr_controls.buffer) {
-            gs_jump_pending = 1;
-            hr_controls.buffer = 0;
-        }
+        if (studio_prepare_jump()) return;
+        wall = 0;  /* The Studio controller handles wall jumps independently. */
     }
 #endif
     if (grounded && (under & MAT_BOUNCE)) {

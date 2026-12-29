@@ -301,8 +301,16 @@ void hr_move(hr_actor_t *a) BANKED {
     /* A fractional step right or down can touch a tile before the next
        whole-pixel sweep. Left and up already round toward the edge. */
     if (a == &hero && (hr_mode[stage] == CONTROL_PLATFORMER || hr_mode[stage] == CONTROL_TOPDOWN)) {
-        if (a->vx > 0 && (a->xs || gs_half_x) && wall(a, a->x + a->w)) a->hits |= HR_RIGHT;
+        /* Studio platformers test the exclusive right edge, including when
+           the hitbox has just reached a wall at an exact pixel boundary. */
+        if (a->vx > 0 && (a->xs || gs_half_x || hr_mode[stage] == CONTROL_PLATFORMER) && wall(a, a->x + a->w))
+            a->hits |= HR_RIGHT;
         if (a->vy > 0 && (a->ys || gs_half_y) && floor_at(a, a->y + a->h, 1)) a->hits |= HR_FLOOR;
+#ifdef HR_SLOPES
+        /* The sweep can finish without a whole vertical pixel. Recheck
+           support at the new midpoint before discarding fractional speed. */
+        if (hr_mode[stage] == CONTROL_PLATFORMER && vy > 0 && a->vy >= 0 && !(a->hits & HR_FLOOR)) ramp(a, 0);
+#endif
     }
 #endif
 #ifdef HR_LIVE_CAMERA_BLOCK
