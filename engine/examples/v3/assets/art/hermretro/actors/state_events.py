@@ -2,6 +2,7 @@
 
 from ..compiler.contract import ident, number
 from ..timeline.controls import code
+from .clips import selection
 from .slots import room_id
 from .tuning import Tuning
 
@@ -71,9 +72,11 @@ class Motion:
         return f"hr_bounce({number(speed, 1, 24, 'bounce speed') * 16})"
 
     def compile(self, out, plan):
-        if not self.events and not self.enabled:
+        player = self.game.actors.player
+        action_pose = player and (selection(player, "blank") or selection(player, "knockback"))
+        if not self.events and not self.enabled and not action_pose:
             return
-        if not self.game.actors.player:
+        if not player:
             raise ValueError("Movement events need a player")
         out.header += "\n#define HR_MOTION_EVENTS 1\n"
         out.header += "".join(f"#define HR_MOTION_{s.upper()} {i}\n" for i, s in enumerate(STATES))

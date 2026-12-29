@@ -4,6 +4,27 @@ from .studio_fixture import IMPORT, SCENE, StudioFixture
 
 
 class StudioScripts(StudioFixture):
+    def test_only_active_player_overrides_need_named_animation_states(self):
+        self.change(SCENE, type="PLATFORM")
+        self.change(
+            "project/engine_field_values.gbsres",
+            engineFieldValues=[
+                dict(id="ADVENTURE_RUN_ANIM", value="Away"),
+                dict(id="PLATFORM_FLOAT_ANIM", value="Closed"),
+                dict(id="PLATFORM_FALL_ANIM", value="Plummet"),
+                dict(id="PLATFORM_DASH_ANIM", value="Burst"),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+errors=p.report()["unsupported"]
+assert len(errors)==1 and errors[0]["at"].endswith("engineFieldValues[2]"), errors
+assert "Plummet" in str(errors), errors
+p.game()""",
+            fails="GB Studio import blocked",
+        )
+
     def test_project_options_are_validated_at_their_source_row(self):
         fields = [
             ("INPUT_ADVENTURE_INTERACT", "INPUT_UP"),

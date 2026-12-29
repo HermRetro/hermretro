@@ -4,7 +4,24 @@ from dataclasses import dataclass
 
 from ..compiler.contract import ident, number
 
-MOTIONS = ("idle", "run", "jump", "hurt", "fall", "dash", "attack", "hang", "slide", "swim", "climb", "push", "float")
+MOTIONS = (
+    "idle",
+    "walk",
+    "run",
+    "jump",
+    "hurt",
+    "fall",
+    "dash",
+    "attack",
+    "hang",
+    "slide",
+    "swim",
+    "climb",
+    "push",
+    "float",
+    "knockback",
+    "blank",
+)
 
 
 def selection(actor, name):

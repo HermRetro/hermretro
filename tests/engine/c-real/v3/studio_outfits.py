@@ -1,4 +1,4 @@
-"""Compare visible player pieces on entry, after changing sheets and after returning."""
+"""Compare visible pieces across room, sprite sheet and controller state changes."""
 
 import sys
 
@@ -29,4 +29,8 @@ finally:
 with boot(sys.argv[2]) as (game, _):
     after = trace(game)
 start = [(72, 64), (80, 64)]
-assert before == after == [start, [(44, 40)], [(40, 40), (48, 40)], start], (before, after)
+if sys.argv[3:] == ["poses"]:
+    expected = [start, [(76, 64)], start, [(79, 64)]]
+else:
+    expected = [start, [(44, 40)], [(40, 40), (48, 40)], start]
+assert before == after == expected, (before, after)

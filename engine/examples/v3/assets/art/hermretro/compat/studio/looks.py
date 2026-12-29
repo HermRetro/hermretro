@@ -3,6 +3,7 @@
 from ...actors.clips import MOTIONS, selection
 from ...compiler.contract import number
 from .catalog import items, string
+from .controller_animations import track
 from .sprites import animation_speed
 from .targets import DIRECTIONS
 
@@ -21,7 +22,7 @@ def player_tracks(actor, sheets, speed):
     for motion in motions:
         groups = {}
         for room, pose, clips in sheets:
-            frames = clips.get(motion, clips.get("idle", [pose]))
+            frames = track(clips, motion) if clips else [pose]
             if isinstance(frames, dict):
                 key = tuple((face, tuple(row)) for face, row in frames.items())
             else:
@@ -96,7 +97,10 @@ class Look:
             for j, name in enumerate(self.states):
                 actual = name if any(s.get("name") == name for s in states) else ""
                 used.add(actual)
-                body, clips = self.sprites.load(scene, uid, self.target.face, player=True, state_name=actual)
+                if self.target.player:
+                    body, clips = self.sprites.controller.load(scene, uid, self.target.face, actual)
+                else:
+                    body, clips = self.sprites.load(scene, uid, self.target.face, player=True, state_name=actual)
                 if original is None:
                     original = body
                 if (body.left + body.offset[0], body.top + body.offset[1]) != (
@@ -132,7 +136,7 @@ class Look:
                 when = f"stage==ROOM_{self.room} && {variant}=={i * len(self.states) + j}"
                 for motion in MOTIONS:
                     if selection(actor, motion):
-                        actor.animation(motion, clips.get(motion, clips["idle"]), speed=delay, when=when)
+                        actor.animation(motion, track(clips, motion), speed=delay, when=when)
             call = "HR_CLIP(&hero,HR_CLIP_IDLE)"
         else:
             call = self.actor_tracks(actor, moving, variant)

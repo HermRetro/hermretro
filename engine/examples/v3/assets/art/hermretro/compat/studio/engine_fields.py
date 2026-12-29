@@ -15,6 +15,7 @@ class EngineFields:
         self.game = game
         self.variables = variables
         self.configured = DEFAULTS.copy()
+        self.sources = {}
         self.needed = set()
         self.regions = []
         self.live = game.motion.tuning
@@ -38,6 +39,7 @@ class EngineFields:
                 else:
                     value = option(key, value)
                 self.configured[key] = value
+                self.sources[key] = f"{self.catalog.single_paths['engineFieldValues']}.engineFieldValues[{index}]"
             except ValueError as exc:
                 path = self.catalog.single_paths["engineFieldValues"]
                 self.catalog.diag.block(f"{path}.engineFieldValues[{index}]", exc)

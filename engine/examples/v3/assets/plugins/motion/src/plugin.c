@@ -43,81 +43,7 @@ void HR(enter)(void) BANKED {
 #include "grid.h"
 #endif
 
-static void pose(void) {
-    hero.flip = (hero.dir < 0 ? S_FLIPX : 0) | (inverted ? S_FLIPY : 0);
-#ifdef HR_CLIP_HURT
-    if (hero.hurt) {
-        HR_CLIP(&hero, HR_CLIP_HURT);
-        return;
-    }
-#endif
-#if defined(HR_USE_combat) && defined(HR_CLIP_ATTACK)
-    if ((hero.windup || hero.cooldown || hero.active) && hero.clip == HR_CLIP_ATTACK) return;
-#endif
-#ifdef HR_CLIP_DASH
-    if (dashing) {
-        HR_CLIP(&hero, HR_CLIP_DASH);
-        return;
-    }
-#endif
-#ifdef HR_CLIP_HANG
-    if (hanging) {
-        HR_CLIP(&hero, HR_CLIP_HANG);
-        return;
-    }
-#endif
-#ifdef HR_CLIP_FLOAT
-    if (hr_controls.floating) {
-        HR_CLIP(&hero, HR_CLIP_FLOAT);
-        return;
-    }
-#endif
-#if HR_HAS_PUSH_DELAY && defined(HR_CLIP_PUSH)
-    if (hr_controls.push_held) {
-        HR_CLIP(&hero, HR_CLIP_PUSH);
-        return;
-    }
-#endif
-#ifdef HR_CLIP_SLIDE
-    if (sliding) {
-        HR_CLIP(&hero, HR_CLIP_SLIDE);
-        return;
-    }
-#endif
-#ifdef HR_CLIP_CLIMB
-    if (on_ladder) {
-        HR_CLIP(&hero, HR_CLIP_CLIMB);
-        return;
-    }
-#endif
-#ifdef HR_CLIP_SWIM
-    if (in_water) {
-        HR_CLIP(&hero, HR_CLIP_SWIM);
-        return;
-    }
-#endif
-#ifdef HR_CLIP_JUMP
-    if (hero.vy < 0) {
-        HR_CLIP(&hero, HR_CLIP_JUMP);
-        return;
-    }
-#endif
-#ifdef HR_CLIP_FALL
-    if (hero.vy > 0) {
-        HR_CLIP(&hero, HR_CLIP_FALL);
-        return;
-    }
-#endif
-#ifdef HR_CLIP_RUN
-    if (hero.vx || hero.vy) {
-        HR_CLIP(&hero, HR_CLIP_RUN);
-        return;
-    }
-#endif
-#ifdef HR_CLIP_IDLE
-    HR_CLIP(&hero, HR_CLIP_IDLE);
-#endif
-}
+#include "poses.h"
 
 static void steer(uint8_t mode, int8_t x, int8_t y, uint16_t terrain, uint16_t under) {
     in_water = !!(terrain & MAT_WATER);
@@ -194,7 +120,10 @@ void HR(before_movement)(void) BANKED {
     uint8_t mode = hr_mode[stage];
 #if HR_TASK_WALKS
     if (HR_TASK_DRIVES(0)) {
-#ifdef HR_CLIP_RUN
+#if defined(HR_CLIP_WALK)
+        if (hr_actor_task[0]) HR_CLIP(&hero, HR_CLIP_WALK);
+        else pose();
+#elif defined(HR_CLIP_RUN)
         if (hr_actor_task[0]) HR_CLIP(&hero, HR_CLIP_RUN);
         else pose();
 #endif
@@ -233,6 +162,9 @@ void HR(before_movement)(void) BANKED {
     if (HR_RECOILING(&hero)) {
 #ifdef HR_MOTION_EVENTS
         change_state(HR_MOTION_KNOCKBACK);
+#ifdef HR_CLIP_KNOCKBACK
+        pose();
+#endif
 #endif
 #ifdef HR_USE_shooter
         if (mode == CONTROL_SHOOTER) return;

@@ -72,6 +72,7 @@ class Scenes:
     def convert(self):
         scenes = self.catalog.scenes()
         self.scripts.fields.prepare(scenes)
+        self.sprites.controller.prepare(self.scripts.fields)
         for i, scene in enumerate(scenes):
             path = self.catalog.paths["scene", scene["id"]]
             try:
@@ -112,6 +113,7 @@ class Scenes:
                     self.diag.block(path, exc)
             self.scripts.launchers.finish()
         self.scripts.actors.finish()
+        self.sprites.controller.finish()
         self.scripts.fields.finish()
         self.scripts.packets.finish()
         self.scripts.music.finish()
@@ -128,7 +130,7 @@ class Scenes:
         facing = direction(options.get("startDirection", "down"))
         if style == "LOGO":
             sprite = None
-        body, clips = self.sprites.load(scene, sprite, facing, player=True)
+        body, clips = self.sprites.controller.load(scene, sprite, facing)
         floor = self.backgrounds.floors[uid]
         controller = "none" if floor.stationary else CONTROLLERS[style]
         self.scripts.players[uid] = (sprite, body, floor)

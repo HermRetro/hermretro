@@ -22,17 +22,18 @@ decision points, including a failed attempt, a return trip and a save reload.
 ## Actors and scripts
 
 * State events use the Studio **name**. Speed 255 pauses. [Frame offsets](animation.md#playback)
-  wrap within a track. Check the held final frame and a direction change.
+  wrap within a track. Check a direction change and the held final frame.
+  Test controller poses again after changing player sheets. An explicit state wins until reset.
 * Actor IDs, `$self$` and script arguments resolve per scene. Swaps load the new collision box.
   Position uses the drawing anchor. Move with `x` and `y`, measure with `vectorX` and `vectorY`.
 * Check the interaction button in each scene. Platform regions can repeat on a fresh press.
   Shooters can fire triggers on camera entry. Test the opposite edge too.
 * Check diagonal corners, pushing and camera bounds with the V3 body. Engine fields use Studio
-  units. V3 rounds to sixteenths of a pixel and caps dashes at 32 pixels per update.
+  units. Motion rounds to 1/16 pixel (shooters use 1/32). Dashes cap at 32 pixels per update.
   Set compile-time features in the project. [Controller callbacks](movement.md#movement-callbacks)
   follow V3 state changes. Test before and after detach.
-* [Projectiles](combat.md#scripted-shots) keep Studio slot order and positive-up offsets.
-  Check hit groups. V3 sweeps each update and fires piercing hits once per crossing.
+* [Projectiles](combat.md#scripted-shots) use positive-up offsets. Check groups on staggered hits.
+  V3 schedules by slot, sweeps skipped movement and fires piercing hits once per crossing.
 * Local slots L0–L5 belong to a scene, actor or trigger. Use `p.name("variable",id+"__L0")`.
   T0 and T1 are shared. Math accepts Studio operators and references such as `$0$`.
   Data tables count from zero. Missing rows leave signed variables unchanged.

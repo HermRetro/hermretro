@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from ...compiler.contract import number
 from .catalog import items, symbol
+from .controller_animations import ControllerAnimations
 from .maps import colors, image
 
 DIRECTIONS = ("right", "left", "up", "down")
@@ -62,6 +63,7 @@ class Sprites:
     def __init__(self, catalog, game):
         self.catalog = catalog
         self.game = game
+        self.controller = ControllerAnimations(self)
         self.packed = {}
         self.frames = {}
 

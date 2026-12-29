@@ -111,6 +111,10 @@ static uint8_t observed_state(uint8_t mode, uint8_t dash_step) {
         }
     }
     if (hr_motion_push) return HR_MOTION_PUSH;
+#ifdef HR_STUDIO_POSES
+    if (hr_controls.running) return HR_MOTION_RUN;
+#else
     if (hr_controls.running && (hero.vx || hero.vy)) return HR_MOTION_RUN;
+#endif
     return HR_MOTION_GROUND;
 }

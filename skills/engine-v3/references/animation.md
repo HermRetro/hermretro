@@ -15,7 +15,7 @@ g.build()
 * `p.pose("wing",when="powered")` overrides the sprite. Last match wins. None hides the body and layers while movement, animation and contacts continue.
 * After a default player animation, add `p.animation("run","wing fold wing",speed=3,when="powered")`. Last match wins. The new track can change frame count, events and hitboxes.
 * Align art to the collision body with `p.origin(-2,-8)`. Override a different outfit with `p.origin(0,-4,room="dock")`.
-* For directions pass `{"up":"back1 back2","down":"front1 front2"}` as frames. Players choose idle, run, jump, fall, climb, slide, hang, dash, hurt, swim or attack. In C use `HR_CLIP(&actors[1],CLIP_beetle_idle)`.
+* For directions pass `{"up":"back1 back2","down":"front1 front2"}` as frames. Add `walk` to reserve `run` for running. Other player clips include idle, jump, fall, climb, slide, hang, dash, hurt, swim, float, push, attack, knockback and blank. In C use `HR_CLIP(&actors[1],CLIP_beetle_idle)`.
 * [Attack timing](attacks.md) covers frame delays, events, sockets and layers.
 
 ## Playback
