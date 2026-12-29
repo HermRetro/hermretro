@@ -11,7 +11,7 @@ from .plugin_fixture import ComponentCase
 
 class ComponentTopics(ComponentCase):
     def test_lookup_cues_use_tokens_reachable_by_their_own_query(self):
-        for item in topics.FOCUS:
+        for item in (*topics.FOCUS, *topics.ACTIONS):
             for cue in item.cues:
                 with self.subTest(cue=cue):
                     self.assertEqual(set(cue.split()), discovery.terms(cue))
@@ -67,14 +67,15 @@ class ComponentTopics(ComponentCase):
     def test_shortcuts_reference_real_calls_in_the_right_guide(self):
         guidance = Packages(self.one, None).guidance
         cues = set()
-        for tip in topics.FOCUS:
+        for tip in (*topics.FOCUS, *topics.ACTIONS):
             with self.subTest(topic=tip.topic, method=tip.method):
                 self.assertTrue(tip.supported(guidance))
                 if tip.page:
                     path = paths.PLUGIN_ROOT / "skills/engine-v3/references" / (tip.page + ".md")
                     self.assertTrue(path.is_file(), path)
                 for cue in tip.cues:
-                    key = frozenset(cue.split())
+                    local = tip.topic if tip in topics.ACTIONS else None
+                    key = (local, frozenset(cue.split()))
                     self.assertNotIn(key, cues)
                     cues.add(key)
 
@@ -96,6 +97,16 @@ class ComponentTopics(ComponentCase):
             ("keep my enemies always awake", "actors", "g.actor"),
             ("import VM_MEMCPY", "api:gbvm", "g.gbvm"),
             ("mark tagged tiles", "world", "g.terrain"),
+            ("import FX Hammer sound effects", "audio", "g.audio.load_effect"),
+            ("Give me separate run and walk clips", "animation", "actor.animation"),
+            ("add a Super Game Boy border", "api:device", "g.sgb.border"),
+            ("combo multiplier", "scoring", "g.scoring"),
+            ("print the current screen", "printer", "g.printer.capture"),
+            ("ease a number over eight frames", "timers", "g.tween"),
+            ("schedule an NPC by time of day", "town", "g.town.schedule"),
+            ("recover a save after power loss", "save", "g.save.enable"),
+            ("measure the difficulty of a jump", "api:checks", "g.timing"),
+            ("movement callback", "api:controller", "g.motion.on"),
         ]:
             with self.subTest(query=query):
                 found = self.call("search", query=query)
@@ -111,6 +122,30 @@ class ComponentTopics(ComponentCase):
         native = self.call("search", query="typed plugin events")
         self.assertEqual(native["reference"], "references/plugin-api.md")
         self.assertEqual(native["inspect"], ["api:g.call"])
+
+    def test_actions_refine_only_the_leading_topic_and_preserve_recipes(self):
+        query = "print a postcard of the current screen"
+        found = self.call("search", query=query)
+        self.assertEqual(found["inspect"], ["api:g.printer.capture"])
+        names = self.call("search", query=query, namesOnly=True)
+        self.assertEqual(names["names"][0], "printer")
+        self.assertNotIn("calls", names)
+        self.assertNotIn("calls", self.call("search", query="no combo multiplier"))
+        self.assertEqual(self.call("search", query="restore a backup save slot")["inspect"], ["recipe:bookmark"])
+        guidance = Packages(self.one, None).guidance
+        self.assertIsNone(topics.action("link", {"screen"}, guidance))
+        self.assertIsNone(topics.action("interface", {"capture"}, guidance))
+
+    def test_action_uses_only_methods_exported_by_the_selected_game(self):
+        path = self.one / "src/baked/index.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        manual = {"printer": {"calls": ["g.printer.image(file)"]}, "weather": {"calls": ["g.use(name)"]}}
+        path.write_text(json.dumps({"version": 3, "manual": manual}))
+        guidance = Packages(self.one, None).guidance
+        self.assertIsNone(topics.action("printer", {"capture"}, guidance))
+        self.assertIsNone(topics.action("weather", {"rain"}, guidance))
+        tip = topics.action("printer", {"photo"}, guidance)
+        self.assertEqual(tip.hint(guidance)["calls"], ["g.printer.image(file)"])
 
     def test_single_requests_keep_alternatives_and_compound_requests_keep_both_topics(self):
         query = "select a costume for my NPC"

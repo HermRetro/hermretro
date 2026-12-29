@@ -129,22 +129,31 @@ def _results(catalog, brief, query="", offset=0, namesOnly=False):
         return {"matches": {key: label + ". " + event["verify"]}, "inspect": [key, event["inspect"], next_step]}
     suggestions = catalog.suggestions(query or brief) if isinstance(catalog, Packages) else ()
     focus = None
+    action_words = None
     if isinstance(catalog, Packages) and query and not brief and not suggestions:
-        focus = topics.focus(terms(topics.positive(query)), catalog.guidance)
+        positive = topics.positive(query)
+        words = terms(positive)
+        focus = topics.focus(words, catalog.guidance)
+        if not focus and positive == query and not offset and not namesOnly:
+            action_words = words
     if query or brief:
         matches = ranked(catalog, query, brief, suggestions, preferred=focus.topic if focus else None)
     else:
         matches = catalog.summaries()
     size = 6 if query or brief else 16
     if isinstance(catalog, Packages) and query and not brief:
-        # For a single recognized mechanic, give the call first and keep
-        # alternatives one page away. Compound requests still need breadth.
-        single = focus and not offset and not re.search(r"\b(and|or|plus|also)\b|[,;/+&]", query)
-        size = 1 if single else 3
+        size = 3
     end = offset + (64 if namesOnly else size)
     page = {}
     result = {}
     for index, (name, meta) in enumerate(matches):
+        if not index and not offset and not namesOnly:
+            if action_words:
+                focus = topics.action(name, action_words, catalog.guidance)
+            # A recognized single mechanic can give the call immediately.
+            # Compound requests keep breadth. Alternatives remain pageable.
+            if focus and focus.topic == name and not re.search(r"\b(and|or|plus|also)\b|[,;/+&]", query):
+                end = 1
         if index == end:
             result["next"] = end
             break
