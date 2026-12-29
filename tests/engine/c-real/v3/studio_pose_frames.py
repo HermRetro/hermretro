@@ -1,4 +1,4 @@
-"""Compare a marked tile on the player through two full jumps, frame by frame."""
+"""Compare a marked player tile through scripted turns and two full jump arcs."""
 
 import sys
 
@@ -28,16 +28,29 @@ def jumps(game):
     return traces
 
 
+def turns(game):
+    result = [visible(game)]
+    for _ in range(2):
+        game.button("a", 4)
+        game.tick(60, False)
+        result.append(visible(game))
+    return result
+
+
 source, rom, kind = sys.argv[1:]
+trace = turns if kind == "path" else jumps
 native = PyBoy(source, window="null", sound_emulated=False)
 try:
     native.set_emulation_speed(0)
     native.tick(230, False)
-    before = jumps(native)
+    before = trace(native)
 finally:
     native.stop(save=False)
 with boot(rom) as (game, _):
-    after = jumps(game)
+    after = trace(game)
+if kind == "path":
+    assert before == after and len(set(before)) == 3, (before, after)
+    sys.exit()
 for direction, (a, b) in enumerate(zip(before, after, strict=True)):
     changes = [(i, x, y) for i, (x, y) in enumerate(zip(a, b, strict=True)) if x != y]
     assert not changes, (kind, direction, changes[:6])

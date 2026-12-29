@@ -148,6 +148,10 @@ void HR(before_movement)(void) BANKED {
 #elif defined(HR_CLIP_RUN)
         if (hr_actor_task[0]) HR_CLIP(&hero, HR_CLIP_RUN);
         else pose();
+#elif defined(HR_CLIP_IDLE)
+        /* Sheets without a walk cycle can still have a different standing
+           pose for every direction, including while a script owns input. */
+        HR_CLIP(&hero, HR_CLIP_IDLE);
 #endif
         return;
     }

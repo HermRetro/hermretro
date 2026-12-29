@@ -43,6 +43,28 @@ test("Studio pushes an actor two tiles, then slides it to the first wall", { ski
   await verify(t, project, expected);
 });
 
+test("a Studio wall prevents a turn until the actor can take the first step", { skip }, async (t) => {
+  const expected = { blocked: 0, moved: 3 };
+  const { project } = await bell(t, Object.keys(expected), { x: 11, y: 9, direction: "down", moveSpeed: 0.25 });
+  const move = (x) => ({
+    command: "EVENT_ACTOR_MOVE_TO",
+    args: {
+      actorId: "bell",
+      x: { type: "number", value: x },
+      y: { type: "number", value: 9 },
+      moveType: "horizontal",
+      units: "tiles",
+      collideWith: ["walls"],
+    },
+  });
+  const read = (direction) => ({ command: "EVENT_ACTOR_GET_DIRECTION", args: { actorId: "bell", direction } });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.collisions = Array.from({ length: 360 }, (_, i) => (i % 20 === 13 ? "0f!" : "00!")).join("");
+    scene.script = [move(14), read("0"), move(10), read("1")];
+  });
+  await verify(t, project, expected);
+});
+
 test("Studio stops a suspended update script and restarts it from the first event", { skip }, async (t) => {
   const expected = { visits: 2, missed: 0, done: 1 };
   const wait = (value) => ({ command: "EVENT_WAIT", args: { units: "frames", frames: { type: "number", value } } });

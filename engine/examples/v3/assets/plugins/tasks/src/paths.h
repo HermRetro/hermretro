@@ -112,7 +112,9 @@ uint8_t hr_task_move(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint8_t rat
         if (flags & VERTICAL_FIRST) dx = 0;
         else dy = 0;
     }
-    face_path(a, dx, dy, flags);
+    /* Keep a wall that rules out even the first pixel from turning the
+       actor. A later collision leaves it facing the way it just moved. */
+    int8_t turn_x = dx, turn_y = dy;
 #if defined(HR_HAS_PLATFORM) && defined(HR_PLAYER)
     int16_t old_x = a->x, old_y = a->y;
 #endif
@@ -126,11 +128,17 @@ uint8_t hr_task_move(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint8_t rat
     job->fraction = distance & 15;
     uint8_t horizontal = distance >> 4, vertical = horizontal;
 #endif
+    /* A fractional step can change direction before a pixel is due. */
+    if (flags & STOP_AT_WALLS) {
+        if (dx && !horizontal && blocker(a, a->x + dx, a->y, STOP_AT_WALLS)) turn_x = 0;
+        if (dy && !vertical && blocker(a, a->x, a->y + dy, STOP_AT_WALLS)) turn_y = 0;
+    }
     for (uint8_t i = 0; (dx && i < horizontal) || (dy && i < vertical); ++i) {
         if (dx && i < horizontal) {
             uint8_t hit = blocker(a, a->x + dx, a->y, flags);
             if (!hit) a->x += dx;
             else {
+                if (!i && hit == STOP_AT_WALLS) turn_x = 0;
                 a->hits |= dx < 0 ? HR_LEFT : HR_RIGHT;
                 if (hit == STOP_AT_ACTORS && (flags & STOP_ON_ACTOR)) {
                     stop_path(job, a);
@@ -148,6 +156,7 @@ uint8_t hr_task_move(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint8_t rat
             uint8_t hit = blocker(a, a->x, a->y + dy, flags);
             if (!hit) a->y += dy;
             else {
+                if (!i && hit == STOP_AT_WALLS) turn_y = 0;
                 a->hits |= dy < 0 ? HR_CEILING : HR_FLOOR;
                 if (hit == STOP_AT_ACTORS && (flags & STOP_ON_ACTOR)) {
                     stop_path(job, a);
@@ -162,6 +171,7 @@ uint8_t hr_task_move(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint8_t rat
             if (a->y == job->y) dy = 0;
         }
     }
+    face_path(a, turn_x, turn_y, flags);
 #if defined(HR_HAS_PLATFORM) && defined(HR_PLAYER)
     if (HR_PLATFORM_ACTOR(a)) hr_carry_rider(a, old_x, old_y);
 #endif
