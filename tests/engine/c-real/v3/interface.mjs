@@ -89,6 +89,26 @@ g.build()`,
   );
 });
 
+test("a small character table tracks new initials and reports codes outside its alphabet", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(first=65,last=66,good=0)
+g.ui.charset("AB")
+g.hud("AB")
+g.hud("{first:c}{last:c}",row=1)
+g.on("pressed & J_A","first=66;last=65")
+g.on("pressed & J_B","first=67")
+g.native("""
+good=hr_panel[0]!=hr_panel[1] && hr_panel[20]==(first==67 ? 0 : hr_panel[first-65])
+    && hr_panel[21]==hr_panel[last-65];
+""",phase="render")
+g.route("swap",("-:12",{"good":1,"overflow":0}),("a:5 -:6",{"good":1,"overflow":0}),
+        ("b:5 -:6",{"good":1,"overflow":64}))
+g.build()`,
+  );
+});
+
 test("decimal HUD columns cover signed limits, leading spaces and overflow", { skip }, async (t) => {
   await compose(
     t,

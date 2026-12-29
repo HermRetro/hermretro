@@ -4,6 +4,16 @@ from .fixture import PortableGame
 
 
 class Screens(PortableGame):
+    def test_character_slots_allocate_the_selected_alphabet_only(self):
+        source = 'g=Game(initial=65); g.hud("{initial:c}"); '
+        sparse = self.convert(source + 'g.ui.charset("BACB"); g.build()')
+        self.assertIn("game_characters.c", sparse["outputs"])
+        wide = self.convert(source + 'g.build()')
+        self.assertGreater(wide["profile"]["estimates"]["tiles"], sparse["profile"]["estimates"]["tiles"] + 20)
+        self.assertNotIn("game_characters.c", self.convert('g=Game();g.hud("ABC");g.build()')["outputs"])
+        self.convert(source + 'g.ui.charset("Ω"); g.build()', fails="character codes")
+        self.convert(source + 'g.ui.charset("ÿ"); g.build()', fails="lacks character")
+
     def test_decimal_fields_measure_on_demand_and_budget_the_largest_stamp(self):
         self.convert('g=Game(xp=0); g.hud("{xp:d} XP {xp:03}"); g.ui.draw("{xp:d}!",4,0,layer="overlay"); g.build()')
         baked = self.index.parent

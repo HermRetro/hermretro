@@ -12,6 +12,8 @@ class Field:
     flexible: bool = False
 
     def paint(self, at, index):
+        if self.writer == "hr_character":
+            return f"hr_panel[{at}]=hr_character({self.name});"
         if self.flexible:
             return f"{self.writer}({at},hr_value_{index},hr_span_{index});"
         return f"{self.writer}({at},{self.name},{self.width});"

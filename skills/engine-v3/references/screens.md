@@ -113,6 +113,11 @@ Use `mapping={"★":65}` to give a cell another key. A key can map to several co
 Mark the first sheet `default=True` to replace the built-in face. Missing characters fall back
 to available built-in glyphs. Select fonts and locales between messages.
 
+Use `g.hud("{initial:c}")` for a changing letter. Store its byte code, e.g. 65 for A.
+By default this loads available printable ASCII. `g.ui.charset("ABC")` limits variable
+letters to three glyphs. Supply a string of codes 32–255 for other alphabets.
+An unavailable letter shows a blank and sets overflow bit 64.
+
 ## Write on a map
 
 ```python

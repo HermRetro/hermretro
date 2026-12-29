@@ -3,6 +3,7 @@
 from ..compiler.contract import ident, number
 from ..graphics.pixels import pixels
 from . import pacing, stamps, typefaces
+from .characters import alphabet
 from .boxes import Box
 from .dialogue import Message
 from .layout import emit_interface
@@ -23,6 +24,7 @@ class Interface:
         self.shortcuts = {}
         self.diagrams = {}
         self.glyphs = {}
+        self.alphabet = None
         self.faces = {"base": None}
         self.face = None
         self.translations = {}
@@ -91,6 +93,11 @@ class Interface:
         if len(char) != 1 or len(rows) not in (7, 8):
             raise ValueError("Use one character and seven or eight rows of five bits")
         self.glyphs[char] = [number(row, 0, 31, "glyph row") for row in rows]
+        return self
+
+    def charset(self, characters):
+        """Restrict :c fields to the supplied byte characters, saving tile slots."""
+        self.alphabet = alphabet(characters)
         return self
 
     def label(self, text, *, row=0, when="1", align="left"):

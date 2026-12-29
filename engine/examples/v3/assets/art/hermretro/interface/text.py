@@ -30,6 +30,7 @@ class Typesetter:
         self.digits = None
         self.clocks = False
         self.decimals = False
+        self.codes = False
 
     def tile(self, pixels):
         return self.art.allocate(planar(pixels))
@@ -65,12 +66,12 @@ class Typesetter:
         if (
             not VALUE.fullmatch(field)
             or conversion is not None
-            or (spec and spec not in CLOCKS and not re.fullmatch("d|[1-6]|0[1-9]", spec))
+            or (spec and spec not in CLOCKS and not re.fullmatch("[dc]|[1-6]|0[1-9]", spec))
         ):
             raise ValueError(f"Use a variable with 1–6 columns, {{score:3}} or {{ticks:clock}}, got {field!r}.")
         if spec in CLOCKS:
             return len(CLOCKS[spec])
-        if spec == "d":
+        if spec in ("d", "c"):
             return 1
         if spec:
             return int(spec)
@@ -106,6 +107,11 @@ class Typesetter:
             if field is None:
                 continue
             columns = self.columns(field, width, conversion)
+            if width == "c":
+                self.codes = True
+                dynamic.append(formatting.Field(len(tiles), field, 1, "hr_character"))
+                tiles.append(0)
+                continue
             padded = width.startswith("0")
             writer = "hr_timecode" if width in CLOCKS else "hr_number"
             if width == "d" or padded:

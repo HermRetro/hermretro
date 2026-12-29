@@ -255,14 +255,19 @@ class Variables:
             raise ValueError("Use plain dialogue text up to 4096 characters")
 
         def insert(match):
-            spec, key = match.groups()
-            if spec in ("%f", "%t", "%c"):
+            spec, key, code = match.groups()
+            if code:
+                key, spec = code, "%c"
+            if spec in ("%f", "%t"):
                 raise ValueError(f"Port dialogue control codes explicitly: {spec}")
             field = self.field(str(int(key)) if key.isdecimal() else key, site)
-            width = "0" + spec[-1] if spec and spec.startswith("%D") and spec[-1] != "0" else "d"
+            width = "c" if spec == "%c" else "d"
+            if spec and spec.startswith("%D") and spec[-1] != "0":
+                width = "0" + spec[-1]
             return f"{{{field}:{width}}}"
 
-        text = re.sub(r"(%D[0-9]|%[dfct])?\$([0-9]{1,3}|[LTV][0-9])\$", insert, raw)
+        variable = r"([0-9]{1,3}|[LTV][0-9])"
+        text = re.sub(rf"(%D[0-9]|%[dfct])?\${variable}\$|#{variable}#", insert, raw)
         if re.search(r"\$[^ ]+\$|![A-Z][^!]*!|\\[0-9]{3}", text):
             raise ValueError("Port dialogue control codes explicitly")
         return text
