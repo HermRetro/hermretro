@@ -79,6 +79,14 @@ def steps(graph, owner, actions):
                 graph.native(owner, condition)
                 steps(graph, owner, yes)
                 steps(graph, owner, no)
+            case ("while", condition, body):
+                graph.native(owner, condition)
+                steps(graph, owner, body)
+            case ("switch", value, branches, fallback):
+                graph.native(owner, value)
+                for body in branches.values():
+                    steps(graph, owner, body)
+                steps(graph, owner, fallback)
             case ("parallel", *children):
                 steps(graph, owner, children)
             case ("do" | "until", code):

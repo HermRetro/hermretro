@@ -6,7 +6,6 @@ from textwrap import indent
 from ...compiler.contract import ident
 from ...compiler.emit import module
 from .assembly import NAME
-from .expression import HELPERS
 from .lower import translate
 
 
@@ -53,9 +52,15 @@ def cases(instructions, blocks):
 
 def program(name, instructions, blocks):
     body = "\n".join(cases(instructions, blocks))
-    helpers = "\n".join(source for symbol, source in HELPERS.items() if symbol + "(" in body)
-    error = "bad_value:" if "goto bad_value;" in body else ""
-    return f"""{helpers}
+    validate = ""
+    if "hr_vm_divisor(" in body:
+        validate = f"""static uint8_t hr_vm_divisor(int16_t value) {{
+    if (value) return 1;
+    hrp_tasks_fail(TASK_{name});
+    return 0;
+}}
+"""
+    return f"""{validate}
 uint8_t hr_gbvm_{name}(void) BANKED {{
     hr_local_{name}_t *hr_regs = &task_{name};
     uint8_t hr_work = 16;
@@ -63,7 +68,7 @@ uint8_t hr_gbvm_{name}(void) BANKED {{
         switch (hr_regs->pc) {{
 {indent(body, "            ")}
             case {len(instructions)}: return 1;
-            default: {error}
+            default:
                 hrp_tasks_fail(TASK_{name});
                 return 0;
         }}
@@ -89,6 +94,8 @@ def register(game, name, source, variables, constants, **options):
     if frame.wait:
         local["delay"] = 0
     code = program(name, instructions, blocks)
+    if frame.numbers:
+        game.use("numbers")
     action = game.task(name, ("until", f"hr_gbvm_{name}()"), local=local, **options)
     game.vm_scripts[name] = Script(name, code, [cmd.line for cmd in instructions], sorted(frame.used))
     return action

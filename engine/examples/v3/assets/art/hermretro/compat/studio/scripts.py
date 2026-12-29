@@ -3,7 +3,8 @@
 from dataclasses import replace
 
 from ...compiler.contract import number
-from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS, ActorEvents, group_writes
+from . import flow
+from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS, ActorEvents
 from .catalog import items, string, symbol
 from .sound import SoundEvents
 from .sprites import direction
@@ -34,9 +35,8 @@ ACTIONS = {
     "EVENT_SCENE_POP_STATE": "hr_pop()",
     "EVENT_SCENE_POP_ALL_STATE": "hr_pop_all()",
     "EVENT_SCENE_RESET_STATE": "hr_clear_returns()",
-    "EVENT_STOP": "return 0",
 }
-BRANCHES = {"EVENT_GROUP", "EVENT_SET_INPUT_SCRIPT"}
+BRANCHES = flow.LOOPS | {"EVENT_GROUP", "EVENT_SET_INPUT_SCRIPT"}
 SAVES = {"EVENT_SAVE_DATA", "EVENT_LOAD_DATA", "EVENT_IF_SAVED_DATA", "EVENT_PEEK_DATA", "EVENT_CLEAR_DATA"}
 
 
@@ -91,6 +91,8 @@ class Scripts:
                 )
                 if cmd == "EVENT_SAVE_DATA":
                     allowed = {"true", "load"}
+                if cmd == "EVENT_SWITCH":
+                    allowed = {"false", *flow.switch_keys(args)}
                 if any(args.get(k) for k in ("truePath", "falsePath")):
                     raise ValueError(
                         f"{cmd}: GB Studio reads true and false branches. Move events from truePath or falsePath explicitly."
@@ -102,7 +104,7 @@ class Scripts:
                 result.extend(self.lower(position, cmd, args, children, node.get("id")))
             except ValueError as exc:
                 self.diag.block(position.path, exc)
-        return group_writes(result)
+        return flow.group_writes(result)
 
     def lower(self, site, cmd, args, children, identifier):
         variables = self.variables
@@ -112,6 +114,8 @@ class Scripts:
 
         if cmd in SAVES:
             return self.save(site, cmd, args, identifier, branch)
+        if cmd in flow.FLOW:
+            return flow.lower(variables, site, cmd, args, branch)
         if cmd in ACTOR_EVENTS:
             return self.actors.action(site, cmd, args)
         if cmd in ASSIGNMENTS:

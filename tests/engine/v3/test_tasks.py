@@ -8,6 +8,12 @@ class TaskCompilation(PortableGame):
         for declaration, reason in [
             ("g.task('door')", "at least one step"),
             ("g.task('bell',('wait',0))", "duration"),
+            ("g.task('bell',('break',))", "enclosing while"),
+            ("g.task('bell',('continue',))", "enclosing while"),
+            ("g.task('bell',('while','1',[]))", "give while a body"),
+            ("g.task('bell',('switch','x',{32768:[]},[]))", "switch case"),
+            ("g.task('bell',('switch','x',{},[]))", "case count"),
+            ("g.task('bell',('switch','x',[],[]))", "map of integer cases"),
             ("g.task('a',('save','gate',0,[],[]))", "g.save.enable"),
             ("g.save.enable(slots=1); g.task('a',('save','gate',1,[],[]))", "save slot"),
             ("g.save.enable(); g.task('a',('save','gate',0,[],[]),local={'n':1})", "task locals"),

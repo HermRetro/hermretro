@@ -9,8 +9,9 @@ UNARY = {
     ".NOT": "!{x}",
     ".B_NOT": "~{x}",
     ".NEG": "(int16_t)(0u-(uint16_t){x})",
-    ".ABS": "hr_vm_abs({x})",
-    ".ISQRT": "hr_vm_root((uint16_t){x})",
+    ".ABS": "hr_abs16({x})",
+    ".ISQRT": "hr_root16((uint16_t){x})",
+    ".RND": "(int16_t)hr_roll16((uint16_t){x})",
 }
 
 
@@ -24,8 +25,10 @@ def binary(cmd, op, a, b):
         test = "<" if op == ".MAX" else ">"
         return f"if ({a} {test} {b}) {a} = {b};"
     if op in (".DIV", ".MOD"):
-        fn = "hr_vm_div" if op == ".DIV" else "hr_vm_mod"
-        return f"if (!{fn}(&{a}, {b})) goto bad_value;"
+        fn = "hr_div16" if op == ".DIV" else "hr_mod16"
+        return f"if (!hr_vm_divisor({b})) return 0; {a} = {fn}({a}, {b});"
+    if op == ".ATAN2":
+        return f"{a} = hr_heading({a}, {b});"
     raise cmd.error(f"unsupported RPN operator {op}")
 
 
@@ -38,6 +41,8 @@ def expression(cmd, frame):
         raise cmd.error("empty calculation")
     for token in cmd.expression:
         arg = token.args[0]
+        if token.op == ".R_OPERATOR" and arg in (".ABS", ".ISQRT", ".DIV", ".MOD", ".ATAN2", ".RND"):
+            frame.numbers = True
         match token.op:
             case ".R_REF_SET":
                 dest = frame.ref(token, arg, base)
@@ -50,41 +55,10 @@ def expression(cmd, frame):
                 lines.append(f"{frame.push(token)} = {value};")
             case ".R_OPERATOR" if arg in UNARY:
                 top = frame.top(token)
+                if arg == ".RND":
+                    lines.append(f"if (!hr_vm_divisor({top})) return 0;")
                 lines.append(f"{top} = " + UNARY[arg].format(x=top) + ";")
             case ".R_OPERATOR":
                 b = frame.pop(token)
                 lines.append(binary(token, arg, frame.top(token), b))
     return "\n".join(lines)
-
-
-# Emit only the helpers used by this script. Signed INT_MIN / -1 must
-# wrap without evaluating the undefined expression, even with literals.
-HELPERS = {
-    "hr_vm_abs": """static int16_t hr_vm_abs(int16_t x) {
-    return x < 0 ? (int16_t)(0u - (uint16_t)x) : x;
-}
-""",
-    "hr_vm_div": """static uint8_t hr_vm_div(int16_t *a, int16_t b) {
-    if (!b) return 0;
-    if (b == -1) *a = (int16_t)(0u - (uint16_t)*a);
-    else *a /= b;
-    return 1;
-}
-""",
-    "hr_vm_mod": """static uint8_t hr_vm_mod(int16_t *a, int16_t b) {
-    if (!b) return 0;
-    if (b == -1) *a = 0;
-    else *a %= b;
-    return 1;
-}
-""",
-    "hr_vm_root": """static uint8_t hr_vm_root(uint16_t value) {
-    uint8_t root = 0;
-    for (uint8_t bit = 128; bit; bit >>= 1) {
-        uint16_t cand = root | bit;
-        if (cand * cand <= value) root |= bit;
-    }
-    return root;
-}
-""",
-}

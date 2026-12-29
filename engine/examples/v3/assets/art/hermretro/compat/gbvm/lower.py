@@ -24,6 +24,7 @@ class Frame:
         self.depth = 0
         self.maximum = 0
         self.wait = False
+        self.numbers = False
         self.used = set()
 
     def ref(self, cmd, name, base=None):

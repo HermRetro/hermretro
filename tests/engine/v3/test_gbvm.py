@@ -23,7 +23,7 @@ class GBVM(PortableGame):
             ("a: VM_IDLE\na: VM_STOP", "duplicated"),
             ("VM_RPN\n.R_REF v", "missing .R_STOP"),
             ("VM_RPN\n.R_INT8 10\n.R_OPERATOR .ADD\n.R_STOP", "stack underflow"),
-            ("VM_RPN\n.R_INT8 1\n.R_INT8 2\n.R_OPERATOR .ATAN2\n.R_STOP", "unsupported RPN"),
+            ("VM_RPN\n.R_INT8 1\n.R_INT8 2\n.R_OPERATOR .UNKNOWN\n.R_STOP", "unsupported RPN"),
             ("VM_STOP\nVM_SET_CONST v, 2", "unreachable"),
             ("VM_LOOP v, finish, 1\nfinish:", "cannot pop"),
             ("VM_RESERVE 16", "stack exceeds"),

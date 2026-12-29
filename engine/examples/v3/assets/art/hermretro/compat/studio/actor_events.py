@@ -2,9 +2,10 @@
 
 from ...actors.clips import MOTIONS, selection
 from ...compiler.contract import number
+from .arithmetic import COMPARE
 from .sprites import animation_speed
 from .targets import DIRECTIONS
-from .values import COMPARE, literal
+from .values import literal
 
 ACTOR_CONDITIONS = {
     "EVENT_IF_ACTOR_AT_POSITION",
@@ -28,25 +29,6 @@ ACTOR_EVENTS = {
     "EVENT_ACTOR_START_UPDATE",
     "EVENT_ACTOR_STOP_UPDATE",
 }
-
-
-def group_writes(steps):
-    """A multisprite sign should not take one update per letter to appear."""
-    result = []
-    pending = []
-    for step in steps:
-        if step[0] == "write":
-            pending.append(step[1])
-            if len(pending) < 32:
-                continue
-        if pending:
-            result.append(("do", "; ".join(pending)))
-            pending.clear()
-        if step[0] != "write":
-            result.append(step)
-    if pending:
-        result.append(("do", "; ".join(pending)))
-    return result
 
 
 def facing(raw, variables, site):

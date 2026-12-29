@@ -1,32 +1,6 @@
-import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
-import { buildRom } from "../../../../engine/src/build/build.js";
-import { parseNoiDefinitions } from "../../../../engine/src/debug/debug-symbols.js";
-import { starter, modify, archive, add } from "./native-project.mjs";
-import { compose, paths, skip } from "./fixture.mjs";
-
-const run = promisify(execFile);
-
-async function compare(project, build, ...fields) {
-  const native = await buildRom({
-    projectRoot: project,
-    projectPath: "project.gbsproj",
-    captureDebugArtifacts: true,
-    toolchainRoot: process.env.GB_STUDIO_TOOLCHAIN_ROOT,
-  });
-  assert.equal(native.success, true, native.stderr?.slice(-900));
-  const defs = parseNoiDefinitions(await readFile(native.debugArtifacts.noiPath, "utf8"));
-  const address = defs.get("_script_memory");
-  assert.ok(address >= 0xc000 && address < 0xdfff);
-  const probe = fileURLToPath(new URL("./studio_compare.py", import.meta.url));
-  await run(paths.emulatorPython, ["-B", probe, native.outputPath, String(address), build.rom.path, ...fields], {
-    timeout: 30000,
-  });
-}
+import { starter, modify, archive, add, compare } from "./native-project.mjs";
+import { compose, skip } from "./fixture.mjs";
 
 function story(scene) {
   scene.script = [

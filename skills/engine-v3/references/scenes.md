@@ -24,6 +24,11 @@ Walk names select the first enabled instance in the room. Positions and camera c
 Scripted motion bypasses walls. A missing actor or out-of-room walk cancels the sequence.
 Parallel steps accept up to eight walks, pans or waits with distinct targets. Duration is in updates.
 
+Both tasks and sequences accept `("while","turns<4",[("do","++turns")])`. Tests and steps
+yield between updates. Use `("break",)` or `("continue",)` for the innermost loop.
+Dispatch on signed integers with `("switch","answer",{1:[("do","gate=1")]},[("wait",8)])`.
+The last list is the fallback.
+
 The skip button runs `finish` immediately. Put required changes there, including any final actor positions.
 Use `skip=None` to disable it. `hr_cancel_scene()` runs `cancel` instead. A scene owning a dialogue
 releases both locks on cancellation. Inspect `scene`, `scene_frame` and `scene_result` (1 done, 2 skipped, 3 cancelled).

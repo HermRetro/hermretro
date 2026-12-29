@@ -1,0 +1,29 @@
+{
+  "id": "numbers",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Signed word math, integer roots, seeded rolls and screen headings.",
+  "example": "g.use(\"numbers\")\ng.state(bearing=0,root=0)\ng.on(\"pressed & J_A\",\"bearing=hr_heading(5,5);root=hr_root16(225)\")",
+  "keywords": [
+    "math",
+    "divide",
+    "remainder",
+    "modulo",
+    "clamp",
+    "minimum",
+    "maximum",
+    "sqrt",
+    "random",
+    "range",
+    "atan2",
+    "direction",
+    "angle"
+  ],
+  "hooks": [],
+  "requires": [],
+  "type": "rules",
+  "exports": "api.h",
+  "checks": [
+    "g.check(\"demo\",\"a:3 -:6\",bearing=96,root=15)"
+  ]
+}

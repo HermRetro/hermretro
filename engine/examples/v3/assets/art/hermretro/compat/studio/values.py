@@ -3,12 +3,9 @@
 import re
 
 from ...compiler.contract import BUTTONS, number
+from .arithmetic import BINARY, COMPARE, UNARY, binary, signed, unary
 from .catalog import items, string
 from .targets import DIRECTIONS
-
-COMPARE = {"eq": "==", "ne": "!=", "gt": ">", "lt": "<", "gte": ">=", "lte": "<="}
-MATH = {"add": "+", "sub": "-", "mul": "*", "bAND": "&", "bOR": "|", "bXOR": "^"}
-LOGIC = {"and": "&&", "or": "||"}
 
 
 def literal(value, *, fraction=False):
@@ -36,16 +33,6 @@ def buttons(value):
     if not isinstance(data, list) or not data or not all(isinstance(b, str) and b.lower() in BUTTONS for b in data):
         raise ValueError("Use Game Boy button names")
     return list(dict.fromkeys(b.lower() for b in data))
-
-
-def expression(op, left, right):
-    if op in COMPARE:
-        return f"({left} {COMPARE[op]} {right})"
-    if op in LOGIC:
-        return f"({left} {LOGIC[op]} {right})"
-    if op in MATH:
-        return f"((int16_t)((uint16_t)({left}) {MATH[op]} (uint16_t)({right})))"
-    raise ValueError(f"Unsupported numeric operation {op!r}")
 
 
 class Variables:
@@ -88,7 +75,13 @@ class Variables:
             raise ValueError(f"Unknown variable {key!r}")
         return self.refs[key]
 
-    def value(self, raw, site, depth=0):
+    def value(self, raw, site):
+        value = self._expression(raw, site, 0)
+        if value.removeprefix("-").isdecimal():
+            return str(signed(int(value), 16))
+        return value
+
+    def _expression(self, raw, site, depth):
         if depth > 12:
             raise ValueError("Expression nesting exceeds 12")
         if type(raw) is bool:
@@ -111,34 +104,50 @@ class Variables:
             if key in self.constants:
                 return str(self.constants[key])
             raise ValueError(f"Unknown constant {key!r}")
-        if kind == "not":
-            return f"(!{self.value(raw.get('value'), site, depth + 1)})"
-        if kind in MATH or kind in COMPARE or kind in LOGIC:
-            return expression(
+        if kind in UNARY:
+            if kind == "rnd":
+                self.random_note()
+            return unary(self.game, kind, self._expression(raw.get("value", 0), site, depth + 1))
+        if kind in BINARY:
+            if kind in ("div", "mod"):
+                self.catalog.diag.note("Division or modulo by a zero runtime operand returns zero in V3 expressions.")
+            return binary(
+                self.game,
                 kind,
-                self.value(raw.get("valueA"), site, depth + 1),
-                self.value(raw.get("valueB"), site, depth + 1),
+                self._expression(raw.get("valueA", 0), site, depth + 1),
+                self._expression(raw.get("valueB", 0), site, depth + 1),
             )
         raise ValueError(f"Unsupported expression type {kind!r}")
 
+    def random_note(self):
+        self.catalog.diag.note("V3 random values follow the game seed. Individual draws can differ from GB Studio.")
+
     def math(self, args, site):
         field = self.field(args.get("vectorX"), site)
-        if args.get("clamp"):
-            raise ValueError("Clamped math needs an explicit V3 rule")
         source = args.get("other", "val")
         if source == "var":
             amount = self.field(args.get("vectorY"), site)
         elif source in ("true", "false"):
             amount = str(int(source == "true"))
+        elif source == "rnd":
+            self.random_note()
+            low = literal(args.get("minValue", 0))
+            high = literal(args.get("maxValue", 0))
+            count = min(32767, max(0, high - low)) + 1
+            self.game.use("numbers")
+            amount = f"((int16_t)((uint16_t)({low}) + hr_roll16({count}u)))"
         elif source in ("val", "value"):
             amount = self.value(args.get("value", 0), site)
         else:
             raise ValueError(f"Unsupported math operand {source!r}")
         op = string(args.get("operation") or "set", "operation")
-        if op != "set" and amount != "0":
-            amount = expression(op, field, amount)
-        elif op != "set":
-            amount = field
+        if op != "set":
+            if amount == "0":
+                return f"{field}={field}"
+            amount = binary(self.game, op, field, amount)
+            if args.get("clamp"):
+                self.game.use("numbers")
+                amount = f"hr_byte({amount})"
         return f"{field}={amount}"
 
     def predicate(self, command, args, site):
@@ -176,7 +185,7 @@ class Variables:
         if command == "EVENT_SET_VALUE":
             value = self.value(args.get("value"), site)
         elif command in ("EVENT_INC_VALUE", "EVENT_DEC_VALUE"):
-            value = expression("add" if command == "EVENT_INC_VALUE" else "sub", field, "1")
+            value = binary(self.game, "add" if command == "EVENT_INC_VALUE" else "sub", field, "1")
         else:
             value = int(command == "EVENT_SET_TRUE")
         return f"{field}={value}"

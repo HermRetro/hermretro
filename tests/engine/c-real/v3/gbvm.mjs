@@ -72,8 +72,41 @@ const operations = [
   ["NEG", 23, -23],
   ["ABS", -71, 71],
   ["ISQRT", 4096, 64],
+  ["ATAN2", -8, 8, 32],
+  ["ATAN2", 0, 0, 0],
+  ["ATAN2", -32768, -32768, 222],
+  ["RND", 1, 0],
 ];
 const expected = [32767, -32767, 6, 88, 2048, -4, 1234, ...operations.map((row) => row.at(-1))];
+
+test(
+  "all 1365 screen tile bearings, word boundaries and deterministic range limits run on cartridge",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from math import atan2,pi
+from hermretro import Game
+g=Game(sample=0,wrong=0,edge=0)
+g.use("numbers")
+angles=[round(64+128*atan2(y,x)/pi)%256 if x or y else 0 for y in range(-17,18) for x in range(-19,20)]
+g.helper("static const uint8_t compass[]={"+",".join(map(str,angles))+"};")
+g.on("sample<1365","""
+   int16_t dy=sample/39-17, dx=sample%39-19;
+   if (hr_heading(dy,dx)!=compass[sample]) ++wrong;
+   if (hr_roll16(799)>798 || hr_roll16(0)!=0) ++wrong;
+   ++sample;
+""")
+g.on("!updates","""
+   edge=(hr_abs16(-32768)==(int16_t)0x8000 && hr_root16(65535u)==255 &&
+      hr_mod16(-32768,-1)==0 && hr_mod16(8,0)==0 && hr_div16(9,0)==0 &&
+      hr_div16(-32768,-1)==(int16_t)0x8000 && hr_byte(-1)==0 && hr_byte(256)==255);
+""")
+g.check("compass","-:1500",sample=1365,wrong=0,edge=1)
+g.build()`,
+    );
+  },
+);
 const script = [
   core,
   ...operations.map(([op, ...args], i) =>

@@ -2,6 +2,28 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("nested loops yield across tasks, select cases and release their owner on stop", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(pulses=0,summa=0,miss=0,closed=0)
+g.task("pulse",("while","1",[("do","++pulses")]))
+g.task("scan",("while","local->i<4",[
+    ("do","++local->i;local->j=0"),
+    ("if","local->i==2",[("continue",)],[]),
+    ("while","1",[
+        ("do","++local->j"),
+        ("switch","local->j",{1:[("do","summa+=local->i")],2:[("break",)]},[("do","++miss")]),
+    ]),
+]),("switch","summa",{-1:[("do","++miss")]},[("do","closed=1")]),
+   local={"i":0,"j":0})
+g.task("once",("wait",3),("stop",),("do","++miss"),loop=True)
+g.test("work","-:100",sync=True).expect(summa=8,miss=0,pulses=50,closed=1,
+    tasks={"scan":"done","pulse":"running","once":"stopped"})
+g.build()`,
+  );
+});
+
 test("two tasks pause, resume, stop and reinitialize separate locals", { skip }, async (t) => {
   const { call } = await compose(
     t,

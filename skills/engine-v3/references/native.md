@@ -30,6 +30,11 @@ Helpers share the bank of the game rules and see earlier declarations in order.
 Conversion tracks the file. Compiler errors point to its original lines.
 Use a plugin with separate banked functions to share code across games or split a large bank.
 
+Use `g.use("numbers")` for `hr_min16`, `hr_max16`, `hr_abs16`, `hr_root16` (unsigned),
+`hr_byte` (clamp to 0–255), `hr_div16`, `hr_mod16` and seeded `hr_roll16(limit)` below limit.
+A zero divisor or limit gives zero. `hr_heading(dy,dx)` returns a clockwise angle from up (0)
+in 256 steps, with Studio tile deltas clamped to ±17 vertically and ±19 horizontally.
+
 ## Change the frame loop
 
 `ticks` counts presented frames. `updates` counts completed gameplay updates. Set `slow=3` for one

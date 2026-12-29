@@ -12,11 +12,39 @@ class Program:
         self.game = game
         self.name = name
         self.cases = []
+        self.loops = []
 
-    def case(self, code):
+    def reserve(self):
         n = number(len(self.cases) + 1, 1, self.limit, f"{self.name} sequence steps")
-        self.cases.append(f"case {n}: {{ {code} }}")
+        self.cases.append("")
         return n
+
+    def case(self, code, *, at=None):
+        n = self.reserve() if at is None else at
+        self.cases[n - 1] = f"case {n}: {{ {code} }}"
+        return n
+
+    def loop(self, condition, actions, after, depth):
+        if not actions:
+            raise ValueError(f"{self.name}: give while a body or use until to wait for a condition")
+        test = self.reserve()
+        self.loops.append({"break": after, "continue": test})
+        body = self.block(actions, test, depth + 1)
+        self.loops.pop()
+        # The back edge returns to the scheduler, including for an unconditional loop.
+        return self.case(f"return ({condition}) ? {body} : {after};", at=test)
+
+    def switch(self, value, branches, fallback, after, depth):
+        if not isinstance(branches, dict):
+            raise ValueError(f"{self.name}: switch expects a map of integer cases to step lists")
+        number(len(branches), 1, 64, "switch case count")
+        cases = []
+        for key, actions in branches.items():
+            number(key, -32768, 32767, "switch case")
+            target = self.block(actions, after, depth + 1)
+            cases.append(f"case {key}: return {target};")
+        default = self.block(fallback, after, depth + 1)
+        return self.case(f"switch ((int16_t)({value})) {{ {' '.join(cases)} default: return {default}; }}")
 
     def block(self, steps, after=0, depth=0):
         if depth > 32 or not isinstance(steps, (tuple, list)):
@@ -27,6 +55,14 @@ class Program:
                     a = self.block(yes, after, depth + 1)
                     b = self.block(no, after, depth + 1)
                     after = self.case(f"return ({condition}) ? {a} : {b};")
+                case ("while", str(condition), body) if condition.strip():
+                    after = self.loop(condition, body, after, depth)
+                case ("break" | "continue" as jump,):
+                    if not self.loops:
+                        raise ValueError(f"{self.name}: {jump} needs an enclosing while")
+                    after = self.case(f"return {self.loops[-1][jump]};")
+                case ("switch", str(value), cases, fallback) if value.strip():
+                    after = self.switch(value, cases, fallback, after, depth)
                 case ("do", str(action)) if action.strip():
                     after = self.case(f"{action}; return {after};")
                 case ("until", str(condition)) if condition.strip():

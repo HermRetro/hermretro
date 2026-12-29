@@ -1,9 +1,13 @@
 /** Supply the same distributed GB Studio project to the native build and the V3 converter. */
+import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { temporaryFolder } from "../../c-game-fixture.mjs";
+import { fileURLToPath } from "node:url";
+import { buildRom } from "../../../../engine/src/build/build.js";
+import { parseNoiDefinitions } from "../../../../engine/src/debug/debug-symbols.js";
 import { paths } from "./fixture.mjs";
 
 export async function starter(t) {
@@ -33,4 +37,25 @@ export async function archive(project) {
     timeout: 30000,
   });
   return { "assets/source.zip": await readFile(destination) };
+}
+
+export async function compare(project, build, ...fields) {
+  const native = await buildRom({
+    projectRoot: project,
+    projectPath: "project.gbsproj",
+    captureDebugArtifacts: true,
+    toolchainRoot: process.env.GB_STUDIO_TOOLCHAIN_ROOT,
+  });
+  assert.equal(native.success, true, native.stderr?.slice(-900));
+  const defs = parseNoiDefinitions(await readFile(native.debugArtifacts.noiPath, "utf8"));
+  const address = defs.get("_script_memory");
+  assert.ok(address >= 0xc000 && address < 0xdfff);
+  const probe = fileURLToPath(new URL("./studio_compare.py", import.meta.url));
+  await promisify(execFile)(
+    paths.emulatorPython,
+    ["-B", probe, native.outputPath, String(address), build.rom.path, ...fields],
+    {
+      timeout: 30000,
+    },
+  );
 }

@@ -22,6 +22,7 @@ Use `hr_task_start`, `hr_task_pause`, `hr_task_resume`, `hr_task_stop`, `hr_task
 Finish runs `finish=` once. Stop, room exit (even paused) or a failed walk runs `cancel=` once.
 Inspect `tasks={"patrol":"running"}` or a dict of `state`, `step`, `frame` and locals. States are
 idle, running, paused, done, stopped and failed. Rewind restores tasks. Loading reenters the room.
+Use `("stop",)` to cancel the current task, including a repeating one.
 
 Use [sequence steps](scenes.md) except parallel. Add `("join","patrol")` to wait while active or
 `("press","a")` to consume a press once. Avoid circular waits. A busy walk or pan waits its turn.

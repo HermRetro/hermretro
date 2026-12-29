@@ -26,6 +26,8 @@ class TaskProgram(Program):
     def action(self, step, after, depth):
         handle = self.handle
         match step:
+            case ("stop",):
+                return self.case(f"hr_task_stop({handle}); return 0;")
             case ("save", str(label), slot, saved, loaded):
                 on_save = self.block(saved, after, depth + 1)
                 on_load = self.block(loaded, after, depth + 1) or self.case("return 0;")
@@ -52,7 +54,7 @@ class TaskProgram(Program):
                 method = f"hr_task_walk({handle},KIND_{name}"
             case _:
                 raise ValueError(
-                    f"{self.name}: bad task step {step!r}. Use wait, press, do, if, until, join, walk, pan, track, save or say."
+                    f"{self.name}: bad task step {step!r}. Use wait, press, do, if, while, switch, until, join, walk, pan, track, save, stop or say."
                 )
         number(x, 0, 32767, "destination x")
         number(y, 0, 32767, "destination y")
