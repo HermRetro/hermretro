@@ -70,6 +70,25 @@ void hr_shake_axes(uint16_t frames, uint8_t amount, uint8_t axes) BANKED {
     hr_lens.shake_axes = axes;
 }
 
+#if defined(HR_DYNAMIC_VIEW) || defined(HR_CAMERA_ANCHORS)
+static int16_t shift(int16_t center, int16_t offset) {
+    int32_t target = (int32_t)center + offset;
+    if (target < 0) return 0;
+    return target > 32767 ? 32767 : (int16_t)target;
+}
+#endif
+
+#ifdef HR_CAMERA_ANCHORS
+#define HR_BODY_CENTER 256
+typedef struct { int16_t x, y; } hr_camera_anchor_t;
+#include "game_camera_anchors.h"
+
+static int16_t anchored(int16_t position, uint8_t size, int16_t box_offset, int16_t point) {
+    if (point == HR_BODY_CENTER) return position + (size >> 1);
+    return shift(position, point - box_offset);
+}
+#endif
+
 #ifdef HR_DYNAMIC_VIEW
 #include "tracking.h"
 #define DEAD_X hr_tracking.dead_x
@@ -101,13 +120,19 @@ static void aim(void) {
             return;
         }
 #endif
+#ifdef HR_CAMERA_ANCHORS
+        const hr_camera_anchor_t *point = &hr_camera_anchors[stage];
+        focus_x = anchored(hero.x, hero.w, HR_BOX_X(&hero), point->x);
+        focus_y = anchored(hero.y, hero.h, HR_BOX_Y(&hero), point->y);
+#else
         focus_x = actors[0].x + (actors[0].w >> 1);
+        focus_y = actors[0].y + (actors[0].h >> 1);
+#endif
 #if HR(lead)
         if (actors[0].dir < 0) focus_x -= HR(lead);
         else if (focus_x > 32767 - HR(lead)) focus_x = 32767;
         else focus_x += HR(lead);
 #endif
-        focus_y = actors[0].y + (actors[0].h >> 1);
 #ifdef HR_DYNAMIC_VIEW
         apply_tracking();
 #endif

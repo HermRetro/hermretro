@@ -16,12 +16,6 @@ static void reset_tracking(void) {
     hr_tracking.prevent = 0;
 }
 
-static int16_t shift(int16_t center, int16_t offset) {
-    int32_t target = (int32_t)center + offset;
-    if (target < 0) return 0;
-    return target > 32767 ? 32767 : (int16_t)target;
-}
-
 static void apply_tracking(void) {
     int16_t x = hr_lens.base_x + 80;
     int16_t y = hr_lens.base_y + 72;

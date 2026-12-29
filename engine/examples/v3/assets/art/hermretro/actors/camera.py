@@ -33,6 +33,7 @@ class Camera:
     def __init__(self, game):
         self.game = game
         self.limits = {}
+        self.anchors = {}
         self.live_bounds = False
         self.dynamic = False
 
@@ -43,6 +44,13 @@ class Camera:
             raise ValueError("Use runtime=True to change camera tracking during play")
         self.dynamic |= runtime
         self.game.use("camera", lead=lookahead, smooth=smooth, dead_x=dead_x, dead_y=dead_y)
+        return self
+
+    def anchor(self, room, x, y):
+        """Follow a pixel relative to the original player body even after a hitbox change."""
+        name = ident(getattr(room, "name", room))
+        self.anchors[name] = number(x, -255, 255, "camera anchor x"), number(y, -255, 255, "camera anchor y")
+        self.game.use("camera")
         return self
 
     def bounds(self, room=None, *, x=None, y=None, advance=None):
@@ -80,7 +88,26 @@ class Camera:
         self.bounds()
         return "hr_reset_camera_bounds()"
 
+    def _compile_anchors(self, out, plan):
+        if not self.anchors:
+            return
+        if not self.game.actors.player:
+            raise ValueError("Camera anchors require a player")
+        rooms = self.game.world.rooms
+        if missing := self.anchors.keys() - {room.name for room in rooms}:
+            raise ValueError(f"Camera anchors name unknown rooms {sorted(missing)}")
+        rows = []
+        for room in rooms:
+            point = self.anchors.get(room.name)
+            rows.append(f"{{{point[0]}, {point[1]}}}" if point else "{HR_BODY_CENTER, HR_BODY_CENTER}")
+        plan.charge("camera", "rom", len(rows) * 4)
+        out.header += "\n#define HR_CAMERA_ANCHORS 1\n"
+        out.files["game_camera_anchors.h"] = (
+            "static const hr_camera_anchor_t hr_camera_anchors[] = {\n    " + ",\n    ".join(rows) + "\n};\n"
+        )
+
     def compile(self, out, plan):
+        self._compile_anchors(out, plan)
         if self.dynamic:
             plan.charge("camera", "wram", 8)
             out.remember(8, "hr_tracking")

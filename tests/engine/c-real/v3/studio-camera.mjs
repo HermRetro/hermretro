@@ -35,7 +35,7 @@ g.build()`,
   );
 });
 
-test("Studio pans, holds, bounds and one-way follow agree at both stops", { skip, timeout: 120000 }, async (t) => {
+async function wideProject(t) {
   const project = await starter(t);
   const blank = new PNG({ width: 320, height: 240 });
   blank.data.fill(255);
@@ -68,6 +68,40 @@ test("Studio pans, holds, bounds and one-way follow agree at both stops", { skip
     hit2Script: [],
     hit3Script: [],
   });
+  return project;
+}
+
+async function compareViews(project, build) {
+  const { rom, defs } = await nativeBuild(project);
+  const addresses = ["_scroll_x", "_scroll_y"].map((key) => defs.get(key));
+  assert.ok(addresses.every((value) => value >= 0xc000 && value < 0xdfff));
+  const probe = fileURLToPath(new URL("./studio_camera.py", import.meta.url));
+  await promisify(execFile)(paths.emulatorPython, ["-B", probe, rom, ...addresses.map(String), build.rom.path], {
+    timeout: 30000,
+  });
+}
+
+test("Studio follows the sprite origin with an asymmetric player box before the first camera event", { skip, timeout: 120000 }, async (t) => {
+  const project = await wideProject(t);
+  await modify(project, "assets/sprites/marker.png.gbsres", (row) => {
+    Object.assign(row, { boundsX: 3, boundsY: -8, boundsWidth: 8, boundsHeight: 16 });
+  });
+  await modify(project, "project/scenes/start/scene.gbsres", (row) => {
+    Object.assign(row, { width: 40, height: 30, collisions: "004b0+", script: [] });
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+g.test("origin","-:40").expect(camera_x=88,camera_y=64,hero={"x":163,"y":120},overflow=0)
+g.build()`,
+    await archive(project),
+  );
+  await compareViews(project, build);
+});
+
+test("Studio pans, holds, bounds and one-way follow agree at both stops", { skip, timeout: 120000 }, async (t) => {
+  const project = await wideProject(t);
   let index = 0;
   const event = (key, args) => ({ id: "c" + index++, command: "EVENT_" + key, args });
   const number = (value) => ({ type: "number", value });
@@ -103,11 +137,5 @@ g.test("follow","-:58").expect(camera_x=80,camera_y=48,camera_locked=1).then(
 g.build()`,
     await archive(project),
   );
-  const { rom, defs } = await nativeBuild(project);
-  const addresses = ["_scroll_x", "_scroll_y"].map((key) => defs.get(key));
-  assert.ok(addresses.every((value) => value >= 0xc000 && value < 0xdfff));
-  const probe = fileURLToPath(new URL("./studio_camera.py", import.meta.url));
-  await promisify(execFile)(paths.emulatorPython, ["-B", probe, rom, ...addresses.map(String), build.rom.path], {
-    timeout: 30000,
-  });
+  await compareViews(project, build);
 });

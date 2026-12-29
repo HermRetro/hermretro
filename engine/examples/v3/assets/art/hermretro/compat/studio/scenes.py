@@ -134,6 +134,10 @@ class Scenes:
         floor = self.backgrounds.floors[uid]
         controller = "none" if floor.stationary else CONTROLLERS[style]
         self.scripts.players[uid] = (sprite, body, floor)
+        # Studio follows the sprite origin plus eight pixels, independent
+        # of the current collision box. Single-screen rooms cannot scroll.
+        if len(room.rows[0]) > 20 or len(room.rows) > 18:
+            self.game.camera.anchor(room, 8 - body.left, 8 - body.top)
         speeds = self.scripts.actors.speeds
         speeds.controllers.add(controller)
         if first:

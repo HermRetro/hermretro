@@ -52,32 +52,21 @@ class CameraEvents:
         self.catalog = catalog
         self.game = game
         self.values = values
-        self.anchors = {}
 
     def tracking(self, site, players):
         if site.scene not in players:
             raise ValueError("Set a player before using a camera lock")
-        if site.scene not in self.anchors:
-            _, body, _ = players[site.scene]
-            room = self.catalog.name("scene", site.scene)
-            x = 8 - body.left - body.width // 2
-            y = 8 - body.top - body.height // 2
-            self.game.camera.follow(runtime=True)
-            self.game.native(
-                f"if (stage==ROOM_{room}) {{ hr_tracking.offset_x={x}; hr_tracking.offset_y={y}; }}", phase="enter"
-            )
-            self.anchors[site.scene] = (x, y)
-        return self.anchors[site.scene]
+        self.game.camera.follow(runtime=True)
 
     def property(self, site, args, players):
         prop = args.get("property", "camera_deadzone_x")
         value = self.values.value(args.get("value", 0), site)
-        anchors = self.tracking(site, players)
-        for i, axis in enumerate("xy"):
+        self.tracking(site, players)
+        for axis in "xy":
             if prop == "camera_deadzone_" + axis:
                 return [("write", f"{{ int16_t d=({value}); hr_tracking.dead_{axis}=d<0?0:d>40?40:d; }}")]
             if prop == "camera_offset_" + axis:
-                return [("write", f"hr_tracking.offset_{axis}=({anchors[i]})-(int8_t)({value})")]
+                return [("write", f"hr_tracking.offset_{axis}=-(int8_t)({value})")]
         raise ValueError("Choose camera_deadzone_x, camera_deadzone_y, camera_offset_x or camera_offset_y")
 
     def shake(self, site, args):

@@ -12,6 +12,9 @@ g.check("collect","right:80",cell=1,lost=0,overflow=0)
 g.build()
 ```
 
+By default the camera follows the current body center. Use `g.camera.anchor("roof",4,8)`
+to follow a pixel from the original body's top left. Crouching or changing the hitbox keeps the view steady.
+
 Use `g.camera.bounds("roof",x=(0,96),y=0)` to allow only horizontal scrolling in a wide room.
 Coordinates are the upper left of the 160×144 view, in pixels. Omit an axis for the full range.
 Use `advance="right"` to prevent backward scrolling. Pans and shake respect the limits.

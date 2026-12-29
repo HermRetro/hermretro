@@ -88,3 +88,21 @@ g.build()`,
     );
   });
 }
+
+test("a camera anchor survives hitbox changes and unconfigured rooms follow the body", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(accepted=0)
+hall=g.room("hall",["."*36]*32)
+g.room("steps",["."*36]*32)
+p=g.player(room="hall",at=(144,112),width=8,height=16)
+g.spawn(p,room="steps",at=(144,112))
+g.camera.anchor(hall,10,-2)
+g.controls(a="accepted="+g.resize(p,6,8,offset=(2,8),room="hall"),b="hr_push(ROOM_steps,144,112)")
+g.test("duck","-:10",sync=True).expect(camera_x=74,camera_y=38).then(
+    "a:2 -:6",accepted=1,camera_x=74,camera_y=38,hero={"x":146,"y":120}
+).then("b:2 -:20",stage=1,camera_x=68,camera_y=48,overflow=0)
+g.build()`,
+  );
+});

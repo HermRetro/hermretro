@@ -198,6 +198,7 @@ ACTIONS = (
     Focus("camera", "g.camera.limit", ("live limit", "arena lock", "limit during", "lock during")),
     Focus("camera", "g.camera.window", ("rectangle", "frame area", "window region")),
     Focus("camera", "g.camera.bounds", ("bound", "limit", "lock", "clamp")),
+    Focus("camera", "g.camera.anchor", ("camera anchor", "camera off center", "camera during crouch")),
     Focus("camera", "g.camera.follow", ("follow", "smooth", "ahead")),
     Focus("contact", "g.door", ("door", "exit")),
     Focus("contact", "g.checkpoint", ("checkpoint",)),

@@ -39,6 +39,22 @@ g.build()"""
             with self.subTest(call=call):
                 self.convert(f"g=Game(); g.camera.{call}", fails=reason)
 
+    def test_camera_anchors_need_an_existing_room_and_player(self):
+        for setup, reason in [
+            ('g.camera.anchor("hill",256,0)', "anchor x"),
+            ('g.camera.anchor("hill",0,-256)', "anchor y"),
+            ('g.camera.anchor("hill",0,0)', "g.actor or g.player"),
+            ('g.actor("guide");g.camera.anchor("hill",0,0)', "require a player"),
+            ('g.player();g.camera.anchor("peak",2,2)', "unknown rooms"),
+        ]:
+            with self.subTest(setup=setup):
+                self.convert(f'g=Game();g.room("hill");{setup};g.build()', fails=reason)
+        path = self.index.parent / "game_camera_anchors.h"
+        self.convert('g=Game();hill=g.room("hill");g.player();g.camera.anchor(hill,4,-8);g.build()')
+        self.assertIn("{4, -8}", path.read_text())
+        self.convert('g=Game();g.room("hill");g.player();g.build()')
+        self.assertFalse(path.exists())
+
     def test_camera_ranges_are_view_origins_inside_each_room(self):
         self.convert(
             'g=Game();g.room("lake",["."*30]*18);g.shooter(at=(0,8));g.camera.bounds("lake",x=40);g.build()',

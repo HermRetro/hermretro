@@ -126,6 +126,7 @@ class ComponentTopics(ComponentCase):
             ("movement callback", "api:controller", "g.motion.on"),
             ("lock the camera during a boss fight", "camera", "g.camera.limit"),
             ("frame a camera rectangle", "camera", "g.camera.window"),
+            ("set the camera anchor", "camera", "g.camera.anchor"),
             ("reset camera limits", "camera", "g.camera.reset_bounds"),
             ("restore the camera bounds", "camera", "g.camera.reset_bounds"),
             ("limit the camera to a room", "camera", "g.camera.bounds"),
