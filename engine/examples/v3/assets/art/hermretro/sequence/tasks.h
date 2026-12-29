@@ -13,6 +13,9 @@ typedef struct {
     int16_t x, y;
     uint8_t target;
 #endif
+#if HR_TASK_FOCUS
+    uint8_t fraction;
+#endif
 } hr_task_t;
 extern hr_task_t hr_tasks[HR_TASK_COUNT];
 extern uint8_t hr_runnable[HR_TASK_GROUPS];
@@ -47,4 +50,8 @@ uint8_t hr_task_walk(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint16_t du
 #if HR_TASK_PANS
 uint8_t hr_task_pan(uint8_t id, int16_t x, int16_t y, uint16_t duration, uint8_t next) BANKED;
 void hr_task_track(uint8_t id) BANKED;
+#endif
+#if HR_TASK_FOCUS
+uint8_t hr_camera_towards(int16_t x, int16_t y, uint8_t pixels) BANKED;
+uint8_t hr_task_focus(uint8_t id, int16_t x, int16_t y, uint8_t rate, uint8_t next) BANKED;
 #endif

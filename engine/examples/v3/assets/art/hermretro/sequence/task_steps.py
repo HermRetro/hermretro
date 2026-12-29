@@ -4,6 +4,12 @@ from ..compiler.contract import BUTTONS, number
 from .steps import Program
 
 
+def motion_rate(speed):
+    if type(speed) not in (int, float) or not 0 <= speed < 16 or speed * 16 % 1:
+        raise ValueError("Choose a speed below 16 in sixteenths of a pixel per update, or 0 for instant")
+    return int(speed * 16)
+
+
 class TaskProgram(Program):
     # 254 and 255 are the finish and cancellation entry points.
     limit = 253
@@ -14,7 +20,7 @@ class TaskProgram(Program):
         self.handle = "TASK_" + name
         self.clock = f"hr_tasks[{self.handle}-1].frame"
         self.signature = f"uint8_t hr_run_{name}(uint8_t step) BANKED"
-        self.walks = self.pans = False
+        self.walks = self.pans = self.focus = False
 
     def say(self, name, after):
         return self.case(
@@ -28,6 +34,8 @@ class TaskProgram(Program):
         match step:
             case ("stop",):
                 return self.case(f"hr_task_stop({handle}); return 0;")
+            case ("require", str(test)) if test.strip():
+                return self.case(f"if (!({test})) {{ hrp_tasks_fail({handle}); return 0; }} return {after};")
             case ("save", str(label), slot, saved, loaded):
                 on_save = self.block(saved, after, depth + 1)
                 on_load = self.block(loaded, after, depth + 1) or self.case("return 0;")
@@ -47,6 +55,11 @@ class TaskProgram(Program):
             case ("pan", x, y, duration):
                 self.pans = True
                 method = f"hr_task_pan({handle}"
+            case ("focus", x, y, speed):
+                self.focus = self.pans = True
+                x, y = self.coordinate(x), self.coordinate(y)
+                rate = motion_rate(speed)
+                return self.case(f"return hr_task_focus({handle},{x},{y},{rate},{after});")
             case ("walk", str(name), x, y, duration):
                 if name not in self.game.actors.types:
                     raise ValueError(f"{self.name}: unknown actor {name}")
@@ -54,12 +67,17 @@ class TaskProgram(Program):
                 method = f"hr_task_walk({handle},KIND_{name}"
             case _:
                 raise ValueError(
-                    f"{self.name}: bad task step {step!r}. Use wait, press, do, if, while, switch, until, join, walk, pan, track, save, stop or say."
+                    f"{self.name}: bad task step {step!r}. Use wait, press, do, if, while, switch, until, join, walk, pan, focus, track, save, stop or say."
                 )
         number(x, 0, 32767, "destination x")
         number(y, 0, 32767, "destination y")
         number(duration, 1, 65535, "task duration")
         return self.case(f"return {method},{x},{y},{duration}u,{after});")
+
+    def coordinate(self, value):
+        if isinstance(value, str) and value.strip():
+            return f"({self.clock}==1 ? ({value}) : 0)"
+        return number(value, 0, 32767, "task destination")
 
     def emit(self, task, first):
         setup = pointer = ""

@@ -54,9 +54,10 @@ def compile_actors(actors, out, plan):
     out.remember(1, "actor_count", "won", "lost", "retries", "checkpoint", "refused")
     out.remember(2, "checkpoint_x", "checkpoint_y")
     if "camera" in plan.packages:
+        plan.charge("camera", "wram", 14)
         out.remember(1, "camera_locked")
         out.remember(2, "focus_x", "focus_y")
-        out.remember(7, "hr_lens")
+        out.remember(9, "hr_lens")
     header = [
         defines("ROLE", ROLES),
         defines("AI", AI),

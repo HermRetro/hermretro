@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from ...compiler.contract import number
-from . import flow, listeners
+from . import camera, flow, listeners
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS, ActorEvents
 from .catalog import items, string, symbol
 from .sound import SoundEvents
@@ -47,6 +47,7 @@ class Scripts:
         self.game = game
         self.variables = variables
         self.actors = ActorEvents(catalog, game, variables, sprites)
+        self.camera = camera.CameraEvents(catalog, game, variables)
         self.targets = {}
         self.sounds = SoundEvents(catalog, game.audio)
         self.extensions = extensions
@@ -119,6 +120,8 @@ class Scripts:
             return flow.lower(variables, site, cmd, args, branch)
         if cmd in ACTOR_EVENTS:
             return self.actors.action(site, cmd, args)
+        if cmd in camera.COMMANDS:
+            return self.camera.action(site, cmd, args, self.players)
         if cmd in ASSIGNMENTS:
             return [("write", variables.assignment(cmd, args, site))]
         if cmd in FLAGS:

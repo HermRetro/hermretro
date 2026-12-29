@@ -35,6 +35,11 @@ class TaskCompilation(PortableGame):
         for declaration, reason in [
             ("g.task('door')", "at least one step"),
             ("g.task('bell',('wait',0))", "duration"),
+            ("g.task('lens',('focus',0,0,16))", "sixteenths"),
+            ("g.task('lens',('focus',0,0,0.3))", "sixteenths"),
+            ("g.task('lens',('focus',-1,0,4))", "destination"),
+            ("g.task('lens',('focus',0,0,1))", "need a camera"),
+            ("g.camera.follow(runtime='yes')", "runtime=True"),
             ("g.task('bell',('break',))", "enclosing while"),
             ("g.task('bell',('continue',))", "enclosing while"),
             ("g.task('bell',('while','1',[]))", "give while a body"),

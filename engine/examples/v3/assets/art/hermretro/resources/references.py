@@ -68,6 +68,8 @@ def steps(graph, owner, actions):
         match action:
             case ("walk", actor, *_):
                 graph.link(owner, "actor", actor)
+            case ("focus", x, y, _):
+                graph.native(owner, *(v for v in (x, y) if isinstance(v, str)))
             case ("say", text):
                 graph.link(owner, "dialogue", text)
             case ("join", other):
@@ -89,7 +91,7 @@ def steps(graph, owner, actions):
                 steps(graph, owner, fallback)
             case ("parallel", *children):
                 steps(graph, owner, children)
-            case ("do" | "until", code):
+            case ("do" | "until" | "require", code):
                 graph.native(owner, code)
 
 

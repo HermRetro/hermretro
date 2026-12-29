@@ -17,6 +17,10 @@ Coordinates are the upper left of the 160×144 view, in pixels. Omit an axis for
 Use `advance="right"` to prevent backward scrolling. With bounds enabled,
 `hr_limit_camera(left,top,right,bottom)` returns zero for invalid limits or an excluded ship.
 `hr_reset_camera_bounds()` restores the room settings. Shaking and camera pans respect the limits.
+Use `hr_bound_view(x,y,width,height)` for a rectangle including the screen.
+`g.camera.follow(runtime=True)` enables `hr_tracking.offset_x`, `offset_y`, `dead_x`, `dead_y`
+and `hr_track_axes(HR_CAMERA_X,J_LEFT)` to follow horizontally and prevent backtracking.
+Use `HR_CAMERA_XY,0` to resume both axes. `hr_shake_axes(12,3,HR_CAMERA_Y)` shakes vertically.
 
 * Default `topdown` moves 2 pixels per update. Try `directions=4,acceleration_frames=4`. Rooms can override controller.
 * `grid` taps one cell. Set grid, grid_delay and turn_buffer. Ice keeps direction.

@@ -1,6 +1,6 @@
 uint8_t camera_locked;
 int16_t focus_x, focus_y;
-hr_camera_t hr_lens = {0, 0, 0, 0, 137};
+hr_camera_t hr_lens = {0, 0, 0, 0, 137, HR_CAMERA_XY};
 
 /* Keep the smoothing origin in the room. The streamer also clamps
    arbitrary positions from games with their own camera code. */
@@ -39,15 +39,47 @@ void hr_frame_camera(int16_t x, int16_t y) BANKED {
     center_on(x - 80, y - 72);
 }
 
+#if HR_TASK_FOCUS
+static int16_t towards(int16_t from, int16_t target, uint8_t pixels) {
+    if (from < target && target - from > pixels) return from + pixels;
+    if (from > target && from - target > pixels) return from - pixels;
+    return target;
+}
+
+uint8_t hr_camera_towards(int16_t x, int16_t y, uint8_t pixels) BANKED {
+    /* Clamp the destination first. A clipped endpoint must still complete. */
+    int16_t left = VIEW_X(x - 80);
+    int16_t top = VIEW_Y(y - 72);
+    int16_t dx = towards(hr_lens.base_x, left, pixels);
+    int16_t dy = towards(hr_lens.base_y, top, pixels);
+    hr_frame_camera(dx + 80, dy + 72);
+    return dx == left && dy == top;
+}
+#endif
+
 void hr_track(void) BANKED {
     camera_locked = 0;
 }
 void hr_shake(uint8_t frames, uint8_t amount) BANKED {
-    hr_lens.shake_time = frames;
-    hr_lens.shake_range = amount > 24 ? 24 : amount;
+    hr_shake_axes(frames, amount, HR_CAMERA_XY);
 }
 
-#if HR(smooth) != 1 || HR(dead_x) || HR(dead_y)
+void hr_shake_axes(uint16_t frames, uint8_t amount, uint8_t axes) BANKED {
+    hr_lens.shake_time = frames;
+    hr_lens.shake_range = amount > 24 ? 24 : amount;
+    hr_lens.shake_axes = axes;
+}
+
+#ifdef HR_DYNAMIC_VIEW
+#include "tracking.h"
+#define DEAD_X hr_tracking.dead_x
+#define DEAD_Y hr_tracking.dead_y
+#else
+#define DEAD_X HR(dead_x)
+#define DEAD_Y HR(dead_y)
+#endif
+
+#if defined(HR_DYNAMIC_VIEW) || HR(smooth) != 1 || HR(dead_x) || HR(dead_y)
 #define SMOOTH_FOLLOW
 static int16_t approach(int16_t current, int16_t target, uint8_t dead) {
     /* Use the unsigned distance for both directions. Rounding magnitude
@@ -76,11 +108,17 @@ static void aim(void) {
         else focus_x += HR(lead);
 #endif
         focus_y = actors[0].y + (actors[0].h >> 1);
+#ifdef HR_DYNAMIC_VIEW
+        apply_tracking();
+#endif
     }
 }
 
 void HR(enter)(void) BANKED {
     camera_locked = hr_lens.shake_time = 0;
+#ifdef HR_DYNAMIC_VIEW
+    reset_tracking();
+#endif
 #ifdef HR_VIEW_LIMITS
     hr_reset_camera_bounds();
 #endif
@@ -102,8 +140,8 @@ void HR(camera)(void) BANKED {
         center_on(scroll_x, scroll_y);
     else
 #endif
-    center_on(approach(hr_lens.base_x, focus_x - 80, HR(dead_x)),
-              approach(hr_lens.base_y, focus_y - 72, HR(dead_y)));
+    center_on(approach(hr_lens.base_x, focus_x - 80, DEAD_X),
+              approach(hr_lens.base_y, focus_y - 72, DEAD_Y));
 #else
     center_on(focus_x - 80, focus_y - 72);
 #endif
@@ -112,7 +150,7 @@ void HR(camera)(void) BANKED {
 #endif
     if (hr_lens.shake_time) {
         --hr_lens.shake_time;
-        camera_x = VIEW_X(hr_lens.base_x + jitter());
-        camera_y = VIEW_Y(hr_lens.base_y + jitter());
+        if (hr_lens.shake_axes & HR_CAMERA_X) camera_x = VIEW_X(hr_lens.base_x + jitter());
+        if (hr_lens.shake_axes & HR_CAMERA_Y) camera_y = VIEW_Y(hr_lens.base_y + jitter());
     }
 }

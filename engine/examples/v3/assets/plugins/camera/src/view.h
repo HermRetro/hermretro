@@ -46,6 +46,16 @@ uint8_t hr_limit_camera(int16_t left, int16_t top, int16_t right, int16_t bottom
     return 1;
 }
 
+/* A rectangle includes the view itself. Clip it to the room, and treat a
+   rectangle smaller than one screen as a fixed view on that axis. */
+uint8_t hr_bound_view(int16_t x, int16_t y, int16_t width, int16_t height) BANKED {
+    x = clamp_axis(x, 0, world_width - 160);
+    y = clamp_axis(y, 0, world_height - 144);
+    int16_t right = x + (clamp_axis(width, 160, world_width - x) - 160);
+    int16_t bottom = y + (clamp_axis(height, 144, world_height - y) - 144);
+    return hr_limit_camera(x, y, right, bottom);
+}
+
 static void advance_bounds(void) {
     switch (hr_view.advance) {
         case J_RIGHT: hr_view.left = hr_lens.base_x; break;

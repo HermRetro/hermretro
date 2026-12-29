@@ -26,7 +26,7 @@ export async function modify(project, file, change) {
 export async function add(project, file, data) {
   const target = path.join(project, file);
   await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(target, typeof data === "string" ? data : JSON.stringify(data));
+  await writeFile(target, typeof data === "string" || ArrayBuffer.isView(data) ? data : JSON.stringify(data));
 }
 
 export async function archive(project) {
@@ -39,7 +39,7 @@ export async function archive(project) {
   return { "assets/source.zip": await readFile(destination) };
 }
 
-export async function compare(project, build, ...fields) {
+export async function nativeBuild(project) {
   const native = await buildRom({
     projectRoot: project,
     projectPath: "project.gbsproj",
@@ -48,14 +48,15 @@ export async function compare(project, build, ...fields) {
   });
   assert.equal(native.success, true, native.stderr?.slice(-900));
   const defs = parseNoiDefinitions(await readFile(native.debugArtifacts.noiPath, "utf8"));
+  return { rom: native.outputPath, defs };
+}
+
+export async function compare(project, build, ...fields) {
+  const { rom, defs } = await nativeBuild(project);
   const address = defs.get("_script_memory");
   assert.ok(address >= 0xc000 && address < 0xdfff);
   const probe = fileURLToPath(new URL("./studio_compare.py", import.meta.url));
-  await promisify(execFile)(
-    paths.emulatorPython,
-    ["-B", probe, native.outputPath, String(address), build.rom.path, ...fields],
-    {
-      timeout: 30000,
-    },
-  );
+  await promisify(execFile)(paths.emulatorPython, ["-B", probe, rom, String(address), build.rom.path, ...fields], {
+    timeout: 30000,
+  });
 }

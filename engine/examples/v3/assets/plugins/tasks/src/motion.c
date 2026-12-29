@@ -22,10 +22,35 @@ uint8_t hr_task_pan(uint8_t id, int16_t x, int16_t y, uint16_t duration, uint8_t
 }
 
 void hr_task_track(uint8_t id) BANKED {
-    if (id && camera_task == id) {
+    if (id && (!camera_task || camera_task == id)) {
         camera_task = 0;
         hr_track();
     }
+}
+#endif
+
+#if HR_TASK_FOCUS
+/* A focus move holds its endpoint after the task completes. While moving
+   it participates in the same ownership rules as a timed pan. */
+uint8_t hr_task_focus(uint8_t id, int16_t x, int16_t y, uint8_t rate, uint8_t next) BANKED {
+    if (!id || id > HR_TASK_COUNT) return 0;
+    hr_task_t *job = &hr_tasks[id - 1];
+    if (job->frame == 1) {
+        if (camera_task && camera_task != id) return HR_TASK_BUSY;
+        camera_task = id;
+        job->x = x < 0 ? 0 : x;
+        job->y = y < 0 ? 0 : y;
+        job->fraction = 0;
+    }
+    if (rate) {
+        uint16_t distance = job->fraction + rate;
+        job->fraction = distance & 15;
+        if (!hr_camera_towards(job->x, job->y, distance >> 4)) return job->step;
+    } else {
+        hr_frame_camera(job->x, job->y);
+    }
+    camera_task = 0;
+    return next;
 }
 #endif
 

@@ -74,9 +74,14 @@ void hr_cancel_reset(void) BANKED;
 void hr_hit(hr_actor_t *a, uint8_t damage) BANKED;
 void hr_follow(int16_t x, int16_t y) BANKED;
 void hr_shake(uint8_t frames, uint8_t amount) BANKED;
+#define HR_CAMERA_X 1
+#define HR_CAMERA_Y 2
+#define HR_CAMERA_XY 3
+void hr_shake_axes(uint16_t frames, uint8_t amount, uint8_t axes) BANKED;
 typedef struct {
     int16_t base_x, base_y;
-    uint8_t shake_time, shake_range, noise;
+    uint16_t shake_time;
+    uint8_t shake_range, noise, shake_axes;
 } hr_camera_t;
 extern hr_camera_t hr_lens;
 extern uint8_t camera_locked;
