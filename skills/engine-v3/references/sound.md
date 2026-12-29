@@ -22,7 +22,9 @@ Test last_sound and sound_drops. Listen with `chromatic_emulator_audio`. For tra
 
 ## Tracker files
 
-Use `g.on("pressed & J_A",g.audio.tracker("clock","assets/art/clock.uge"))` with a supplied UGE file (v0–6).
+Use `g.on("pressed & J_A",g.audio.tracker("clock","assets/art/clock.uge"))` with a supplied UGE file (v0–6)
+or four-channel MOD. MOD uses Game Boy instruments, ignores sample PCM and reports omitted effects.
+Use `speed_conversion=False` to keep the original MOD tick counts.
 Restart with `g.audio.play("clock")`, stop music with `g.audio.halt()`. Each track fits one ROM bank.
 Use `g.audio.on_routine(1,"lights=song_value")` for effect 6x1. Declare lights first. The high digit x
 is the value. Check tracker_id, song_channel (0–3) and routine_overruns. The player uses the Studio

@@ -37,9 +37,18 @@ class Music:
             return self.audio.play(name)
         path = self.catalog.paths["music", uid].removesuffix(".gbsres")
         data = self.catalog.files.get(path)
-        if PurePosixPath(path).suffix.lower() != ".uge" or not data:
-            raise ValueError(f"Provide the UGE file beside {path}.gbsres")
-        return self.audio.tracker(name, data)
+        kind = PurePosixPath(path).suffix.lower().lstrip(".")
+        if kind not in ("uge", "mod") or not data:
+            raise ValueError(f"Provide a UGE or four-channel MOD file beside {path}.gbsres")
+        settings = self.catalog.get("music", uid).get("settings", {})
+        if not isinstance(settings, dict) or type(settings.get("disableSpeedConversion", False)) is not bool:
+            raise ValueError(f"Invalid tracker settings for {path}")
+        action = self.audio.tracker(
+            name, data, kind=kind, speed_conversion=not settings.get("disableSpeedConversion", False)
+        )
+        for warning in self.audio.modules[name][1].warnings:
+            self.catalog.diag.note(f"{path}: {warning}")
+        return action
 
     def bind(self, site, slot, steps):
         field = f"gs_cue{slot}"

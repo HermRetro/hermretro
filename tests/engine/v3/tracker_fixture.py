@@ -33,7 +33,32 @@ def uge(version=6, *, tempo=4, effect=6, param=0x71, note=90, automation=False, 
     return bytes(data) + bytes(16 * 4)
 
 
+def protracker():
+    """An isolated pulse, speed controls, a delayed effect and a backwards loop."""
+    data = bytearray(1084 + 1024)
+    data[950] = 2
+    data[1080:1084] = b"M.K."
+
+    def set_cell(row, lane, op, value, period=0, instrument=0):
+        at = 1084 + row * 16 + lane * 4
+        data[at : at + 4] = bytes(
+            ((instrument & 240) | (period >> 8), period & 255, (instrument & 15) << 4 | op, value)
+        )
+
+    set_cell(0, 0, 12, 48, 428, 1)
+    set_cell(0, 1, 15, 5)
+    set_cell(1, 0, 1, 3)
+    set_cell(1, 1, 15, 150)
+    set_cell(2, 0, 2, 7)
+    set_cell(3, 0, 12, 0)
+    set_cell(4, 1, 14, 0xD1)
+    set_cell(4, 3, 14, 0xC2)
+    set_cell(5, 2, 8, 0)
+    set_cell(8, 0, 11, 0)
+    return bytes(data)
+
+
 if __name__ == "__main__":
     import sys
 
-    sys.stdout.buffer.write(uge(note=24, automation=True))
+    sys.stdout.buffer.write(protracker() if sys.argv[1:] == ["mod"] else uge(note=24, automation=True))

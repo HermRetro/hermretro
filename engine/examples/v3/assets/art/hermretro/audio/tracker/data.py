@@ -19,6 +19,7 @@ class Track:
     patterns: dict
     voices: tuple
     waves: bytes
+    warnings: tuple = ()
 
     def check(self):
         count = len(self.orders[0])

@@ -147,14 +147,14 @@ class Audio:
         )
         return self
 
-    def tracker(self, name, source):
+    def tracker(self, name, source, *, speed_conversion=True, kind=None):
         """Register a tracker file and return a restart action. Use play(name) to start it again."""
         self.game.use("audio")
         name = ident(name)
         if name in self.modules:
             raise SongError(f"Duplicate tracker name {name}")
         number(len(self.modules) + 1, 1, 255, "tracker count")
-        self.modules[name] = tracker.load(source)
+        self.modules[name] = tracker.load(source, kind=kind, convert=speed_conversion)
         return self.play(name)
 
     def on_routine(self, index, action):
@@ -263,6 +263,8 @@ class Audio:
         for name in sorted(self.scoped):
             self.report["sfx_" + name]["scope"] = "room"
         self.warn = book.warn
+        for name, (_, track) in self.modules.items():
+            self.warn.extend(f"{name}: {note}" for note in track.warnings)
         for key, info in self.report.items():
             if key.startswith("song_") and self.reserved & channels(info["channels"]):
                 self.warn.append(f"{key}: reserved channels stay silent during music")
