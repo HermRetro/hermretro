@@ -6,3 +6,4 @@ import "./v3/studio-camera.mjs";
 import "./v3/paths.mjs";
 import "./v3/presentation.mjs";
 import "./v3/studio-text.mjs";
+import "./v3/studio-layers.mjs";

@@ -26,11 +26,16 @@ movement, save/load and text on the ROM. A ready report verifies conversion only
 * Find IDs with `p.ids("scene")`. Use `p.name("variable","0")` in checks. Each `p.game()` is a fresh copy.
   After conversion search by source ID with `chromatic_component_list {"inventory":{"folder":"game","query":"scene:ID"}}`.
 * Correct a placement in memory with `overrides={"settings":{"startY":12},"actor:ID":{"x":4}}`.
+* For malformed sources enable only the repairs you checked. Pass `repairs=("branches","comparators","stationary")`
+  to route `truePath` and `falsePath`, read a missing `EVENT_IF_VALUE` comparator from `value`,
+  or disable movement on a fully solid map. See `report["repairs"]` for each count and first location.
+  Conflicting paths still block conversion. Source files stay unchanged.
 * For a custom event supply `extensions={"EVENT_BUY":("local.shop:trade",{"cost":"price","cash":"field:wallet"})}`
   to the constructor. Install the [V3 action](events.md) first. Values use numbers, or
   `field:`, `scene:` and `actor:` for source IDs.
 
 Each scene loads its own indexed background. Keep the shared font and terrain budget in mind.
+Sprites retain [layer order](images.md#layered-sprites), per-piece palettes and priority.
 Actor events resolve IDs, `$self$` and script arguments per scene. Player sprite swaps preserve
 the original collision box. Position events read `x` and `y` to move, `vectorX` and `vectorY` to measure.
 Math accepts Studio operators and references like `$0$`. A data table reads a zero-based

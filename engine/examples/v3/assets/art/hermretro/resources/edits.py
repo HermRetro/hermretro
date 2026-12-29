@@ -15,7 +15,7 @@ ALLOWED = {
     "room": {"cells", "markers"},
     "layer": {"cells"},
     "tile": {"pixels", "colors"},
-    "sprite": {"pixels", "colors"},
+    "sprite": {"pixels", "colors", "pieces"},
     "palette": {"colors"},
     "field": {"initial"},
     "dialogue": {"text", "speaker", "portrait", "frame", "speed"},

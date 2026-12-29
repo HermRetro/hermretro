@@ -6,6 +6,7 @@ from ...game import Game
 from .catalog import Catalog, Diagnostics, string
 from .files import read_project
 from .maps import image
+from .repairs import Repairs
 from .scenes import Scenes
 from .values import Variables
 
@@ -33,7 +34,7 @@ def bindings(mapping):
 class StudioProject:
     """Preflight one source snapshot. A blocked project cannot replace a working game."""
 
-    def __init__(self, source, *, overrides=None, extensions=None):
+    def __init__(self, source, *, overrides=None, extensions=None, repairs=()):
         self._catalog = None
         self._game = None
         self._diag = Diagnostics()
@@ -41,11 +42,15 @@ class StudioProject:
         try:
             catalog = Catalog(*read_project(source), self._diag)
             self._catalog = catalog
+            catalog.repairs = Repairs(repairs, self._diag)
             catalog.apply(deepcopy(overrides))
             mode = catalog.options.get("colorMode", "mono")
             if mode not in ("mono", "mixed", "color"):
                 raise ValueError(f"Unsupported project color mode {mode!r}")
-            game = Game(catalog.title, target="gbc" if mode == "color" else "compatible")
+            sheets = catalog.by_type["sprite"].values()
+            size = catalog.options.get("spriteMode", "8x16")
+            height = 16 if sheets and all((sheet.get("spriteMode") or size) == "8x16" for sheet in sheets) else 8
+            game = Game(catalog.title, target="gbc" if mode == "color" else "compatible", sprite_height=height)
             if catalog.options.get("sgbEnabled"):
                 if game.target == "compatible":
                     game.sgb.detect()
@@ -97,6 +102,7 @@ class StudioProject:
                 extensions=c.extensions if c else [],
                 unsupported=self._diag.blockers,
                 changes=self._diag.changes,
+                repairs=self._diag.repairs,
                 budget=self._budget,
             )
         )

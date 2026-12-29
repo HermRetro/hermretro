@@ -117,14 +117,7 @@ class Scripts:
                     allowed = {"false", *flow.switch_keys(args)}
                 if cmd == "EVENT_SET_TIMER_SCRIPT":
                     allowed = {"script"}
-                if any(args.get(k) for k in ("truePath", "falsePath")):
-                    raise ValueError(
-                        f"{cmd}: GB Studio reads true and false branches. Move events from truePath or falsePath explicitly."
-                    )
-                children = {**{key: args[key] for key in allowed if key in args}, **children}
-                extra = [key for key, body in children.items() if key not in allowed and body]
-                if extra:
-                    raise ValueError(f"{cmd}: unrecognized event branches {extra}")
+                args, children = self.catalog.repairs.event(position, cmd, args, children, allowed)
                 result.extend(self.lower(position, cmd, args, children, node.get("id")))
             except ValueError as exc:
                 self.diag.block(position.path, exc)

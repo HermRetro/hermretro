@@ -17,11 +17,12 @@ def images(graph):
     for name, colors in art.palettes.items():
         graph.add("palette:" + name)
         aliases.setdefault(colors, []).append(name)
-    for name, (w, h, _, index) in art.pose_info.items():
+    for name, (w, h, _, _) in art.pose_info.items():
         key = graph.add("sprite:" + name, size=[w, h], pieces=len(art.poses[name]))
         graph.link(key, "sprite", art.swaps.get(name))
-        for label in aliases.get(art.obj[index], ()):
-            graph.link(key, "palette", label)
+        for bank in sorted({item.bank for item in art.layers[name]}):
+            for label in aliases.get(art.obj[bank], ()):
+                graph.link(key, "palette", label)
     for name, (_, attributes) in art.tile_names.items():
         key = graph.add("tile:" + name)
         for label in aliases.get(art.bg[attributes & 7], ()):

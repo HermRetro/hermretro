@@ -44,9 +44,7 @@ class Review:
             self.gates.append((room, name, other, required, destination))
         for name, (field, amount, _) in self.actors.pickups.items():
             if name in names and amount > 0:
-                self.items[room.name, field] = (
-                    self.items.get((room.name, field), 0) + names.count(name) * amount
-                )
+                self.items[room.name, field] = self.items.get((room.name, field), 0) + names.count(name) * amount
 
     def _passages(self, room, cells):
         """Allow traversable open gates in the path search only. The ROM still starts closed."""
@@ -72,11 +70,13 @@ class Review:
             for y in range(hero.y // 8, (hero.y + hero.height - 1) // 8 + 1)
             for x in range(hero.x // 8, (hero.x + hero.width - 1) // 8 + 1)
         }
-        if under & blocked:
+        mode = room.controller or self.actors.player.values.get("controller")
+        # A title or ending may intentionally have no traversable cells.
+        stationary = mode == "none" and all(blocked.issuperset(row) for row in cells)
+        if under & blocked and not stationary:
             self.report(room, "solid_start", f"Player overlaps a wall at {start}. Move or resize the start.")
         if any(terrain[n] & self.hurt for n in under):
             self.report(room, "hurt_start", f"Player touches hazardous terrain at {start}.")
-        mode = room.controller or self.actors.player.values.get("controller")
         mode = ALIASES.get(mode, mode)
         if mode in ("platformer", "climb"):
             jumps(
@@ -97,9 +97,7 @@ class Review:
         paths = self._passages(room, cells)
         seen, complete = flood(paths, start, blocked, body=(hero.width, hero.height))
         if not complete:
-            self.report(
-                room, "path_limit", "Static search reached 65,536 cells. Verify distant goals on the ROM."
-            )
+            self.report(room, "path_limit", "Static search reached 65,536 cells. Verify distant goals on the ROM.")
             return
         for i in targets:
             a = actors[i]
@@ -121,9 +119,7 @@ class Review:
             )
         hidden = {i for i, m in enumerate(terrain) if m & self.hurt and self.world.records[i][:2] == (0, 0)}
         if hidden and any(hidden.intersection(row) for row in cells):
-            self.report(
-                room, "hidden_hurt", "A hazard matches the empty tile. Give it distinct art or a warning cue."
-            )
+            self.report(room, "hidden_hurt", "A hazard matches the empty tile. Give it distinct art or a warning cue.")
 
     def finish(self):
         if not self.rooms:
@@ -157,11 +153,7 @@ class Review:
                     for i in range(x // 8, (x + player.width - 1) // 8 + 1)
                 ):
                     self.report(other, "solid_door", f"Door {name} lands inside a wall at {(x, y)} pixels.")
-                if (
-                    room.name != target
-                    and not other.ending
-                    and not any(gate[0] == other for gate in self.gates)
-                ):
+                if room.name != target and not other.ending and not any(gate[0] == other for gate in self.gates):
                     self.report(
                         other,
                         "no_exit",

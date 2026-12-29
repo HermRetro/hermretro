@@ -16,6 +16,11 @@ g.player("moth",room="dock",at=(16,32))
                 self.convert(prefix + extra + "\ng.build()", fails=hint)
         self.convert(prefix + "x,y=32,16\n" + hint + "\ng.build()")
 
+    def test_stationary_title_may_fill_the_room_but_partial_solid_starts_are_reported(self):
+        game = "g=Game();g.room('title',[ROW],controller='none');g.player();g.world.strict=True;g.build()"
+        self.convert(game.replace("ROW", "'##'"))
+        self.convert(game.replace("ROW", "'#.'"), fails="solid_start")
+
     def test_level_diagnostics_and_tile_import(self):
         self.convert("g=Game(); g.room('outside',['a','bb']); g.build()", fails="rectangular")
         self.convert("g=Game(); g.room('outside',['.b']); g.build()", fails="at tile (1,0)")

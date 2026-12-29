@@ -34,6 +34,8 @@ class SoundEvents:
         self.loaded = {}
 
     def play(self, args):
+        if "soundId" in args and "type" not in args:
+            self.catalog.diag.note("Sound events without type use beep. Put the source effect ID in type to select it.")
         kind = string(args.get("type", "beep"), "sound")
         priority = string(args.get("priority", "medium"), "priority")
         if priority not in RANKS:

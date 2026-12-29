@@ -1,4 +1,4 @@
-"""Flatten indexed metasprites and preserve the anchor relative to each gameplay body."""
+"""Translate ordered Studio sprite layers and their anchors relative to each gameplay body."""
 
 from dataclasses import dataclass
 
@@ -27,6 +27,16 @@ def shade(r, g, b, a):
     if a < 200 or (g > 249 and r < 180 and b < 20) or (b >= 200 and g < 20):
         return 0
     return 1 if g >= 205 else 2 if g >= 130 else 3
+
+
+def tile_pixels(picture, sx, sy, height, *, flip_x, flip_y):
+    columns = range(sx, sx + 8)
+    rows = range(sy, sy + height)
+    if flip_x:
+        columns = columns[::-1]
+    if flip_y:
+        rows = rows[::-1]
+    return tuple(bytes(shade(*picture.getpixel((x, y))) for x in columns) for y in rows)
 
 
 def direction(value):
@@ -72,31 +82,37 @@ class Sprites:
         if mode not in ("8x8", "8x16"):
             raise ValueError("Unknown sprite tile size")
         step = 8 if mode == "8x8" else 16
-        pixels = [[0] * w for _ in range(h)]
-        palettes = set()
-        for tile in items(frame.get("tiles"), "metasprite tiles", limit=40):
+        # Studio draws the last editor tile in front. Preserve its individual
+        # palette, priority and offset even when pieces overlap by one pixel.
+        pieces = []
+        key = []
+        for tile in reversed(items(frame.get("tiles"), "metasprite tiles", limit=40)):
             x = number(tile.get("x"), 0, w - 8, "sprite x")
             y = h - step - number(tile.get("y"), 0, h - step, "sprite y")
             sx = number(tile.get("sliceX"), 0, picture.width - 8, "slice x")
             sy = number(tile.get("sliceY"), 0, picture.height - step, "slice y")
-            if tile.get("priority") or tile.get("objPalette", "OBP0") != "OBP0":
-                raise ValueError("Sprite priority and alternate monochrome palettes require a manual port")
-            palettes.add(number(tile.get("paletteIndex", 0), 0, 7, "sprite palette"))
-            for j in range(step):
-                for i in range(8):
-                    src = (sx + (7 - i if tile.get("flipX") else i), sy + (step - 1 - j if tile.get("flipY") else j))
-                    ink = shade(*picture.getpixel(src))
-                    if ink:
-                        pixels[y + j][x + i] = ink
-        if len(palettes) > 1:
-            raise ValueError("Split sprites with multiple palettes into attached layers")
-        palette = colors(self.catalog, scene, next(iter(palettes), 0), sprite=True)
-        if mirror:
-            pixels = [row[::-1] for row in pixels]
-        key = tuple(bytes(row) for row in pixels), palette
+            slot = number(tile.get("paletteIndex", 0), 0, 7, "sprite palette")
+            palette = colors(self.catalog, scene, slot, sprite=True)
+            obp = tile.get("objPalette", "OBP0")
+            if obp not in ("OBP0", "OBP1"):
+                raise ValueError("Choose OBP0 or OBP1 for the monochrome sprite palette")
+            dmg = int(obp == "OBP1")
+            behind = tile.get("priority", False)
+            if any(type(tile.get(k, False)) is not bool for k in ("flipX", "flipY", "priority")):
+                raise ValueError("Use booleans for tile flips and priority")
+            if mirror:
+                x = w - 8 - x
+            flip = bool(tile.get("flipX")) != mirror
+            rows = tile_pixels(picture, sx, sy, step, flip_x=flip, flip_y=tile.get("flipY", False))
+            pieces.append(dict(x=x, y=y, pixels=rows, colors=palette, behind=behind, dmg=dmg))
+            key.append((x, y, rows, palette, behind, dmg))
+        key = w, h, tuple(key)
         if key not in self.packed:
             pose = symbol("pose", repr(key), sheet.get("name"))
-            self.game.sprite(pose, pixels, palette)
+            if pieces:
+                self.game.art.metasprite(pose, (w, h), pieces)
+            else:
+                self.game.sprite(pose, ["." * w] * h, colors(self.catalog, scene, 0, sprite=True))
             self.packed[key] = pose
         self.frames[stamp] = self.packed[key]
         return self.frames[stamp]

@@ -7,7 +7,8 @@ from PIL import Image
 from ..compiler.contract import ident, number
 from ..compiler.emit import Output, array, module
 from .cache import FitCache
-from .pixels import COLORS, block, palette, pixels, planar, word
+from . import metasprites
+from .pixels import COLORS, palette, pixels, planar, word
 from .poses import emit_poses
 from .sheets import Sheet
 
@@ -24,6 +25,7 @@ class Art:
         self.patterns = []
         self.poses = {}
         self.pose_info = {}
+        self.layers = {}
         self.swaps = {}
         self.draws = set()
         self.tile_names = {}
@@ -79,37 +81,17 @@ class Art:
         self.tile_names[name] = (self.allocate(data), index)
         return name
 
-    def sprite(self, name, rows, colors="default"):
-        if ident(name) in self.poses:
-            raise ValueError(f"Sprite {name} already exists. Choose another pose name.")
-        p = self.color(colors, True, owner=f"sprite {name}")
-        image = pixels(rows, self.obj[p], True)
-        w, h = len(image[0]), len(image)
-        if w > 64 or h > 64:
-            raise ValueError(f"{name}: use background tiles for pieces larger than 64 pixels")
-        parts = []
-        for top in range(0, h, self.height):
-            for left in range(0, w, 8):
-                piece = block(image, left, top, self.height)
-                original = planar(piece)
-                if not any(original):
-                    continue
-                for flags in (0, 32, 64, 96):
-                    flipped = [row[::-1] if flags & 32 else row for row in piece[:: (-1 if flags & 64 else 1)]]
-                    pattern = planar(flipped)
-                    if pattern in self.patterns:
-                        break
-                else:
-                    self.patterns.append(original)
-                    pattern, flags = original, 0
-                parts.append((left, top, self.patterns.index(pattern) * (self.height // 8), p | flags))
-        if len(parts) > 40:
-            raise ValueError(f"{name} uses {len(parts)} sprite pieces. Split its body into background tiles.")
-        if not parts:
-            self.warnings.append(f"{name} is fully transparent")
-        self.poses[name] = parts
-        self.pose_info[name] = (w, h, image, p)
-        return name
+    def sprite(self, name, rows, colors="default", *, behind=False, dmg=0):
+        item = metasprites.layer(self, name, rows, colors, behind=behind, dmg=dmg)
+        return metasprites.pack(self, name, len(item.image[0]), len(item.image), (item,))
+
+    def metasprite(self, name, size, pieces):
+        """Compose a pose from front-to-back layers with independent colors and priority."""
+        return metasprites.read(self, name, size, pieces)
+
+    def picture(self, name):
+        w, h, _, _ = self.pose_info[name]
+        return metasprites.composite(w, h, self.layers[name], self.obj)
 
     def sheet(self, name, source, *, width=8, height=None, colors="default", frames=None, lazy=False):
         """Use lazy=True to pack only frames indexed by the recipe. Names keep source indices."""
@@ -126,17 +108,17 @@ class Art:
         self.poses[name] = [(x, y, t, (flags & ~7) | palette) for x, y, t, flags in self.poses[pose]]
         w, h, pixels, _ = self.pose_info[pose]
         self.pose_info[name] = (w, h, pixels, palette)
+        self.layers[name] = metasprites.recolored(self.layers[pose], palette)
         self.swaps[name] = pose
         return name
 
     def stamp(self, name, x, y):
         if name not in self.pose_info:
             return
-        _, _, image, p = self.pose_info[name]
-        for dy, line in enumerate(image):
-            for dx, c in enumerate(line):
-                if c and 0 <= x + dx < 160 and 0 <= y + dy < 144:
-                    self.preview.putpixel((x + dx, y + dy), self.obj[p][c])
+        for dy, line in enumerate(self.picture(name)):
+            for dx, color in enumerate(line):
+                if color is not None and 0 <= x + dx < 160 and 0 <= y + dy < 144:
+                    self.preview.putpixel((x + dx, y + dy), color)
 
     def labels(self):
         """Name OAM pieces only when a bitmap identifies one pose unambiguously."""

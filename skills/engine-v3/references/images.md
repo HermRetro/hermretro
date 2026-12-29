@@ -30,6 +30,14 @@ Only indices you read in Python become poses. Use `poses[2]`, `poses[-1]` or a
 slice like `poses[6:9]`. Repeated reads reuse the same pose. Native code can
 use `POSE_run_2` after the recipe reads `poses[2]`.
 
+## Layered sprites
+
+Use `g.art.metasprite("cape",(12,8),[dict(x=4,pixels=badge,colors="gold"),dict(pixels=cloth,colors="sky")])`.
+Each piece uses sprite pixels and a top-left offset. Put the front piece first. Transparent pixels reveal lower layers.
+On a monochrome Game Boy, the leftmost hardware sprite wins overlaps. Set `dmg=1` for OBP1.
+Set `behind=True` to hide ink under nonzero background colors. Both flags work on `g.sprite` too.
+Each visible piece costs hardware sprites even when overlapping. Check the busiest row in the ROM.
+
 ## Full-screen color stills
 
 ```python

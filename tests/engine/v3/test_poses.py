@@ -2,6 +2,45 @@ from .fixture import PortableGame
 
 
 class SpriteData(PortableGame):
+    def test_mixed_sprite_recolors_and_repacking_preserve_layer_order_and_flags(self):
+        self.convert("""g=Game()
+g.palette("ember","000000 ff0000 aa0000 550000")
+g.palette("moss","000000 00ff00 00aa00 005500")
+front=dict(x=4,y=0,pixels=["1"*8]*8,colors="ember",behind=True,dmg=1)
+back=dict(pixels=["1"*8]*8,colors="moss")
+g.art.metasprite("cape",(12,8),[front,back])
+g.art.swap("ice","cape","moss")
+g.sprite("star","1",behind=True,dmg=1)
+g.draw("cape",8,8)
+image=g.art.picture("cape")
+assert image[0][5]==(255,0,0) and image[0][0]==(0,255,0),image[0]
+assert g.art.picture("ice")[0][5]==(0,255,0)
+assert {x[2] for x in g.art.poses["cape"]} == {0}
+assert set(g.review("sprite:cape")["uses"]) >= {"palette:ember","palette:moss"}
+h=g.revise({"sprite:star":{"pixels":"2"}})
+assert h.art.picture("cape")==image
+assert h.art.poses["star"][0][3]&144==144
+assert h.art.poses["ice"][0][3]&144==144
+new=g.revise({"sprite:cape":{"pieces":[back,front]}})
+assert new.art.picture("cape")[0][5]==(0,255,0)
+assert g.art.picture("cape")==image
+new.build()""")
+
+    def test_metasprite_attribute_and_bounds_errors_are_actionable(self):
+        for code, reason in [
+            ('g.sprite("bug","1",dmg=2)', "DMG object palette"),
+            ('g.sprite("bug","1",behind=1)', "behind=True"),
+            ('g.art.metasprite("bug",(16,8),[])', "1 to 40"),
+            ('g.art.metasprite("bug",(8,8),[dict(pixels="111",x=6)])', "exceeds"),
+            ('g.art.metasprite("bug",(8,8),[dict(pixels="1",flags=3)])', "layer 0"),
+            (
+                'g.art.metasprite("bug",(8,8),[dict(pixels="1")]*2);g.revise({"sprite:bug":{"pixels":"2"}})',
+                "edit pieces",
+            ),
+        ]:
+            with self.subTest(code):
+                self.convert("g=Game(); " + code + "; g.build()", fails=reason)
+
     def test_reference_errors_are_tied_to_source_names(self):
         for code, expected in (
             ('g.draw("ghost",0,0)', "ghost"),

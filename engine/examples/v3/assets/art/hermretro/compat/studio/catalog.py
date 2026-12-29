@@ -50,6 +50,7 @@ class Diagnostics:
         self.blockers = []
         self.changes = []
         self.commands = Counter()
+        self.repairs = {}
 
     def block(self, where, reason):
         self.blockers.append({"at": str(where), "reason": str(reason)[:512]})

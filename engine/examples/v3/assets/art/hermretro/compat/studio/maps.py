@@ -121,7 +121,10 @@ class Backgrounds:
         if bg.get("autoColor"):
             raise ValueError("Supply an indexed four-shade background for automatic color art")
         collisions = unpack(scene.get("collisions", ""), total)
-        self.floors[uid] = Floor(width, height, collisions)
+        stationary = all(cell == 15 for cell in collisions) and catalog.repairs.apply(
+            "stationary", catalog.paths["scene", uid]
+        )
+        self.floors[uid] = Floor(width, height, collisions, stationary)
         attrs = unpack(bg.get("tileColors", ""), total)
         if unknown := sorted(set(collisions) - MATERIALS.keys()):
             raise ValueError(f"Unsupported collision bytes {unknown[:8]}")
@@ -144,7 +147,7 @@ class Backgrounds:
                 row.append(mark)
             rows.append("".join(row))
         self.game.world.scenery[name] = scenery
-        return self.game.room(name, rows, controller=CONTROLLERS[kind])
+        return self.game.room(name, rows, controller="none" if stationary else CONTROLLERS[kind])
 
 
 @dataclass(frozen=True)
@@ -152,11 +155,12 @@ class Floor:
     width: int
     height: int
     cells: bytes
+    stationary: bool
 
     def clear(self, body, x, y):
         if not (0 <= x <= self.width * 8 - body.width and 0 <= y <= self.height * 8 - body.height):
             return False
-        return all(
+        return self.stationary or all(
             self.cells[j * self.width + i] != 15
             for j in range(y // 8, (y + body.height - 1) // 8 + 1)
             for i in range(x // 8, (x + body.width - 1) // 8 + 1)

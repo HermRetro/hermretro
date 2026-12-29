@@ -95,6 +95,38 @@ p.game()""",
             fails="GB Studio import blocked",
         )
 
+    def test_explicit_repairs_are_counted_in_memory_and_refuse_ambiguous_branches(self):
+        right = dict(command="EVENT_SET_TRUE", args={"variable": "1"})
+        wrong = dict(command="EVENT_SET_FALSE", args={"variable": "1"})
+        node = dict(
+            command="EVENT_IF_VALUE",
+            args=dict(variable="0", operator="==", value=1, truePath=[right], falsePath=[wrong]),
+        )
+        self.change(SCENE, script=[node], collisions="0f168+")
+        before = (self.root / SCENE).read_bytes()
+        self.convert(
+            IMPORT
+            + """broken=StudioProject("source")
+assert not broken.report()["ready"]
+assert not StudioProject("source",repairs=("unknown",)).report()["ready"]
+p=StudioProject("source",repairs=("branches","comparators","stationary"))
+report=p.report()
+assert report["ready"],report
+assert {k:v["count"] for k,v in report["repairs"].items()}==dict(branches=2,comparators=1,stationary=1)
+assert report["repairs"]["branches"]["first"].endswith(".script[0]")
+assert p.game().world.rooms[0].controller=="none"
+p.game().build()"""
+        )
+        self.assertEqual(before, (self.root / SCENE).read_bytes())
+        self.change(SCENE, script=[dict(node, children={"true": [wrong]})], collisions="00168+")
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source",repairs=["branches"])
+assert "conflicting" in p.report()["unsupported"][0]["reason"],p.report()
+p.game()""",
+            fails="GB Studio import blocked",
+        )
+
     def test_sound_events_resolve_local_files_and_only_compile_each_variant_once(self):
         for name, data in (("splash.sav", hammer()), ("gate.vgm", vgm(TRIGGER + bytes([0x62, 0x66])))):
             self.change(f"assets/sounds/{name}.gbsres", _resourceType="sound", id=name, name=name)

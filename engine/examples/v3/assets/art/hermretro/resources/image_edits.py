@@ -1,5 +1,6 @@
 """Update named graphics without overwriting deduplicated tiles owned by another asset."""
 
+from ..graphics import metasprites
 from ..graphics.pixels import palette, pixels, planar
 
 
@@ -52,16 +53,30 @@ def replace_tile(game, name, changes):
 def repack(art, changes):
     # Sprite patterns are packed per pose, sharing flips. Rebuild the whole
     # pattern set to reclaim unused slots and preserve the order of pose IDs.
-    original = art.pose_info
+    original, layers = art.pose_info, art.layers
     art.poses = {}
     art.patterns = []
     art.pose_info = {}
+    art.layers = {}
     art.warnings = [warning for warning in art.warnings if not warning.endswith(" is fully transparent")]
-    for name, (_, _, image, bank) in original.items():
+    for name, (w, h, _, bank) in original.items():
         edits = changes.get(name, {})
         colors = edits.get("colors", art.obj[bank])
-        if name in art.swaps and "pixels" not in edits:
-            art.swap(name, art.swaps[name], colors)
-        else:
+        if "pieces" in edits:
+            if len(edits) != 1:
+                raise ValueError(f"sprite:{name}: give colors and pixels inside each piece")
             art.swaps.pop(name, None)
-            art.sprite(name, edits.get("pixels", image), colors)
+            art.metasprite(name, (w, h), edits["pieces"])
+        elif name in art.swaps and "pixels" not in edits:
+            art.swap(name, art.swaps[name], colors)
+        elif "pixels" in edits:
+            art.swaps.pop(name, None)
+            if len(layers[name]) > 1:
+                raise ValueError(f"sprite:{name}: edit pieces to preserve the individual layers")
+            flags = layers[name][0].flags
+            art.sprite(name, edits["pixels"], colors, behind=bool(flags & 128), dmg=(flags >> 4) & 1)
+        else:
+            parts = layers[name]
+            if "colors" in edits:
+                parts = metasprites.recolored(parts, art.color(colors, True, owner=f"sprite {name}"))
+            metasprites.pack(art, name, w, h, parts)

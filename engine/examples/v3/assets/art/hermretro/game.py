@@ -259,8 +259,8 @@ class Game(Checks, Gameplay):
             raise ValueError(f"Define tile {name} with g.tile before painting")
         return self.on(when, f"hr_cell({x}, {y}, TILE_{name}, PAL_{name})", phase=phase)
 
-    def sprite(self, name, pixels, colors="default"):
-        return self.art.sprite(name, pixels, colors)
+    def sprite(self, name, pixels, colors="default", *, behind=False, dmg=0):
+        return self.art.sprite(name, pixels, colors, behind=behind, dmg=dmg)
 
     def draw(self, pose, x, y, flip=0, *, when="1"):
         self.art.draws.add(ident(pose))

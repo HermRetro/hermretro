@@ -55,9 +55,7 @@ def tile_images(g):
 def sprite(art, name):
     if name not in art.pose_info:
         return []
-    _, _, image, bank = art.pose_info[name]
-    palette = [word(c) for c in art.obj[bank]]
-    return [[palette[c] if c else None for c in row] for row in image]
+    return [[word(c) if c is not None else None for c in row] for row in art.picture(name)]
 
 
 def sprites(a, b):

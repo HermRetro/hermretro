@@ -115,8 +115,8 @@ class Scenes:
         if style == "LOGO":
             sprite = None
         body, clips = self.sprites.load(scene, sprite, facing, player=True)
-        controller = CONTROLLERS[style]
         floor = self.backgrounds.floors[uid]
+        controller = "none" if floor.stationary else CONTROLLERS[style]
         self.scripts.players[uid] = (sprite, body, floor)
         if first:
             speed = literal(options.get("startMoveSpeed", 1), fraction=True)
