@@ -119,7 +119,7 @@ to available built-in glyphs. Select fonts and locales between messages.
 from hermretro import Game
 g=Game(score=0)
 g.room("plaza")
-note=g.ui.draw("BEST {score:2}",4,2)
+note=g.ui.draw("BEST {score:d}",4,2)
 g.controls(a="++score;"+note,b=g.ui.erase())
 g.check("score","a:5 -:5",score=1)
 g.build()

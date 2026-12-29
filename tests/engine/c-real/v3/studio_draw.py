@@ -11,7 +11,12 @@ def trace(game):
     memory = game.memory
     lcd = memory[0xFF40]
     layers = []
-    for bit, x, y, codes in [(8, 2, 3, b"ABC"), (64, 1, 1, b"XYZ")]:
+    for bit, x, y, codes in [
+        (8, 2, 3, b"ABC"),
+        (8, 2, 5, b"A246B-007C"),
+        (64, 1, 1, b"XYZ"),
+        (64, 1, 2, b"-7D46E"),
+    ]:
         table = 0x9C00 if lcd & bit else 0x9800
         for column, code in enumerate(codes, x):
             tile = memory[table + y * 32 + column]

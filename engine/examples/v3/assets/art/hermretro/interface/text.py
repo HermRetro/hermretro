@@ -6,6 +6,7 @@ from string import Formatter
 from ..compiler.contract import number
 from ..compiler.emit import array
 from ..graphics.pixels import block, planar
+from . import formatting
 from .font import HUD
 
 VALUE = re.compile(r"[A-Za-z]\w*(?:\.\w+|\[\d+\])*", re.ASCII)
@@ -28,6 +29,7 @@ class Typesetter:
         self.strings = {}
         self.digits = None
         self.clocks = False
+        self.decimals = False
 
     def tile(self, pixels):
         return self.art.allocate(planar(pixels))
@@ -63,11 +65,13 @@ class Typesetter:
         if (
             not VALUE.fullmatch(field)
             or conversion is not None
-            or (spec and spec not in CLOCKS and spec not in ("1", "2", "3", "4", "5", "6"))
+            or (spec and spec not in CLOCKS and not re.fullmatch("d|[1-6]|0[1-9]", spec))
         ):
             raise ValueError(f"Use a variable with 1–6 columns, {{score:3}} or {{ticks:clock}}, got {field!r}.")
         if spec in CLOCKS:
             return len(CLOCKS[spec])
+        if spec == "d":
+            return 1
         if spec:
             return int(spec)
         # A fixed layout must at least fit the starting value, including a minus sign.
@@ -102,8 +106,13 @@ class Typesetter:
             if field is None:
                 continue
             columns = self.columns(field, width, conversion)
+            padded = width.startswith("0")
             writer = "hr_timecode" if width in CLOCKS else "hr_number"
-            dynamic.append((len(tiles), field, columns, writer))
+            if width == "d" or padded:
+                self.decimals = True
+                if padded:
+                    writer = "hr_padded_number"
+            dynamic.append(formatting.Field(len(tiles), field, columns, writer, width == "d"))
             if width in CLOCKS:
                 self.clocks = True
                 # Only the digits change. Emit the separators in the static tile row.
@@ -121,22 +130,18 @@ class Typesetter:
         space = columns - len(tiles)
         if space < 0:
             font = "proportional" if self.proportional else "fixed"
-            fields = ", ".join(f"{name}={width}" for _, name, width, _ in dynamic)
+            fields = ", ".join(f"{item.name}={item.width}" for item in dynamic)
             raise ValueError(
                 f"{text!r} needs {len(tiles)} columns. Shorten it to {columns} "
                 f"({font} font, row {row + 1}, column {indent + 1}"
                 + (f", field widths {fields}" if fields else "")
                 + ")."
             )
-        x = indent + (space if align == "right" else space // 2 if align == "center" else 0)
-        offset = number(row, 0, 17, "line") * 20 + x
-        lines = []
+        offset = number(row, 0, 17, "line") * 20 + indent
+        key = None
         if tiles and any(tiles):
             key = self.strings.setdefault(tuple(tiles), f"line_{len(self.strings)}")
-            lines.append(f"memcpy(&hr_panel[{offset}],{key},{len(tiles)});")
-        for delta, field, width, writer in dynamic:
-            lines.append(f"{writer}({offset + delta},{field},{width});")
-        return " ".join(lines)
+        return formatting.render(tiles, dynamic, key, offset, columns, align)
 
     def tables(self):
         return "\n".join("static " + array(name, tiles) for tiles, name in self.strings.items())

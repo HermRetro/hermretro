@@ -90,9 +90,13 @@ test("GB Studio and V3 draw both bitplanes of the selected font on the backgroun
     const event = (cmd, args) => ({ id: "d" + id++, command: "EVENT_" + cmd, args, children: {} });
     scene.script = [
       event("SET_FONT", { fontId: "bits" }),
+      event("SET_VALUE", { variable: "0", value: { type: "number", value: 246 } }),
+      event("SET_VALUE", { variable: "1", value: { type: "number", value: -7 } }),
       event("TEXT_DRAW", { text: "ABC", x: 2, y: 3, location: "background" }),
+      event("TEXT_DRAW", { text: "A$00$B%D4$01$C", x: 2, y: 5, location: "background" }),
       event("OVERLAY_SHOW", { x: 0, y: 14, color: "white" }),
       event("TEXT_DRAW", { text: "XYZ", x: 1, y: 1, location: "overlay" }),
+      event("TEXT_DRAW", { text: "%d$01$D%D2$00$E", x: 1, y: 2, location: "overlay" }),
     ];
   });
   const { build } = await compose(

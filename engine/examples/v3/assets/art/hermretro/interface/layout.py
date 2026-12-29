@@ -156,6 +156,14 @@ def emit_interface(ui, out, plan):
     fonts = [font for layout in layouts for font in layout.fonts]
     digits = _digits(layouts, ui, out, plan)
     clocks = any(font.clocks for font in fonts)
+    if any(font.decimals for font in fonts):
+        header.extend(
+            (
+                "#define HR_UI_DECIMAL 1",
+                "uint8_t hr_decimal_width(int16_t value) BANKED;",
+                "void hr_padded_number(uint16_t offset, int16_t value, uint8_t width) BANKED;",
+            )
+        )
     for i, (name, message) in enumerate(ui.messages.items(), 1):
         header.append(f"#define MSG_{name} {i}")
         if not message.modal:

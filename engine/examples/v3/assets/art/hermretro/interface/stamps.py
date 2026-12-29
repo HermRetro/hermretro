@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ..compiler.contract import number
 from ..compiler.emit import array, module
+from . import formatting
 
 LAYERS = ("background", "overlay")
 
@@ -24,9 +25,10 @@ class Line:
     x: int
     tiles: tuple
     fields: tuple
+    capacity: int
 
     def cells(self):
-        for column in range(self.x, self.x + len(self.tiles)):
+        for column in range(self.x, self.x + self.capacity):
             yield self.window, self.row, column
 
 
@@ -61,7 +63,8 @@ def layout(ui, font):
             columns = 20 - item.x if item.window else min(20, 256 - item.x)
             if len(tiles) > columns:
                 raise ValueError(f"Draw at ({item.x}, {y}) needs {len(tiles)} columns. Use at most {columns}.")
-            lines.append(Line(item.window, y, item.x, tuple(tiles), tuple(fields)))
+            capacity = formatting.capacity(tiles, fields, columns)
+            lines.append(Line(item.window, y, item.x, tuple(tiles), tuple(fields), capacity))
         if not lines:
             raise ValueError("Draw needs at least one visible cell")
         commands.append(lines)
@@ -76,12 +79,8 @@ def writer(out, index, commands, slots):
         lines.append(f"case {key}:")
         for line in command:
             name = strings.setdefault(line.tiles, f"row_{len(strings)}")
-            width = len(line.tiles)
-            lines.append(f"    memcpy(hr_panel,{name},{width});")
-            for offset, field, size, fn in line.fields:
-                lines.append(f"    {fn}({offset},{field},{size});")
             start = slots[line.window, line.row, line.x]
-            lines.append(f"    hr_keep_text({start},{width});")
+            lines.append("    " + formatting.render(line.tiles, line.fields, name, 0, line.capacity, keep=start))
         lines.append("    break;")
     table = "".join(array(name, tiles, private=True) for tiles, name in strings.items())
     signature = f"void hr_draw_{index}(uint8_t id) BANKED"

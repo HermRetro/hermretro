@@ -4,6 +4,20 @@ from .fixture import PortableGame
 
 
 class Screens(PortableGame):
+    def test_decimal_fields_measure_on_demand_and_budget_the_largest_stamp(self):
+        self.convert('g=Game(xp=0); g.hud("{xp:d} XP {xp:03}"); g.ui.draw("{xp:d}!",4,0,layer="overlay"); g.build()')
+        baked = self.index.parent
+        header = (baked / "game_runtime.h").read_text()
+        self.assertIn("#define HR_DRAW_CELLS 7", header)
+        self.assertIn("#define HR_UI_DECIMAL 1", header)
+        page = (baked / "game_interface.c").read_text()
+        self.assertIn("hr_decimal_width", page)
+        self.assertIn("hr_padded_number", page)
+        self.convert('g=Game(xp=0); g.hud("{xp:3}"); g.build()')
+        self.assertNotIn("HR_UI_DECIMAL", (baked / "game_runtime.h").read_text())
+        for bad in ("00", "07d", "000", "10", "d2"):
+            self.convert('g=Game(xp=0); g.hud("{xp:' + bad + '}"); g.build()', fails="1–6 columns")
+
     def test_text_pacing_and_voices_are_optional_and_check_bad_settings(self):
         self.convert('g=Game()\ng.dialogue("hi","HI")\ng.build()')
         header = self.game / "src/baked/game_runtime.h"

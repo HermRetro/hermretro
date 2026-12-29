@@ -62,6 +62,33 @@ g.build()`,
   assert.ok(ink > 10, "HUD letters are visible");
 });
 
+test("changing digits keep their neighbors aligned and respect the end of the row", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(points=7, delta=-7, combo=4,good=0,extra=0)
+g.hud("{points:d}{delta:04}{combo:d}",align="right")
+g.hud("123456789012345678{points:d}",row=1,when="extra")
+g.hud("{points:d}",row=2,align="center")
+g.on("pressed & J_A","points=-32768; combo=85")
+g.on("pressed & J_B","extra=1")
+g.native("""
+static const uint8_t small[]={7,10,0,0,7,4};
+static const uint8_t large[]={10,3,2,7,6,8,10,0,0,7,8,5};
+uint8_t length=points<0 ? 12 : 6;
+const uint8_t *expected=points<0 ? large : small;
+good=1;
+for(uint8_t i=0;i<length;++i) {
+    if(hr_panel[20-length+i]!=hr_digits[expected[i]]) good=0;
+}
+if(hr_panel[40+(points<0 ? 7 : 9)]!=hr_digits[expected[0]] || hr_panel[40]) good=0;
+""",phase="render")
+g.route("grow",("-:12",{"good":1,"overflow":0}),("a:5 -:6",{"good":1,"overflow":0}),
+        ("b:5 -:6",{"good":1,"overflow":64}))
+g.build()`,
+  );
+});
+
 test("decimal HUD columns cover signed limits, leading spaces and overflow", { skip }, async (t) => {
   await compose(
     t,
