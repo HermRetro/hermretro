@@ -59,11 +59,21 @@ def public_api(exports, files, declarations):
     """Expose opted-in header declarations to games and dependent packages."""
     owners = {}
     sources = []
-    generated = dict(public_names("\n".join(declarations)))
+    # The compiler emits one declaration per runtime function. Do not
+    # silently coalesce two components that picked the same global name.
+    generated = {}
+    for name, kind in public_names("\n".join(declarations)):
+        if kind == generated.get(name) == "function" and name.startswith("hr_"):
+            raise ValueError(f"Two runtime components declare {name}. Give each function a distinct name.")
+        generated[name] = kind
     for package, api in exports:
         # Match the HR macro when checking the names of public functions.
         header = re.sub(r"\bHR\(\s*(\w+)\s*\)", package.prefix + r"\1", files[api])
         for name, kind in public_names(header):
+            if kind == generated.get(name) == "function" and name.startswith("hr_"):
+                raise ValueError(
+                    f"{package.name} exports runtime function {name}. Use HR({name[3:]}) for a package function."
+                )
             if kind == generated.get(name) == "macro":
                 raise ValueError(f"{package.name} redefines generated macro {name}. Use a distinct public name.")
             if owners.setdefault(name, package.name) != package.name:

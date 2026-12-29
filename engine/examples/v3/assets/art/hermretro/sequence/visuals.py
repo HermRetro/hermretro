@@ -56,7 +56,7 @@ class Visuals:
                 draw = (
                     f"if (hr_bubble_slot) return HR_TASK_BUSY; "
                     f"hr_bubble_slot={slot + 1}; hr_bubble_pose=POSE_{pose}; "
-                    f"hr_bubble_x={x}; hr_bubble_y=({y})+hr_bounce({clock});"
+                    f"hr_bubble_x={x}; hr_bubble_y=({y})+hr_bubble_offset({clock});"
                 )
             case _:
                 return None
@@ -76,7 +76,7 @@ class Visuals:
 #define HR_EMOTES 1
 extern uint8_t hr_bubble_slot, hr_bubble_pose;
 extern int16_t hr_bubble_x, hr_bubble_y;
-int8_t hr_bounce(uint16_t frame) BANKED;
+int8_t hr_bubble_offset(uint16_t frame) BANKED;
 """
         if self.shift:
             size = 2 * self.game.actors.capacity

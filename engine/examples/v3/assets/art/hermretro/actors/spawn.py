@@ -185,7 +185,7 @@ static const hr_spawn_t hr_spawns[] = {{
     return hr_place_rows(hr_spawns + start, base, count, group);
 }}
 """)
-    launch = "uint8_t hr_launch(uint8_t group) BANKED { return group && hr_place_group(group); }" if waves else ""
+    launch = "uint8_t hr_spawn_wave(uint8_t group) BANKED { return group && hr_place_group(group); }" if waves else ""
     out.files["game_spawn.c"] = module(f"""
 static uint8_t hr_place_group(uint8_t group) {{
     {" ".join(calls)}

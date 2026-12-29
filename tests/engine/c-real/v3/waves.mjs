@@ -1,6 +1,25 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("projectiles hit successive enemies in a reused wave slot", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(hits=0)
+g.player(at=(16,56),restart=False)
+bird=g.prefab("bird",role="enemy",behavior="still")
+g.wave("flock",bird,at=(48,56),every=16,live=1,count=2)
+g.shots.target(bird,1,hits={3:"++hits; hr_take(a)"})
+g.shots.define("dart",speed=8)
+g.controls(a=g.shots.fire("dart",aim="right"),phase="input")
+g.test("reuse","-:18",sync=True).expect(flock=1,hits=0).then(
+    "a:1 -:8",hits=1,flights=0,actors={"bird":{"enabled":0}}
+).then("-:16",flock=2,actors={"bird":{"enabled":1,"x":48}}).then(
+    "a:1 -:30",flock=2,hits=2,flights=0,overflow=0)
+g.build()`,
+  );
+});
+
 test("disabled named placements keep their slot when another actor spawns", { skip }, async (t) => {
   await compose(
     t,

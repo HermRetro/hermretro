@@ -160,6 +160,30 @@ assert report["profile"]==g.build()""")
         self.plugin("three", exports="../api.h")
         self.convert('Game().use("three").build()', fails="exports must name")
 
+    def test_component_function_collisions_are_reported_before_writing_sources(self):
+        self.convert(
+            """from hermretro.compiler.plugin_sources import public_api
+public_api([], {}, ["uint8_t hr_launch(uint8_t group) BANKED;", "void hr_launch(void) BANKED;"])""",
+            fails="Two runtime components declare hr_launch",
+        )
+
+    def test_exported_functions_use_package_names_alongside_the_runtime(self):
+        self.plugin("other", exports="api.h")
+        folder = self.game / "assets/plugins/other/src"
+        folder.mkdir()
+        api = folder / "api.h"
+        script = """g=Game().use("other")
+g.player(at=(8,8))
+g.shots.define("ball",speed=4)
+g.controls(a=g.shots.fire("ball",aim="right"))
+g.build()"""
+        before = self.index.read_bytes()
+        api.write_text("void hr_launch(void) BANKED;\n")
+        self.convert(script, fails="other exports runtime function hr_launch. Use HR(launch)")
+        self.assertEqual(before, self.index.read_bytes())
+        api.write_text("void HR(launch)(void) BANKED;\n")
+        self.convert(script)
+
     def test_exported_macros_cannot_change_generated_controller_constants(self):
         self.plugin("other", exports="api.h")
         folder = self.game / "assets/plugins/other/src"

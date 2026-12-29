@@ -51,7 +51,7 @@ class Waves:
             every,
             f"if ({name} < 32767) ++{name}",
             repeat=True,
-            ready=f"hr_launch({index})",
+            ready=f"hr_spawn_wave({index})",
             room=True,
             when=gate,
         )
@@ -63,4 +63,4 @@ class Waves:
         plan.charge("waves", "wram", capacity)
         lines = [f"    {name} = 0;" for name in self.names]
         out.files["game_waves.h"] = "static void hr_reset_waves(void) {\n" + "\n".join(lines) + "\n}\n"
-        out.header += "\nuint8_t hr_launch(uint8_t group) BANKED;\n"
+        out.header += "\nuint8_t hr_spawn_wave(uint8_t group) BANKED;\n"

@@ -7,7 +7,7 @@ int16_t checkpoint_x, checkpoint_y;
 uint8_t hr_bubble_slot, hr_bubble_pose;
 int16_t hr_bubble_x, hr_bubble_y;
 
-int8_t hr_bounce(uint16_t frame) BANKED {
+int8_t hr_bubble_offset(uint16_t frame) BANKED {
     if (frame > 12u) return 0;
     return frame <= 7u ? 1 - (int8_t)frame : (int8_t)frame - 13;
 }
