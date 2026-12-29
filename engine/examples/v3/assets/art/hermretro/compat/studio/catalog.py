@@ -65,6 +65,7 @@ class Catalog:
     def __init__(self, header, files, diagnostics):
         self.files = files
         self.pictures = {}
+        self.palettes = None
         self.pixel_budget = 8_388_608
         self.diag = diagnostics
         self.title = string(header.get("name", ""), "title", empty=True)

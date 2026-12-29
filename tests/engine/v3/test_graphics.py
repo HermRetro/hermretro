@@ -2,6 +2,30 @@ from .fixture import PortableGame
 
 
 class Graphics(PortableGame):
+    def test_coloring_reserves_a_slot_only_for_deliberately_independent_palettes(self):
+        self.convert("""g=Game()
+sea="000000 114488 77bbff ffffff"
+g.palette("sea",sea)
+g.palette("pond",sea)
+g.palette("ink",sea,independent=True)
+g.tile("lake",["1"*8]*8,"sea")
+g.tile("pool",["1"*8]*8,"pond")
+g.tile("writing",["1"*8]*8,"ink")
+assert len(g.art.bg)==3
+assert g.recolor("sea")==g.recolor("pond")
+assert g.recolor("sea")!=g.recolor("ink")
+assert len(g.art.changes.indices)==1
+g.build()""")
+
+    def test_recoloring_rejects_missing_names_and_redefinitions(self):
+        for line, reason in [
+            ('g.recolor("missing")', "Define missing"),
+            ('g.palette("ink","ff0000")', "g.recolor"),
+            ('g.recolor("ink",sprite=1)', "sprite=True"),
+        ]:
+            with self.subTest(line=line):
+                self.convert(f'g=Game()\ng.palette("ink","aaaaff",independent=True)\n{line}\ng.build()', fails=reason)
+
     def test_tile_swap_checks_all_four_source_patterns_and_the_sequence_cursor(self):
         prefix = """g=Game(frame=0)
 g.data("tree",bytes(16*8))

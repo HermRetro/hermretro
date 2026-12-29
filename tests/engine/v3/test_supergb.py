@@ -51,6 +51,20 @@ g.build()""")
             with self.subTest(setup=setup):
                 self.convert(f'g=Game(target="compatible")\n{setup}\ng.build()', fails=problem)
 
+    def test_optional_palette_storage_and_masked_regions(self):
+        info = self.convert("""g=Game(target="compatible")
+assert g.sgb.region(2,3,4,5,fill=0,border=3,outside=1)=="hr_sgb_region(2,3,4,5,7,28)"
+assert g.sgb.region(8,2,3,2,border=0)=="hr_sgb_region(8,2,3,2,2,0)"
+g.controls(a=g.sgb.recolor(2,"ffffff aaaaff 444499 000000"))
+g.build()""")
+        self.assertEqual(info["profile"]["systems"]["sgb"]["wram"], 33)
+        for line, reason in [
+            ("g.sgb.region(1,1,2,2)", "Choose fill"),
+            ("g.sgb.region(1,1,2,2,border=4)", "SGB palette"),
+            ('g.sgb.recolor(3,"ccccff","ffcccc")', "SGB palette count"),
+        ]:
+            self.convert(f'g=Game(target="compatible")\n{line}\ng.build()', fails=reason)
+
     def test_default_games_pay_no_transfer_cost(self):
         game = self.convert("g=Game()\ng.build()")
         self.assertNotIn("sgb", game["profile"])

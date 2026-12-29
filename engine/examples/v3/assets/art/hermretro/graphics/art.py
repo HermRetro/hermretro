@@ -10,6 +10,7 @@ from .cache import FitCache
 from . import metasprites
 from .pixels import COLORS, palette, pixels, planar, word
 from .poses import emit_poses
+from .recolor import Changes
 from .sheets import Sheet
 
 
@@ -17,6 +18,7 @@ class Art:
     def __init__(self, height):
         self.height = height
         self.palettes = {"default": palette(COLORS)}
+        self.changes = Changes()
         self.bg = [self.palettes["default"]]
         self.default_used = False
         self.obj = []
@@ -174,5 +176,6 @@ class Art:
         out.header = "\n".join(header)
         definitions.append("void hr_art(void) BANKED {\n    " + "\n    ".join(loads) + "\n}")
         out.files["art_tiles.c"] = module("\n".join(definitions))
+        self.changes.compile(out, plan)
         out.before["init"] = "hr_art();"
         return out

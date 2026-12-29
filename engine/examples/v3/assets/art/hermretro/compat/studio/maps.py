@@ -12,7 +12,6 @@ from ...world.terrain import mask
 
 RUN = re.compile(r"([a-fA-F0-9]{2})(?:!|([a-fA-F0-9]{1,6})\+)")
 MATERIALS = {0: "", 1: "ledge", 15: "solid", 16: "ladder", 32: "rise", 48: "fall"}
-DMG = ["FFFFFF", "AAAAAA", "555555", "000000"]
 CONTROLLERS = {
     "TOPDOWN": "grid",
     "ADVENTURE": "topdown",
@@ -70,26 +69,7 @@ def indices(picture):
 
 
 def colors(catalog, scene, slot, *, sprite=False):
-    def select(row, key):
-        ids = row.get(key, [])
-        if not isinstance(ids, list):
-            raise ValueError(f"{key} needs a list of palettes")
-        return ids[slot] if slot < len(ids) else ""
-
-    local = "spritePaletteIds" if sprite else "paletteIds"
-    default = "defaultSpritePaletteIds" if sprite else "defaultBackgroundPaletteIds"
-    uid = select(scene, local) or select(catalog.options, default) or "dmg"
-    if uid == "dmg" or catalog.options.get("colorMode") == "mono":
-        palette = DMG
-    else:
-        palette = catalog.get("palette", uid).get("colors")
-        if (
-            not isinstance(palette, list)
-            or len(palette) != 4
-            or not all(isinstance(c, str) and re.fullmatch(r"#?[a-fA-F0-9]{6}", c) for c in palette)
-        ):
-            raise ValueError(f"Invalid palette {uid}")
-    return tuple(palette[i] for i in ((0, 0, 1, 3) if sprite else range(4)))
+    return catalog.palettes.bind(scene, slot, sprite)
 
 
 class Backgrounds:

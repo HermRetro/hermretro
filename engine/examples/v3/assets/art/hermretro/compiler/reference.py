@@ -47,7 +47,7 @@ GUIDES = {
     ),
     "api:art": (
         "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds and tile stamps. Layer sprites with palette priority.",
-        "g.palette g.background g.canvas canvas.rect canvas.stamp canvas.pixel canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.metasprite g.art.sheet g.art.swap encode_tiles decode_tiles encode_palette preview_tiles",
+        "g.palette g.recolor g.background g.canvas canvas.rect canvas.stamp canvas.pixel canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.metasprite g.art.sheet g.art.swap encode_tiles decode_tiles encode_palette preview_tiles",
         'g.sprite("dot","..11.. .1221. ..11..")\ng.draw("dot",72,64)\ng.check("lit","-:8",peak=1,screen=True)',
     ),
     "api:maps": (
@@ -57,7 +57,7 @@ GUIDES = {
     ),
     "api:device": (
         "Detect Game Boy Color or Advance and Super Game Boy. Send SGB palettes, color regions and a border.",
-        "g.sgb.detect g.sgb.style g.sgb.area g.sgb.border",
+        "g.sgb.detect g.sgb.style g.sgb.area g.sgb.region g.sgb.recolor g.sgb.border",
         'g=Game(target="compatible",color=0)\ng.sgb.style("sea","ffffff 55aaff 113366 000000")\ng.on("HR_CGB","color=1")\ng.check("boot","-:8",color=1,hr_sgb=0)',
     ),
     "api:gbvm": (
@@ -93,7 +93,7 @@ CALLS = {
     "materials": "g.simulate g.terrain",
     "motion": "g.player actor.movement actor.ability",
     "numbers": "g.lookup g.use",
-    "palettes": "g.palette",
+    "palettes": "g.palette g.recolor",
     "particles": "g.burst g.trail",
     "pause": "g.pause g.freeze",
     "printer": "g.printer.image",

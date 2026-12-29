@@ -67,7 +67,12 @@ class Sprites:
 
     def blank(self):
         if "gsBlank" not in self.game.art.poses:
-            self.game.sprite("gsBlank", ["........"] * 8)
+            clear = (
+                colors(self.catalog, self.catalog.scenes()[0], 0, sprite=True)
+                if self.catalog.palettes.active[True]
+                else "default"
+            )
+            self.game.sprite("gsBlank", ["........"] * 8, clear)
         return Body("gsBlank", 8, 8)
 
     def _frame(self, scene, sheet, picture, frame, mirror):

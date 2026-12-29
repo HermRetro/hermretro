@@ -23,7 +23,7 @@ from .graphics.canvas import Canvas
 from .graphics.illustrations import Illustrations
 from .graphics.lighting import Lighting
 from .graphics.particles import Particles
-from .graphics.pixels import palette
+from .graphics import recolor
 from .graphics.printer import Printer
 from .graphics.supergb import SuperGameBoy
 from .graphics.raster import Raster
@@ -211,9 +211,12 @@ class Game(Checks, Gameplay):
         self.requested.setdefault(plugin, {}).update(settings)
         return self
 
-    def palette(self, name, colors):
-        self.art.palettes[ident(name)] = palette(colors)
-        return name
+    def palette(self, name, colors, *, independent=False):
+        return recolor.define(self.art, name, colors, independent)
+
+    def recolor(self, name, colors=None, *, sprite=False):
+        """Return an action changing one hardware palette. Omit colors to restore its original shades."""
+        return recolor.recolor(self, name, colors, sprite)
 
     def canvas(self, width=160, height=144, colors="default"):
         return Canvas(self, width, height, colors)

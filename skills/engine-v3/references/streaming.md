@@ -60,3 +60,22 @@ Every use of the same VRAM slot changes. Terrain, palettes and collision stay in
 Use `size=16,columns=8` for a 2×2 block from a sheet eight tiles wide.
 A sequence advances the cursor field and wraps to the first pattern.
 Reapply changes when room art reloads. For just one cell use `hr_put`.
+
+## Change colors
+
+```python
+from hermretro import Game
+g=Game(sunset=0)
+g.palette("sea","101428 2277bb 57dddd ffffff",independent=True)
+g.terrain("W",["12121212"]*8,colors="sea")
+g.room("bay",["W"*20]*18)
+g.controls(a=g.recolor("sea","161327 854870 ffaa77 eeeeff")+";sunset=1",b=g.recolor("sea")+";sunset=0")
+g.test("tide","-:12").expect(sunset=0).then("a:6 -:10",sunset=1).prove(
+    "a",field="sunset",region=(0,0,80,80),minimum=6000
+).then("b:6 -:10",sunset=0,overflow=0).same_as()
+g.build()
+```
+
+Use `sprite=True` for object colors. By default equal palettes share a slot.
+Choose `independent=True` before drawing to let just one change. A later lighting ramp
+can replace the colors, so check both together on the cartridge.

@@ -16,6 +16,10 @@ BLUE = [32767, 31744, 10240, 2048]
 
 
 def region(x: int, y: int, action: int) -> int:
+    if action == 3:
+        if not (4 <= x <= 11 and 5 <= y <= 10):
+            return 3
+        return 2 if x in (4, 11) or y in (5, 10) else 1
     if action == 2:
         return int(1 <= x <= 2 and 3 <= y <= 4)
     if x == 19 and y == 17:
@@ -28,19 +32,24 @@ def region(x: int, y: int, action: int) -> int:
 def screen(run: Run, model: str, action: int):
     stats = run.stats
     commands = [17, 17, 23, 19, 19, 20, 23, 0, 1, 4, 4]
-    commands += [[], [4], [0, 1, 4]][action]
+    commands += [[], [4], [0, 1, 4], [0, 1, 4], [1]][action]
     packets = stats["packets"]
     require([p[1] for p in packets] == commands, f"{model}: incomplete SGB transfer {packets}")
     for (start, command), (end, _) in pairwise(packets):
         require(end - start >= (6 if command in (19, 20) else 4), f"{model}: short interval {packets}")
-    colors = BASE + (RED + GREEN + BLUE if action != 2 else BLUE + BASE + BASE)
+    groups = {
+        2: (BLUE, BASE, BASE),
+        3: (GREEN, RED, BLUE),
+        4: (RED, GREEN, GREEN),
+    }.get(action, (RED, GREEN, BLUE))
+    colors = BASE + [value for row in groups for value in row]
     require(stats["mask"] == 0 and stats["palettes"] == colors, f"{model}: mask or palette {stats}")
     for y in range(18):
         for x in range(20):
             expected = region(x, y, action)
             require(int(stats["regions"][20 * y + x]) == expected, f"{model}: area at {x},{y} after {action}")
             if expected:
-                rgb = 0x0000FF if action == 2 else [0, 0xFF0000, 0x00FF00, 0x0000FF][expected]
+                rgb = {31: 0xFF0000, 992: 0x00FF00, 31744: 0x0000FF}[groups[expected - 1][1]]
                 actual = run.pixels[256 * (44 + y * 8) + 52 + x * 8]
                 require(actual == rgb, f"{model}: panel ({x},{y}) expected {rgb:06X}, saw {actual:06X}")
     for y in range(224):
@@ -63,7 +72,7 @@ def models(probe: Probe, work: Path, toolchain: Path):
     (rom,) = cartridges(work, toolchain, [("supergb", "")])
     fields = symbols(rom)
     for model, device in {**HANDHELDS, "sgb": 4, "pal": 4, "sgb2": 4}.items():
-        for action, key in enumerate(["-", "a", "b"]):
+        for action, key in enumerate(["-", "a", "b", "select", "start"]):
             route = controller(f"-:420 {key}:8 -:72")
             run = probe.run(rom, route, bounce=False, render=True, model=model)
             run.check()
@@ -71,7 +80,7 @@ def models(probe: Probe, work: Path, toolchain: Path):
             require(run.ram[fields["seen"]] == action, f"{model}: button {key} failed")
             if model not in HANDHELDS:
                 screen(run, model, action)
-        print(f"{model}: detected, booted, area and style actions complete")
+        print(f"{model}: detected, booted, palette, region and style actions complete")
     unsafe = fixtures(work, toolchain, ["unsafe"])["unsafe"]
     for model in ("sgb", "cgb", "dmg"):
         control = probe.run(unsafe, bytes(50), model=model, render=True)

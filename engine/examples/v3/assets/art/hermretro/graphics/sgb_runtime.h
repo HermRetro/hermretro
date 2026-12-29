@@ -14,12 +14,42 @@ static void send_packet(uint8_t *packet) {
     while ((uint16_t)(sys_time - start) < 6) vsync();
 }
 
+#ifdef HR_SGB_LIVE
+uint8_t hr_sgb_inks[32];
+
+/* PAL01 and PAL23 transmit a pair. The second palette shares color zero. */
+static void send_pair(uint8_t pair) {
+    uint8_t packet[16];
+    const uint8_t *data = hr_sgb_inks + pair * 16;
+    packet[0] = ((pair ? SGB_PAL_23 : SGB_PAL_01) << 3) | 1;
+    memcpy(packet + 1, data, 8);
+    memcpy(packet + 9, data + 10, 6);
+    packet[15] = 0;
+    send_packet(packet);
+}
+
+void hr_sgb_refresh(uint8_t first, uint8_t last) BANKED {
+    if (!hr_sgb) return;
+    if (first < 2) send_pair(0);
+    if (last >= 2) send_pair(1);
+}
+#endif
+
 void hr_sgb_style(uint8_t style) BANKED {
 #if STYLE_COUNT
     uint8_t i, end;
     if (!hr_sgb || style >= STYLE_COUNT) return;
     i = style_index[style];
     end = style_index[style + 1];
+#ifdef HR_SGB_LIVE
+    for (uint8_t pair = 0; pair != 2; ++pair) {
+        const uint8_t *src = style_data + ((uint16_t)(i + pair) << 4) + 1;
+        uint8_t *dest = hr_sgb_inks + pair * 16;
+        memcpy(dest, src, 8);
+        memcpy(dest + 8, src, 2);
+        memcpy(dest + 10, src + 8, 6);
+    }
+#endif
     while (i < end) {
         send_packet((uint8_t *)&style_data[(uint16_t)i << 4]);
         ++i;
@@ -30,14 +60,18 @@ void hr_sgb_style(uint8_t style) BANKED {
 }
 
 void hr_sgb_area(uint8_t x, uint8_t y, uint8_t width, uint8_t height, uint8_t palette) BANKED {
+    if (palette <= 3) hr_sgb_region(x, y, width, height, 3, palette * 5);
+}
+
+void hr_sgb_region(uint8_t x, uint8_t y, uint8_t width, uint8_t height, uint8_t mask, uint8_t colors) BANKED {
     uint8_t packet[16];
     if (!hr_sgb || x >= 20 || y >= 18 || !width || !height ||
-        width > 20 - x || height > 18 - y || palette > 3) return;
+        width > 20 - x || height > 18 - y || !mask || mask > 7 || colors > 63) return;
     memset(packet, 0, sizeof(packet));
     packet[0] = (SGB_ATTR_BLK << 3) | 1;
     packet[1] = 1;
-    packet[2] = 3; /* interior and boundary */
-    packet[3] = palette * 5;
+    packet[2] = mask;
+    packet[3] = colors;
     packet[4] = x;
     packet[5] = y;
     packet[6] = x + width - 1;

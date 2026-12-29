@@ -10,6 +10,7 @@ from . import (
     looks,
     motion,
     paths,
+    palettes,
     presentation,
     projectiles,
     tiles,
@@ -79,13 +80,13 @@ def groups():
         "audio",
         "Check channel routing and playback across room changes.",
     )
-    yield port(
-        "PALETTE_SET_BACKGROUND PALETTE_SET_SPRITE PALETTE_SET_UI PALETTE_SET_EMOTE",
+    yield group(
+        palettes.BACKGROUND | palettes.SPRITE,
         "palettes",
         "Inspect the selected palette on the final ROM.",
     )
-    yield port(
-        "SET_SGB_COLOR_AREA PALETTE_SET_SGB",
+    yield group(
+        palettes.SGB,
         "api:device",
         "Check the hardware branch and fallback on a second model.",
     )

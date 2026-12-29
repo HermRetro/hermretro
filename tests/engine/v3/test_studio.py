@@ -27,6 +27,52 @@ class StudioProjects(PortableGame):
         path.write_text(json.dumps(row))
         return row
 
+    def test_sgb_area_and_partial_palette_writes_keep_their_event_arguments(self):
+        self.change("project/settings.gbsres", sgbEnabled=True, colorMode="mixed")
+        self.change(
+            SCENE,
+            script=[
+                dict(
+                    command="EVENT_SET_SGB_COLOR_AREA",
+                    args=dict(x=2, y=3, width=4, height=6, fill="2", border="none", outside="3"),
+                ),
+                dict(
+                    command="EVENT_PALETTE_SET_SGB",
+                    args=dict(palette1="keep", palette2="default-bg-1", palette3="keep", palette4="default-bg-2"),
+                ),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+g=p.game()
+assert g.sgb.live
+g.build()"""
+        )
+        folder = self.game / "src/baked"
+        scripts = " ".join(p.read_text() for p in folder.glob("*.c"))
+        self.assertIn("hr_sgb_region(2,3,4,6,5,50)", scripts)
+        self.assertIn("hr_recolor(17,1,", scripts)
+        self.assertIn("hr_recolor(19,1,", scripts)
+
+    def test_invalid_palette_ids_and_sgb_coordinates_identify_the_source_script(self):
+        self.change("project/settings.gbsres", sgbEnabled=True, colorMode="mixed")
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_PALETTE_SET_EMOTE", args=dict(palette="absent")),
+                dict(command="EVENT_SET_SGB_COLOR_AREA", args=dict(x=19, width=2, fill="1")),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=str(p.report()["unsupported"])
+assert "absent" in bad and "SGB area width" in bad,bad
+Game().build()"""
+        )
+
     def test_tile_swap_preflight_reports_missing_sheet_and_an_overhanging_target(self):
         shutil.copyfile(self.root / "assets/backgrounds/blank.png", self.root / "assets/tilesets/wave.png")
         self.change("assets/tilesets/wave.png.gbsres", _resourceType="tileset", id="wave")

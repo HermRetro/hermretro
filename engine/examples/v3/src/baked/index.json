@@ -541,11 +541,11 @@
     "assets/art/hermretro/compat/gbvm/assembly.py": "8f3292648e57d3c8a4d9048a28565b3f35031345f0fe4821b58fd29e613b45f4",
     "assets/art/hermretro/compat/gbvm/expression.py": "9e119e1c0b3aaae6e12945e65f03415de2bbd7ab7998ba830fb464338fe18ad0",
     "assets/art/hermretro/compat/gbvm/lower.py": "d50ba9220793ad3d607233253bc662d9050ed896da1c890b341446788a5add40",
-    "assets/art/hermretro/compat/studio/__init__.py": "afb77c5f9c0aa2f424d3874bc18d0348082e1c8d65a7ffe1c45fa206a8462f06",
+    "assets/art/hermretro/compat/studio/__init__.py": "5226345322323dc1632554fade126bd3be4ff0b993e095f22ace11f4bd90fdc1",
     "assets/art/hermretro/compat/studio/actor_events.py": "5939442f67274f9314370d7af9a98e15e7e10a21e0b80d2a52fb42b8b2f17f4c",
     "assets/art/hermretro/compat/studio/arithmetic.py": "2446f7150db16c76df7336fb6cfbb93537d7ad76a3e2913bdcdb9a38d47c4a5b",
     "assets/art/hermretro/compat/studio/camera.py": "a35ba8e87f476d97e7e23c85e9a701ac6bca235c56e179602fc2862bf03809a4",
-    "assets/art/hermretro/compat/studio/catalog.py": "45f0b0e3358effaf5f49c9d81059eab07dcb2db4d192708088abfab3597aa302",
+    "assets/art/hermretro/compat/studio/catalog.py": "0a362834aa3d90e402f2d2894e0b7c03099d5cd7a977936c0c70c35cf4a0eab1",
     "assets/art/hermretro/compat/studio/controller_options.py": "c43acda3261c3fa9c5dea018993ea53fa4b613ef11537e42d8b03874121cbfe8",
     "assets/art/hermretro/compat/studio/dialogue.py": "d7d12a86af4b3918a9003694c68756f63af90542e2c0046cd90cda7421bccd4b",
     "assets/art/hermretro/compat/studio/effects.py": "c91710ba5ecb1392da20c255c4791588b5c9433b0f16d40d09f6e4a66d4c520d",
@@ -556,19 +556,20 @@
     "assets/art/hermretro/compat/studio/flow.py": "47bb5c56351799a7f09ad9c8cf34e963b0374b32190214ccbdb5ca5a25b497b7",
     "assets/art/hermretro/compat/studio/listeners.py": "ee0908b1cd07fb33e0277913306037475cad2f414d7ead99593cd523e88a816d",
     "assets/art/hermretro/compat/studio/looks.py": "21b13136400af65f0c1595c75c38cb9e4335deb71d6f14b44b1171a3bfad34ff",
-    "assets/art/hermretro/compat/studio/maps.py": "b09c7b8e8ceb1013eea478f4be0cfb6f4c2116837800809af3d8ed3a131d1434",
+    "assets/art/hermretro/compat/studio/maps.py": "1f51ea27dabcdd7bccf78a4a9788721e1f11be95d95079c9416c5bb3e269d063",
     "assets/art/hermretro/compat/studio/motion.py": "31ee8a20452998eaad893b6d34a5b4b0040f05a72afd8e586ca9e2dc2c390160",
+    "assets/art/hermretro/compat/studio/palettes.py": "90cc8be3241345ddba830ca99d5428aacf089af56f80e2eb1a7bb7dbceebf971",
     "assets/art/hermretro/compat/studio/paths.py": "3e26b372cf8f11e5cc8047a10af1154412eccffdbcb728a713195680788c6f88",
     "assets/art/hermretro/compat/studio/presentation.py": "3239e4f0fcbf5d990535af4a0414256fec807c3496eb98365eb8a418bf7bf3f4",
     "assets/art/hermretro/compat/studio/projectiles.py": "f89e26ab15ccb54a0f70dd45099b072f147cec689df2dfebd3d01a5cc10280d7",
     "assets/art/hermretro/compat/studio/registers.py": "ce2dafcfae40a7ca9f1007abbd37cd8edb343398882ee10813089d08f69837b7",
     "assets/art/hermretro/compat/studio/repairs.py": "a4d4bbbfbf090ebb3de1f2208bfab9f008390e7d3b7287f29178b2c5f6909fd0",
-    "assets/art/hermretro/compat/studio/scenes.py": "27ff4217669470c962ccc7eac373b5170aec23b2d34fe176a8afd619d4271e09",
-    "assets/art/hermretro/compat/studio/scripts.py": "8268d8e0bff2f76484613c0c934a6a2d27d002c8bb727e5a277e48f01e6ad7fd",
+    "assets/art/hermretro/compat/studio/scenes.py": "d81d69d1a80b11a9951e646c61cc9be528d6f269b36d7a7d84778f4658965f15",
+    "assets/art/hermretro/compat/studio/scripts.py": "e46e662877904c26879e948cb9b6bad56833d05a26dfeb064e58e7079ecc9ec4",
     "assets/art/hermretro/compat/studio/sound.py": "5db951f555968dec7abe338f2eef6c85df65dd08bf8506cd0793f64940e906d5",
     "assets/art/hermretro/compat/studio/source_events.py": "250ee4f84f81b1c01fdb7b0c2287eb3287116c51c57ccac074ca978678c52279",
-    "assets/art/hermretro/compat/studio/sprites.py": "dcb62660e2c67eb8402fc44ec2f60a97939c188564492230ac92aa8cf4555235",
-    "assets/art/hermretro/compat/studio/support.py": "ee275c0ad1b440133c2ca0d418d3ed3972900f1ae94a3f6842f42675a8ad3c60",
+    "assets/art/hermretro/compat/studio/sprites.py": "d62d6b79df9694355783d4979e5978a4acb203ad5bd54de6f22b4a088f6db805",
+    "assets/art/hermretro/compat/studio/support.py": "b3177f6a2eb69300f287bbc49aa674e18f73ae42ae9071ca841e90a72b6f2e47",
     "assets/art/hermretro/compat/studio/targets.py": "4da02c352abda21560580810e4d0badf285ba762e8033234bbb8a943e83d146d",
     "assets/art/hermretro/compat/studio/tiles.py": "8ccb608cdfdcd1514f79f8e0cc497e456aeb228368352eb03ea0a38f88083bab",
     "assets/art/hermretro/compat/studio/timing.py": "1361e04f275033428e12165ad8f3001b34425d64ddd8fd491cb550e8f0683c7b",
@@ -591,7 +592,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "368cc182b4ae764262f370f4eddacefbb4e832f524fd956d7a20a4a2adba08f0",
+    "assets/art/hermretro/compiler/reference.py": "6f50c90deca91461c3aa1176f320b504b967253e30748c9e26680a4e2da80124",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/events/__init__.py": "c89b55bf5e5a33bd3d13e53d51f446941eed3a5cd108896f37dbe0f70f4065bd",
@@ -599,10 +600,10 @@
     "assets/art/hermretro/events/authoring.py": "76907cc1a351102a14ec8589f6cf8546eca2d11e4376a84e056598ec19ce432c",
     "assets/art/hermretro/events/program.py": "a90aea3d0a9803b99c855ff9f7c0a663fe53a43e8562115626808ba3daadf447",
     "assets/art/hermretro/events/signature.py": "3d5cc365993f48c65f1c80f4ae2c7519092d03c902b01846ce098eda301c1277",
-    "assets/art/hermretro/game.py": "1e08ab458d0d0310913a738260acc013063fa0c0c31d03103f1e7f5cec5858c1",
+    "assets/art/hermretro/game.py": "8dde160337b0a63493f5f01387cf2ac6299644d90bf5b69ef7b31a931bb37502",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "d9b9536c7516fc0e7090657a30c87d579565f8d3edede7f34ec49796591efddb",
-    "assets/art/hermretro/graphics/art.py": "aff9c9c5c19bfd0eb518d46defd65730d7b85079280b2f034aba35d8875a9df9",
+    "assets/art/hermretro/graphics/art.py": "a1e345ebe871ab8ccf3d39aeb35f5ddbbcfc943463a086a4f8a5cb0d9da9c31f",
     "assets/art/hermretro/graphics/background.py": "2ad13c0b24c46f331e2c61ce880c935e4b3d0c7d56fbf7704f123cb53c4498e9",
     "assets/art/hermretro/graphics/cache.py": "2938f1dfbcd7233be473ec6d28d7823d12fe550c41416f522e3777c59778e2e5",
     "assets/art/hermretro/graphics/canvas.py": "34e357c0ccd8f7fb014eee704140be4506447119e28d3898431cf6d704ac7dd0",
@@ -618,13 +619,14 @@
     "assets/art/hermretro/graphics/printer.py": "938222288b9e686125e6fb93a72787b4461e4b3ddfb89b22fff6f420e4a801fc",
     "assets/art/hermretro/graphics/quantize.py": "a887f903b23a66f6a6a3366eccb108b1056458fde022ddc460bc32c0c4aeb38f",
     "assets/art/hermretro/graphics/raster.py": "a19393cdc6438f1915c4a299fc81c886d52659a1468c3570f745a5cd3c22d4e0",
+    "assets/art/hermretro/graphics/recolor.py": "32aa9660fcf06e4bafabfdb90e151bbb6eb6b527886e17557795c4bb299ee7f9",
     "assets/art/hermretro/graphics/scene_banks.py": "89fa083bfb938db54debc7eb7f49032e16ca104985174da27608f9d0be3385c9",
     "assets/art/hermretro/graphics/scene_strip.c": "b876c33f5bdaae4df814af9d0b683c4176288581909d5ab3a06ea2c599a8f6d7",
     "assets/art/hermretro/graphics/scenery.py": "58b47a673b28bc4bed66fbb7b2d363ed2f1af7756d8acbac97f69e1bcc628ecc",
     "assets/art/hermretro/graphics/sgb_border.py": "b59a03a025a046b328057b764e0954c9328806f2ccac045378c4a9de921f8b95",
-    "assets/art/hermretro/graphics/sgb_runtime.h": "03eb68bf708d838179a790673aa4181ec0980c8bf3e91724bad67df11d3e9928",
+    "assets/art/hermretro/graphics/sgb_runtime.h": "9d37e72850dca49b61d2eb448e2af411769a97ad6c626aaf6eff62f08d30dbf7",
     "assets/art/hermretro/graphics/sheets.py": "8790d685022c213f151a739df836fb4df752c41bb9960d4501bd9d376fd53373",
-    "assets/art/hermretro/graphics/supergb.py": "b53c3309e9a07293b44262195223a31151ad839e3da2b740d0bb9177fe3dd9fd",
+    "assets/art/hermretro/graphics/supergb.py": "9afdb273f6e0eea2ea1f69002738293b50196b982b0a06ac3b41b381f59ad645",
     "assets/art/hermretro/graphics/tile_swap.py": "76909b1a98d860680b1e1a8a808ae8d61a7bf3013f5a2a4ef3bf6cffccf83992",
     "assets/art/hermretro/graphics/transfers.py": "7b0e7c9939ca32cceac870fd4eb3b3134ef607256f3473705db53442dacc6e9c",
     "assets/art/hermretro/graphics/weather.py": "27c402ad0579d8ddede4bd32b6ec28f465ca49fedf757b32b5b29d24691f3ba6",
@@ -951,7 +953,8 @@
     },
     "api:art": {
       "calls": [
-        "g.palette(name,colors)",
+        "g.palette(name,colors,*,independent=False)",
+        "g.recolor(name,colors=None,*,sprite=False)",
         "g.background(name,image,*,markers=None,materials=None,terrain='',slots=None,protect=(),dither=False,proof=None,controller=None,local=None)",
         "g.canvas(width=160,height=144,colors='default')",
         "canvas.rect(x,y,width,height,color,*,outline=False)",
@@ -1047,6 +1050,8 @@
         "g.sgb.detect()",
         "g.sgb.style(name,*palettes,areas=())",
         "g.sgb.area(x,y,width,height,palette)",
+        "g.sgb.region(x,y,width,height,*,fill=None,border=None,outside=None)",
+        "g.sgb.recolor(slot,*palettes)",
         "g.sgb.border(image,*,palettes=())"
       ],
       "description": "Detect Game Boy Color or Advance and Super Game Boy. Send SGB palettes, color regions and a border.",
@@ -1674,7 +1679,8 @@
     },
     "palettes": {
       "calls": [
-        "g.palette"
+        "g.palette",
+        "g.recolor"
       ]
     },
     "particles": {
@@ -2228,7 +2234,7 @@
         "EVENT_PALETTE_SET_UI"
       ],
       "inspect": "palettes",
-      "route": "port",
+      "route": "import",
       "verify": "Inspect the selected palette on the final ROM."
     },
     {
@@ -2237,7 +2243,7 @@
         "EVENT_SET_SGB_COLOR_AREA"
       ],
       "inspect": "api:device",
-      "route": "port",
+      "route": "import",
       "verify": "Check the hardware branch and fallback on a second model."
     },
     {

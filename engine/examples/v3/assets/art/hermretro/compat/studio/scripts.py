@@ -11,6 +11,7 @@ from . import (
     flow,
     listeners,
     motion,
+    palettes,
     presentation,
     projectiles,
     tiles,
@@ -155,6 +156,8 @@ class Scripts:
             return motion.lower(self.game, self.catalog, site, cmd, args, branch)
         if cmd in engine_fields.COMMANDS:
             return self.fields.action(site, cmd, args)
+        if cmd in palettes.COMMANDS:
+            return self.catalog.palettes.action(site, cmd, args)
         if cmd in tiles.COMMANDS:
             return self.tiles.action(site, cmd, args)
         if cmd in projectiles.COMMANDS:

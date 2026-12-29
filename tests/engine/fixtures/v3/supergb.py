@@ -25,6 +25,11 @@ for y in range(224):
 g.sgb.border(frame, palettes="ff0000 00ff00 0000ff ffff00")
 g.background("panel", g.canvas(160, 144, base).rect(0, 0, 160, 144, 1))
 g.on("1", "device=hr_sgb ? 4 : HR_GBA ? 3 : HR_CGB ? 2 : 1", phase="init")
-g.controls(a=spot + "; seen=1", b=night + "; seen=2")
+pools = g.sgb.region(4, 5, 8, 6, fill=1, border=2, outside=3)
+exchange = g.sgb.recolor(1, green, red)
+single = g.sgb.recolor(3, green)
+g.controls(
+    a=spot + "; seen=1", b=night + "; seen=2", select=exchange + ";" + pools + "; seen=3", start=single + "; seen=4"
+)
 g.check("portable", "a:8 -:20 b:8 -:20", device=2, seen=2, hr_sgb=0)
 g.build()

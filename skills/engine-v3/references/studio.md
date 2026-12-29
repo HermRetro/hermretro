@@ -55,6 +55,7 @@ Compile-time feature switches belong in the project. For new games use [movement
 Actor moves use the V3 collision box. Check diagonal corners, pushing, fractional speeds and camera bounds in play.
 For [text and menus](screens.md#dialogue-options) check avatar, wrapping, confirmation and B.
 A list opens on the right. Dialogue menus fill four rows before moving right.
+Palette events keep independent slots for backgrounds, sprites, the UI and emotes. Test two equal starting slots, then restore the scene defaults. SGB palette and area events need an SGB-enabled source for receiver output.
 For [window and fade](screens.md) events check the resting position, the cutoff and the reveal after a room change.
 The importer reads collision planes, sprites, placements, prefabs and a
 subset of event scripts, including [GBVM](gbvm.md). Unsupported active scripts or native

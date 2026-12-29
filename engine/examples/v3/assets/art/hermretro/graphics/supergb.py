@@ -46,6 +46,7 @@ class SuperGameBoy:
         self.game = game
         self.enabled = False
         self.styles = {}
+        self.live = False
         self.frame = None
 
     def detect(self):
@@ -69,6 +70,28 @@ class SuperGameBoy:
         values = rectangle(x, y, width, height, palette)
         return "hr_sgb_area(" + ",".join(map(str, values)) + ")"
 
+    def region(self, x, y, width, height, *, fill=None, border=None, outside=None):
+        """Set any combination of SGB fill, frame and surrounding colors."""
+        self.detect()
+        rectangle(x, y, width, height, 0)
+        mask = packed = 0
+        for part, value in enumerate((fill, border, outside)):
+            if value is not None:
+                mask |= 1 << part
+                packed |= number(value, 0, 3, "SGB palette") << (part * 2)
+        if not mask:
+            raise ValueError("Choose fill, border or outside for an SGB region")
+        return f"hr_sgb_region({x},{y},{width},{height},{mask},{packed})"
+
+    def recolor(self, slot, *palettes):
+        """Change consecutive SGB palettes without clearing the color regions."""
+        self.detect()
+        number(slot, 0, 3, "SGB palette")
+        number(len(palettes), 1, 4 - slot, "SGB palette count")
+        rows = [self.game.art.colors(values) for values in palettes]
+        self.live = True
+        return self.game.art.changes.write(self.game, 16 + slot, rows)
+
     def border(self, image, *, palettes=()):
         """The 256×224 surround uses separate SNES tiles. The center is always transparent."""
         self.detect()
@@ -82,8 +105,16 @@ class SuperGameBoy:
         out.header += """
 extern uint8_t hr_sgb;
 void hr_sgb_boot(void) BANKED;
+void hr_sgb_region(uint8_t x, uint8_t y, uint8_t width, uint8_t height, uint8_t mask, uint8_t colors) BANKED;
 void hr_sgb_style(uint8_t style) BANKED;
 void hr_sgb_area(uint8_t x, uint8_t y, uint8_t width, uint8_t height, uint8_t palette) BANKED;
+"""
+        if self.live:
+            plan.charge("sgb", "wram", 32)
+            out.header += """
+#define HR_SGB_LIVE 1
+extern uint8_t hr_sgb_inks[32];
+void hr_sgb_refresh(uint8_t first, uint8_t last) BANKED;
 """
         data = b"".join(self.styles.values())
         offsets = [0]

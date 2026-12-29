@@ -4,6 +4,7 @@ from ...compiler.contract import number
 from .projectiles import ACTOR_HITS, PLAYER_HITS, hits
 from .catalog import items, string, symbol
 from .maps import Backgrounds, CONTROLLERS
+from .palettes import Palettes
 from .scripts import Scripts
 from .sprites import Sprites, animation_speed, direction
 from .targets import DIRECTIONS, placements
@@ -59,6 +60,7 @@ class Scenes:
         self.catalog = catalog
         self.diag = catalog.diag
         self.game = game
+        catalog.palettes = Palettes(catalog, game)
         self.backgrounds = Backgrounds(catalog, game)
         self.sprites = Sprites(catalog, game)
         self.scripts = Scripts(catalog, game, variables, extensions, self.sprites)
@@ -108,6 +110,7 @@ class Scenes:
             self.scripts.launchers.finish()
         self.scripts.actors.finish()
         self.scripts.fields.finish()
+        self.catalog.palettes.finish()
 
     def hero(self, scene, room, first):
         uid = scene["id"]
