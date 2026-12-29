@@ -257,9 +257,12 @@ class World:
         unique = {}
         slots = []
         in_place = False
+        local_art = bool(self.scenery)
+        scrolling = False
         review = Review(self, solid=mask("solid"), hurt=mask("hurt"), ledge=mask("ledge"))
         for i, room in enumerate(self.rooms):
             w, h = len(room.rows[0]), len(room.rows)
+            scrolling |= w > 20 or h > 18
             cells = Painter(room).rows()
             if self.snapshot is not None:
                 self.snapshot[room.name] = cells
@@ -268,6 +271,10 @@ class World:
                 # move a wall between two cells without changing the tile set.
                 self.layouts[room.name] = sha256(b"".join(cells)).hexdigest()
             ids = set().union(*(set(row) for row in cells))
+            # The art plane alone describes the original display only if no
+            # shared tiles or priority overrides survive layer composition.
+            if local_art and any(self.records[k][1] != LOCAL for k in ids):
+                local_art = False
             self.costs[room.name] = dict(
                 width=w,
                 height=h,
@@ -314,6 +321,8 @@ class World:
             self.indices[mark] = self.index(record)
         header = []
         terrain = properties(self.records, header, plan)
+        if scrolling and local_art:
+            header.append("#define HR_SCENERY_ONLY 1")
         if self.separate_art:
             header.extend(["#define HR_LAYERED_ART 1", "extern const uint8_t hr_logical[];"])
             plan.charge("world", "rom", len(self.logical))

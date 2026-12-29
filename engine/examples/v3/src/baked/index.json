@@ -788,7 +788,7 @@
     "assets/art/hermretro/world/layout.py": "3e6ccd9736cc247097ea7ac49dd495f5b8bee4bfc53617d8e425ccd5acc915e1",
     "assets/art/hermretro/world/machinery.py": "5bd679bcba9a0d36db3f9f90fbb40ddf8802f7e486e08b2c9bef0e5ed9c0ebca",
     "assets/art/hermretro/world/map_files.py": "c77a42f2af23f370a22871e0fbf5038ab681c09e25ded0db3c6d4779f125810b",
-    "assets/art/hermretro/world/maps.py": "f146a679ed8c59b4406c3900b4edbd77502dd827e839af7f2382e42fe8fc52e9",
+    "assets/art/hermretro/world/maps.py": "4938e9e227310fb7b1cf0a587a206a78ec5dae083f51c357f6941775f10f7a3a",
     "assets/art/hermretro/world/materials.py": "78638742a1d954308e37dfb089c4b5ef6bbb4c3476f4a47aa201488f31f4d987",
     "assets/art/hermretro/world/paths.py": "7827e1412ddab5f5b63e2fe87f227d9fcd9448b23eec8a8c895dc4dd83860aca",
     "assets/art/hermretro/world/platforms.py": "218f5c8b995eaebf558cc1e6ee80cccd064bc0504e77949a1eaaedbd586f6d06",
@@ -969,7 +969,7 @@
     "assets/plugins/world/src/changes.h": "66b8405264cac96ed11e9e807fa47ea574b755e4b8939c8a8067d26500bd475f",
     "assets/plugins/world/src/direct.h": "ef67c1af61ee41080e560dd8bcc6f1cde08aadc945f7c83693af1fc84750bcbd",
     "assets/plugins/world/src/plugin.c": "ee03354ad748cfad3f5e8fe3165094c3ce8e0b3e7667d3ef4d9c0a1cf86ea732",
-    "assets/plugins/world/src/stream.h": "5ee24e5d812f6ab6b9383887f3c3010ed4114c641e8f2812eb7478a860de3f04",
+    "assets/plugins/world/src/stream.h": "2000d6831d6922b17778289b58b34ff1d970116b8ff3ff4efcd007324c43bd25",
     "assets/plugins/world/src/terrain.h": "c42ef2b8dd49ce52da8fe09cef051106ecf67fc9b8e7ca6c890c2d63ff103ea8"
   },
   "manual": {

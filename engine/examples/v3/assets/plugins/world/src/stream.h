@@ -29,6 +29,19 @@ static void strip(uint16_t x, uint16_t y, uint8_t column) {
     uint8_t left = x & 31, top = y & 31;
     uint16_t width = (uint16_t)world_width >> 3, height = (uint16_t)world_height >> 3;
     uint8_t i = 0;
+#ifdef HR_SCENERY_ONLY
+    /* A pristine background already supplies every visible tile. Keep
+       the collision map out of the draw until a saved edit can override it. */
+    if (!hr_progress.changed && x < width && y < height) {
+        uint16_t available = column ? height - y : width - x;
+        i = available < count ? available : count;
+        memset(colors, HR_SCENERY, i);
+        if (column)
+            y += i;
+        else
+            x += i;
+    }
+#endif
     while (i < count && x < width && y < height) {
         const uint8_t *data = hr_tile_ptr(x, y);
         uint16_t step = column ? HR_ROW_STRIDE : 1;

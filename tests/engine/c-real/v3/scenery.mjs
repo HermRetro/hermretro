@@ -85,17 +85,26 @@ for y in range(80):
         c.rect(x*8,y*8,8,8,1+(x+y)%2)
         c.line(x*8+(7 if x%2 else 0),y*8,x*8+(7 if x%2 else 0),y*8+7,3)
 g.background("slope",c,local=True)
+g.terrain("X",["11111111"]*8,colors="000000 ffff00 00ffff ffffff")
+g.on("pressed & J_START","hr_put(120,424,TERRAIN_u88)")
 g.on("pressed & J_A","camera_x=64;camera_y=392")
 g.on("pressed & J_B","camera_x=88;camera_y=400")
 g.on("pressed & J_SELECT","camera_x=80;camera_y=392")
-g.check("edges","a:10 -:44 b:10 -:20 select:10 -:20",screen=True,camera_x=80,camera_y=392,overflow=0)
+route="a:10 -:44 b:10 -:20 select:10 -:20"
+g.check("edges",route,screen=True,camera_x=80,camera_y=392,overflow=0)
+g.check("edited","start:4 -:8 "+route,screen=True,camera_x=80,camera_y=392,overflow=0)
 g.build()`,
   );
-  compare(images, build, "edges", (x, y) => {
+  function scenery(x, y) {
     const u = x + 80,
       v = y + 392;
     if ([0, 15].includes(u % 16)) return "001";
     return ((u >> 3) + (v >> 3)) % 2 ? "010" : "100";
+  }
+  compare(images, build, "edges", scenery);
+  compare(images, build, "edited", (x, y) => {
+    if (x >= 40 && x < 48 && y >= 32 && y < 40) return "110";
+    return scenery(x, y);
   });
 });
 

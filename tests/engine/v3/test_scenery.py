@@ -42,6 +42,27 @@ g.build()"""
         self.assertNotIn("game_scenery_2.c", info["outputs"])
         self.assertEqual(info, self.convert())
 
+    def test_direct_streaming_needs_scrollable_art_without_shared_or_priority_overrides(self):
+        for width, overlay, expected in [
+            (20, "", False),
+            (21, "", True),
+            (21, "shared", False),
+            (21, "priority", False),
+        ]:
+            with self.subTest(width=width, overlay=overlay):
+                self.convert(f"""g=Game()
+w={width}
+c=g.canvas(w*8,144).rect(0,0,w*8,144,1)
+r=g.background("bay",c,local=True)
+g.terrain("X",["20000000"]*8)
+r.layer("walls",["."*w]*17+["."*(w-1)+"!"],role="collision",materials={{"!":"solid"}})
+if {overlay!r}:
+    ink=0 if {overlay!r}=="priority" else None
+    r.layer("ink",["X"+"."*(w-1)]+["."*w]*17,role="art",ink=ink,priority=ink is not None)
+g.build()""")
+                header = (self.index.parent / "game_runtime.h").read_text()
+                self.assertEqual("#define HR_SCENERY_ONLY 1" in header, expected)
+
     def test_keep_editable_terrain_layers_and_diff_the_actual_colored_pixels(self):
         self.convert("""g=Game()
 g.palette("sea","000000 0000ff ffcc00 ffffff")
