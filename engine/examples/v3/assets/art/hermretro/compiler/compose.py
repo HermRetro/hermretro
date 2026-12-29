@@ -4,6 +4,7 @@ import sys
 from copy import deepcopy
 from dataclasses import dataclass
 
+from ..compat.gbvm import compile_scripts
 from ..graphics.scene_banks import compile_banks
 from ..resources.catalog import export_catalog
 
@@ -81,8 +82,7 @@ def compose(game, plan):
     game.lighting.compile(out, plan)
     game.sequences.compile(out, plan)
     game.tasks.compile(out, plan)
-    for script in game.vm_scripts.values():
-        script.compile(out)
+    compile_scripts(game, out, plan)
     game.replay.compile(out, plan)
     # Persistence and history need the final field and actor layouts.
     game.save.compile(out, plan)

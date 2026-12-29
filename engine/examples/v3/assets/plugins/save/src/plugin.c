@@ -22,6 +22,16 @@ uint8_t hr_peek(uint8_t slot, uint8_t field, int16_t *result) BANKED {
     return save_ok = !save_error;
 }
 
+#ifdef HR_SAVE_BATCH
+/* The VM passes scratch space. Only it publishes values after complete success. */
+uint8_t hr_preview_batch(uint8_t slot, uint8_t count, uint8_t *fields, int16_t *results) BANKED {
+    SaveQuery query = {0, results, count, fields};
+    if (busy || !count || !fields || !results) return 0;
+    save_error = HR(journal)(slot, HR_JOURNAL_PEEK, &query);
+    return save_ok = !save_error;
+}
+#endif
+
 uint8_t hr_erase(uint8_t slot) BANKED {
     if (busy) return 0;
     save_error = HR(journal)(slot, HR_JOURNAL_ERASE, NULL);

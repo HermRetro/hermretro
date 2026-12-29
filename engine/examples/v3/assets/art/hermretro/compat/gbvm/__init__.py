@@ -7,6 +7,7 @@ from ...compiler.contract import ident
 from ...compiler.emit import module
 from .assembly import NAME
 from .lower import translate
+from .saves import SaveAccess, compile_saves
 
 
 def bindings(values, fields):
@@ -34,10 +35,17 @@ class Script:
     lines: list[int]
     fields: list[str]
     gates: bool
+    saves: SaveAccess
 
     def compile(self, out):
         out.header += f"\nuint8_t hr_gbvm_{self.name}(void) BANKED;\n"
         out.files[f"game_gbvm_{self.name}.c"] = module(self.code)
+
+
+def compile_scripts(game, out, plan):
+    compile_saves(game, out, plan)
+    for script in game.vm_scripts.values():
+        script.compile(out)
 
 
 def cases(instructions, blocks):
@@ -107,5 +115,9 @@ def register(game, name, source, variables, constants, **options):
     if frame.numbers:
         game.use("numbers")
     action = game.task(name, ("until", f"hr_gbvm_{name}()"), local=local, **options)
-    game.vm_scripts[name] = Script(name, code, [cmd.line for cmd in instructions], sorted(frame.used), frame.gates)
+    if frame.saves.requests:
+        game.use("save")
+    game.vm_scripts[name] = Script(
+        name, code, [cmd.line for cmd in instructions], sorted(frame.used), frame.gates, frame.saves
+    )
     return action

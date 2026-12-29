@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from ...sequence.scheduling import rate_limit
 from .assembly import NAME, STACK, integer, number, parse
 from .expression import COMPARISONS, expression
+from .saves import SaveAccess
 from .slots import Slots
 
 
@@ -26,6 +27,7 @@ class Frame:
         self.fields = fields
         self.variables = variables
         self.slots = Slots(variables)
+        self.saves = SaveAccess()
         self.constants = constants
         self.depth = 0
         self.maximum = 0
@@ -106,6 +108,8 @@ class Frame:
                 return f"{self.push(cmd)} = {index};"
             case "VM_MEMCPY" | "VM_MEMSET":
                 return self.slots.transfer(cmd, self)
+            case "VM_SAVE_PEEK" | "VM_SAVE_CLEAR" | "VM_POLL_LOADED":
+                return self.saves.statement(cmd, self)
             case "VM_RAND":
                 self.numbers = True
                 low = integer(cmd, args[1], self.constants)

@@ -4,6 +4,43 @@ from .fixture import PortableGame
 
 
 class GBVM(PortableGame):
+    def test_save_operands_resolve_against_the_final_layout(self):
+        self.convert("g=Game()\ng.build()")
+        before = self.index.read_bytes()
+        for code, detail in (
+            ("VM_SAVE_CLEAR 2", "slot 2 is outside"),
+            ("VM_SAVE_PEEK ok, 3, 0, 2, 1", "include gems in g.save.enable"),
+            ("VM_SAVE_PEEK ok, 3, 0, 33, 0", "from 0 to 32"),
+            ("VM_SAVE_PEEK ok, 3, 0, 2, 8", "from 0 to 7"),
+            ("VM_SAVE_PEEK ok, 3, 1, 2, 1", "map 2 to a declared game field"),
+            ("VM_SAVE_PEEK ok, -1, 0, 2, 0", "range extends beyond the live stack"),
+            ("VM_POLL_LOADED .ARG0", "exceeds depth"),
+        ):
+            with self.subTest(code=code):
+                self.convert(
+                    f"""g=Game(ok=0,gold=0,gems=0,xp=0,other=0)
+g.gbvm("query",{code!r},variables={{0:"gold",1:"gems",3:"xp",4:"other"}})
+g.save.enable(slots=2,fields=["gold"])
+g.build()""",
+                    fails=detail,
+                )
+                self.assertEqual(self.index.read_bytes(), before)
+
+    def test_only_multi_field_previews_need_batch_code_and_only_poll_needs_a_latch(self):
+        self.convert("""g=Game(ok=0,gold=0,preview=0)
+g.gbvm("card","VM_SAVE_PEEK ok, preview, gold, 1, 0")
+g.build()""")
+        header = (self.game / "src/baked/game_runtime.h").read_text()
+        self.assertIn("#define HR_SAVE_SLOTS 3", header)
+        self.assertNotIn("HR_SAVE_BATCH", header)
+        self.assertNotIn("hr_vm_loaded", header)
+        self.convert("""g=Game(flag=0)
+g.gbvm("checkload","VM_POLL_LOADED flag")
+g.build()""")
+        header = (self.game / "src/baked/game_runtime.h").read_text()
+        self.assertIn("hr_vm_loaded", header)
+        self.assertNotIn("#define HR_SAVE_SLOTS", header)
+
     def test_invalid_events_leave_the_previous_compilation_intact(self):
         self.convert("g=Game()\ng.build()")
         before = self.index.read_bytes()

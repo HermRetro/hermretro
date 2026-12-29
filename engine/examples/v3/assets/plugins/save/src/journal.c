@@ -165,24 +165,25 @@ static void hr_save_restore(hr_save_record_t from) {
 
 /* Read the tagged value without invoking migration callbacks, restoring the
    world or touching the destination on a miss. Game fields come first. */
-static uint8_t hr_save_peek(hr_save_record_t from, SaveQuery *query) {
+static uint8_t hr_save_peek(hr_save_record_t from, uint8_t field, int16_t *result) {
 #if HR_SAVE_VALUES
-    if (query->field >= HR_SAVE_VALUES || !query->result) return SAVE_FIELD;
-    uint32_t wanted = hr_save_fields[query->field].key;
+    if (field >= HR_SAVE_VALUES || !result) return SAVE_FIELD;
+    uint32_t wanted = hr_save_fields[field].key;
     uint16_t end = hr_save_word(from + SIZE);
     for (uint16_t pos = PAYLOAD; pos < end;) {
         uint32_t key = hr_save_migrate_key(from[VERSION], hr_save_key_at(from + pos));
         uint16_t size = hr_save_word(from + pos + 4);
         pos += 6;
         if (key == wanted && size == sizeof(int16_t)) {
-            *query->result = (int16_t)hr_save_word(from + pos);
+            *result = (int16_t)hr_save_word(from + pos);
             return 0;
         }
         pos += size;
     }
 #else
     (void)from;
-    (void)query;
+    (void)field;
+    (void)result;
 #endif
     return SAVE_FIELD;
 }
@@ -209,7 +210,18 @@ static uint8_t hr_save_transaction(uint8_t slot, uint8_t op, SaveQuery *query) {
         return hr_save_forget(last == a ? a : b);
     }
     if (!last) return (a[MARK] == COMMITTED || b[MARK] == COMMITTED) ? SAVE_INVALID : SAVE_EMPTY;
-    if (op == HR_JOURNAL_PEEK) return hr_save_peek(last, query);
+    if (op == HR_JOURNAL_PEEK) {
+#ifdef HR_SAVE_BATCH
+        /* Validate the record once, including its checksum and version. */
+        if (query->count) {
+            for (uint8_t i = 0; i < query->count; ++i) {
+                if (hr_save_peek(last, query->fields[i], query->result + i)) return SAVE_FIELD;
+            }
+            return 0;
+        }
+#endif
+        return hr_save_peek(last, query->field, query->result);
+    }
     if (op == HR_JOURNAL_RESTORE) hr_save_restore(last);
     return 0;
 }
