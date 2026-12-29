@@ -79,7 +79,7 @@ CALLS = {
     "ghost": "g.ghost",
     "illustration": "g.illustration",
     "infrared": "g.use",
-    "interface": "g.hud g.ui.hearts g.ui.meter g.dialogue g.menu g.ui.style g.ui.frame g.ui.glyph g.ui.localize g.ui.translate g.ui.locale g.ui.pause g.ui.settings",
+    "interface": "g.hud g.ui.hearts g.ui.meter g.dialogue g.menu g.ui.box g.ui.portrait g.ui.style g.ui.frame g.ui.glyph g.ui.localize g.ui.translate g.ui.locale g.ui.pause g.ui.settings",
     "inventory": "g.inventory.add g.inventory.recipe g.inventory.wallet g.inventory.menu g.pickup",
     "lighting": "g.lighting.tint g.lighting.cycle g.lighting.fade g.flash",
     "link": "g.use",
@@ -169,7 +169,8 @@ def call(game, name):
     shape = signature(obj)
     params = list(shape.parameters.values())
     if params and params[0].name in ("self", "game"):
-        shape = shape.replace(parameters=params[1:])
+        params = params[1:]
+    shape = shape.replace(parameters=[p.replace(annotation=p.empty) for p in params], return_annotation=shape.empty)
     return name + str(shape)
 
 
@@ -179,7 +180,8 @@ def options(name):
     if name == "interface":
         return dict(
             speed="Frames per nonblank tile. 0 is instant. A or B reveals text unless B cancels.",
-            portrait="Sprite name, using the g.ui.style window palette.",
+            portrait="g.ui.portrait or sprite name in the window palette.",
+            box="g.ui.box with position=top/bottom, close=a/b/any or delay in ticks. Menu layout=grid/list/columns/choice.",
             check="dialogue='shop', choice='Buy' (original label), dialogue_page=0 (first), dialogue=0 (closed).",
         )
     if name == "motion":

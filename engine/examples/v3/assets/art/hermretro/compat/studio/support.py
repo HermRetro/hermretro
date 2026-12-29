@@ -1,6 +1,6 @@
 """Route a Studio command to its built-in translator or to a small, named port."""
 
-from . import camera, flow, listeners, paths, presentation
+from . import camera, dialogue, flow, listeners, paths, presentation
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS
 from .catalog import string
 from .scripts import ACTIONS, ASSIGNMENTS, CONDITIONS, FLAGS, SAVES
@@ -46,7 +46,7 @@ def groups():
     yield group(listeners.COMMANDS, "api:g.listen", "Check repeat input, cancellation and room entry.")
     yield group({"EVENT_CALL_CUSTOM_EVENT"}, "api:events", "Check caller variables and actor parameters.")
     yield group({"EVENT_GBVM_SCRIPT"}, "api:gbvm", "Preflight supported opcodes and test the final variables.")
-    yield group({"EVENT_TEXT"}, "interface", "Check the rendered text and closing button.")
+    yield group(dialogue.COMMANDS, "interface", "Check window position, selected label, closing button and result field.")
     yield group({"EVENT_SOUND_PLAY_EFFECT"}, "audio", "Check effect ownership, routing and audible response.")
 
     yield port("ACTOR_SET_COLLISION_BOX", "bodies", "Check the resized box at a wall and a doorway.")
@@ -84,7 +84,7 @@ def groups():
     yield port("LINK_CLOSE LINK_HOST LINK_JOIN LINK_TRANSFER", "link", "Test both endpoints and disconnection.")
     yield port("PRINT", "printer", "Check printed pixels, busy state and error recovery.")
     yield port(
-        "CHOICE MENU DIALOGUE_CLOSE_NONMODAL SET_DIALOGUE_FRAME SET_FONT TEXT_DRAW TEXT_SET_ANIMATION_SPEED",
+        "SET_FONT TEXT_DRAW TEXT_SET_ANIMATION_SPEED",
         "interface",
         "Check rendered labels, user input and the result field.",
     )

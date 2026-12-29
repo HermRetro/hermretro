@@ -46,11 +46,12 @@ def unpack(data, size):
     return bytes(raw)
 
 
-def image(catalog, kind, uid):
+def image(catalog, kind, uid, *, source=None):
     if (kind, uid) in catalog.pictures:
         return catalog.pictures[kind, uid]
     try:
-        with Image.open(BytesIO(catalog.asset(kind, uid)), formats=("PNG",)) as im:
+        data = catalog.asset(kind, uid) if source is None else source
+        with Image.open(BytesIO(data), formats=("PNG",)) as im:
             if max(im.size) > 4096 or im.width * im.height > 4_194_304:
                 raise ValueError("Use a smaller source image")
             catalog.pixel_budget -= im.width * im.height
@@ -61,6 +62,11 @@ def image(catalog, kind, uid):
             return converted
     except (OSError, Image.DecompressionBombError) as exc:
         raise ValueError(f"Unreadable {kind} PNG: {exc}") from None
+
+
+def indices(picture):
+    """GB Studio indexes the green channel for backgrounds and monochrome UI."""
+    return picture.getchannel("G").point([3 if g < 65 else 2 if g < 130 else 1 if g < 205 else 0 for g in range(256)])
 
 
 def colors(catalog, scene, slot, *, sprite=False):
@@ -124,9 +130,7 @@ class Backgrounds:
         if any(a & 128 for a in attrs) and self.game.target != "gbc":
             raise ValueError("Priority tiles require a color-only target")
         palettes = {i: self.game.art.colors(colors(catalog, scene, i)) for i in {a & 7 for a in attrs}}
-        indexed = picture.getchannel("G").point(
-            [3 if g < 65 else 2 if g < 130 else 1 if g < 205 else 0 for g in range(256)]
-        )
+        indexed = indices(picture)
         scenery = Scenery(width, height)
         flags = {c: mask(MATERIALS[c]) for c in set(collisions)}
         rows = []

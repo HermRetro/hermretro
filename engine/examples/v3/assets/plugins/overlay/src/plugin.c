@@ -104,9 +104,21 @@ void hr_overlay_layout(void) BANKED {
     hr_overlay_t *p = &hr_overlay_state;
     uint8_t high = hr_layout_rows * 8;
     if (dialogue && !HR(messages)) {
+#ifdef HR_BOXES
+        hr_window_left = hr_box.left * 8;
+        hr_window_top = hr_box.top ? 0 : 144 - high;
+        hr_window_bottom = hr_window_top + high;
+#else
         hr_window_left = 0;
         hr_window_top = 144 - high;
         hr_window_bottom = 144;
+#endif
+#ifdef HR_AUTO_OVERLAY
+    } else if (!dialogue) {
+        hr_window_left = 0;
+        hr_window_top = 144 - high;
+        hr_window_bottom = 144;
+#endif
     } else {
         if (!paused && !(hr_locks & HR_LOCK_REWIND)) {
             if (p->rate) travel(p);

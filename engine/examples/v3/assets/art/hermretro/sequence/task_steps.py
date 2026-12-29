@@ -18,8 +18,11 @@ class TaskProgram(Program):
         self.walks = self.pans = self.focus = self.moves = False
 
     def say(self, name, after):
+        ui = self.game.ui
+        replace = ui.replace_notices and any(not m.modal for m in ui.messages.values())
+        dismiss = "hr_close_dialogue(); " if replace else ""
         return self.case(
-            f"if ({self.clock}==1) {{ if (dialogue) return HR_TASK_BUSY; "
+            f"if ({self.clock}==1) {{ {dismiss}if (dialogue) return HR_TASK_BUSY; "
             f"hr_show(MSG_{name}); dialogue_task={self.handle}; return step; }} "
             f"return dialogue_task=={self.handle} ? step : {after};"
         )

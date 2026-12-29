@@ -1,12 +1,16 @@
 """Precompiled text and meters for the hardware window."""
 
 from ..compiler.contract import ident, number
+from ..graphics.pixels import pixels
+from .boxes import Box
 from .dialogue import Message
 from .layout import emit_interface
 from .widgets import Label, Meter, Panel
 
 
 class Interface:
+    box = Box
+
     def __init__(self, game):
         self.game = game
         self.labels = []
@@ -17,6 +21,10 @@ class Interface:
         self.translations = {}
         self.locales = {}
         self.frames = {}
+        self.portraits = {}
+        self.auto_overlay = False
+        self.can_dismiss = False
+        self.replace_notices = False
         self.cursor = ">"
         self.rows = 0
         self.lines = 3
@@ -58,6 +66,16 @@ class Interface:
     def localize(self, text):
         return self.translations.get(text, text)
 
+    def portrait(self, name, source):
+        """Use a window-only portrait without reserving sprite patterns or OAM."""
+        if ident(name) in self.portraits:
+            raise ValueError(f"Duplicate window portrait {name}")
+        rows = pixels(source, self.game.art.colors(self.colors))
+        if len(rows) > 128 or len(rows[0]) > 128:
+            raise ValueError("Use a portrait at most 128 pixels wide and tall")
+        self.portraits[name] = rows
+        return name
+
     def glyph(self, char, rows):
         if len(char) != 1 or len(rows) not in (7, 8):
             raise ValueError("Use one character and seven or eight rows of five bits")
@@ -71,6 +89,7 @@ class Interface:
 
     def overlay(self, *, x=0, y=0, cutoff=144, messages=False):
         """Position and clip the hardware window in screen pixels. Keep dialogues at the bottom by default."""
+        self.auto_overlay = False
         self.game.use("overlay", x=x, y=y, cutoff=cutoff, messages=messages)
         return self
 
@@ -95,6 +114,7 @@ class Interface:
         *,
         speaker="",
         portrait=None,
+        box=None,
         frame=None,
         modal=True,
         duration=0,
@@ -114,6 +134,14 @@ class Interface:
         if choices is not None and not isinstance(choices, dict):
             raise ValueError("Use a mapping of choice labels to actions, e.g. {'Yes':'ok=1','No':'ok=0'}")
         choices = choices or {}
+        if box is None:
+            box = Box()
+        if not isinstance(box, Box):
+            raise ValueError("Create a dialogue box with g.ui.box()")
+        box.validate(self.game, modal, choices)
+        if (box.position == "top" or box.width < 20) and "overlay" not in self.game.requested:
+            self.game.use("overlay")
+            self.auto_overlay = True
         number(duration, 0, 65534, "message duration")
         if type(modal) is not bool or (modal and duration):
             raise ValueError("Set modal=False for a timed message")
@@ -145,6 +173,7 @@ class Interface:
             frame,
             modal,
             duration,
+            box,
         )
         if button:
             button = button.upper()
@@ -160,6 +189,7 @@ class Interface:
         *,
         title="",
         result=None,
+        box=None,
         frame=None,
         button=None,
         columns=1,
@@ -186,6 +216,7 @@ class Interface:
             title,
             choices=options,
             frame=frame,
+            box=box,
             button=button,
             columns=columns,
             cancel=cancel,

@@ -522,18 +522,19 @@
     "assets/art/hermretro/compat/studio/actor_events.py": "f8544f6c78347ef7278f90b60d80493332e884d92598e3b6fc7ad553b439c392",
     "assets/art/hermretro/compat/studio/arithmetic.py": "2446f7150db16c76df7336fb6cfbb93537d7ad76a3e2913bdcdb9a38d47c4a5b",
     "assets/art/hermretro/compat/studio/camera.py": "a35ba8e87f476d97e7e23c85e9a701ac6bca235c56e179602fc2862bf03809a4",
-    "assets/art/hermretro/compat/studio/catalog.py": "625926af500d883797cdb8cc34db455738a217b0dad5c02e69e6d6d67be0c4a1",
+    "assets/art/hermretro/compat/studio/catalog.py": "ef12de95e044b6356d39acb8f00f0d77333647297e7eb9b6d403ef5e74f18de7",
+    "assets/art/hermretro/compat/studio/dialogue.py": "d7d12a86af4b3918a9003694c68756f63af90542e2c0046cd90cda7421bccd4b",
     "assets/art/hermretro/compat/studio/files.py": "16d03ad35e0c8a53310bccefac25cea533cba2c91379541e8e0d2ef1b57445c8",
     "assets/art/hermretro/compat/studio/flow.py": "47bb5c56351799a7f09ad9c8cf34e963b0374b32190214ccbdb5ca5a25b497b7",
     "assets/art/hermretro/compat/studio/listeners.py": "ee0908b1cd07fb33e0277913306037475cad2f414d7ead99593cd523e88a816d",
-    "assets/art/hermretro/compat/studio/maps.py": "aa97f8521c6eefe25330507fc320c6e75353193156119a0b1abbf00049b63651",
+    "assets/art/hermretro/compat/studio/maps.py": "f070fd931a366a91fd8e049d520915b13e2c20fb02d107ce354c13921c75679f",
     "assets/art/hermretro/compat/studio/paths.py": "6ab88e56b7a9f4ac0a8a264c3490d5a743dfc86aad6e750c567cc42b66dc1965",
     "assets/art/hermretro/compat/studio/presentation.py": "4c9fab552f4bf879a8f83753d83d0b615b6cdc1f865372c5901fc2b8a7cf68f4",
     "assets/art/hermretro/compat/studio/scenes.py": "90f0c7067d507a953823f15edd93930dedfe1fe1c9afebfb0e17bf4395d30383",
-    "assets/art/hermretro/compat/studio/scripts.py": "4fb26e4f37215cf0c84507888d24f8f50ace4282409470c6b2fc5d8380d00672",
+    "assets/art/hermretro/compat/studio/scripts.py": "f4ca9931d03c6e5a452737ed910f5b38ccb740eb27efb13e15753285f31240aa",
     "assets/art/hermretro/compat/studio/sound.py": "33d16f98eead05871667eead006ebe8183928d759e865a4a5cbef784036875bc",
     "assets/art/hermretro/compat/studio/sprites.py": "4797b4dc6c58f5a2e5378152d6804101242c8cb921f2b84d5b591b0d4fe490e3",
-    "assets/art/hermretro/compat/studio/support.py": "6e60907a0be0aaff084f24faa352523c264f93b817970c0266b94f8b356b65bc",
+    "assets/art/hermretro/compat/studio/support.py": "324912caeae59b55a1fbe8aa1905b390d28bf06118468d6c538951be31745a63",
     "assets/art/hermretro/compat/studio/targets.py": "5feddc68b347f020349375913d124eb14c39911199fbbc26d55b8edd736f1bf7",
     "assets/art/hermretro/compat/studio/values.py": "22451923b5ce8207844e8e75447c4cc3211305d3bb73bcbbf5e260552a377d6f",
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
@@ -554,7 +555,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "604f3fb3f51f920073370ef6e02ca76b670dd6fa94ab38f8479167dfa26c3865",
+    "assets/art/hermretro/compiler/reference.py": "f0f8937d453db52928df84e177d9aae145fed27d272f70600cf6ca790888a322",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/events/__init__.py": "c89b55bf5e5a33bd3d13e53d51f446941eed3a5cd108896f37dbe0f70f4065bd",
@@ -591,12 +592,13 @@
     "assets/art/hermretro/graphics/weather.py": "27c402ad0579d8ddede4bd32b6ec28f465ca49fedf757b32b5b29d24691f3ba6",
     "assets/art/hermretro/interface/__init__.py": "476e6fd84c96a0e73975a4db5b4b882da1d1ab6c72cac8fe5b91ccc4ad1917ef",
     "assets/art/hermretro/interface/atlas.py": "ebc39ce471395c9757720414e931b3753d512a1023a28f3870bfded89b41b3a2",
-    "assets/art/hermretro/interface/authoring.py": "1c205675c62e449ec4eaeb632da23d28a47d4846af2057003ce3e29adcfe4005",
-    "assets/art/hermretro/interface/dialogue.py": "71dc3592d926f49bb58e32aabc730ef00335ec7d5ad87900787cc90e23a85330",
+    "assets/art/hermretro/interface/authoring.py": "4cada1a141a92b84e9bdb403afbbe0455c9530e87814d2b8bd2b617f1b135700",
+    "assets/art/hermretro/interface/boxes.py": "3a06e819e73f5f8bcaaea69b5a26b671edd9f2eea2bdfe0d2ae6b245acba62f0",
+    "assets/art/hermretro/interface/dialogue.py": "5ac30f948b6d0202333943ed15fc83a55b39fc5dbd92b0008a663a697c1ded9b",
     "assets/art/hermretro/interface/font.py": "dca7e1f3d80c1fcf83a7f65a6c35f6cc569b36b218a585305cc380eafa8c54ef",
-    "assets/art/hermretro/interface/frames.py": "120a97ae1b8b49cf26d2af9b4c7203ecf58bd235eb59971b416098f53bf4471d",
-    "assets/art/hermretro/interface/layout.py": "aff1a3268444209ee501fc642b07f1f41c59ef2c175d4f1eec779c9acdf0c0e5",
-    "assets/art/hermretro/interface/text.py": "7fb687a991fb99ce771bbfd4973cffbc3a58fa94762ddc38fcbd79eba68adb37",
+    "assets/art/hermretro/interface/frames.py": "ec78f5850d8fbf046b226cd8addccac73b63cab053b5f424533c41d37270a19a",
+    "assets/art/hermretro/interface/layout.py": "9a96ac73315ffa5e4149dcd9db7247f6e65ea7d0739071f7bfe311c1c845bf2b",
+    "assets/art/hermretro/interface/text.py": "196cb2784bddc069dcc0ef17f2a105bfa40f367ac32270700ff3898ca452d8eb",
     "assets/art/hermretro/interface/widgets.py": "cb3fec2e691685e41667de1ab44ea13e2c01fbe1d590c7cbd98e73ad6ebca9e3",
     "assets/art/hermretro/racing/__init__.py": "0bf2dcfd8aa7a59e578948d85d224731152ee3ea4caca0bb51ab269e72a7a005",
     "assets/art/hermretro/racing/cars.py": "d9c82a9484087716e6cf91bb2e9e8340f6429801c50ec0df9fbe361b5f96965c",
@@ -627,7 +629,7 @@
     "assets/art/hermretro/sequence/destinations.py": "e300d084abf0b5a60f11ec0900b449e45891a1cfcaff420f25863456c79228fb",
     "assets/art/hermretro/sequence/listeners.py": "dff52bbff3db637f391401b7fed62aa5c2d39bd06c5f66efa3c27560885f622a",
     "assets/art/hermretro/sequence/steps.py": "e3e42be4d5b82beb3fdc0613892b9667f51ff2ead565f2fc4541de2a267fb159",
-    "assets/art/hermretro/sequence/task_steps.py": "9d98ee376d6eb958782a11d95a66d1e9757c8e3401d6429b1cd7c75af33aacc6",
+    "assets/art/hermretro/sequence/task_steps.py": "35d5ba2e3a7f8e992226e7ed9313c054acc71fec81b6a7f938cfae4a9aa3f3ea",
     "assets/art/hermretro/sequence/tasks.h": "d4ff3d6b5729bfe154b5e4951e8a8ca13da27679be7033a7ee7eec53c4968efa",
     "assets/art/hermretro/sequence/tasks.py": "ec3f7ae677ee853fc75db7e2056f46944e8e9f76a0bfa039e9421d88e96cc274",
     "assets/art/hermretro/strategy/__init__.py": "fe9eb605fbb743d6d110812714bbc054c979eb9f92e2fbf5877d7845f573dc72",
@@ -716,7 +718,7 @@
     "assets/plugins/infrared/src/api.h": "880b8300c4c1aabc54bbb4f70b71a6eaa578634a6fec08ddbd272e7fb3e8accd",
     "assets/plugins/infrared/src/plugin.c": "0f68829690387c57f0919de000bab25c9102bec1a53cd5fcb6ab770e363a50f0",
     "assets/plugins/interface/plugin.json": "100d8f70e49346e8d72f421ca8927ab2157c15cd239231c12c4dc22438d46357",
-    "assets/plugins/interface/src/plugin.c": "e4789ea440c77bcd22f1e72398dd6c7be9f037d279f2d84512e7c6cdcb7f9ee4",
+    "assets/plugins/interface/src/plugin.c": "ab0b29281f121ec1324e945363af06d23ca9ff13a77df1bb4c3b4058534d15a1",
     "assets/plugins/interface/src/widgets.c": "737fa2ee860ed698ef8ed4034c17b2b56aa673e24854060d15333298bb7b0d7f",
     "assets/plugins/inventory/plugin.json": "126f0824d1fe0595c952e4568e6f48490d8c2ce6090c7a08b4623ff441b19156",
     "assets/plugins/inventory/src/plugin.c": "058f34385f92bfe09c64e2d15222826c6310154b974a8c6924dab5a83b683a80",
@@ -746,7 +748,7 @@
     "assets/plugins/numbers/src/plugin.c": "37969f8d406266a9691ffa348cc34ed4cf0d3705163883160566bb701f22cbc7",
     "assets/plugins/overlay/plugin.json": "ba13e85798f77aba2c3c6a35bb7930747b654292487d88274c08e9869ed85ddd",
     "assets/plugins/overlay/src/api.h": "911aef016c678973c636b2a5abb5467a703417ac04ee379e04693484b468498b",
-    "assets/plugins/overlay/src/plugin.c": "221988fff28099e1d92156a487a75942751006bb211e831e5185f12261936f07",
+    "assets/plugins/overlay/src/plugin.c": "1259f4fc3ed439db90f484fd40e3d1242339108a5c0ef0af991f00733615ed33",
     "assets/plugins/palettes/plugin.json": "c0c8dd455d80f1011d9628adb6ca12ccf3da383c779f2329c7a4d67e001211b3",
     "assets/plugins/palettes/src/api.h": "44288130cfe611d939dbb15d18363745aec855a35fd1cf4de4f267195a395375",
     "assets/plugins/palettes/src/plugin.c": "c3233d8098a0af02184782e28927c4bbf1122476f24f48c93c9de933de703b46",
@@ -1264,12 +1266,15 @@
       ]
     },
     "interface": {
+      "box": "g.ui.box with position=top/bottom, close=a/b/any or delay in ticks. Menu layout=grid/list/columns/choice.",
       "calls": [
         "g.hud(text, *, row=0, when='1', align='left')",
         "g.ui.hearts(maximum, field='hero.health', **options)",
         "g.ui.meter(field, maximum, *, row=0, x=0, width=8, full='|', empty='.', when='1')",
-        "g.dialogue(name, text, *, speaker='', portrait=None, frame=None, modal=True, duration=0, choices=None, speed=1, columns=1, cancel=False, on_close='', button=None, marks=None, marker='*', stay=False)",
-        "g.menu(name, options, *, title='', result=None, frame=None, button=None, columns=1, cancel=True, on_close='', marks=None, marker='*', stay=False)",
+        "g.dialogue(name, text, *, speaker='', portrait=None, box=None, frame=None, modal=True, duration=0, choices=None, speed=1, columns=1, cancel=False, on_close='', button=None, marks=None, marker='*', stay=False)",
+        "g.menu(name, options, *, title='', result=None, box=None, frame=None, button=None, columns=1, cancel=True, on_close='', marks=None, marker='*', stay=False)",
+        "g.ui.box(*, position='bottom', width=20, rows=1, lines=None, inset=None, close='a', delay=None, fast=True, layout='grid', initial=None)",
+        "g.ui.portrait(name, source)",
         "g.ui.style(*, palette='default', proportional=False, lines=3, cursor='>')",
         "g.ui.frame(name, source=None, *, color=3)",
         "g.ui.glyph(char, rows)",
@@ -1280,7 +1285,7 @@
         "g.ui.settings(name, switches, *, button=None, title='', marker='*', on_change='')"
       ],
       "check": "dialogue='shop', choice='Buy' (original label), dialogue_page=0 (first), dialogue=0 (closed).",
-      "portrait": "Sprite name, using the g.ui.style window palette.",
+      "portrait": "g.ui.portrait or sprite name in the window palette.",
       "speed": "Frames per nonblank tile. 0 is instant. A or B reveals text unless B cancels."
     },
     "inventory": {
@@ -2030,11 +2035,15 @@
     },
     {
       "commands": [
+        "EVENT_CHOICE",
+        "EVENT_DIALOGUE_CLOSE_NONMODAL",
+        "EVENT_MENU",
+        "EVENT_SET_DIALOGUE_FRAME",
         "EVENT_TEXT"
       ],
       "inspect": "interface",
       "route": "import",
-      "verify": "Check the rendered text and closing button."
+      "verify": "Check window position, selected label, closing button and result field."
     },
     {
       "commands": [
@@ -2156,10 +2165,6 @@
     },
     {
       "commands": [
-        "EVENT_CHOICE",
-        "EVENT_DIALOGUE_CLOSE_NONMODAL",
-        "EVENT_MENU",
-        "EVENT_SET_DIALOGUE_FRAME",
         "EVENT_SET_FONT",
         "EVENT_TEXT_DRAW",
         "EVENT_TEXT_SET_ANIMATION_SPEED"

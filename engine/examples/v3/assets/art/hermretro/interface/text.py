@@ -48,9 +48,7 @@ class Typesetter:
             or conversion is not None
             or (spec and spec not in CLOCKS and spec not in ("1", "2", "3", "4", "5", "6"))
         ):
-            raise ValueError(
-                f"Use a variable with 1–6 columns, {{score:3}} or {{ticks:clock}}, got {field!r}."
-            )
+            raise ValueError(f"Use a variable with 1–6 columns, {{score:3}} or {{ticks:clock}}, got {field!r}.")
         if spec in CLOCKS:
             return len(CLOCKS[spec])
         if spec:
@@ -117,7 +115,8 @@ class Typesetter:
             raise ValueError(
                 f"{text!r} needs {len(tiles)} columns. Shorten it to {columns} "
                 f"({font} font, row {row + 1}, column {indent + 1}"
-                + (f", field widths {fields}" if fields else "") + ")."
+                + (f", field widths {fields}" if fields else "")
+                + ")."
             )
         x = indent + (space if align == "right" else space // 2 if align == "center" else 0)
         offset = number(row, 0, 17, "line") * 20 + x

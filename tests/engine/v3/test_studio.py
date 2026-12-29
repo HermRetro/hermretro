@@ -48,6 +48,29 @@ p.game()""",
             fails="GB Studio import blocked",
         )
 
+    def test_dialogue_reports_invalid_assets_layout_and_control_codes_by_event(self):
+        events = [
+            ("MENU", dict(variable="0", layout="circle")),
+            ("MENU", dict(variable="0", items=9)),
+            ("CHOICE", dict(variable="0", trueText="Same", falseText="Same")),
+            ("TEXT", dict(text=["One", "Two"], closeWhen="notModal")),
+            ("TEXT", dict(position="left")),
+            ("TEXT", dict(text="!BAD!")),
+            ("TEXT", dict(closeWhen="text", closeDelayFrames=-2, closeDelayUnits="frames")),
+            ("TEXT", dict(avatarId="missing")),
+            ("SET_DIALOGUE_FRAME", dict(tilesetId="missing")),
+            ("TEXT", dict(clearPrevious=False)),
+        ]
+        self.change(SCENE, script=[dict(command="EVENT_" + key, args=args) for key, args in events])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=p.report()["unsupported"]
+assert [row["at"].split(".script")[-1] for row in bad]==[f"[{i}]" for i in range(10)],bad
+p.game()""",
+            fails="GB Studio import blocked",
+        )
+
     def test_sound_events_resolve_local_files_and_only_compile_each_variant_once(self):
         for name, data in (("splash.sav", hammer()), ("gate.vgm", vgm(TRIGGER + bytes([0x62, 0x66])))):
             self.change(f"assets/sounds/{name}.gbsres", _resourceType="sound", id=name, name=name)

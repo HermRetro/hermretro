@@ -34,13 +34,21 @@ Pass one string or a list of pages. Choices map labels to C actions. Set `button
 
 Set `speed=0` to show the full page or set the frames per nonblank tile.
 A or B reveals the rest of a page. B cancels first if enabled.
-Pass `portrait="ivy"` for a defined sprite. Its four ink indices use the window
-palette set with `g.ui.style(palette=...)`. Use `g.ui.translate({"Yes":"Si"})` for
+Use a sprite as `portrait="ivy"` or pass `portrait=g.ui.portrait("ivy",pixels)`
+for window art without sprite costs. Both use the `g.ui.style` palette. Use `g.ui.translate({"Yes":"Si"})` for
 build-time replacements and `g.ui.glyph(char, rows)` for seven or eight five-bit rows.
 While a menu owns input, A confirms, B cancels if enabled, and the D-pad changes selection.
 In checks, use the message name and original choice label, even after translation.
 Page and choice numbers start at zero. Message IDs start at one. `dialogue=0`
 means closed. Inspect hr_options and hr_rows for layout.
+
+For a top message pass `box=g.ui.box(position="top",rows=4,close="b")`. Choose A, B or
+`close="any"` in lowercase. Use `delay=30` to close 30 ticks after reveal. Set `fast=False`
+to prevent skipping. `inset=(1,1)`, `lines=3` and `width=10` use tile units. Narrow boxes sit on the right.
+
+For a menu pass `box=g.ui.box(layout="list",width=10,initial="picked")`. The field holds a
+one-based option. Left and right jump to the ends. Use `layout="columns"` for groups of four,
+`"choice"` for two vertical options or the default `"grid"` with `columns=2` on the menu.
 
 ## Frames, languages and notices
 

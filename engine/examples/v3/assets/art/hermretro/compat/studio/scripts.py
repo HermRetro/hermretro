@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from ...compiler.contract import number
-from . import camera, flow, listeners, presentation
+from . import camera, dialogue, flow, listeners, presentation
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS, ActorEvents
 from .catalog import items, string, symbol
 from .sound import SoundEvents
@@ -49,6 +49,7 @@ class Scripts:
         self.actors = ActorEvents(catalog, game, variables, sprites)
         self.camera = camera.CameraEvents(catalog, game, variables)
         self.presentation = presentation.Presentation(catalog, game, variables)
+        self.dialogue = dialogue.Dialogue(catalog, game, variables)
         self.targets = {}
         self.sounds = SoundEvents(catalog, game.audio)
         self.extensions = extensions
@@ -159,8 +160,8 @@ class Scripts:
             return [("until", f"pressed & {bits}"), ("do", f"hr_consume({bits})")]
         if cmd in listeners.COMMANDS:
             return listeners.lower(self.game, self.catalog, site, cmd, args, branch)
-        if cmd == "EVENT_TEXT":
-            return self.text(site, args)
+        if cmd in dialogue.COMMANDS:
+            return self.dialogue.action(site, cmd, args)
         if cmd == "EVENT_SOUND_PLAY_EFFECT":
             return self.sounds.play(args)
         if cmd == "EVENT_SWITCH_SCENE":
@@ -214,20 +215,6 @@ class Scripts:
             raise ValueError(f"Arrival at {(x, y)} in {room} overlaps a wall or boundary")
         face = "J_" + direction(args["direction"]).upper() if args.get("direction") else "facing"
         return [("do", f"hr_go(ROOM_{room},{x},{y}); hr_arrival_face={face}")]
-
-    def text(self, site, args):
-        if args.get("avatarId") or args.get("closeWhen") not in (None, "key") or args.get("textPosition") == "top":
-            raise ValueError("Use a V3 dialogue for avatars, timed text or top placement")
-        text = args.get("text")
-        pages = text if isinstance(text, list) else [text]
-        if not 1 <= len(pages) <= 64:
-            raise ValueError("Use 1 to 64 text pages")
-        result = []
-        for i, page in enumerate(pages):
-            message = symbol("text", f"{site.path}/{i}", "page")
-            self.game.dialogue(message, self.variables.text(page, site))
-            result.append(("say", message))
-        return result
 
     def call_script(self, site, args):
         uid = string(args.get("customEventId"), "script id")

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from ..compiler.contract import number
 from ..compiler.emit import array, module
+from .boxes import compile_boxes
 from .dialogue import emit_message, response
 from .frames import compile_frames
 from .text import Typesetter
@@ -99,6 +100,7 @@ def emit_interface(ui, out, plan):
     notices = []
     number(len(ui.messages), 0, 250, "messages")
     compile_frames(ui, out, plan)
+    compile_boxes(ui, out, plan)
     layouts = list(_layouts(ui, out))
     display = _language_switch(layouts, out, plan)
     rows = max(layout.rows for layout in layouts)
@@ -117,7 +119,7 @@ def emit_interface(ui, out, plan):
         header.append("#define HR_TIMECODE 1")
         header.append("void hr_timecode(uint16_t offset, uint16_t ticks60, uint8_t width) BANKED;")
         plan.charge("interface", "rom", 16)
-    if notices:
+    if notices or ui.can_dismiss:
         plan.charge("interface", "wram", 3)
         header.append("#define HR_NOTICES 1")
         header.append("extern uint16_t message_left, hr_ui_shown;")
@@ -139,6 +141,8 @@ static uint16_t duration(uint8_t id) {{
         if owner not in ("overlay", "raster"):
             raise ValueError(f"overlay and {owner} both need lcd.stat. Use an ordinary bottom HUD.")
         out.remember(10, "hr_overlay_state")
+        if ui.auto_overlay:
+            header.append("#define HR_AUTO_OVERLAY 1")
     # Publish before even a gated or replaced input hook can delay the window.
     out.before["input"] = "hr_present_panel();"
     plan.charge("interface", "wram", 40 * rows + 20)

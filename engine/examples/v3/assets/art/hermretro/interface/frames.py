@@ -9,6 +9,7 @@ from .text import Typesetter
 def border_tiles(ui, source, color):
     font = Typesetter(ui)
     if source is None:
+
         def point(x, y):
             edge = x in (5, 18) or y in (5, 18)
             return color if edge and 5 <= x <= 18 and 5 <= y <= 18 else 0
@@ -56,15 +57,20 @@ void hr_border(uint8_t frame) BANKED {
     dialogue_frame = frame;
     const uint8_t *tile = borders[frame - 1];
     uint8_t *bottom = hr_panel + (hr_layout_rows - 1u) * 20u;
+#ifdef HR_BOXES
+    uint8_t right = 19 - hr_box.left;
+#else
+    uint8_t right = 19;
+#endif
     hr_panel[0] = tile[0];
-    memset(hr_panel + 1, tile[1], 18);
-    hr_panel[19] = tile[2];
+    memset(hr_panel + 1, tile[1], right - 1);
+    hr_panel[right] = tile[2];
     for (uint8_t *line = hr_panel + 20; line < bottom; line += 20) {
         line[0] = tile[3];
-        line[19] = tile[4];
+        line[right] = tile[4];
     }
     bottom[0] = tile[5];
-    memset(bottom + 1, tile[6], 18);
-    bottom[19] = tile[7];
+    memset(bottom + 1, tile[6], right - 1);
+    bottom[right] = tile[7];
 }
 """

@@ -35,6 +35,8 @@ Actor events resolve IDs, `$self$` and script arguments per scene. Player sprite
 the original collision box. Position events read `x` and `y` to move, `vectorX` and `vectorY` to measure.
 Loops and switches become [tasks](tasks.md). Input and timer scripts attach when reached, even inside branches.
 Actor moves use the V3 collision box. Check diagonal corners, pushing, fractional speeds and camera bounds in play.
+For [text and menus](screens.md#dialogue-options) check avatar, wrapping, confirmation and B.
+A list opens on the right. Dialogue menus fill four rows before moving right.
 For [window and fade](screens.md) events check the resting position, the cutoff and the reveal after a room change.
 The importer reads collision planes, sprites, placements, prefabs and a
 subset of event scripts, including [GBVM](gbvm.md). Unsupported active scripts or native

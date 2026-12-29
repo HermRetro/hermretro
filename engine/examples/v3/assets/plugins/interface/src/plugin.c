@@ -49,6 +49,9 @@ void hr_show(uint8_t message) BANKED {
     dialogue = message;
     dialogue_page = 0;
     rewind_text();
+#ifdef HR_BOXES
+    hr_open_box(message);
+#endif
 }
 
 void HR(leave)(void) BANKED {
@@ -94,6 +97,38 @@ static void tick_notice(void) {
 }
 #endif
 
+static void navigate(uint8_t buttons) {
+#ifdef HR_BOXES
+    if (hr_box.stride) {
+        if ((buttons & J_UP) && choice) --choice;
+        if ((buttons & J_DOWN) && choice + 1 < hr_options) ++choice;
+        if (hr_box.stride == 255) return;
+        if (buttons & J_LEFT) choice = choice >= hr_box.stride ? choice - hr_box.stride : 0;
+        if (buttons & J_RIGHT) {
+            uint8_t next = choice + hr_box.stride;
+            choice = next < hr_options ? next : hr_options - 1;
+        }
+        return;
+    }
+#endif
+    if ((buttons & J_LEFT) && choice) --choice;
+    if ((buttons & J_RIGHT) && choice + 1 < hr_options) ++choice;
+    if ((buttons & J_UP) && choice >= hr_columns) choice -= hr_columns;
+    if ((buttons & J_DOWN) && choice + hr_columns < hr_options) choice += hr_columns;
+}
+
+static uint8_t advance_page(uint8_t buttons) {
+#ifdef HR_BOXES
+    if (hr_box.delay != 65535u) {
+        if (!hr_box.delay) return 1;
+        return !--hr_box.delay;
+    }
+    return buttons & hr_box.confirm;
+#else
+    return buttons & J_A;
+#endif
+}
+
 void HR(input)(void) BANKED {
     if (!dialogue) {
         if (!paused && !hr_locks) hr_shortcuts();
@@ -112,6 +147,9 @@ void HR(input)(void) BANKED {
         return;
     }
     if (!hr_ui_complete) {
+#ifdef HR_BOXES
+        if (!hr_box.fast) buttons = 0;
+#endif
         if (buttons & (J_A | J_B))
             hr_ui_shown = 360;
         else if (++hr_ui_timer >= hr_speed) {
@@ -120,16 +158,14 @@ void HR(input)(void) BANKED {
         }
         return;
     }
-    if (hr_options) {
-        if ((buttons & J_LEFT) && choice) --choice;
-        if ((buttons & J_RIGHT) && choice + 1 < hr_options) ++choice;
-        if ((buttons & J_UP) && choice >= hr_columns) choice -= hr_columns;
-        if ((buttons & J_DOWN) && choice + hr_columns < hr_options) choice += hr_columns;
-    }
-    if (buttons & J_A) {
+    if (hr_options) navigate(buttons);
+    if (advance_page(buttons)) {
         if (dialogue_page + 1 < hr_pages) {
             ++dialogue_page;
             rewind_text();
+#ifdef HR_BOXES
+            hr_open_box(dialogue);
+#endif
         } else
             close_page(choice);
     }

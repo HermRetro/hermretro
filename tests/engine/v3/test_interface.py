@@ -15,6 +15,34 @@ class Screens(PortableGame):
         for key, value in (("x", 161), ("y", -1), ("cutoff", 145)):
             self.convert(f"g=Game(); g.ui.overlay({key}={value}); g.build()", fails=key)
 
+    def test_box_settings_do_not_steal_sprite_patterns_or_change_default_budgets(self):
+        code = 'g=Game(); g.dialogue("talk","OK"); g.build()'
+        plain = self.convert(code)
+        top = self.convert("""g=Game()
+g.ui.portrait("cat",["3"*16]*16)
+g.dialogue("talk","OK",portrait="cat",box=g.ui.box(position="top",delay=30))
+g.build()""")
+        for key in ("sprite_tiles", "sprite_palettes"):
+            self.assertEqual(plain["profile"]["estimates"].get(key, 0), top["profile"]["estimates"].get(key, 0))
+        self.assertNotIn("lcd.stat", plain["profile"]["claims"])
+        self.assertEqual(top["profile"]["claims"]["lcd.stat"], "overlay")
+
+    def test_boxes_reject_invalid_placement_and_unreachable_menu_actions(self):
+        for body, reason in [
+            ('g.ui.box(width=21)', "window width"),
+            ('g.ui.box(inset=(0,18))', "text row"),
+            ('g.ui.frame("edge"); g.dialogue("x","Y",box=g.ui.box(inset=(0,0)))', "tile for the frame"),
+            ('g.dialogue("x","Y",box=g.ui.box(layout="list"))', "needs choices"),
+            ('g.menu("x",{"OK":""},box=g.ui.box(layout="choice"))', "exactly two"),
+            ('g.menu("x",{"OK":""},box=g.ui.box(delay=2))', "modal text"),
+            ('g.menu("x",{"OK":""},box=g.ui.box(initial="missing"))', "existing field"),
+            ('g.menu("x",{"OK":""},box=g.ui.box(close="b"))', "confirm a menu"),
+            ('g.dialogue("x","Y",modal=False,box=g.ui.box(delay=8))', "modal text"),
+            ('g.ui.portrait("cat",["1"*129])', "128 pixels"),
+        ]:
+            with self.subTest(body):
+                self.convert("g=Game(); " + body + "; g.build()", fails=reason)
+
     def test_translated_widths_report_the_language_message_position_font_and_field(self):
         code = """g=Game(coins=2)
 g.ui.frame("thin")
