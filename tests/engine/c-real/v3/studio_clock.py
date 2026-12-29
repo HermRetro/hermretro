@@ -1,6 +1,7 @@
 """Measure actual hardware sprite changes independently of each ROM's boot time."""
 
 import sys
+from itertools import pairwise
 
 from pyboy import PyBoy
 
@@ -43,9 +44,9 @@ def check(game, clock):
     assert len({r[2] for r in stopped}) == 1
     times = changes(ringing, 0)
     assert times == changes(ringing, 2), (times, changes(ringing, 2))
-    gaps = [b - a for a, b in zip(times, times[1:])]
+    gaps = [b - a for a, b in pairwise(times)]
     assert len(gaps) >= 38 and set(gaps) == {2, 6}, gaps
-    assert all(a != b for a, b in zip(gaps, gaps[1:])), gaps
+    assert all(a != b for a, b in pairwise(gaps)), gaps
     assert game.memory[0xFF4A] < 144, "The message should still be open"
     return resting, ringing, stopped
 
