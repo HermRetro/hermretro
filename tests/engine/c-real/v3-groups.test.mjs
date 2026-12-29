@@ -14,7 +14,7 @@ function imports(file) {
   return body.filter((node) => node.type === "ImportDeclaration").map((node) => node.source.value);
 }
 
-// CG2 runs the c-v3-*.test.mjs entry points. A new test below v3/ is
+// CG2 and CG3 run all c-v3-*.test.mjs entry points. A new test below v3/ is
 // otherwise invisible to both acceptance and the skipped-test counts.
 test("each V3 cartridge test module belongs to exactly one compiler group", () => {
   const groups = new Map();

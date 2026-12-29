@@ -165,7 +165,9 @@ These tests are not engine files: adding one changes no manifest.
 
 ## HermRetro V3
 
-CG2 in the compiler group runs `tests/engine/c-real/c-v3-*.test.mjs` with GBDK and PyBoy.
+The compiler group runs every `tests/engine/c-real/c-v3-*.test.mjs` entry with GBDK and PyBoy.
+CG3 covers the `c-v3-studio-*` project imports and ROM comparisons. CG2 covers the other V3 entries.
+Each suite has its own timeout and reports failed and skipped cases.
 Each entry imports related cases in `tests/engine/c-real/v3/`. Put new cases with their feature.
 The examples suite builds the shipped recipes and the complete game examples from the agent guides.
 Use `tests/engine/v3/` for converter validation and `tests/engine/project/` for project creation.
@@ -412,9 +414,9 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   proof for the maintainer; `dev`'s run after the merge is. The patch is kept 30 days, as long as a failed job can
   be run again.
 - **Integration** (`integration.yml`): toolchain install (cached), the engine's pinned packages (`tools/npm`,
-  for the engine tests CG1 and CG2 run) and the selected Linux acceptance groups. A version-line-only pull
+  for the engine tests in CG1, CG2 and CG3) and the selected Linux acceptance groups. A version-line-only pull
   request skips acceptance. A sequential comparison always needs all four groups. Each selected group
-  has a job of its own. The night runs the suite whole on each system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1 and CG2 install Node test packages.
+  has a job of its own. The night runs the suite whole on each system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1, CG2 and CG3 install Node test packages.
   The toolchain action keys the installed tree by platform, Python and Node ABI, installer inputs and engine
   contract. Only trusted dev and main runs save it. The digest covers files, links and modes, and detects corruption.
   A bad restore uses a separate clean directory. The installer still checks readiness. Main warms missing Mac

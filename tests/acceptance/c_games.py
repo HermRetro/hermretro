@@ -53,14 +53,25 @@ def check_c_build(suite):
         "game plays through a win, a loss and a retry",
         TESTS,
     )
-    v3 = sorted(path.relative_to(ROOT).as_posix() for path in ROOT.glob("tests/engine/c-real/c-v3-*.test.mjs"))
-    if not v3:
-        raise AssertionError("Missing V3 compiler and emulator suites")
+    # Native Studio comparisons compile both projects. Keep their own
+    # diagnostics and timeout as the cartridge suites grow.
+    runtime, studio = [], []
+    for path in sorted(ROOT.glob("tests/engine/c-real/c-v3-*.test.mjs")):
+        group = studio if path.name.startswith("c-v3-studio-") else runtime
+        group.append(path.relative_to(ROOT).as_posix())
+    if not runtime or not studio:
+        raise AssertionError("Missing V3 runtime or Studio compatibility suites")
     _run_compiler_cases(
         suite,
         "CG2",
         "V3 games, installed plugin recipes and guide examples compile, boot and pass recorded ROM checks",
-        v3,
+        runtime,
+    )
+    _run_compiler_cases(
+        suite,
+        "CG3",
+        "GB Studio projects import into V3 and pass cartridge comparisons and regression checks",
+        studio,
     )
 
 

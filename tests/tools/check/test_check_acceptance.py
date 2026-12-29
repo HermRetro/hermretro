@@ -11,8 +11,24 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from check import acceptance, common, dev_toolchain, impact
 from backend.system import paths
+from tests.acceptance import c_games
 from tests.acceptance.fixture import toolchain_home
 from tests.support import isolated_home
+
+
+class CompilerCoverage(unittest.TestCase):
+    def test_each_v3_entry_runs_once_and_studio_has_its_own_result(self):
+        with mock.patch.object(c_games, "_run_compiler_cases") as record:
+            c_games.check_c_build(object())
+        runs = [(call.args[1], call.args[3]) for call in record.call_args_list]
+        self.assertEqual([key for key, _ in runs], ["CG1", "CG2", "CG3"])
+        original, runtime, studio = [files for _, files in runs]
+        self.assertTrue(runtime and studio)
+        self.assertTrue(all(Path(path).name.startswith("c-v3-studio-") for path in studio))
+        self.assertFalse(any(Path(path).name.startswith("c-v3-studio-") for path in runtime))
+        all_v3 = [p.relative_to(ROOT).as_posix() for p in ROOT.glob("tests/engine/c-real/c-v3-*.test.mjs")]
+        self.assertCountEqual(runtime + studio, all_v3)
+        self.assertTrue(set(original).isdisjoint(all_v3))
 
 
 class AcceptanceEnvironment(unittest.TestCase):
