@@ -37,6 +37,12 @@ Studio flags 1 and 2 are available to native code as `HR_SURFACE_FLAG1` and
 
 ## Interactions
 
+For a whole area, use `g.zone("pier","++visits",at=(0,96),size=(240,48),leave="++departures")`.
+The first overlapping zone in the room wins. Crossing into another runs its entry before the old exit.
+Use `button="a"` to repeat entry on a fresh press or `camera=True` to follow the viewport.
+Check `zone="pier"` or `hr_zone=0` outside. Zones need no actors of their own. Use `g.trigger`
+for independent overlaps, swept crossings, guards or art.
+
 Use `g.npc("ada","WAIT",at=(28,40),button="b",reach=8,facing=True)` to talk from nearby.
 For a switch use `g.trigger("bell","++rings",button="a",at=(24,40),priority=2,when="ready")`.
 Declare fields first. The action can read `other` or call a game helper.

@@ -78,7 +78,7 @@ CALLS = {
     "camera": "g.camera.follow g.camera.anchor g.camera.bounds g.camera.limit g.camera.window g.camera.reset_bounds",
     "cards": "g.cards.add g.cards.deck",
     "combat": "actor.attack actor.resist actor.drop actor.on_defeat g.combat.block g.combat.shield",
-    "contact": "g.pickup g.door g.checkpoint g.trigger g.npc g.platform g.crate actor.hitboxes actor.fit_hitbox actor.recovery",
+    "contact": "g.pickup g.door g.checkpoint g.trigger g.zone g.npc g.platform g.crate actor.hitboxes actor.fit_hitbox actor.recovery",
     "drift": "g.use g.sprite g.draw",
     "encounters": "g.enemy g.boss actor.react actor.path actor.attack actor.drop",
     "ghost": "g.ghost",

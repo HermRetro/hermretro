@@ -174,6 +174,10 @@ class Gameplay:
             self.town.schedule(name, schedule)
         return actor
 
+    def zone(self, name, enter="", *, at, size=(8, 8), leave="", room=None, button=None, camera=False):
+        """First overlapping rectangle wins. A button repeats entry while inside."""
+        return self.zones.add(name, enter, leave, at, size, room, button, camera)
+
     def trigger(
         self,
         name,

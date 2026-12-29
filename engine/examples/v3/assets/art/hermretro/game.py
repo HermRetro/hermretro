@@ -7,6 +7,7 @@ from .actors.placements import Actors
 from .actors.pointer import Hotspots
 from .actors.projectiles import Projectiles
 from .actors.state_events import Motion
+from .actors.zones import Zones
 from .audio.authoring import Audio
 from .compat import gbvm
 from .compiler.compose import convert
@@ -90,6 +91,7 @@ class Game(Checks, Gameplay):
         self.puzzle = Puzzle(self)
         self.actors = Actors(self)
         self.hotspots = Hotspots(self)
+        self.zones = Zones(self)
         self.combat = Combat(self)
         self.shots = Projectiles(self)
         self.motion = Motion(self)

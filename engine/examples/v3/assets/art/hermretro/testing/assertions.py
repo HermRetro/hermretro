@@ -103,6 +103,10 @@ def _expand(game, values, room):
                 field(item, n)
         elif key == "room" and not isinstance(value, int):
             field("stage", room_id(game, value))
+        elif key == "zone" and isinstance(value, str):
+            if value not in game.zones.items:
+                raise ValueError(f"Unknown zone {value}")
+            field("hr_zone", list(game.zones.items).index(value) + 1)
         elif key == "focus" and isinstance(value, str):
             if value not in game.hotspots.items:
                 raise ValueError(f"Unknown hotspot {value}")

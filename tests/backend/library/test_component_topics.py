@@ -127,6 +127,8 @@ class ComponentTopics(ComponentCase):
             ("lock the camera during a boss fight", "camera", "g.camera.limit"),
             ("frame a camera rectangle", "camera", "g.camera.window"),
             ("set the camera anchor", "camera", "g.camera.anchor"),
+            ("enter or leave a zone", "contact", "g.zone"),
+            ("large trigger", "contact", "g.zone"),
             ("reset camera limits", "camera", "g.camera.reset_bounds"),
             ("restore the camera bounds", "camera", "g.camera.reset_bounds"),
             ("limit the camera to a room", "camera", "g.camera.bounds"),

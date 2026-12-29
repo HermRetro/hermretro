@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from ..compiler.contract import ident, number
+from .rectangles import rectangle, register
 
 
 @dataclass(frozen=True)
@@ -23,16 +24,7 @@ def geometry(game, name, target, room):
         if target.actor not in game.actors.types or target.actor == game.actors.player.name:
             raise ValueError(f"{name}: choose a non-player actor from this game")
         return f"KIND_{target.actor},0,0,0,0"
-    if isinstance(target.at, str):
-        tx, ty = room.point(target.at)
-        x, y = tx * 8, ty * 8
-    else:
-        x, y = target.at
-    w, h = target.size
-    number(w, 1, 32760, f"{name} width")
-    number(h, 1, 32760, f"{name} height")
-    number(x, 0, len(room.rows[0]) * 8 - w, f"{name} x")
-    number(y, 0, len(room.rows) * 8 - h, f"{name} y")
+    x, y, w, h = rectangle(name, room, target.at, target.size)
     return f"255,{x},{y},{w},{h}"
 
 
@@ -56,14 +48,8 @@ class Hotspots:
             raise ValueError(f"Duplicate hotspot {name}")
         if (actor is None) == (at is None) or (actor is not None and size is not None):
             raise ValueError(f"{name}: use at=(x,y) with optional size=(w,h), or actor= for live bounds")
-        if isinstance(at, str):
-            if len(at) != 1:
-                raise ValueError(f"{name}: use a single marker for a hotspot")
-            self.game.world.markers.add(at)
-        elif at is not None and (not isinstance(at, (tuple, list)) or len(at) != 2):
-            raise ValueError(f"{name}: use a pair of pixel coordinates")
-        if size is not None and (not isinstance(size, (tuple, list)) or len(size) != 2):
-            raise ValueError(f"{name}: give a pair for size")
+        if at is not None:
+            register(self.game, name, at, (8, 8) if size is None else size, "hotspot")
         if not all(isinstance(value, str) for value in (action, when, enter, leave)) or not when.strip():
             raise ValueError(f"{name}: use a C condition for when and C actions for callbacks")
         number(priority, 0, 255, f"{name} priority")

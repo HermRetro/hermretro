@@ -81,6 +81,10 @@ void hr_hit(hr_actor_t *a, uint8_t damage) BANKED {
 #include "interactions.h"
 #endif
 
+#ifdef HR_ZONES
+#include "zones.h"
+#endif
+
 void HR(after_collision)(void) BANKED {
 #ifdef HR_PLAYER
     refused = 0;
@@ -181,6 +185,9 @@ void HR(after_collision)(void) BANKED {
 #if HR_CHOICE_GROUPS
     deliver();
 #endif
+#endif
+#ifdef HR_ZONES
+    if (!lost && !won) update_zone();
 #endif
 #if HR_AUTO_RETRY
     if (lost) hr_retry();

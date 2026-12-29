@@ -88,6 +88,44 @@ g.build()`,
   );
 });
 
+test("zones use the first footprint, repeat on a fresh press and enter the next before leaving", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(rings=0,order=0,visits=0)
+g.room("dock",["."*40]*18)
+g.room("cab")
+g.player(at=(16,56),controller="none")
+g.spawn("player",room="cab",at=(16,56))
+g.zone("plate","++rings",at=(24,56),size=(16,8),button="b",leave="order=order*10+2",room="dock")
+g.zone("ride","++visits",at=(0,0),size=(160,144),room="cab")
+g.zone("harbor","order=1",at=(32,0),size=(288,144),room="dock")
+g.controls(a="hero.x=32",right="hero.x=312",down="hr_go(ROOM_cab,16,56)",up="hr_go(ROOM_dock,32,56)")
+g.test("edge","-:6",sync=True).expect(hr_zone=0,rings=0,actor_count=1).then(
+    "a:2 -:3",zone="plate",rings=1,order=0).then("b:6",rings=2).then("-:2 b:3",rings=3).then(
+    "-:2 right:2",zone="harbor",order=12).then("down:3 -:12",room="cab",zone="ride",visits=1).then(
+    "up:3 -:12",room="dock",zone="plate",rings=4,visits=1,overflow=0)
+g.build()`,
+  );
+});
+
+test("a camera zone uses the viewport even with an idle player and a far edge", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(visited=0,left=0)
+g.room("track",["."*48]*18)
+g.player(controller="none",at=(16,64))
+g.zone("watch","++visited",at=(224,0),size=(16,144),leave="++left",camera=True)
+g.camera.bounds("track",x=(0,224))
+g.controls(a="hr_limit_camera(64,0,64,0)",b="hr_limit_camera(65,0,65,0)",select="hr_limit_camera(0,0,0,0)")
+g.test("edge","-:4 a:2 -:4",sync=True).expect(visited=0,hr_zone=0).then(
+    "b:4 -:4",zone="watch",visited=1,hero={"x":16}).then(
+    "select:4 -:4",hr_zone=0,left=1,overflow=0)
+g.build()`,
+  );
+});
+
 test("a nearby NPC uses its mapped button and releases dialogue cleanly", { skip }, async (t) => {
   await compose(
     t,

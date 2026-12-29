@@ -147,6 +147,12 @@ FOCUS = (
     Focus(
         "tasks", "g.sequence", ("parallel command", "parallel cutscene", "parallel walk", "walk camera"), page="scenes"
     ),
+    Focus(
+        "contact",
+        "g.zone",
+        ("large trigger", "trigger region", "rectangular trigger", "enter zone", "leave zone"),
+        page="actors",
+    ),
     Focus("world", None, ("return stack", "room stack", "push room"), page="scenes"),
     Focus(
         "world",
@@ -200,6 +206,7 @@ ACTIONS = (
     Focus("camera", "g.camera.bounds", ("bound", "limit", "lock", "clamp")),
     Focus("camera", "g.camera.anchor", ("camera anchor", "camera off center", "camera during crouch")),
     Focus("camera", "g.camera.follow", ("follow", "smooth", "ahead")),
+    Focus("contact", "g.zone", ("zone",), page="actors"),
     Focus("contact", "g.door", ("door", "exit")),
     Focus("contact", "g.checkpoint", ("checkpoint",)),
     Focus("encounters", "g.enemy", ("enemy", "ambush", "guard", "turret", "patrol")),

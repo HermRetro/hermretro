@@ -57,6 +57,7 @@ def compose(game, plan):
     game.actors.compile(out, plan)
     game.motion.compile(out, plan)
     game.hotspots.compile(out, plan)
+    game.zones.compile(out, plan)
     game.puzzle.compile(out, plan)
     game.tactics.compile(out, plan)
     game.combat.compile(out, plan)

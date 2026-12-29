@@ -4,6 +4,39 @@ from .fixture import PortableGame
 
 
 class Controllers(PortableGame):
+    def test_zone_bounds_and_callbacks_fail_at_the_recipe(self):
+        for setup, reason in [
+            ('g.zone("one",at=(0,0))', "enter or leave"),
+            ('g.zone("one","1",at=(0,0),button="b",camera=True)', "repeat button"),
+            ('g.zone("one","1",at=(0,0),size=(0,8))', "one width"),
+            ('g.zone("one","1",at=(8,0),size=(160,8))', "one x"),
+            ('g.zone("one","1",at=(0,0),room="absent")', "Choose a room"),
+            ('g.zone("one","1",at="xx")', "single marker"),
+            ('g.zone("one","1",at=(1,1));g.zone("one","2",at=(3,3))', "Duplicate zone"),
+            ('g.test("mist","-:4").expect(zone="missing")', "Unknown zone"),
+        ]:
+            with self.subTest(setup=setup):
+                self.convert(f'g=Game();g.room("field");g.player();{setup};g.build()', fails=reason)
+
+    def test_zones_cost_one_latch_for_all_rooms_and_disappear_when_unused(self):
+        path = self.index.parent / "game_zones.h"
+        self.convert(
+            """
+g=Game(count=0)
+g.room("yard")
+g.room("hill",["...........x........"])
+g.player()
+g.spawn("player",room="hill",at=(0,0))
+g.zone("ridge","++count",room="hill",at="x")
+g.zone("town",leave="--count",room="yard",at=(0,0),size=(160,144))
+g.build()"""
+        )
+        self.assertIn("hr_zone_offsets[] = {0, 1, 2}", path.read_text())
+        self.assertIn("88, 0, 96, 8, ZONE_ridge", path.read_text())
+        self.convert('g=Game();g.player();g.build()')
+        self.assertFalse(path.exists())
+        self.assertNotIn("HR_ZONES", (self.index.parent / "game_runtime.h").read_text())
+
     def test_camera_support_is_opt_in_and_ignores_comments_and_literals(self):
         base = 'g=Game(); g.room("hill"); g.player(); '
         output = self.game / "src/baked/game_camera_limits.h"
