@@ -77,7 +77,43 @@ const operations = [
   ["ATAN2", -32768, -32768, 222],
   ["RND", 1, 0],
 ];
-const expected = [32767, -32767, 6, 88, 2048, -4, 1234, ...operations.map((row) => row.at(-1))];
+// Slots 33–45 exercise word fills, both directions of a stack copy and
+// references relative to the pointer at entry to a calculation.
+const transfers = `VM_MEMSET 33, -12, 2
+VM_MEMCPY 35, 33, 2
+VM_PUSH_REFERENCE 33
+VM_SET_INDIRECT .ARG0, 3
+VM_GET_INDIRECT 37, .ARG0
+VM_PUSH_VALUE_IND .ARG0
+VM_SET 38, .ARG0
+VM_POP 1
+VM_RPN
+    .R_INT16 3
+    .R_REF_IND .ARG0
+    .R_OPERATOR .ADD
+    .R_REF_SET_IND .ARG0
+    .R_STOP
+VM_POP 1
+VM_PUSH_CONST 50
+VM_PUSH_CONST -2
+VM_PUSH_VALUE_IND .ARG0
+VM_SET 39, .ARG0
+VM_POP 1
+VM_RPN
+    .R_REF_IND .ARG0
+    .R_INT8 -1
+    .R_OPERATOR .ADD
+    .R_REF_SET_IND .ARG0
+    .R_STOP
+VM_SET 40, .ARG1
+VM_MEMSET .ARG1, 8, 2
+VM_MEMCPY 41, .ARG1, 2
+VM_MEMCPY .ARG1, 33, 2
+VM_MEMCPY 43, .ARG1, 2
+VM_POP 2
+VM_RAND 45, -77, 1`;
+const arithmetic = [32767, -32767, 6, 88, 2048, -4, 1234, ...operations.map((row) => row.at(-1))];
+const expected = [...arithmetic, 91, -12, -12, -12, 88, 88, 50, 49, 8, 8, 91, -12, -77];
 
 test(
   "all 1365 screen tile bearings, word boundaries and deterministic range limits run on cartridge",
@@ -118,12 +154,14 @@ const script = [
       ".R_STOP",
     ].join("\n"),
   ),
+  transfers,
 ].join("\n");
 
 test(
-  "GBVM stack, branches, overflow and signed division give the same values in both compilers",
+  "GBVM stack, branches, arithmetic and indirect variable operations agree in both compilers",
   { skip },
   async (t) => {
+    assert.equal(arithmetic.length, 33);
     const { root, build } = await compose(
       t,
       `from hermretro import Game
@@ -178,6 +216,19 @@ finally:
     assert.deepEqual(JSON.parse(stdout), expected);
   },
 );
+
+test("unmapped global and expired local references fail only the offending tasks", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(unmapped=2,expired=-2,balance=41,other=0)
+g.gbvm("gap","VM_SET_INDIRECT unmapped, expired",variables={1:"balance",3:"other"})
+g.gbvm("past","VM_PUSH_CONST 4\\nVM_GET_INDIRECT balance, expired",variables={1:"balance"})
+g.gbvm("begin","VM_SET_CONST other, 7")
+g.check("preserved","-:12",balance=41,other=7,tasks={"gap":"failed","past":{"state":"failed","line":2},"begin":"done"})
+g.build()`,
+  );
+});
 
 test("GBVM waits, input and named game fields run inside a cancellable V3 task", { skip }, async (t) => {
   await compose(

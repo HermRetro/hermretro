@@ -44,6 +44,12 @@ def expression(cmd, frame):
         if token.op == ".R_OPERATOR" and arg in (".ABS", ".ISQRT", ".DIV", ".MOD", ".ATAN2", ".RND"):
             frame.numbers = True
         match token.op:
+            case ".R_REF_IND":
+                index = frame.ref(token, arg, base)
+                lines.append(frame.slots.access(token, frame, index, frame.push(token), base=base))
+            case ".R_REF_SET_IND":
+                index = frame.ref(token, arg, base)
+                lines.append(frame.slots.access(token, frame, index, frame.pop(token), write=True, base=base))
             case ".R_REF_SET":
                 dest = frame.ref(token, arg, base)
                 lines.append(f"{dest} = {frame.pop(token)};")

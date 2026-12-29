@@ -18,6 +18,13 @@ class GBVM(PortableGame):
             ("VM_INPUT_GET v, .JOY1", "compatible"),
             ("VM_INPUT_GET v, .JOY4", "from 0 to 3"),
             ("VM_INPUT_WAIT 0", "from 1 to 255"),
+            ("VM_RAND v, -10, 0", "from 1 to 65535"),
+            ("VM_MEMSET v, 0, 33", "from 0 to 32"),
+            ("VM_RESERVE 1\nVM_MEMSET .ARG0, 3, 2", "live stack"),
+            ("VM_PUSH_REFERENCE v", "one numeric slot"),
+            ("VM_RESERVE 2\nVM_PUSH_REFERENCE .ARG1", "numbered global"),
+            ("VM_GET_INDIRECT v, v", "indirect access needs"),
+            ("VM_PUSH_VALUE_IND .ARG0", "stack reference"),
             ("VM_INVOKE b_get, _get, 0, v", "only b_wait_frames"),
             ("VM_IF_CONST .MISSING, v, 0, label, 0", "unknown comparison"),
             ("VM_JUMP nowhere", "unknown label"),
@@ -62,3 +69,31 @@ g.build()""")
         ):
             with self.subTest(expr=expr):
                 self.convert(f"g=Game(x=0)\ng.gbvm('a','VM_STOP',{expr})\ng.build()", fails=hint)
+
+    def test_ranges_require_unambiguous_declared_words(self):
+        mapping = {0: "a", 1: "b", 2: "c", 3: "c", 5: "d"}
+        for code, hint in (
+            ("VM_MEMCPY 0, 1, 2", "nonoverlapping"),
+            ("VM_MEMSET 2, 1, 2", "aliases"),
+            ("VM_MEMCPY 0, 4, 1", "map 4"),
+            ("VM_MEMSET 5, -1, 2", "map 6"),
+            ("VM_PUSH_REFERENCE c", "one numeric slot"),
+        ):
+            with self.subTest(code=code):
+                self.convert(
+                    f"g=Game(a=0,b=0,c=0,d=0)\ng.gbvm('copy',{code!r},variables={mapping})\ng.build()", fails=hint
+                )
+
+    def test_indirect_access_tracks_only_the_declared_address_space(self):
+        game = self.convert("""g=Game(life=3,index=0,other=12)
+g.gbvm("change",\"\"\"
+VM_PUSH_REFERENCE LIVES
+VM_RPN
+    .R_REF_IND .ARG0
+    .R_REF_SET index
+    .R_STOP
+VM_POP 1
+\"\"\",variables={12:"life", "LIVES":"life", "012":"other"})
+g.build()""")
+        self.assertEqual(game["game"]["gbvm"]["change"]["fields"], ["index", "life"])
+        self.assertNotIn("&other", (self.game / "src/baked/game_gbvm_change.c").read_text())

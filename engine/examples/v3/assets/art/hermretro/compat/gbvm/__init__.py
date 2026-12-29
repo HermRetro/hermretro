@@ -50,7 +50,7 @@ def cases(instructions, blocks):
             yield "    return 0;" if block.command == "VM_IDLE" else "    break;"
 
 
-def program(name, instructions, blocks):
+def program(name, instructions, blocks, frame):
     body = "\n".join(cases(instructions, blocks))
     validate = ""
     if "hr_vm_divisor(" in body:
@@ -60,15 +60,20 @@ def program(name, instructions, blocks):
     return 0;
 }}
 """
+    slot = fail = ""
+    if frame.slots.indirect:
+        validate += frame.slots.resolver(name, frame.maximum)
+        slot = "\n    int16_t *hr_slot;"
+        fail = "\n            hr_bad_slot:"
     return f"""{validate}
 uint8_t hr_gbvm_{name}(void) BANKED {{
-    hr_local_{name}_t *hr_regs = &task_{name};
+    hr_local_{name}_t *hr_regs = &task_{name};{slot}
     uint8_t hr_work = 16;
     while (hr_work--) {{
         switch (hr_regs->pc) {{
 {indent(body, "            ")}
             case {len(instructions)}: return 1;
-            default:
+            default:{fail}
                 hrp_tasks_fail(TASK_{name});
                 return 0;
         }}
@@ -93,7 +98,7 @@ def register(game, name, source, variables, constants, **options):
     local = {"pc": 0, **{f"s{i}": 0 for i in range(frame.maximum)}}
     if frame.wait:
         local["delay"] = 0
-    code = program(name, instructions, blocks)
+    code = program(name, instructions, blocks, frame)
     if frame.players > 1:
         game.sgb.pad(frame.players)
     if frame.numbers:

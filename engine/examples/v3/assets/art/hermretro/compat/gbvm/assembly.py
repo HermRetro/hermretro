@@ -7,7 +7,14 @@ from dataclasses import dataclass, field
 ARITY = {
     "VM_SET": 2,
     "VM_SET_CONST": 2,
+    "VM_GET_INDIRECT": 2,
+    "VM_SET_INDIRECT": 2,
+    "VM_MEMCPY": 3,
+    "VM_MEMSET": 3,
+    "VM_RAND": 3,
     "VM_PUSH_VALUE": 1,
+    "VM_PUSH_VALUE_IND": 1,
+    "VM_PUSH_REFERENCE": 1,
     "VM_PUSH_CONST": 1,
     "VM_POP": 1,
     "VM_RESERVE": 1,
@@ -22,7 +29,16 @@ ARITY = {
     "VM_INPUT_WAIT": 1,
     "VM_INVOKE": 4,
 }
-POSTFIX = {".R_INT8": 1, ".R_INT16": 1, ".R_REF": 1, ".R_REF_SET": 1, ".R_OPERATOR": 1, ".R_STOP": 0}
+POSTFIX = {
+    ".R_INT8": 1,
+    ".R_INT16": 1,
+    ".R_REF": 1,
+    ".R_REF_IND": 1,
+    ".R_REF_SET": 1,
+    ".R_REF_SET_IND": 1,
+    ".R_OPERATOR": 1,
+    ".R_STOP": 0,
+}
 NAME = re.compile(r"[A-Za-z_]\w{0,62}", re.ASCII)
 LABEL = re.compile(r"([A-Za-z_]\w{0,62}|[0-9]{1,5}\$):\s*", re.ASCII)
 LITERAL = re.compile(r"-?(?:[0-9]{1,5}|0[xX][\da-fA-F]{1,4}|\$[\da-fA-F]{1,4})", re.ASCII)

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from .assembly import NAME, STACK, integer, number, parse
 from .expression import COMPARISONS, expression
+from .slots import Slots
 
 
 @dataclass
@@ -20,6 +21,7 @@ class Frame:
     def __init__(self, fields, variables, constants):
         self.fields = fields
         self.variables = variables
+        self.slots = Slots(variables)
         self.constants = constants
         self.depth = 0
         self.maximum = 0
@@ -74,6 +76,24 @@ class Frame:
                 dest, source = args
                 value = integer(cmd, source, self.constants) if cmd.op == "VM_SET_CONST" else self.ref(cmd, source)
                 return f"{self.ref(cmd, dest)} = {value};"
+            case "VM_SET_INDIRECT":
+                return self.slots.access(cmd, self, self.ref(cmd, args[0]), self.ref(cmd, args[1]), write=True)
+            case "VM_GET_INDIRECT":
+                return self.slots.access(cmd, self, self.ref(cmd, args[1]), self.ref(cmd, args[0]))
+            case "VM_PUSH_VALUE_IND":
+                base = self.depth
+                index = self.ref(cmd, args[0])
+                return self.slots.access(cmd, self, index, self.push(cmd), base=base)
+            case "VM_PUSH_REFERENCE":
+                index = self.slots.reference(cmd, args[0], self)
+                return f"{self.push(cmd)} = {index};"
+            case "VM_MEMCPY" | "VM_MEMSET":
+                return self.slots.transfer(cmd, self)
+            case "VM_RAND":
+                self.numbers = True
+                low = integer(cmd, args[1], self.constants)
+                limit = number(cmd, args[2], self.constants, 1, 65535)
+                return f"{self.ref(cmd, args[0])} = (int16_t)((uint16_t)({low}) + hr_roll16({limit}u));"
             case "VM_PUSH_CONST" | "VM_PUSH_VALUE":
                 value = integer(cmd, args[0], self.constants) if cmd.op == "VM_PUSH_CONST" else self.ref(cmd, args[0])
                 return f"{self.push(cmd)} = {value};"
