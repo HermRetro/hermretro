@@ -1,7 +1,7 @@
 # Import a GB Studio 4.x game
 
-For one command use `chromatic_component_search {"query":"EVENT_CAMERA_MOVE_TO"}` or
-`StudioProject.support("EVENT_CAMERA_MOVE_TO")`. Check actual arguments with a project.
+Search one event by ID or title, e.g. `chromatic_component_search {"query":"studio:Actor Move To"}`.
+In a recipe use `StudioProject.support("EVENT_ACTOR_MOVE_TO")`. Check actual arguments with a project.
 
 Start a separate V3 runtime game. Put one `.gbsproj`, `project/`, `assets/` and any `plugins/`
 in `assets/source.zip`. Include only files you intend to share. The portable converter also accepts

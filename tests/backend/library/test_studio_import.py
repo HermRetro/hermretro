@@ -2,10 +2,24 @@
 
 import json
 
+from backend.system import paths
 from tests.backend.library.plugin_fixture import ComponentCase
 
 
 class ImportDiscovery(ComponentCase):
+    def test_all_catalog_titles_find_the_same_guide_as_the_exact_id(self):
+        events = json.loads((paths.PLUGIN_ROOT / "engine/src/events/gb-studio-events.json").read_text())["events"]
+        for key, row in events.items():
+            with self.subTest(command=key):
+                query = "studio:" + row["name"]
+                names = self.call("search", query=query, namesOnly=True)
+                self.assertEqual(names["names"], ["studio:" + key])
+        example = self.call("search", query="EVENT_ACTOR_MOVE_TO")
+        self.assertEqual(self.call("search", query="GB Studio:  ACTOR   Move to "), example)
+        self.assertEqual(self.call("search", query="gb studio actor move to"), example)
+        self.assertEqual(self.call("inspect", name="studio:Actor Move To")["guide"]["command"], "EVENT_ACTOR_MOVE_TO")
+        self.assertNotIn("studio:EVENT_ACTOR_MOVE_TO", self.call("search", query="actor move to")["matches"])
+
     def test_exact_event_queries_show_the_next_check_and_batch_with_other_lookups(self):
         for cmd, package in (("EVENT_CAMERA_MOVE_TO", "camera"), ("EVENT_OVERLAY_SHOW", "overlay")):
             with self.subTest(cmd):
@@ -34,6 +48,7 @@ class ImportDiscovery(ComponentCase):
             index.write_text(json.dumps(dict(manifest, studioEvents=bad)))
             self.call("inspect", name=name, ok=False)
             self.assertNotIn(name, self.call("search", query=cmd)["matches"])
+            self.assertNotIn(name, self.call("search", query="studio:Display Dialogue")["matches"])
         index.write_text(json.dumps(dict(manifest, studioEvents=[row])))
         record = self.call("inspect", name=name)
         self.assertEqual(record["source"], "conversion")

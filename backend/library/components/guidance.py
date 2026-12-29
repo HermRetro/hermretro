@@ -5,6 +5,7 @@ import re
 from functools import cached_property
 
 from .. import source_files
+from . import studio_names
 from .shipped import Component
 
 INDEX = "src/baked/index.json"
@@ -103,9 +104,9 @@ class Guidance:
         return _small(result)
 
     def event(self, query):
-        """Answer exact Studio event IDs from this game's last conversion only."""
-        command = query.casefold().removeprefix("studio:").upper()
-        if not re.fullmatch("EVENT_[A-Z0-9_]{1,96}", command) or not isinstance(self.studio_events, list):
+        """Look up a Studio ID or explicit title in the selected conversion."""
+        command = studio_names.command(query)
+        if not command or not isinstance(self.studio_events, list):
             return None
         for raw in self.studio_events[:128]:
             row = _small(raw)
