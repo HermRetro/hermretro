@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from backend.hermes import catalog, contracts, host, scope
+from backend.hermes import catalog, contracts, guides, host, scope
 from backend.publish.gateway.publish_tools import PUBLISH_TOOL
 from backend.system import engines, paths, script_runner
 from tests.support import isolated_home, make_c_game
@@ -113,11 +113,16 @@ class ConvertAndBuild(unittest.TestCase):
 
     def test_export_modes_are_advertised_only_in_the_v3_guide(self):
         chosen = scope.current("owner")
+        content = (paths.PLUGIN_ROOT / "skills/hermretro-game-uploading/SKILL.md").read_text()
+        args = {"name": "hermretro:hermretro-game-uploading"}
         for engine in engines.PROFILES:
             policy = replace(chosen, engine=engine)
             offered = catalog._schema(PUBLISH_TOOL["name"], PUBLISH_TOOL, policy)
             extra = ["web", "pocket"] if engine == engines.HERMRETRO_V3 else []
             self.assertEqual(offered["parameters"]["properties"]["mode"]["enum"], ["source", "game", *extra])
+            text = guides.filter_view({"content": content}, args, engine, True)["content"]
+            for example in ('mode "web"', 'mode "pocket"', 'chromatic_rom_build {"pocket":true}'):
+                self.assertEqual(example in text, bool(extra), (engine, example))
 
     def test_only_parent_v3_can_discover_and_request_conversion(self):
         self.game("other", engines.HERMRETRO_V2)

@@ -20,11 +20,6 @@ sign in, request credentials or create a repository yourself.
    includes the project and any verified current ROM. Use `mode: "game"` on request for the ROM
    and public game files. Updates keep the prior mode. Warn before making source public permanently.
    Remix installed games first.
-
-   V3 local exports also offer `mode: "web"` for standalone `index.html` (unzip first, saves need
-   browser storage) and `mode: "pocket"` for Analogue Pocket. For Pocket build with
-   `chromatic_rom_build {"pocket":true}`. Check `pocket.success`. Gameplay checks cover the main ROM.
-   Never send a .pocket file to a Chromatic.
 2. **GitHub setup.** For missing tools or sign-in, direct the user to Share → GitHub.
 3. **Prepare.** Keep one project per root. Exclude records, captures, saves and scratch work.
    Open the public README with `cover.png` and a Download link to `build/game.gbc` (or `build/game.gb`)
