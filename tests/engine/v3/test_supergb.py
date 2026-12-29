@@ -4,6 +4,21 @@ from .fixture import PortableGame
 
 
 class SuperGameBoy(PortableGame):
+    def test_controller_count_is_opt_in_and_gbvm_uses_zero_based_ids(self):
+        self.convert("""g=Game()
+assert g.sgb.pad(1,"pressed")=="pressed" and not g.sgb.enabled
+g.build()""")
+        self.assertIn("HR_JOYPADS 1", (self.index.parent / "game_input.h").read_text())
+        for number, count in ((2, 2), (3, 4), (4, 4)):
+            game = self.convert(f"""g=Game(target="compatible",seen=0)
+g.gbvm("read","VM_INPUT_GET seen, .JOY{number - 1}")
+assert g.sgb.pad({number})=="hr_pad_held[{number - 2}]"
+g.build()""")
+            self.assertIn(f"HR_JOYPADS {count}", (self.index.parent / "game_input.h").read_text())
+            self.assertEqual(game["profile"]["systems"]["sgb"]["wram"], 7 + 5 * (count - 1))
+        for call, reason in (('pad(5)', "controller"), ('pad(2,"repeated")', "released")):
+            self.convert(f'g=Game(target="compatible");g.sgb.{call}', fails=reason)
+
     def test_index_transparency_mirrors_and_high_planes(self):
         game = self.convert("""from hermretro.graphics.sgb_border import border
 g=Game(target="compatible")

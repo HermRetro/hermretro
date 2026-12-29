@@ -67,6 +67,12 @@ FOCUS = (
         ("detect hardware", "color handheld", "detect color", "cgb", "gba", "monochrome support"),
         page="devices",
     ),
+    Focus(
+        "api:device",
+        "g.sgb.pad",
+        ("second controller", "second joypad", "four controllers", "sgb multiplayer", "sgb controller"),
+        page="devices",
+    ),
     Focus("api:art", "g.art.sheet", ("sprite png", "sprite sheet", "bitmap frame")),
     Focus("api:art", "g.background", ("quantize", "reduce color", "limit color", "background png")),
     Focus("api:art", "encode_tiles", ("2bpp", "encode tile", "tile bitplane")),

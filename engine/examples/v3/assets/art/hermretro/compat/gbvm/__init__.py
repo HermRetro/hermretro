@@ -94,6 +94,8 @@ def register(game, name, source, variables, constants, **options):
     if frame.wait:
         local["delay"] = 0
     code = program(name, instructions, blocks)
+    if frame.players > 1:
+        game.sgb.pad(frame.players)
     if frame.numbers:
         game.use("numbers")
     action = game.task(name, ("until", f"hr_gbvm_{name}()"), local=local, **options)

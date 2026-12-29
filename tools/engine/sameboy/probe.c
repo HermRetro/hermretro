@@ -12,6 +12,7 @@ static unsigned faults[COUNT], frames, writes, transfers, first_pc, pc, first_fr
 static unsigned min_sp = 0xE000;
 static unsigned drop_write;
 static uint8_t *keys;
+static unsigned players = 1;
 static unsigned length;
 static bool latched;
 static bool lcd_written;
@@ -84,7 +85,10 @@ static void vblank(GB_gameboy_t *gb, GB_vblank_type_t type) {
     if (!gb->boot_rom_finished || frames == length) return;
     /* A mask takes effect over the interval after the VBlank that latched it. */
     if (latched) ++frames;
-    if (frames < length) GB_set_key_mask(gb, keys[frames]);
+    if (frames < length) {
+        for (unsigned player = 0; player < players; ++player)
+            GB_set_key_mask_for_player(gb, keys[player * length + frames], player);
+    }
     latched = true;
 }
 
@@ -100,7 +104,9 @@ int main(int argc, char **argv) {
     if ((argc == 6 || argc == 7) && !strcmp(argv[1], "--ports"))
         return ports(argv[2], argv[3], argv[4], argc == 7 ? argv[6] : argv[4], strtoul(argv[5], NULL, 10));
     GB_model_t model = GB_MODEL_CGB_E;
-    if (argc != 8 && (argc != 9 || !choose_model(argv[8], &model))) return 2;
+    if (argc < 8 || argc > 10 || (argc >= 9 && !choose_model(argv[8], &model))) return 2;
+    if (argc == 10) players = strtoul(argv[9], NULL, 10);
+    if (!players || players > 4) return 2;
     drop_write = strtoul(argv[7], NULL, 10);
     bool render = atoi(argv[5]) != 0;
     length = strtoul(argv[3], NULL, 10);
@@ -114,8 +120,8 @@ int main(int argc, char **argv) {
     GB_set_emulate_joypad_bouncing(gb, atoi(argv[6]) != 0);
     GB_set_log_callback(gb, quiet);
     if (GB_load_boot_rom(gb, argv[1]) || GB_load_rom(gb, argv[2])) return 3;
-    keys = malloc(length);
-    if (!keys || fread(keys, 1, length, stdin) != length) return 4;
+    keys = malloc(players * length);
+    if (!keys || fread(keys, length, players, stdin) != players) return 4;
     if (fill >= 0) memset(gb->ram, fill, gb->ram_size);
     if (gb->mbc_ram_size) {
         memset(gb->mbc_ram, 0xFF, gb->mbc_ram_size);

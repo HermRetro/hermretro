@@ -25,6 +25,7 @@ class Frame:
         self.maximum = 0
         self.wait = False
         self.numbers = False
+        self.players = 1
         self.used = set()
 
     def ref(self, cmd, name, base=None):
@@ -88,9 +89,13 @@ class Frame:
             case "VM_RPN":
                 return expression(cmd, self)
             case "VM_INPUT_GET":
-                if args[1] not in ("0", ".JOY0"):
-                    raise cmd.error("only the first joypad is mapped")
-                return f"{self.ref(cmd, args[0])} = held;"
+                label = args[1]
+                pad = number(
+                    cmd, label[4:] if label.startswith(".JOY") and label[4:].isdigit() else label, self.constants, 0, 3
+                )
+                self.players = max(self.players, pad + 1)
+                source = "held" if pad == 0 else f"hr_pad_held[{pad - 1}]"
+                return f"{self.ref(cmd, args[0])} = {source};"
             case "VM_INPUT_WAIT":
                 mask = number(cmd, args[0], self.constants, 1, 255)
                 return f"if (!(pressed | released) || !(held & {mask})) return 0;"

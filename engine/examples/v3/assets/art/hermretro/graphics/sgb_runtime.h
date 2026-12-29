@@ -140,4 +140,7 @@ void hr_sgb_boot(void) BANKED {
 #if STYLE_COUNT
     hr_sgb_style(0);
 #endif
+#ifdef HR_MULTIPLAYER
+    hr_pad_init();
+#endif
 }

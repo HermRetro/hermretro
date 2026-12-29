@@ -68,7 +68,31 @@ def screen(run: Run, model: str, action: int):
                 raise ValueError(f"{model}: border ({x},{y}) expected {color:06X}, saw {actual:06X}")
 
 
+def controllers(probe: Probe, work: Path, toolchain: Path):
+    pair, group = cartridges(work, toolchain, [("controllers", "2"), ("controllers", "4")])
+    for count, rom in ((2, pair), (4, group)):
+        fields = symbols(rom)
+        for model in ("sgb", "pal", "sgb2", "dmg", "cgb"):
+            active = 1 if model in HANDHELDS else count
+            for release in (False, True):
+                suffix = " -:14" if release else ""
+                inputs = [controller(f"-:230 {key}:24{suffix}") for key in ("a", "left", "b", "down")[:count]]
+                extra = () if active == 1 else tuple(inputs[1:])
+                run = probe.run(rom, inputs[0], bounce=False, render=True, model=model, extra_pads=extra)
+                run.check()
+                seen = {key: run.ram[fields[key]] for key in ("pads", "vm_pad")}
+                require(seen["pads"] == active, f"{model}: expected {active} pads, got {seen}")
+                require(seen["vm_pad"] == (2 if active > 1 and not release else 0), f"{model}: GBVM {seen}")
+                for i, mask in enumerate((16, 2, 32, 8)[:count], 1):
+                    wanted = mask if i <= active else 0
+                    state = [run.ram[fields[f"{name}{i}"]] for name in ("live", "seen", "lifted", "taps")]
+                    expected = [0 if release else wanted, wanted, wanted if release else 0, int(i <= active)]
+                    require(state == expected, f"{model}: controller {i}/{count} expected {expected}, got {state}")
+        print(f"SGB {count} pads: independent down, held, up, GBVM and handheld fallback passed.")
+
+
 def models(probe: Probe, work: Path, toolchain: Path):
+    controllers(probe, work, toolchain)
     (rom,) = cartridges(work, toolchain, [("supergb", "")])
     fields = symbols(rom)
     for model, device in {**HANDHELDS, "sgb": 4, "pal": 4, "sgb2": 4}.items():

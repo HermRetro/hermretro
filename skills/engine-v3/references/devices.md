@@ -17,7 +17,11 @@ g.check("tap","a:4 -:12",lit=1,system=2)
 g.build()
 ```
 
-* Any `g.sgb` call enables detection. Use `g.sgb.detect()` alone for the condition `hr_sgb`. Other models skip SGB transfers. The ordinary playtest runs in Color mode.
+* SGB features beyond pad 1 enable detection. Use `g.sgb.detect()` alone for the condition `hr_sgb`. Other models skip SGB transfers. The ordinary playtest runs in Color mode.
+* Read a second SGB controller with `g.on(g.sgb.pad(2,"pressed")+" & J_A","++hits")`.
+  Use `held`, `pressed` or `released`. Pad 1 reads ordinary input. Requesting pad 2, 3 or 4
+  enables a two- or four-player adapter on a compatible build. Check `hr_pad_count` for the
+  detected count. Handhelds return zero for additional pads. Use [link](peripherals.md) for two handhelds.
 * A style supplies 1–4 palettes in shade order. Share color zero. Areas use (x, y, width, height, palette) in 8-pixel cells, zero-based. Later rectangles win. The first style loads at boot. Use a returned style action to replace the palettes and reset all areas. Transfers take several frames on SGB. Use them at transitions.
 * Use `g.sgb.recolor(1,light)` to change one palette without clearing the regions. The first style supplies the starting colors for each pair. `g.sgb.region(4,5,8,6,fill=1,border=2,outside=3)` sets three areas in one transfer. Omit parts to keep them unchanged.
 * One 256×224 border PNG can use three banks of 15 visible colors. The center 160×144 is cut out. Transparent pixels and the center use index zero. An indexed drawing uses one palette and digits 1–f, with dots for empty pixels. Reuse shapes to stay within 256 tiles including the blank. Flipped tiles share storage.

@@ -1,5 +1,9 @@
 #include <string.h>
 #include "core.h"
+#include "baked/game_input.h"
+#if HR_JOYPADS > 1
+#include "joypads.h"
+#endif
 
 /* Keep the shadow list private until a whole frame is ready. Capture edges
    even when decompression or a tile upload spans more than one VBlank. */
@@ -19,7 +23,11 @@ static volatile uint8_t buttons, down, up, consumed, pending, elapsed;
 static uint8_t used, last;
 uint16_t hr_random_state;
 static void present(void) {
+#if HR_JOYPADS > 1
+    uint8_t next = read_pads();
+#else
     uint8_t next = joypad();
+#endif
     consumed &= next;
     next &= ~consumed;
     down |= next & ~buttons;
@@ -180,6 +188,9 @@ void hr_flush_input(void) {
     CRITICAL {
         held = buttons;
         pressed = released = down = up = elapsed = 0;
+#if HR_JOYPADS > 1
+        publish_pads(1);
+#endif
     }
 }
 
@@ -206,6 +217,9 @@ void hr_frame(void) {
         held = buttons;
         pressed = down;
         released = up;
+#if HR_JOYPADS > 1
+        publish_pads(0);
+#endif
         hr_vblanks = elapsed;
         if (hr_vblanks > 1) late += hr_vblanks - 1;
         elapsed = down = up = 0;

@@ -83,6 +83,7 @@ class ComponentTopics(ComponentCase):
             ("move the cursor over an icon", "pointer", "g.hotspot"),
             ("sliding window panel", "overlay", "g.ui.overlay"),
             ("parallel cutscene", "tasks", "g.sequence"),
+            ("read the second controller", "api:device", "g.sgb.pad"),
         ]:
             with self.subTest(query=query):
                 found = self.call("search", query=query)

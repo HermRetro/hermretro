@@ -115,6 +115,7 @@ class Probe:
         bounce: bool = True,
         drop_write: int = 0,
         model: str = "cgb",
+        extra_pads: tuple[bytes, ...] = (),
     ) -> Run:
         if model not in ("dmg", "mgb", "cgb", "agb", "sgb", "sgb2", "pal"):
             raise ValueError(f"Unknown Game Boy model {model}")
@@ -123,6 +124,8 @@ class Probe:
             raise ValueError(f"Build SameBoy's bootroms target first ({boot})")
         if not 0 <= drop_write <= MAX_WRITES:
             raise ValueError("Choose a recorded SRAM write or zero for a normal boot")
+        if len(extra_pads) > 3 or any(len(pad) != len(keys) for pad in extra_pads):
+            raise ValueError("Use up to three extra controllers of the same duration")
         done = subprocess.run(
             [
                 self.command,
@@ -134,8 +137,9 @@ class Probe:
                 str(int(bounce)),
                 str(drop_write),
                 model,
+                str(1 + len(extra_pads)),
             ],
-            input=keys + battery,
+            input=keys + b"".join(extra_pads) + battery,
             capture_output=True,
             timeout=90,
         )

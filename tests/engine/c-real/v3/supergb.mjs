@@ -14,6 +14,11 @@ test("a dual-mode SGB cartridge exposes its header and still plays on the color 
   assert.equal(report.settings.sgb, true, JSON.stringify(report).slice(0, 430));
 });
 
+test("SGB multiplayer falls back to a single controller on a color handheld", { skip }, async (t) => {
+  const { build } = await compose(t, await fixture("controllers"));
+  assert.deepEqual(build.diagnostics ?? [], []);
+});
+
 test("detection alone adds no border or color data", { skip }, async (t) => {
   const { build, root } = await compose(
     t,

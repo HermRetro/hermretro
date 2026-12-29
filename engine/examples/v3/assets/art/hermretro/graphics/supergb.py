@@ -48,6 +48,7 @@ class SuperGameBoy:
         self.styles = {}
         self.live = False
         self.frame = None
+        self.players = 1
 
     def detect(self):
         """Enable the SGB header and boot probe. The returned condition works in g.on."""
@@ -55,6 +56,17 @@ class SuperGameBoy:
             raise ValueError("SGB needs Game(target='compatible') so monochrome systems can boot")
         self.enabled = True
         return "hr_sgb"
+
+    def pad(self, player, state="held"):
+        """Read one-based controller input. Additional pads read zero on handhelds."""
+        number(player, 1, 4, "controller")
+        if state not in ("held", "pressed", "released"):
+            raise ValueError("Read held, pressed or released buttons")
+        if player == 1:
+            return state
+        self.detect()
+        self.players = max(self.players, 2 if player == 2 else 4)
+        return f"hr_pad_{state}[{player - 2}]"
 
     def style(self, name, *palettes, areas=()):
         """Apply the first set on boot. Return an action for later scene changes."""
@@ -100,8 +112,20 @@ class SuperGameBoy:
         self.frame = border(image, palettes)
 
     def compile(self, out, plan):
+        # Keep the fixed input interrupt independent of changes to dialogue,
+        # art and actor declarations in the full generated header.
+        out.files["game_input.h"] = f"#define HR_JOYPADS {self.players}\n"
         if not self.enabled:
             return
+        if self.players > 1:
+            extra = self.players - 1
+            plan.charge("sgb", "wram", 6 + 5 * extra)
+            out.header += f"""
+#define HR_MULTIPLAYER 1
+extern uint8_t hr_pad_count;
+extern uint8_t hr_pad_held[{extra}], hr_pad_pressed[{extra}], hr_pad_released[{extra}];
+void hr_pad_init(void);
+"""
         out.header += """
 extern uint8_t hr_sgb;
 void hr_sgb_boot(void) BANKED;
