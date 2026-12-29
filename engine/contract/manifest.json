@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1294,
  "symlink_count": 0,
- "total_bytes": 41369993,
+ "total_bytes": 41370237,
  "suffix_counts": {
   ".js": 480,
   ".py": 276,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "02583710cb5289b0066996ae619bafdb72ef42d836d53997ad7ea1d8c2a3b6cb",
+ "aggregate_sha256": "61009368cc1661b45bbc5f9fa53601a1e0bb65a83b94012a3e2eb9b4e58728e7",
  "entries": [
   {
    "path": "LICENSE",
@@ -2985,9 +2985,9 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/handling.h",
    "type": "file",
-   "size": 6029,
+   "size": 6403,
    "mode": "0o644",
-   "sha256": "17108cd4bd6ec649eb59dd99233b07a015dd35870a5899e0292901109baf723e"
+   "sha256": "5640968a0d139ad928f7d080ff23e813705129c9a9c72e1618e0d4b62101a700"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/objects.c",
@@ -3006,9 +3006,9 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/plugin.c",
    "type": "file",
-   "size": 8588,
+   "size": 8458,
    "mode": "0o644",
-   "sha256": "58201a0dee50beaa4bc7cf7cd7f30022bd9fc39ae49ac41cd724345a4925d001"
+   "sha256": "556f1b455ba2f43ce3f7939aa55db0a649a7dede9d2f11fbe3bd7da3e53bdbc3"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/poses.h",
@@ -3722,7 +3722,7 @@
    "type": "file",
    "size": 100385,
    "mode": "0o644",
-   "sha256": "a24cd008d182097b0bab8896b689dd553d6bd2575016e023c24604a35322d032"
+   "sha256": "e006740f18a38339c4f565ea18f4b0eb29c0d99ff0270a353e6f328a394d2a5c"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

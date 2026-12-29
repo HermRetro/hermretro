@@ -206,16 +206,15 @@ void HR(before_movement)(void) BANKED {
     if (mode == CONTROL_TOPDOWN) horizontal = choose_horizontal(x, y);
 #endif
 #if HR_DIRECTIONS == 4
-    if (x && y && mode == CONTROL_TOPDOWN) {
-        if (horizontal) y = 0;
-        else x = 0;
+    if (mode == CONTROL_TOPDOWN && x) {
+#if HR_AXIS_PRIORITY
+        if (!horizontal) x = 0;
+        else
+#endif
+            y = 0;
     }
 #endif
-    if (x && HR_FACING_POLICY != 2 && (horizontal || HR_FACING_POLICY)) {
-        facing = x < 0 ? J_LEFT : J_RIGHT;
-        hero.dir = x;
-    } else if (y && !HR_FACING_POLICY)
-        facing = y < 0 ? J_UP : J_DOWN;
+    face_input(x, y, horizontal, HR_FACING_POLICY);
 #ifdef HR_LIVE_DASH_TAP
     uint8_t button = HR_DASH_TAP ? double_tap() : pressed & HR_DASH_BUTTON;
 #elif HR_HAS_DASH_TAP

@@ -37,6 +37,17 @@ static uint8_t choose_horizontal(int8_t x, int8_t y) {
 }
 #endif
 
+/* A vertical preference can change the pose without losing diagonal travel. */
+static void face_input(int8_t x, int8_t y, uint8_t horizontal, uint8_t policy) {
+    if (policy == 2) return;
+    if (x && (horizontal || policy)) {
+        facing = x < 0 ? J_LEFT : J_RIGHT;
+        hero.dir = x;
+    } else if (y && !policy) {
+        facing = y < 0 ? J_UP : J_DOWN;
+    }
+}
+
 #ifdef HR_RUN_STAGE
 #define REPORT_RUN(value) do { if (hr_mode[stage] == CONTROL_PLATFORMER) HR_RUN_STAGE = (value); } while (0)
 #else

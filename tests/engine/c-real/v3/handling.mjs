@@ -1,5 +1,35 @@
+import assert from "node:assert/strict";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
+
+for (const [directions, priority, face, x, y, heading] of [
+  [4, "horizontal", "move", 42, 38, 1],
+  [4, "first", "move", 40, 36, 4],
+  [4, "recent", "move", 42, 38, 1],
+  [8, "first", "move", 42, 36, 4],
+  [8, "first", "horizontal", 42, 36, 1],
+  [8, "horizontal", "fixed", 38, 36, 1],
+]) {
+  test(
+    `${directions} directions, ${priority} priority and ${face} facing resolve the second input`,
+    { skip },
+    async (t) => {
+      const { build } = await compose(
+        t,
+        `from hermretro import Game
+g=Game()
+g.player(at=(40,40),speed=2,directions=${directions},axis_priority="${priority}",face="${face}")
+g.test("turn","up:1",sync=True).expect(facing=${face === "move" ? 4 : 1}).then(
+    "up+${face === "fixed" ? "left" : "right"}:1",hero={"x":${x},"y":${y}},facing=${heading})
+g.build()`,
+      );
+      assert.deepEqual(
+        (build.diagnostics ?? []).filter((entry) => entry.code === "COMPILER_WARNING"),
+        [],
+      );
+    },
+  );
+}
 
 test("turning, braking, start speed, toggle running and facing are independently adjustable", { skip }, async (t) => {
   await compose(
