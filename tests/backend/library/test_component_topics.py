@@ -10,6 +10,14 @@ from .plugin_fixture import ComponentCase
 
 
 class ComponentTopics(ComponentCase):
+    def test_specific_custom_mechanic_remains_visible_alongside_a_stock_shortcut(self):
+        self.call("add", names=["new:meter:local.fuel"])
+        results = self.call("search", query="capped fuel resource meter")
+        self.assertEqual(next(iter(results["matches"])), "local.fuel")
+        self.assertIn("interface", results["matches"])
+        self.assertNotIn("calls", results)
+        self.assertEqual(self.call("search", query="a HUD meter")["inspect"], ["api:g.ui.meter"])
+
     def test_lookup_cues_use_tokens_reachable_by_their_own_query(self):
         for item in (*topics.FOCUS, *topics.ACTIONS):
             for cue in item.cues:
