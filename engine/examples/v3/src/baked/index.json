@@ -594,7 +594,7 @@
     "assets/art/hermretro/compat/studio/link.py": "05cbe1f5b441a755c094973b498e7f11dd78b30cd488ac3eb02fe4a66dcae9bc",
     "assets/art/hermretro/compat/studio/listeners.py": "ee0908b1cd07fb33e0277913306037475cad2f414d7ead99593cd523e88a816d",
     "assets/art/hermretro/compat/studio/looks.py": "784c7bc23f235f97d330bd159a40719e88c76d234c2df9fea80fbe492e50cc9f",
-    "assets/art/hermretro/compat/studio/maps.py": "b220ad376e880b324ad9de02fc4765b9fd86a4f8a1c4e69385930c0230264f60",
+    "assets/art/hermretro/compat/studio/maps.py": "f39fb4374cbde8f5682064d2ecfbb6c44da87c1eac1f5b1f94c8f0f9a6c74951",
     "assets/art/hermretro/compat/studio/motion.py": "31ee8a20452998eaad893b6d34a5b4b0040f05a72afd8e586ca9e2dc2c390160",
     "assets/art/hermretro/compat/studio/music.py": "289c98ec27c3a94ba393117c884c6533dd6f52ae7be299d97a4dd1c114f53e3b",
     "assets/art/hermretro/compat/studio/palettes.py": "3b0151bf0bc78c853696c3122d27bc9cd49550cdc46cf621fe19b04256e76abd",
@@ -633,7 +633,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "9a837ee4a5f3c3b6c54274b60836ae9497311ed0185883588d1662b6618ed619",
+    "assets/art/hermretro/compiler/reference.py": "195da0b2ed16d304473e0af6967a73174b09a8a0755e41844e9d28f07429576a",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/devices/__init__.py": "7fab427447a388353486babf0dad1e95686b233aba03e2310b1ce5ebceb24ae2",
@@ -701,7 +701,7 @@
     "assets/art/hermretro/resources/image_edits.py": "0d9d234f74ddda0b926c6585a16e3d7af3904172c06e37da3ebeb0ac796cca71",
     "assets/art/hermretro/resources/impact.py": "979f30c38a28e606c5077fdb90d4d236293afd40d0ee47814272335b7739d476",
     "assets/art/hermretro/resources/references.py": "b689d0473bef87269f463e8ccd134d4b67720eedc0728491ec6cfcdf814ef378",
-    "assets/art/hermretro/resources/review.py": "0b6b4f47d3ee6034d5c0dae95fc4ec696ac40da47dc86f780989277cdefa29a9",
+    "assets/art/hermretro/resources/review.py": "2f2944465d93e2111c20d8abf7abae4a2affef1dea8236ef42a65bc75f5c808d",
     "assets/art/hermretro/rpg/__init__.py": "f7612c9d2b462e1f54de19ec83473441a4ff6fb01b8e3f61f4c7b2c8d14ef754",
     "assets/art/hermretro/rpg/battle.py": "b1488c1ed550fd12ba5a4634630d82e1633b2e03ea545110e55bda8b8e4bfb0b",
     "assets/art/hermretro/rpg/inventory.py": "eee3969fa9c30e7df003ea6df6601b7b7ff6594eecbc37136692abef88f23cd7",
@@ -748,23 +748,23 @@
     "assets/art/hermretro/world/__init__.py": "8064dc744c1b051f17544d68adb522d5ed10facf02456539dc052646dfaa5243",
     "assets/art/hermretro/world/buffers.py": "2f3529d5ae453612921c5318adeb34fbb710a18c9dd5fa578e8a36dfccd1d691",
     "assets/art/hermretro/world/importers.py": "31d78c0bfdd0efc1c0c088cb6a5bea8d813791474f7fb896ebe287cf7ae178df",
-    "assets/art/hermretro/world/inspect.py": "451c22eacb2b56443576b78a6f98ef61c66fafcbc401c34c8692b5ba8a6d0c33",
-    "assets/art/hermretro/world/layers.py": "10c68b58f8320e2e7cd7d9b7cee5d859260a8862b87af30e13cefaff37c75f7d",
+    "assets/art/hermretro/world/inspect.py": "948aa8c50dbe575445b31848ae0b47452d33ff58c2644abc990dc51bf6fbe462",
+    "assets/art/hermretro/world/layers.py": "f439a20a64c3f74b9c28fbafc8a3bc563c026bffa1b027ddd06f72c0e677c3c5",
     "assets/art/hermretro/world/layout.py": "3e6ccd9736cc247097ea7ac49dd495f5b8bee4bfc53617d8e425ccd5acc915e1",
     "assets/art/hermretro/world/machinery.py": "5bd679bcba9a0d36db3f9f90fbb40ddf8802f7e486e08b2c9bef0e5ed9c0ebca",
     "assets/art/hermretro/world/map_files.py": "c77a42f2af23f370a22871e0fbf5038ab681c09e25ded0db3c6d4779f125810b",
-    "assets/art/hermretro/world/maps.py": "24eea12c319ce5ef4b5d224926d1c97d0614c5506c23c63c2b97b6f22f22a74d",
+    "assets/art/hermretro/world/maps.py": "eb345ff630869faf19a25d9fbb3a54c8ae1a7dc4217f9bcd2c7841ce750c1e2d",
     "assets/art/hermretro/world/materials.py": "78638742a1d954308e37dfb089c4b5ef6bbb4c3476f4a47aa201488f31f4d987",
-    "assets/art/hermretro/world/paths.py": "28963bf9932d69f68209e16f2a2affb89c495b2bb7c2d1aa045981329bbadddd",
+    "assets/art/hermretro/world/paths.py": "7827e1412ddab5f5b63e2fe87f227d9fcd9448b23eec8a8c895dc4dd83860aca",
     "assets/art/hermretro/world/platforms.py": "218f5c8b995eaebf558cc1e6ee80cccd064bc0504e77949a1eaaedbd586f6d06",
     "assets/art/hermretro/world/progress.h": "15f4e33d6dfde244a2b32335fc96eda4c326a118b6b7b68d57da469639ca5cc1",
     "assets/art/hermretro/world/push_history.py": "881a6927ab322a6ae5c7996f9af48e4c469db5e7d7288d0323edacdd2bd2502f",
     "assets/art/hermretro/world/puzzle.py": "f3a409718489a3d032bb2634ebc7803e09080ce2884cf1ae05420b20557cac9f",
     "assets/art/hermretro/world/regions.py": "cabb4e89790cd4a57a5812453ad3055dae1a19a72b69c8c958bcb0dd61041d55",
-    "assets/art/hermretro/world/room.py": "4af2d01a9671b19167c40f1191208d30ce08fdcdce351c2eb73d92be6a22c31f",
+    "assets/art/hermretro/world/room.py": "a9ffb92d971516b0161c8b32fa95260c4759b49b4dd66b59e3c030030edb9063",
     "assets/art/hermretro/world/screens.py": "7e516eb812da003fc22217886fd850cafaaf50129b9e204d05a4bd482a3bd042",
     "assets/art/hermretro/world/signals.py": "eac98acbe0e9348ed05b16b631e209de8f8af2b10d1ac463db376f97193be1a7",
-    "assets/art/hermretro/world/terrain.py": "6ff5125685c7d76ddb6b58a78a0316ac2658732c5a426311eda008f54e8ef47b",
+    "assets/art/hermretro/world/terrain.py": "1b9af041cc87c34342133c0b5ded3c53aff5a964a38221d20d7929cd4333d588",
     "assets/art/hermretro/world/tiles.py": "401c9d0baa9a261167005cc617e0b4d5f27eda01bf001787537ed67015e3bccd",
     "assets/art/make.py": "be8f41ff84b5a36dea95ffc49a8505bf664ba575433cde54a2643a7f62e94125",
     "assets/plugins.lock.json": "e7d50205ab354534749d319da2fa3fbb5caf81e0966ba0a899e052e90f603131",
@@ -781,7 +781,7 @@
     "assets/plugins/battle/plugin.json": "e9993f2e5f58bf3061aa6f7f492d6dbb992f4770b19da2cad2285162d773c5b5",
     "assets/plugins/battle/src/plugin.c": "8da35b82d2609f4e75298dbec01878b0325df0f856e05557bfea42906f1dfdc9",
     "assets/plugins/bodies/plugin.json": "88390d8118146aab14326cbe648240a69d2d7246f707b8b10a90d0c2b6df87a7",
-    "assets/plugins/bodies/src/plugin.c": "142531311f0474a480a865ac737e13aa905a2360e89c9c22480eec640b815df6",
+    "assets/plugins/bodies/src/plugin.c": "c6fa7be00e3915e4dc4c97a5c10c527165bee157f6929e6ef8bcf4a7a8c77747",
     "assets/plugins/cable/plugin.json": "41390b61e4108e77f3a53215fe38d2d594ea6b9db87e90cd291bdb16204d6f11",
     "assets/plugins/cable/src/api.h": "ae7d1b149ce1e5e4a8cf9522460a6551caa5f28693301f558de57f75b734cc6f",
     "assets/plugins/cable/src/plugin.c": "89a8eaed83552b9ae6444b8bf7345d33601bd0fa450aaff9fb17d2026dfcd78e",
@@ -834,7 +834,7 @@
     "assets/plugins/materials/src/reactions.h": "fc7bdd58757bcaee9ea3c33665bfde629171e36f9e5ed2f692cd61a2bcdad746",
     "assets/plugins/motion/plugin.json": "e2b550f374e88e9628cd297048777627e818f1934c7e9d2f5ae63fbe801e918b",
     "assets/plugins/motion/src/controls.h": "3ef4b51e0a9d159761571069b128f89668ba49f9820175212e203248df1adece",
-    "assets/plugins/motion/src/grid.h": "44c7104bd01ee7332d6e514e5d12f53fe50fe2f66f759beff717b9551f45d1af",
+    "assets/plugins/motion/src/grid.h": "2ee82d35fa16e0081be99b599adff14fd4a1fe77ee58f2a68e1753df5ce4be38",
     "assets/plugins/motion/src/grid_input.h": "ff9461650c65b33caf4919125cd2450ce7edd7a77d322a53fe90ebc687e33047",
     "assets/plugins/motion/src/handling.h": "d3b6b55e878024726f16038a3b7e0714c4e449743f1e95d96abaf48e1488b4b4",
     "assets/plugins/motion/src/objects.c": "fa67874d19920ad2ea5c8e2e6b796c5a2b93ddf2cb0b4d0864789f678a71a4a7",
@@ -897,7 +897,7 @@
     "assets/plugins/tasks/src/gates.h": "d588b895b0983fc58243314544ae6313e29dfe28204c3bec1f02eee845b31072",
     "assets/plugins/tasks/src/listeners.h": "237cd7d6b4712cd9d7fbe4680a6877e9997db7ad01d1069febc42efe83edb3c1",
     "assets/plugins/tasks/src/motion.c": "943e2b831c1820c7d7276427d76c17190c05d32b5eb83fc4f3f35851b1180ead",
-    "assets/plugins/tasks/src/paths.h": "afc7749f779c6aade60366a72cf523d85e8c659269c53d63ea94db863ec49047",
+    "assets/plugins/tasks/src/paths.h": "cd24a700311e2cf65d268b7c73030ff7b852a225047689ca9f4f36a022f96c6a",
     "assets/plugins/tasks/src/plugin.c": "fc0d5378e84a12b5cf4105731009cf325a2caa4cebd1ecbedb7c27d519dcc484",
     "assets/plugins/tile_stream/plugin.json": "ebb6a10f30c8169ff2a3bdeb5078eb68f8a4d74f7725b3ad8731c7ed99ee661c",
     "assets/plugins/tile_stream/src/api.h": "0ed383ae4f01659cda977260b7b07a8481688ab73efe7fdddbed1e059b77a0ec",
@@ -925,7 +925,7 @@
     "assets/plugins/world/src/direct.h": "ef67c1af61ee41080e560dd8bcc6f1cde08aadc945f7c83693af1fc84750bcbd",
     "assets/plugins/world/src/plugin.c": "db8892aaec5de1f15e0d9752c9d0f56650144394888d457645e3f3b135d911e1",
     "assets/plugins/world/src/stream.h": "306113bf19d3c4883e5ae13b90d74842b1ba926315ae2630c102931e71e2debc",
-    "assets/plugins/world/src/terrain.h": "cfeae1726796614e723d78c596c18689b6eea5d8823f97d962739ba11d6f0bd2"
+    "assets/plugins/world/src/terrain.h": "34c4ba4055e94b35899f3b174bb7e4d745b45358eae4d94fcba82ef4a9fb5dbc"
   },
   "manual": {
     "actors": {
@@ -1287,7 +1287,12 @@
         "mud",
         "metal",
         "rope",
-        "trigger"
+        "trigger",
+        "ceiling",
+        "wall_left",
+        "wall_right",
+        "half_low",
+        "half_high"
       ]
     },
     "cable": {
@@ -1387,24 +1392,6 @@
       ]
     },
     "encounters": {
-      "behavior": [
-        "still",
-        "patrol",
-        "vertical",
-        "chase",
-        "flee",
-        "follow",
-        "orbit",
-        "wander",
-        "guard",
-        "ambush",
-        "turret",
-        "path",
-        "formation",
-        "investigate",
-        "boss",
-        "seek"
-      ],
       "calls": [
         "g.enemy(name,*,behavior='patrol',**options)",
         "g.boss(name,*,health=12,**options)",
@@ -1417,7 +1404,10 @@
         "api:g.enemy",
         "api:g.boss"
       ],
-      "lure": "guard.react(\"investigate\",alerted=True); g.controls(b=\"hr_noise(64,24,96)\")"
+      "lure": "guard.react(\"investigate\",alerted=True); g.controls(b=\"hr_noise(64,24,96)\")",
+      "shared": {
+        "behavior": "actors"
+      }
     },
     "ghost": {
       "calls": [
@@ -1951,24 +1941,9 @@
         "room.point(value)",
         "room.buffer"
       ],
-      "material": [
-        "solid",
-        "ledge",
-        "hurt",
-        "water",
-        "ice",
-        "ladder",
-        "breakable",
-        "left",
-        "right",
-        "rise",
-        "fall",
-        "bounce",
-        "mud",
-        "metal",
-        "rope",
-        "trigger"
-      ]
+      "shared": {
+        "material": "bodies"
+      }
     }
   },
   "outputs": {

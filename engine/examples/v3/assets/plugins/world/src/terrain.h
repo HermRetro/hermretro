@@ -76,6 +76,37 @@ uint16_t hr_at(int16_t x, int16_t y) BANKED {
 #endif
 }
 
+#ifdef HR_SHALLOW
+uint8_t hr_half(int16_t x, int16_t y) BANKED {
+    if ((uint16_t)x >= world_width || (uint16_t)y >= world_height) return 0;
+    return hr_shapes[*hr_tile_ptr(x >> 3, y >> 3)] & (FACE_HALF_HIGH | FACE_HALF_LOW);
+}
+#endif
+
+#if defined(HR_SIDE_WALLS) || (defined(HR_TERRAIN_LEDGE) && HR_TASK_MOVES)
+/* Only crossing a tile boundary tests a face. Actors already inside can
+   leave. Scan the whole leading edge, even across a region boundary. */
+uint8_t hr_edge(int16_t x, int16_t y, uint8_t span, uint8_t face) BANKED {
+    uint8_t horizontal = face & (FACE_WALL_LEFT | FACE_WALL_RIGHT);
+    uint8_t border = face & (FACE_CEILING | FACE_WALL_RIGHT) ? 7 : 0;
+    if (((horizontal ? x : y) & 7) != border) return 0;
+    int16_t end = (horizontal ? y : x) + span;
+    while ((horizontal ? y : x) < end) {
+        if ((uint16_t)x < world_width && (uint16_t)y < world_height) {
+            uint8_t id = *hr_tile_ptr(x >> 3, y >> 3);
+#ifdef HR_SIDE_WALLS
+            if (hr_shapes[id] & face) return 1;
+#else
+            if (face == FACE_LEDGE && (hr_kinds[id] & MAT_LEDGE)) return 1;
+#endif
+        }
+        if (horizontal) y = (y | 7) + 1;
+        else x = (x | 7) + 1;
+    }
+    return 0;
+}
+#endif
+
 #if defined(HR_USE_bodies) || defined(HR_RESIZABLE) || HR_TASK_MOVES
 /* Validate a complete placement in one bank call. A tile-aligned 16px
    grid square starting on an even tile cannot cross a region boundary. */

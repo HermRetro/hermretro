@@ -1,7 +1,7 @@
 """Explain common authoring mistakes without imposing goals on an open-ended game."""
 
 from ..actors.prefabs import ALIASES, ROLES
-from .paths import flood, touches
+from .paths import barriers, flood, touches
 from .platforms import jumps
 
 
@@ -95,7 +95,8 @@ class Review:
         if not targets:
             return
         paths = self._passages(room, cells)
-        seen, complete = flood(paths, start, blocked, body=(hero.width, hero.height))
+        faces = barriers(dict(enumerate(terrain)), blocked)
+        seen, complete = flood(paths, start, blocked, body=(hero.width, hero.height), faces=faces)
         if not complete:
             self.report(room, "path_limit", "Static search reached 65,536 cells. Verify distant goals on the ROM.")
             return

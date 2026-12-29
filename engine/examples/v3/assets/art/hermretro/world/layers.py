@@ -11,20 +11,28 @@ from .terrain import DEFAULTS, mask
 
 
 LEFT, RIGHT = mask("left"), mask("right")
+WEST, EAST = mask("wall_left"), mask("wall_right")
 RISE, FALL = mask("rise"), mask("fall")
-FLOOR = RISE | FALL | mask("ledge")
+TOP, BOTTOM = mask("ledge"), mask("ceiling")
+
+
+def _swap(flags, a, b):
+    return flags ^ (a | b) if bool(flags & a) != bool(flags & b) else flags
 
 
 def oriented(flags, flip):
-    """A flipped floor or a vertical conveyor needs a separately authored collision layer."""
+    """Match Tiled's order: transpose, then reflect the transformed axes."""
     if not flip:
         return flags
-    if (flip & (VERTICAL | DIAGONAL) and flags & FLOOR) or (flip & DIAGONAL and flags & (LEFT | RIGHT)):
+    if (flip & (VERTICAL | DIAGONAL) and flags & (RISE | FALL)) or (flip & DIAGONAL and flags & (LEFT | RIGHT)):
         raise ValueError("this transform changes the surface direction. Supply a separate collision layer")
+    if flip & DIAGONAL:
+        flags = _swap(_swap(flags, WEST, TOP), EAST, BOTTOM)
     if flip & HORIZONTAL:
-        for a, b in ((LEFT, RIGHT), (RISE, FALL)):
-            if bool(flags & a) != bool(flags & b):
-                flags ^= a | b
+        for a, b in ((LEFT, RIGHT), (WEST, EAST), (RISE, FALL)):
+            flags = _swap(flags, a, b)
+    if flip & VERTICAL:
+        flags = _swap(flags, TOP, BOTTOM)
     return flags
 
 

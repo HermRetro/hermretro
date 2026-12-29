@@ -29,6 +29,11 @@ g.build()"""
                 self.assertTrue(manual[name]["calls"])
         self.assertIn("speed=1", manual["interface"]["calls"][3])
         self.assertIn("time_to_apex", manual["motion"]["ranges"])
+        for field in ("behavior", "material"):
+            self.assertEqual(sum(field in topic for topic in manual.values()), 1)
+            aliases = [topic["shared"][field] for topic in manual.values() if field in topic.get("shared", {})]
+            self.assertEqual(len(aliases), 1)
+            self.assertIn(field, manual[aliases[0]])
         self.assertLess(len(json.dumps(manual)), 24576)
 
     def test_exact_lookups_name_forwarded_parameters_without_overriding_fixed_arguments(self):

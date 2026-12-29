@@ -10,6 +10,29 @@ from .plugin_fixture import ComponentCase
 
 
 class ComponentTopics(ComponentCase):
+    def test_shared_choices_resolve_once_from_the_selected_game(self):
+        guidance = Packages(self.one, None).guidance
+        for pair, key, choice in [
+            (("world", "bodies"), "material", "wall_left"),
+            (("actors", "encounters"), "behavior", "patrol"),
+        ]:
+            first, second = [guidance.topic(name) for name in pair]
+            self.assertEqual(first[key], second[key])
+            self.assertIn(choice, first[key])
+            self.assertNotIn("shared", second)
+        entry = {"calls": ["g.test(name)"]}
+        guidance.manual = {
+            "old": {**entry, "material": ["floor"]},
+            "one": {**entry, "shared": {"material": "old"}},
+            "two": {**entry, "shared": {"material": "one"}},
+            "self": {**entry, "shared": {"material": "self"}},
+            "override": {**entry, "shared": {"calls": "old"}},
+            "invalid": {**entry, "shared": {"material": []}},
+        }
+        self.assertEqual(guidance.topic("one")["material"], ["floor"])
+        for key in ("two", "self", "override", "invalid"):
+            self.assertEqual(guidance.topic(key), {})
+
     def test_exact_methods_return_one_signature_including_mixed_case_and_do_not_run_code(self):
         # The api:game guide is distinct from the Game constructor.
         self.assertEqual(next(iter(self.call("search", query="api:game")["matches"])), "api:game")

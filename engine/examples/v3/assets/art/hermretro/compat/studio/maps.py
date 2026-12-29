@@ -11,7 +11,16 @@ from ...graphics.scenery import Scenery
 from ...world.terrain import mask
 
 RUN = re.compile(r"([a-fA-F0-9]{2})(?:!|([a-fA-F0-9]{1,6})\+)")
-MATERIALS = {0: "", 1: "ledge", 15: "solid", 16: "ladder", 32: "rise", 48: "fall"}
+PROPS = ("", "ladder", "rise", "fall", "rise half_low", "fall half_low", "rise half_high", "fall half_high")
+FACES = ("ledge", "ceiling", "wall_left", "wall_right")
+
+
+def collision(value):
+    faces = value & 15
+    material = "solid" if faces == 15 else " ".join(name for i, name in enumerate(FACES) if faces & (1 << i))
+    return mask(material + " " + PROPS[value >> 4])
+
+
 CONTROLLERS = {
     "TOPDOWN": "grid",
     "ADVENTURE": "topdown",
@@ -162,12 +171,12 @@ class Backgrounds:
         if picture.size != (width * 8, height * 8):
             raise ValueError(f"Expected {width * 8}x{height * 8} background, got {picture.size}")
         collisions = self.plane("scene", scene, "collisions", total)
-        stationary = all(cell == 15 for cell in collisions) and catalog.repairs.apply(
+        stationary = all(cell & 15 == 15 for cell in collisions) and catalog.repairs.apply(
             "stationary", catalog.paths["scene", uid]
         )
         self.floors[uid] = Floor(width, height, collisions, stationary)
         attrs = self.plane("background", bg, "tileColors", total)
-        if unknown := sorted(set(collisions) - MATERIALS.keys()):
+        if unknown := sorted(c for c in set(collisions) if c >> 4 >= len(PROPS)):
             raise ValueError(f"Unsupported collision bytes {unknown[:8]}")
         if any(a & 8 for a in attrs):
             raise ValueError("V3 allocates VRAM banks. Remove explicit bank 1 flags from tileColors.")
@@ -183,7 +192,7 @@ class Backgrounds:
         patterns, attrs = self.artwork(scene, bg, picture, attrs)
         palettes = {i: self.game.art.colors(colors(catalog, scene, i)) for i in {a & 7 for a in attrs}}
         scenery = Scenery(width, height)
-        flags = {c: mask(MATERIALS[c]) for c in set(collisions)}
+        flags = {c: collision(c) for c in set(collisions)}
         rows = []
         for y in range(height):
             row = []
@@ -211,7 +220,7 @@ class Floor:
         if not (0 <= x <= self.width * 8 - body.width and 0 <= y <= self.height * 8 - body.height):
             return False
         return self.stationary or all(
-            self.cells[j * self.width + i] != 15
+            self.cells[j * self.width + i] & 15 != 15
             for j in range(y // 8, (y + body.height - 1) // 8 + 1)
             for i in range(x // 8, (x + body.width - 1) // 8 + 1)
         )

@@ -4,6 +4,49 @@ from .fixture import PortableGame
 
 
 class World(PortableGame):
+    def test_paths_obey_only_newly_crossed_faces_and_find_the_open_approach(self):
+        self.convert("""
+g=Game()
+for mark,kind in zip("LRCS",("wall_left","wall_right","ceiling","solid")):
+    g.terrain(mark,["11111111"]*8,kind)
+for mark in "LR":
+    r=g.room("side"+mark,["."+mark+"."])
+    assert r.reachable((0,0),(2,0))==(mark=="R")
+    assert r.reachable((2,0),(0,0))==(mark=="L")
+    assert r.reachable((1,0),(2,0)) and r.reachable((1,0),(0,0))
+for mark,down in (("C",True),("=",False)):
+    r=g.room("up" if down else "down",[".",mark,"."])
+    assert r.reachable((0,0),(0,2))==down and r.reachable((0,2),(0,0))!=down
+r=g.room("turn",[".L.","..."])
+assert r.path((0,0),(2,0))==["down","right","up","right"]
+assert not r.reachable((0,0),(2,0),body=(8,16))
+assert r.reachable((2,0),(0,0),body=(8,16))
+r=g.room("wall",[".S."])
+assert not r.reachable((0,0),(2,0))
+assert r.reachable((0,0),(2,0),blocked="#")
+r=g.room("paint",["..."])
+r.layer("sides",[".w."],role="collision",materials={"w":"wall_left"})
+assert not r.reachable((0,0),(2,0))
+assert r.reachable((2,0),(0,0))
+g.build()""")
+
+    def test_long_grid_move_catches_a_face_between_endpoints(self):
+        code = """g=Game()
+g.terrain("X",["11111111"]*8,"wall_left")
+r=g.room("bank",[".X.."])
+g.player(at=(0,0),controller="grid",grid=24)
+assert r.inputs((3,0),(0,0)).startswith("left:")
+r.inputs((0,0),(3,0))
+g.build()"""
+        self.convert(code, fails="no open path")
+        self.convert(code.replace(".X..", "X..."))
+
+    def test_shallow_ramps_require_one_orientation_and_one_half(self):
+        for kind in ("half_low", "half_high rise fall", "half_low half_high fall"):
+            self.convert(f'g=Game();g.terrain("s",["11111111"]*8,{kind!r})', fails="exactly one")
+        self.convert("g=Game();g.room('floor',['..#']);g.build()")
+        self.assertNotIn("hr_shapes", (self.index.parent / "game_terrain.c").read_text())
+
     def test_a_second_room_suggests_the_existing_player_and_the_actual_destination(self):
         prefix = """g=Game()
 g.room("dock")

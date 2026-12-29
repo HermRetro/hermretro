@@ -9,7 +9,7 @@ static int8_t grid_delta(int8_t direction, uint8_t distance) {
    the whole destination before the first pixel, then again during travel
    in case a mechanism changes it. Irregular bodies, moving platforms and
    one-way terrain use the general pixel solver. */
-#if !defined(HR_HAS_PLATFORM) && !defined(HR_TERRAIN_LEDGE) && !defined(HR_SLOPES)
+#if !defined(HR_HAS_PLATFORM) && !defined(HR_TERRAIN_LEDGE) && !defined(HR_SLOPES) && !defined(HR_SIDE_WALLS)
 #define HR_FLAT_GRID
 static uint8_t grid_step(int8_t dx, int8_t dy) {
     if (hero.w != HR_GRID || hero.h != HR_GRID) return 0;

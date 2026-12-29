@@ -9,6 +9,27 @@ from .studio_fixture import IMPORT, SCENE, StudioFixture
 
 
 class StudioProjects(StudioFixture):
+    def test_all_four_collision_faces_combine_with_ladders_and_both_halves_of_each_slope(self):
+        self.change(SCENE, collisions=[*range(128)] + [0] * (360 - 128))
+        self.convert(
+            IMPORT
+            + """
+from hermretro.world.terrain import mask
+p=StudioProject("source")
+assert p.report()["ready"],p.report()
+g=p.game()
+room=g.world.rooms[0]
+props=["","ladder","rise","fall","rise half_low","fall half_low","rise half_high","fall half_high"]
+for value in range(128):
+    flags=mask(props[value//16])
+    for face,kind in [(1,"ledge"),(2,"ceiling"),(4,"wall_left"),(8,"wall_right")]:
+        if value&face: flags|=mask(kind)
+    if value%16==15: flags=mask(props[value//16])|mask("solid")
+    assert room.material(value%20,value//20)==flags,(value,flags)
+g.build()"""
+        )
+        self.assertIn("hr_shapes", (self.index.parent / "game_terrain.c").read_text())
+
     def test_address_one_nested_event_and_guard_the_original_source(self):
         node = dict(id="sign", command="EVENT_IF_VALUE", args=dict(variable="1", operator="==", comparator=0))
         wrapper = dict(command="EVENT_IF_FALSE", args={"variable": "0"}, children={"true": [node]})
@@ -269,7 +290,7 @@ p.game().build()"""
             (dict(collisions="00169+"), "Invalid tile run"),
             (dict(collisions="00!0f"), "Malformed tile data"),
             (dict(collisions="00!0f0+"), "Invalid tile run"),
-            (dict(collisions="05168+"), "Unsupported collision"),
+            (dict(collisions="80168+"), "Unsupported collision"),
             (dict(type=[]), "Unsupported scene type"),
             (dict(backgroundId="missing"), "Missing background"),
             (dict(script=[dict(command="EVENT_SET_VALUE", args=dict(variable="0", value="0; code()"))]), "integer"),

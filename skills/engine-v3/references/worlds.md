@@ -14,6 +14,8 @@ g.build()
 
 * For handmade rooms use equal rows in `g.room("den",["#######","#@.k.D#","#######"])`. Dot empty, # solid, = one-way, ^ harmful, ~ water. Spawn markers become empty. Place one player start per room.
 * Doors win by default. To travel set `to="hall",destination=(24,40)` in pixels. Both `requires` and `when` must pass. `block=True` makes a locked door solid. Contact sets `refused`.
-* `r.path("@","D",blocked="#^")` gives tiles. `r.inputs` considers body size and grid steps from rest. Check actors, ice and scripted changes on the ROM.
+* `r.path("@","D")` follows solid tiles and one-way faces. Use `blocked="#^"` to replace
+  those rules with a list of blocked symbols. `r.inputs` considers body size and grid steps
+  from rest. Check actors, ice and scripted changes on the ROM.
 
 [Terrain and imports](terrain.md) · [Gates, visits and route checks](puzzles.md#doors-and-visits) · [Room memory](buffers.md)

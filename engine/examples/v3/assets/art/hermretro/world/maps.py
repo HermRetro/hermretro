@@ -15,7 +15,7 @@ from .map_files import load_layers
 from .regions import direct, pack, regions
 from .room import Room
 from .screens import ScreenCache
-from .terrain import DEFAULTS, MATERIALS, mask
+from .terrain import DEFAULTS, mask, properties
 from .tiles import connected
 
 
@@ -300,23 +300,15 @@ class World:
         self.size = sum(row["mapBytes"] for row in self.costs.values())
         for mark, record in self.terrain.items():
             self.indices[mark] = self.index(record)
-        header = [f"#define MAT_{name.upper()} {1 << i}u" for i, name in enumerate(MATERIALS)]
+        header = []
+        terrain = properties(self.records, header, plan)
         if self.separate_art:
             header.extend(["#define HR_LAYERED_ART 1", "extern const uint8_t hr_logical[];"])
             plan.charge("world", "rom", len(self.logical))
         if all(len(room.rows) <= 32 and len(room.rows[0]) <= 32 for room in self.rooms):
             header.append("#define HR_RESIDENT_MAPS 1")
-        materials = 0
-        for _, _, bits in self.records:
-            materials |= bits
-        header.append(f"#define HR_TERRAIN_MASK {materials}u")
         if any(color for _, color, _ in self.records) or any(not draw.window for draw in self.game.ui.draws):
             header.append("#define HR_MAP_COLORS 1")
-        for i, material in enumerate(MATERIALS):
-            if materials & 1 << i:
-                header.append(f"#define HR_TERRAIN_{material.upper()} 1")
-        if materials & mask("rise fall"):
-            header.append("#define HR_SLOPES 1")
         header.extend(f"#define {self.reference(m)} {i}" for m, i in self.indices.items())
         header.extend(f"#define ROOM_{r.name} {i}" for i, r in enumerate(self.rooms))
         header.extend(
@@ -362,6 +354,6 @@ class World:
             + "\n};\n"
             + array("hr_tiles", [t[0] for t in self.records])
             + array("hr_colors", [t[1] for t in self.records])
-            + array("hr_kinds", [t[2] for t in self.records], "uint16_t")
+            + terrain
             + (array("hr_logical", self.logical) if self.separate_art else "")
         )

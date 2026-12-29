@@ -15,7 +15,7 @@ from ..timeline.states import States
 from ..world.layout import Layout
 from ..world.machinery import Machine
 from ..world.room import Room
-from ..world.terrain import MATERIALS
+from ..world.terrain import PROPERTIES
 from .contract import BUTTONS, LIMITS, PHASES
 
 # These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
@@ -230,7 +230,7 @@ def options(name):
             status=EFFECTS,
         )
     if name in ("world", "bodies"):
-        return dict(material=MATERIALS)
+        return dict(material=PROPERTIES)
     return {}
 
 
@@ -281,12 +281,24 @@ def reference(game):
     # A method can belong to many guides. Keep one complete declaration in
     # the portable index. Readers expand bare names on demand for each topic.
     seen = set()
-    for info in topics.values():
+    choices = {}
+    for name, info in topics.items():
         for i, signature_text in enumerate(info["calls"]):
             method = signature_text.partition("(")[0]
             if method in seen:
                 info["calls"][i] = method
             seen.add(method)
+        # Share identical option lists such as actor behaviors and tile
+        # materials. Store a direct reference to the first copy only.
+        for field, values in list(info.items()):
+            if field == "calls" or not isinstance(values, (tuple, list)) or len(values) < 4:
+                continue
+            if not all(isinstance(value, str) for value in values):
+                continue
+            owner = choices.setdefault((field, tuple(values)), name)
+            if owner != name:
+                del info[field]
+                info.setdefault("shared", {})[field] = owner
     return dict(manual=topics, callOptions=call_options(), studioEvents=list(groups()))
 
 

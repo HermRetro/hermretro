@@ -4,7 +4,15 @@
 
 Use `g.terrain("i", ["11111111"]*8, "ice", name="frost")` to add a tile.
 Choose material flags separated by spaces from solid, ledge, hurt, water, ice, ladder, breakable, left, right,
-rise, fall, bounce, mud, metal, rope and trigger. Use `g.world.connected("r",pattern,edge=3)` for connected paths.
+rise, fall, bounce, mud, metal, rope and trigger.
+
+* `ledge`, `ceiling`, `wall_left` and `wall_right` block entry through the named face.
+  A wall_left tile stops rightward movement. Combine faces as in `"ceiling wall_left"`.
+  Use `solid` for a filled tile. Paths check the leading edge of the whole body.
+* For a 16px ramp up to the right, place `"rise half_low"` then `"rise half_high"`.
+  Reverse the halves for a descent with `fall`. Plain rise or fall spans one tile.
+
+Use `g.world.connected("r",pattern,edge=3)` for connected paths.
 For bespoke art, pass `variants={mask:pattern}` to g.terrain. North, east, south and west count as 1, 2, 4 and 8.
 Native actions use `hr_get(x,y)`, `hr_at(x,y) & MAT_ICE`, `hr_put(x,y,TERRAIN_frost)` and TERRAIN_empty.
 Coordinates are pixels. Use `g.use("world",changes=32)` to expand persistent map edits.

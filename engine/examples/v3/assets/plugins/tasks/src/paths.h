@@ -17,7 +17,21 @@ static int16_t endpoint(int16_t current, int16_t value, int16_t limit, uint8_t f
 }
 
 static uint8_t open_at(hr_actor_t *a, int16_t x, int16_t y, uint8_t flags) {
-    if ((flags & STOP_AT_WALLS) && HR_WORLD_BODY(a) && !hr_terrain_clear(x, y, a->w, a->h)) return 0;
+    if ((flags & STOP_AT_WALLS) && HR_WORLD_BODY(a)) {
+        if (!hr_terrain_clear(x, y, a->w, a->h)) return 0;
+#ifdef HR_TERRAIN_WALL_LEFT
+        if (x > a->x && hr_edge(x + a->w - 1, y, a->h, FACE_WALL_LEFT)) return 0;
+#endif
+#ifdef HR_TERRAIN_WALL_RIGHT
+        if (x < a->x && hr_edge(x, y, a->h, FACE_WALL_RIGHT)) return 0;
+#endif
+#ifdef HR_TERRAIN_CEILING
+        if (y < a->y && hr_edge(x, y, a->w, FACE_CEILING)) return 0;
+#endif
+#ifdef HR_TERRAIN_LEDGE
+        if (y > a->y && hr_edge(x, y + a->h - 1, a->w, FACE_LEDGE)) return 0;
+#endif
+    }
     if ((flags & STOP_AT_ACTORS) && HR_CONTACT_BODY(a)) {
         hr_actor_t *b = actors;
         for (uint8_t i = 0; i < actor_count; ++i, ++b) {

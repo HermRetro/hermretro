@@ -102,9 +102,26 @@ r=g.world.load("lane","floor.tmj",{0:".",1:"r"},layer_name="Floor")
 """
         file([1, 0x80000001])
         self.convert(prefix + "assert r.material(0,0)==1280 and r.material(1,0)==640\ng.build()")
+        self.convert(
+            prefix.replace("right fall", "wall_left fall half_low")
+            + """
+from hermretro.world.terrain import mask
+assert r.material(1,0)==mask("wall_right rise half_low")
+g.build()"""
+        )
         file([1, 0x40000001])
         self.convert(prefix + "g.build()", fails="surface direction")
         self.convert(prefix + 'r.layer("barrier",[".#"],role="collision")\ng.build()')
+        file([1 | (flip << 29) for flip in range(8)])
+        self.convert(
+            prefix.replace("right fall", "ledge wall_right ice")
+            + """
+from hermretro.world.terrain import mask
+corners=["ledge wall_right","ceiling wall_left","ceiling wall_right","ledge wall_left",
+         "ledge wall_left","ceiling wall_right","ceiling wall_left","ledge wall_right"]
+assert [r.material(x,0) for x in range(8)]==[mask(m+" ice") for m in corners]
+g.build()"""
+        )
         for data, opts, reason in [
             ([1, 2], {}, "add a legend entry for 2"),
             ([-2], {}, "unsigned 32-bit"),

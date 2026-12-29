@@ -3,7 +3,7 @@
 from ..compiler.compose import prepare
 from ..compiler.contract import number
 from ..world.paths import flood, touches
-from ..world.terrain import MATERIALS
+from ..world.terrain import PROPERTIES
 from .catalog import catalog
 
 
@@ -35,7 +35,7 @@ def area(cells, records, region, scenery=None):
     legend = {}
     for index in sorted({n for row in rows for n in row}):
         tile, attributes, flags = records[index]
-        material = [name for bit, name in enumerate(MATERIALS) if flags & (1 << bit)]
+        material = [name for bit, name in enumerate(PROPERTIES) if flags & (1 << bit)]
         legend[index] = dict(
             tile=tile,
             palette=attributes & 7,

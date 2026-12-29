@@ -80,14 +80,27 @@ class Guidance:
     def topic(self, name):
         info = self._entry(name)
         calls = info.get("calls", [])
-        if all("(" in call for call in calls):
+        if not info.get("shared") and all("(" in call for call in calls):
             return info
         # Newer indexes share declarations across topics. Resolve only
         # complete declarations from this index, never chains or imports.
         if len(calls) > 64:
             return {}
         expanded = [call if "(" in call else self.signatures.get("api:" + call) for call in calls]
-        return _small({**info, "calls": expanded}) if all(expanded) else {}
+        if not all(expanded):
+            return {}
+        result = {**info, "calls": expanded}
+        shared = result.pop("shared", {})
+        if not isinstance(shared, dict) or len(shared) > 8:
+            return {}
+        for key, owner in shared.items():
+            if key in result or not isinstance(owner, str):
+                return {}
+            choices = self._entry(owner).get(key)
+            if not isinstance(choices, list) or not all(isinstance(value, str) for value in choices):
+                return {}
+            result[key] = choices
+        return _small(result)
 
     def event(self, query):
         """Answer exact Studio event IDs from this game's last conversion only."""

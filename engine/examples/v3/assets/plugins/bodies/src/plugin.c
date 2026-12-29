@@ -4,7 +4,7 @@
 #define HR_DROP_ACTIVE 0
 #endif
 #if !defined(HR_TERRAIN_SOLID) && !defined(HR_TERRAIN_LEDGE) && !defined(HR_SLOPES) &&                       \
-    !defined(HR_HAS_PLATFORM) && !defined(HR_HAS_CRATE)
+    !defined(HR_SIDE_WALLS) && !defined(HR_HAS_PLATFORM) && !defined(HR_HAS_CRATE)
 #define OPEN_FLOOR
 #else
 static uint8_t wall(hr_actor_t *a, int16_t x) {
@@ -12,6 +12,9 @@ static uint8_t wall(hr_actor_t *a, int16_t x) {
     if (a == &hero && HR_DASH_IGNORES(16)) return (uint16_t)x >= world_width;
 #endif
     if (!HR_WORLD_BODY(a)) return (uint16_t)x >= world_width;
+#ifdef HR_SIDE_WALLS
+    if (hr_edge(x, a->y, a->h, x < a->x ? FACE_WALL_RIGHT : FACE_WALL_LEFT)) return 1;
+#endif
     int16_t y = a->y, bottom = y + a->h - 1;
     for (;;) {
         if (hr_at(x, y) & MAT_SOLID) return 1;
@@ -25,6 +28,9 @@ static uint8_t floor_at(hr_actor_t *a, int16_t y, int8_t dir) {
     if (a == &hero && HR_DASH_IGNORES(16)) return y < 0;
 #endif
     if (!HR_WORLD_BODY(a)) return y < 0;
+#ifdef HR_TERRAIN_CEILING
+    if (dir < 0 && hr_edge(a->x, y, a->w, FACE_CEILING)) return 1;
+#endif
     int16_t x = a->x, end = x + a->w - 1;
     for (;;) {
         uint16_t m = hr_at(x, y);
@@ -59,7 +65,12 @@ static void ramp(hr_actor_t *a, int8_t step) {
         m = hr_at(mid, y);
     }
     if (m & (MAT_RISE | MAT_FALL)) {
-        int16_t target = (y & ~7) + ((m & MAT_RISE) ? 7 - (mid & 7) : mid & 7);
+        uint8_t height = (m & MAT_RISE) ? 7 - (mid & 7) : mid & 7;
+#ifdef HR_SHALLOW
+        uint8_t half = hr_half(mid, y);
+        if (half) height = (height >> 1) + (half == FACE_HALF_LOW ? 4 : 0);
+#endif
+        int16_t target = (y & ~7) + height;
         if (base >= target || (step && base + 1 == target && (a->hits & HR_FLOOR))) {
             a->y = target - a->h;
             a->hits |= HR_FLOOR;
@@ -203,7 +214,8 @@ uint8_t hr_slide(hr_actor_t *a, int16_t dx, int16_t dy) BANKED {
     /* On ordinary floors each sweep exposes a rectangle. One banked
        query can accept the whole move. A blocked sweep still resolves
        the exact last free pixel, including the open bottom of the room. */
-#if !defined(HR_TERRAIN_LEDGE) && !defined(HR_SLOPES) && !defined(HR_HAS_PLATFORM) && !defined(HR_HAS_CRATE)
+#if !defined(HR_TERRAIN_LEDGE) && !defined(HR_SLOPES) && !defined(HR_HAS_PLATFORM) && !defined(HR_HAS_CRATE) && \
+    !defined(HR_SIDE_WALLS)
     if (dx && dx > -256 && dx < 256 &&
         hr_terrain_clear(dx < 0 ? a->x + dx : a->x + a->w, a->y, dx < 0 ? -dx : dx, a->h)) {
         a->x += dx;
