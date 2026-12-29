@@ -29,6 +29,7 @@ class Tasks:
         self.game = game
         self.items = {}
         self.rates = {}
+        self.origin_goals = False
         self.listeners = Listeners(self)
 
     def add(self, name, steps, room, start, loop, local, finish, cancel, handle=None, locked=False):
@@ -96,6 +97,8 @@ class Tasks:
         schedule.compile(out, plan)
         bookmarks.compile()
         self.listeners.compile(out, plan)
+        if moves and self.origin_goals:
+            out.header += "\n#define HR_ORIGIN_GOALS 1\n"
         if moves and self.rates:
             cases = [f"case KIND_{name}: return {rate};" for name, rate in self.rates.items()]
             out.header += "\n#define HR_FINE_PATHS 1\n"

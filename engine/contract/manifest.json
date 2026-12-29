@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1302,
  "symlink_count": 0,
- "total_bytes": 41414255,
+ "total_bytes": 41416881,
  "suffix_counts": {
   ".js": 480,
   ".py": 281,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "87535d7289bf5f1a8ef31904d068e89ebe9a62218bd95f5db8c0bf7f1b385f3b",
+ "aggregate_sha256": "feeb4a5b86816d4c6641f6460de4710cc92640dd5caa157d1d10c2ac7ca56303",
  "entries": [
   {
    "path": "LICENSE",
@@ -1319,9 +1319,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/paths.py",
    "type": "file",
-   "size": 3950,
+   "size": 4181,
    "mode": "0o644",
-   "sha256": "00f332daf82f527285f44f1f1b0467401a2467ca347efc2f9e4a11b2edf6a0a7"
+   "sha256": "3f111427d9f4c7311a2a54db17597e1a55f743381a4b5d9991bc9da74ded3192"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/presentation.py",
@@ -2187,9 +2187,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/sequence/destinations.py",
    "type": "file",
-   "size": 2508,
+   "size": 2953,
    "mode": "0o644",
-   "sha256": "e300d084abf0b5a60f11ec0900b449e45891a1cfcaff420f25863456c79228fb"
+   "sha256": "65e53e8c60431a9399380937c71e835f65b7831eaf17314acb2a3f578338bb5a"
   },
   {
    "path": "examples/v3/assets/art/hermretro/sequence/listeners.py",
@@ -2222,16 +2222,16 @@
   {
    "path": "examples/v3/assets/art/hermretro/sequence/tasks.h",
    "type": "file",
-   "size": 2569,
+   "size": 2691,
    "mode": "0o644",
-   "sha256": "cb6c32545914613638d9e71b917eb10604966ce035b18dc3309606a5c71bdcd1"
+   "sha256": "0e60000707e1805eda6db18f0655877bb256621e4b66c2923187443032d12045"
   },
   {
    "path": "examples/v3/assets/art/hermretro/sequence/tasks.py",
    "type": "file",
-   "size": 6089,
+   "size": 6221,
    "mode": "0o644",
-   "sha256": "b122447847b004dda3ac4f43ddedeecab8f38331a43afe1ebcd5f91aacb7c9d3"
+   "sha256": "54cfa6cf4b038ab4918ba6abbf853e9a80f230821fb13c5086c8e5f35caaefd0"
   },
   {
    "path": "examples/v3/assets/art/hermretro/sequence/visuals.py",
@@ -3468,9 +3468,9 @@
   {
    "path": "examples/v3/assets/plugins/tasks/src/fine.h",
    "type": "file",
-   "size": 757,
+   "size": 944,
    "mode": "0o644",
-   "sha256": "e9989a1e3a44611a8b682d5d7cd3bc57ce0f8f9b0b4767fbfeccf5a8367c9429"
+   "sha256": "48274c7a2357fe562757a0dd80e75d7feca3bdbd063117348552275553384b6c"
   },
   {
    "path": "examples/v3/assets/plugins/tasks/src/gates.h",
@@ -3496,9 +3496,9 @@
   {
    "path": "examples/v3/assets/plugins/tasks/src/paths.h",
    "type": "file",
-   "size": 4871,
+   "size": 6380,
    "mode": "0o644",
-   "sha256": "6ad87c3b671afbc9254a4db0fa44224944397190504b243601bbd9afb782f3d6"
+   "sha256": "5db303a984ca8d0dd8aa04ac56a7f8b2f4f1500239d9e741d30e4d0d8093977b"
   },
   {
    "path": "examples/v3/assets/plugins/tasks/src/plugin.c",
@@ -3778,7 +3778,7 @@
    "type": "file",
    "size": 101498,
    "mode": "0o644",
-   "sha256": "9395e21975e1d0b694311c12e77f19262b995790bc6524de2ca6343722d96df1"
+   "sha256": "240533288c21f3a0b79c6c8179f1d9643916351d1099faf27c0c511b8f71f27b"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

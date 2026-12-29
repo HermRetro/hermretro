@@ -33,12 +33,9 @@ def snapped(target, axis):
 
 
 def destination(target, axis, units, amount, relative):
-    offset = target.offset(axis)
-    factor = 1 if units == "pixels" else 8
-    if relative:
-        origin = target.axis(axis, units)
-        amount = f"(uint16_t){origin}+(uint16_t)({amount})"
-    return f"((int16_t)((uint16_t)({amount})*{factor}u+({offset})))"
+    origin = target.axis(axis, units) if relative else "0"
+    tiles = int(units == "tiles")
+    return f"hr_path_goal({origin},{amount},{tiles},{target.offset(axis)})"
 
 
 class Paths:
@@ -62,8 +59,9 @@ class Paths:
     def steps(self, site, cmd, args, target):
         opts = options(args)
         self.catalog.diag.note(
-            "Scripted movement clips to room edges and checks solid tiles and actor bodies per pixel."
+            "Scripted movement sweeps per pixel. Actor contact stops both axes. A sprite can straddle the room edge."
         )
+        opts["stop_on_actor"] = True
         if cmd == "EVENT_ACTOR_PUSH":
             size = 800 if args.get("continue") else 16
             opts["collide"] = ["walls", "actors"]
@@ -87,6 +85,11 @@ class Paths:
         relative = cmd == "EVENT_ACTOR_MOVE_RELATIVE"
         if relative and amounts == ["0", "0"]:
             return []
+        # Studio's zero is the sprite origin. Saturate before scaling and
+        # adding the collision offset, including a negative top at row zero.
+        if not target.player:
+            opts["bounds"] = "visible"
+        self.variables.game.tasks.origin_goals = True
         coords = []
         for axis, amount in zip("xy", amounts, strict=True):
             if relative and amount == "0":

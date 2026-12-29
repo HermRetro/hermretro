@@ -7,13 +7,16 @@ static uint8_t path_pixels(int16_t at, int16_t goal, int16_t rate, uint8_t *sub,
                            uint8_t *bits, uint8_t mask) {
     if (!rate) return 0;
     int16_t distance = rate + (*sub << 1) + !!(*bits & mask);
-    int8_t pixels = distance >> 5;
-    if (rate > 0 ? at + pixels >= goal : at + pixels < goal) {
-        pixels = goal - at;
+    int8_t whole = distance >> 5;
+    uint8_t pixels = whole < 0 ? -whole : whole;
+    /* Compare distances so a long move cannot overflow a signed endpoint. */
+    uint16_t gap = rate > 0 ? (uint16_t)goal - (uint16_t)at : (uint16_t)at - (uint16_t)goal;
+    if (rate > 0 ? pixels >= gap : pixels > gap) {
+        pixels = (uint8_t)gap;
         distance = 0;
     }
     *sub = (distance & 31) >> 1;
     *bits &= ~mask;
     if (distance & 1) *bits |= mask;
-    return pixels < 0 ? -pixels : pixels;
+    return pixels;
 }

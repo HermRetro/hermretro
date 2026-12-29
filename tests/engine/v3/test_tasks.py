@@ -69,6 +69,8 @@ class TaskCompilation(PortableGame):
             ("g.task('door')", "at least one step"),
             ("g.task('bell',('wait',0))", "duration"),
             ("g.actor('pilot');g.task('go',('move','pilot',4,5,{'order':'wavy'}))", "or diagonal"),
+            ("g.actor('pilot');g.task('go',('move','pilot',4,5,{'bounds':'any'}))", "or 'visible'"),
+            ("g.actor('pilot');g.task('go',('move','pilot',4,5,{'stop_on_actor':1}))", "stop_on_actor=True"),
             ("g.actor('pilot');g.task('go',('move','pilot',4,5,{'speed':0}))", "positive movement"),
             ("g.actor('pilot');g.task('go',('move','pilot',4,5,{'collide':'typo'}))", "walls"),
             ("g.actor('pilot');g.task('go',('move_by','pilot',0,32768))", "task destination"),

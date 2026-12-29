@@ -67,6 +67,20 @@ g.build()`,
   await compareInputs(project, build, "path");
 });
 
+test("visible bounds leave one pixel inside and the default keeps the whole body inside", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.actor("skiff",at=(16,24),width=8,height=8)
+g.task("sail",("move","skiff",-30,200,{"bounds":"visible","speed":12,"collide":[]}),
+    ("press","a"),("move_by","skiff",400,200,{"speed":12,"collide":[]}),start=True)
+g.test("edge","-:26",sync=True).expect(actors={"skiff":{"x":-7,"y":143}}).then(
+    "a:2 -:26",actors={"skiff":{"x":152,"y":136}},overflow=0)
+g.build()`,
+  );
+});
+
 test("fast moves stop on a wall, slide on the open axis and honor independent contact masks", { skip }, async (t) => {
   await compose(
     t,
@@ -183,3 +197,71 @@ g.build()`,
     await compare(project, build, ...fields);
   },
 );
+
+test("Studio stops diagonals on actor contact and clips relative trips before the body offset", { skip }, async (t) => {
+  const project = await starter(t);
+  const fields = ["touchx", "touchy", "turnx", "turny", "edgex", "edgey"];
+  await modify(project, "project/variables.gbsres", (row) => {
+    row.variables = fields.map((name, id) => ({ id: String(id), name, symbol: "var_" + name }));
+  });
+  let spriteSheetId;
+  await modify(project, "assets/sprites/marker.png.gbsres", (sheet) => {
+    spriteSheetId = sheet.id;
+    Object.assign(sheet, { boundsX: 0, boundsY: -8, boundsWidth: 16, boundsHeight: 16 });
+  });
+  for (const [i, [id, x, y]] of [
+    ["boat", 9, 14], ["reef", 9, 11], ["bird", 0, 4],
+  ].entries()) {
+    await add(project, `project/scenes/start/actors/${id}.gbsres`, {
+      _resourceType: "actor", _index: i, id, name: id, symbol: "actor_" + id,
+      spriteSheetId, x, y, direction: "down", moveSpeed: 1, animSpeed: 15,
+      startScript: [], script: [], updateScript: [], hit1Script: [], hit2Script: [], hit3Script: [],
+    });
+  }
+  const read = (actorId, n) => ({
+    id: "read" + n, command: "EVENT_ACTOR_GET_POSITION",
+    args: { actorId, vectorX: String(n), vectorY: String(n + 1), units: "pixels" },
+  });
+  const trip = (id, actorId, x, y, relative, collideWith) => ({
+    id, command: relative ? "EVENT_ACTOR_MOVE_RELATIVE" : "EVENT_ACTOR_MOVE_TO",
+    args: {
+      actorId, units: "tiles", moveType: "diagonal", collideWith,
+      x: { type: "number", value: x }, y: { type: "number", value: y },
+    },
+  });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.collisions = "00168+";
+    scene.script = [
+      trip("approach", "boat", 0, 5, false, ["actors"]), read("boat", 0),
+      trip("bend", "boat", 8, -8, true, ["actors"]), read("boat", 2),
+      trip("rise", "bird", 0, -30, true, []), read("bird", 4),
+    ];
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+g=p.game()
+expected={p.name("variable",str(i)):n for i,n in enumerate([63,104,64,104,0,0])}
+g.test("touch","-:178",sync=True).expect(actors={p.name("actor","bird"):{"y":-8}},overflow=0,**expected)
+g.build()`,
+    await archive(project),
+  );
+  await compare(project, build, ...fields);
+});
+
+test("fractional arrivals on a 4095-tile map keep signed body edges in range", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(drift=0)
+g.room("canal",["."*4095]*8)
+for name,start,width in [("glint",32755,1),("boat",32732,16)]:
+    g.actor(name,at=(start,24),width=width,always_awake=True)
+    g.tasks.rates[name]=488
+    g.task("send_"+name,("move_by",name,32767,0,{"bounds":"visible","collide":[]}),start=True)
+g.on("actors[0].x==32759 && actors[0].xs","drift=1")
+g.test("moored","-:8",sync=True).expect(drift=0,actors={"glint":{"x":32759},"boat":{"x":32751}},overflow=0)
+g.build()`,
+  );
+});

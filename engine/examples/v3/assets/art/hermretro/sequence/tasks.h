@@ -63,7 +63,10 @@ uint8_t hr_task_walk(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint16_t du
 uint8_t hr_cancel_move(uint8_t kind) BANKED;
 #endif
 #if HR_TASK_MOVES
-uint8_t hr_task_move(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint8_t rate, uint8_t flags, uint8_t next) BANKED;
+#ifdef HR_ORIGIN_GOALS
+int16_t hr_path_goal(int16_t start, int16_t amount, uint8_t tiles, int16_t offset) BANKED;
+#endif
+uint8_t hr_task_move(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint8_t rate, uint16_t flags, uint8_t next) BANKED;
 #endif
 #if HR_TASK_PANS
 uint8_t hr_task_pan(uint8_t id, int16_t x, int16_t y, uint16_t duration, uint8_t next) BANKED;

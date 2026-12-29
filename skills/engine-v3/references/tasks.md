@@ -32,7 +32,9 @@ Release with `("track",)`.
   sweeps to world pixels. Omit the dictionary for horizontal first, wall checks and the
   actor's speed. Use `"diagonal"` to move both axes together or `"lock":"x y"` to keep facing.
 * `("move_by","guard",-8,0)` is relative. A collision stops that axis and sets the actor's
-  `hits` bits. `("cancel_move","guard")` releases it and lets the previous task continue.
+  `hits` bits. With `"collide":"actors"`, add `"stop_on_actor":True` to stop the whole path on contact.
+  `"bounds":"visible"` lets a body cross the room edge while keeping a pixel inside. Wall checks still apply.
+  `("cancel_move","guard")` releases it and lets the previous task continue.
 
 * Bind a press with `g.listen("open",("do","++keys"),button="a b")`. The button stays consumed
   until release unless `consume=False`. Detach with `hr_unlisten(J_A)`.

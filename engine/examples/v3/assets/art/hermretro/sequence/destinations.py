@@ -27,8 +27,9 @@ def flags(options, name, allowed, default=""):
 def move(program, command, name, x, y, options, after):
     if name not in program.game.actors.types:
         raise ValueError(f"{program.name}: unknown actor {name}")
-    if not isinstance(options, dict) or options.keys() - {"order", "collide", "lock", "speed", "direction_state"}:
-        raise ValueError("Move options are order, collide, lock, speed and direction_state")
+    allowed = {"order", "collide", "lock", "speed", "direction_state", "stop_on_actor", "bounds"}
+    if not isinstance(options, dict) or options.keys() - allowed:
+        raise ValueError("Move options are " + ", ".join(sorted(allowed)))
     order = options.get("order", "horizontal")
     if order not in ("horizontal", "vertical", "diagonal"):
         raise ValueError("Choose horizontal, vertical or diagonal movement")
@@ -38,6 +39,12 @@ def move(program, command, name, x, y, options, after):
     state = options.get("direction_state", False)
     if type(state) is not bool:
         raise ValueError("Use direction_state=True to write cardinal directions to the actor state")
+    stop = options.get("stop_on_actor", False)
+    if type(stop) is not bool:
+        raise ValueError("Use stop_on_actor=True to stop both axes on actor contact")
+    bounds = options.get("bounds", "body")
+    if bounds not in ("body", "visible"):
+        raise ValueError("Use bounds='body' or 'visible' for scripted movement")
     collisions = flags(options, "collide", ("walls", "actors"), "walls")
     locks = flags(options, "lock", ("x", "y"))
     relative = command == "move_by"
@@ -50,8 +57,11 @@ def move(program, command, name, x, y, options, after):
         "y" in locks,
         state,
         relative,
+        stop,
+        bounds == "visible",
     ]
     bits = sum(1 << i for i, v in enumerate(attributes) if v)
-    x = coordinate(program.clock, x, relative=relative)
-    y = coordinate(program.clock, y, relative=relative)
+    signed = relative or bounds == "visible"
+    x = coordinate(program.clock, x, relative=signed)
+    y = coordinate(program.clock, y, relative=signed)
     return program.case(f"return hr_task_move({program.handle},KIND_{name},{x},{y},{speed},{bits},{after});")
