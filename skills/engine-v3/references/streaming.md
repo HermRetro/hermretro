@@ -41,3 +41,22 @@ g.on("pressed & J_B",g.upload_map("patch",4,6,2,2))
 * Both accept a byte `offset` or a C expression like `"frame*256UL"`. Native plugins can require
   `tile_stream` and call `hr_load_tiles` or `hr_load_map`. Invalid requests set overflow bit 1.
   Check `late` for large immediate writes.
+
+## Replace a shared tile
+
+```python
+from hermretro import Game, encode_tiles
+g=Game(ripple=0)
+g.terrain("~",["12121212"]*8)
+g.room("pond",["."*20]*8+["~"*20]*10)
+g.data("water",encode_tiles(["2222222233333333"]*8))
+g.controls(a=g.replace_tile("water",0,8,frames=2,cursor="ripple"))
+g.check("step","a:4",ripple=1)
+g.build()
+```
+
+Choose a world cell in 8px tiles and a source pattern with `index=`.
+Every use of the same VRAM slot changes. Terrain, palettes and collision stay in place.
+Use `size=16,columns=8` for a 2×2 block from a sheet eight tiles wide.
+A sequence advances the cursor field and wraps to the first pattern.
+Reapply changes when room art reloads. For just one cell use `hr_put`.

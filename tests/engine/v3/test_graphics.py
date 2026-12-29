@@ -2,6 +2,23 @@ from .fixture import PortableGame
 
 
 class Graphics(PortableGame):
+    def test_tile_swap_checks_all_four_source_patterns_and_the_sequence_cursor(self):
+        prefix = """g=Game(frame=0)
+g.data("tree",bytes(16*8))
+g.data("partial",bytes(17))
+"""
+        for args, reason in [
+            ('"missing",0,0', "Define missing with g.data"),
+            ('"partial",0,0', "whole 16-byte"),
+            ('"tree",0,0,3,size=16,columns=4', "crosses the edge"),
+            ('"tree",0,0,4,size=16,columns=4', "Frame range exceeds"),
+            ('"tree",0,0,1,size=16,columns=4,frames=2,cursor="frame"', "crosses the edge"),
+            ('"tree",0,0,frames=2', "Give cursor"),
+            ('"tree",0,0,cursor="phase"', "Declare the tile cursor"),
+        ]:
+            with self.subTest(args=args):
+                self.convert(prefix + f"g.replace_tile({args})\ng.build()", fails=reason)
+
     def test_palette_limit_names_the_consumer_and_offers_an_existing_palette(self):
         prefix = """g=Game()
 for i in range(7):

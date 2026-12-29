@@ -12,6 +12,7 @@ from . import (
     paths,
     presentation,
     projectiles,
+    tiles,
     timing,
 )
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS
@@ -108,8 +109,8 @@ def groups():
         "projectiles",
         "Check firing direction, lifetime, hit and destruction.",
     )
-    yield port(
-        "REPLACE_TILE_XY REPLACE_TILE_XY_SEQUENCE",
+    yield group(
+        tiles.COMMANDS,
         "tile_stream",
         "Verify tile indices, screen pixels and collision behavior.",
     )

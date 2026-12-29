@@ -27,6 +27,24 @@ class StudioProjects(PortableGame):
         path.write_text(json.dumps(row))
         return row
 
+    def test_tile_swap_preflight_reports_missing_sheet_and_an_overhanging_target(self):
+        shutil.copyfile(self.root / "assets/backgrounds/blank.png", self.root / "assets/tilesets/wave.png")
+        self.change("assets/tilesets/wave.png.gbsres", _resourceType="tileset", id="wave")
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_REPLACE_TILE_XY", args=dict(tilesetId=uid, x=19, y=0, tileIndex=0, tileSize="16px"))
+                for uid in ("absent", "wave")
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=str(p.report()["unsupported"])
+assert "absent" in bad and "Tile swap outside" in bad,bad
+Game().build()"""
+        )
+
     def test_field_preflight_identifies_unknown_and_build_only_keys_in_the_script(self):
         self.change(
             SCENE,

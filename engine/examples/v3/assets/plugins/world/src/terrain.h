@@ -44,6 +44,19 @@ static const uint8_t *hr_tile_ptr(uint16_t x, uint16_t y) {
     return region(x, y) + offset(x, y);
 }
 
+#ifdef HR_REPLACE_TILES
+/* Read the rendered slot, including a room's art plane and any terrain
+   edits. hr_get deliberately resolves the logical terrain id instead. */
+uint16_t hr_pattern_at(uint16_t x, uint16_t y) BANKED {
+    uint8_t id = *hr_tile_ptr(x, y);
+    uint8_t tile = hr_tiles[id], attr = hr_colors[id];
+#ifdef HR_SCENERY
+    hr_scenery_strip(x, y, 0, 1, &tile, &attr);
+#endif
+    return tile | ((attr & 8) ? 256u : 0);
+}
+#endif
+
 uint8_t hr_get(int16_t x, int16_t y) BANKED {
     if ((uint16_t)x >= world_width || (uint16_t)y >= world_height) return 0;
     uint8_t id = *hr_tile_ptr((uint16_t)x >> 3, (uint16_t)y >> 3);

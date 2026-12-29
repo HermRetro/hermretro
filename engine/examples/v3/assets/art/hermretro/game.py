@@ -27,6 +27,7 @@ from .graphics.pixels import palette
 from .graphics.printer import Printer
 from .graphics.supergb import SuperGameBoy
 from .graphics.raster import Raster
+from .graphics.tile_swap import replace_tile
 from .graphics.transfers import upload, upload_map
 from .graphics.weather import Weather
 from .interface.authoring import Interface
@@ -250,6 +251,10 @@ class Game(Checks, Gameplay):
     def upload(self, table, first, count=1, *, offset=0, sprites=False, immediate=False, bank=0):
         """Return a C action for uploading a range of whole 2bpp tiles."""
         return upload(self, table, first, count, offset, sprites, immediate, bank)
+
+    def replace_tile(self, table, x, y, index=0, *, size=8, columns=None, frames=1, cursor=None):
+        """Swap the pattern shared by cells like (x,y). A cursor advances after each successful call."""
+        return replace_tile(self, table, x, y, index, size, columns, frames, cursor)
 
     def upload_map(self, table, x, y, width, height, *, offset=0, window=False, attributes=False):
         """Return a C action that draws a rectangle of tile IDs or attributes immediately."""

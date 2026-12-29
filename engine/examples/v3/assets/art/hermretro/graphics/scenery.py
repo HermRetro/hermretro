@@ -28,6 +28,7 @@ class Scenery:
         self.cells = []
         self.plane = b""
         self.shared = set()
+        self.replaceable = False
 
     def add(self, world, pixels, colors, flags, priority=0):
         self.cells.append(Cell(pixels, colors))
@@ -75,7 +76,10 @@ class TilePool:
         art = game.art
         self.name = name
         self.color = game.target == "gbc"
-        self.static = art.static.copy()
+        # A swap changes all uses of one VRAM slot. Keep the room's
+        # patterns independent of the shared font and controller graphics.
+        self.static = {} if scenery.replaceable else art.static.copy()
+        self.mirror = self.color and not scenery.replaceable
         self.first = len(art.tiles)
         self.tiles = []
         self.palettes = art.bg.copy()
@@ -106,7 +110,7 @@ class TilePool:
         if cell is None:
             return 0, 0
         if cell.pixels not in self.patterns:
-            self.patterns[cell.pixels] = pattern(self, cell.rows(), self.color)
+            self.patterns[cell.pixels] = pattern(self, cell.rows(), self.mirror)
         tile, flip = self.patterns[cell.pixels]
         colors = cell.colors
         if colors not in self.palettes:

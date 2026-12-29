@@ -1,3 +1,6 @@
+/* World tile coordinates. columns=0 selects 8px, otherwise 2x2 in a sheet. */
+uint8_t hr_swap_at(const hr_data_t *data, uint16_t x, uint16_t y, int16_t first,
+                   uint16_t columns, int16_t frames, int16_t *cursor) BANKED;
 #define HR_TILE_BACKGROUND 0u
 #define HR_TILE_SPRITES 1u
 #define HR_TILE_NOW 2u
