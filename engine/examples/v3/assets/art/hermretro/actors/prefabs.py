@@ -75,14 +75,20 @@ class Actor:
     appearances: list = field(default_factory=list)
     draw_offset: tuple = (0, 0)
     room_offsets: dict = field(default_factory=dict)
+    origin_rules: list = field(default_factory=list)
 
-    def origin(self, x, y, *, room=None):
-        """Offset artwork and attachments from the body, optionally in one room."""
+    def origin(self, x, y, *, room=None, when=None):
+        """Offset artwork and attachments. The last matching rule wins over room and actor defaults."""
         offset = number(x, -128, 127, "artwork x"), number(y, -128, 127, "artwork y")
-        if room is None:
+        stage = None if room is None else ident(getattr(room, "name", room))
+        if when is not None:
+            if not isinstance(when, str) or not when.strip():
+                raise ValueError(f"{self.name}: give a condition for the artwork origin")
+            self.origin_rules.append((stage, when.strip(), offset))
+        elif stage is None:
             self.draw_offset = offset
         else:
-            self.room_offsets[ident(getattr(room, "name", room))] = offset
+            self.room_offsets[stage] = offset
         return self
 
     def pose(self, sprite, *, when):

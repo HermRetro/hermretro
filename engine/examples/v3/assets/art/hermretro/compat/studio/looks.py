@@ -103,11 +103,14 @@ class Look:
                     body, clips = self.sprites.load(scene, uid, self.target.face, player=True, state_name=actual)
                 if original is None:
                     original = body
-                if (body.left + body.offset[0], body.top + body.offset[1]) != (
-                    original.left + original.offset[0],
-                    original.top + original.offset[1],
-                ):
-                    raise ValueError("Use the same drawing origin across sprite sheets")
+                if i and not j:
+                    # Resizing preserves the original collision anchor. Draw
+                    # the new sheet relative to that same point, once per sheet.
+                    dx = body.offset[0] + body.left - original.left
+                    dy = body.offset[1] + body.top - original.top
+                    if (dx, dy) != original.offset:
+                        actor = self.game.actors.types[self.target.name]
+                        actor.origin(dx, dy, room=self.room, when=f"{self.sheet}=={i}")
                 if (body.left, body.top, body.width, body.height) != (
                     original.left,
                     original.top,

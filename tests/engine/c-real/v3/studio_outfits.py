@@ -32,5 +32,5 @@ start = [(72, 64), (80, 64)]
 if sys.argv[3:] == ["poses"]:
     expected = [start, [(76, 64)], start, [(79, 64)]]
 else:
-    expected = [start, [(44, 40)], [(40, 40), (48, 40)], start]
+    expected = [start, [(41, 42)], [(40, 40), (48, 40)], start]
 assert before == after == expected, (before, after)

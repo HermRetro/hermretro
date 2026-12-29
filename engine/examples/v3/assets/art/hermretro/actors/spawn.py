@@ -9,47 +9,12 @@ from .behavior import behavior, modes_for
 from .hitboxes import hitboxes
 from .interactions import compile_interactions
 from .movement import tuning
+from .origins import compile_origins
 from .prefabs import AI, CONTROLS, ROLES, defines
 from .records import ALWAYS_AWAKE, PINNED, SURFACES
 from .rules import compile_rules
 from .slots import named_slots
 from . import trackmap
-
-
-def compile_origins(actors, out, plan):
-    """Store the common offset by actor kind and emit only the room exceptions."""
-    rooms = {room.name for room in actors.game.world.rooms}
-    offsets = [actor.draw_offset for actor in actors.types.values()]
-    exceptions = []
-    for kind, actor in enumerate(actors.types.values()):
-        overrides = []
-        for room, offset in actor.room_offsets.items():
-            if room not in rooms:
-                raise ValueError(f"{actor.name}: unknown room {room} for artwork origin")
-            if offset == actor.draw_offset:
-                continue
-            if offset not in offsets:
-                offsets.append(offset)
-            overrides.append(f"case ROOM_{room}: return hr_origins[{offsets.index(offset)}];")
-        if overrides:
-            cases = " ".join(overrides)
-            exceptions.append(f"case {kind}: switch(stage) {{ {cases} }} break;")
-    if not any(pair != (0, 0) for pair in offsets):
-        return
-    rows = ", ".join(f"{{{x}, {y}}}" for x, y in offsets)
-    code = f"static const int8_t hr_origins[][2] = {{ {rows} }};\n"
-    if exceptions:
-        code += f"""
-static const int8_t *hr_draw_origin(uint8_t kind) {{
-    switch (kind) {{ {chr(10).join(exceptions)} }}
-    return hr_origins[kind];
-}}
-"""
-    else:
-        code += "#define hr_draw_origin(kind) hr_origins[kind]\n"
-    out.files["game_origins.h"] = code
-    out.header += f"\n#define HR_DRAW_ORIGINS {len(actors.types)}\n"
-    plan.charge("actors", "rom", 2 * len(offsets))
 
 
 def compile_actors(actors, out, plan):

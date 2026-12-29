@@ -83,10 +83,16 @@ g.build()"""
             )
 
     def test_origin_checks_room_names_before_building(self):
-        self.convert(
-            'g=Game(); g.room("home"); g.player().origin(2,1,room="absent"); g.build()',
-            fails="unknown room absent",
-        )
+        for rule in ['room="absent"', 'room="absent",when="outfit"']:
+            self.convert(
+                f'g=Game(outfit=0); g.room("home"); g.player().origin(0,0,{rule}); g.build()',
+                fails="unknown room absent",
+            )
+        for condition in ('" "', '1'):
+            self.convert(
+                f'g=Game(); g.player().origin(1,1,when={condition})',
+                fails="give a condition for the artwork origin",
+            )
 
     def test_inline_font_references_are_registered_and_variable_indices_are_visible_in_preflight(self):
         path = self.root / "assets/fonts"

@@ -32,4 +32,4 @@ finally:
     original.stop(save=False)
 with boot(sys.argv[2]) as (game, _):
     after = trace(game)
-    assert before == after == [[32, 40], [36], [40], [32, 40]], (before, after)
+    assert before == after == [[32, 40], [39], [43], [32, 40]], (before, after)

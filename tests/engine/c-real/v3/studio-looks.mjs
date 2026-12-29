@@ -1,10 +1,38 @@
+import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { PNG } from "pngjs";
 import { starter, modify, archive, add, nativeBuild } from "./native-project.mjs";
 import { compose, skip, paths } from "./fixture.mjs";
+
+test("conditional origins move only the ink and beat room defaults in declaration order", { skip }, async (t) => {
+  const { images, build } = await compose(
+    t,
+    `from hermretro import Game
+g=Game(outfit=0)
+dock=g.room("dock")
+g.sprite("patch","333 333 333")
+p=g.actor("lamp",sprite="patch",at=(48,56))
+p.origin(1,1).origin(3,4,room=dock).origin(-2,0,when="outfit").origin(0,-2,room="dock",when="outfit>1")
+g.controls(a="outfit=1",b="outfit=2")
+for name,key,i in [("room","-",0),("lit","a",1),("last","b",2)]:
+    g.check(name,key+":4 -:20",screen=True,outfit=i,actors={"lamp":{"x":48,"y":56}})
+g.build()`,
+  );
+  const expected = { room: [51, 60], lit: [46, 56], last: [48, 54] };
+  assert.equal(build.routeChecks.results.length, 3);
+  for (const row of build.routeChecks.results) {
+    const { width, data } = PNG.sync.read(images[row.screens[0].image - 1]);
+    const pixel = (x, y) => data.readUInt32BE((y * width + x) * (width / 160) * 4);
+    const ink = [];
+    for (let y = 48; y < 68; ++y) for (let x = 40; x < 60; ++x) if (pixel(x, y) !== pixel(40, 48)) ink.push([x, y]);
+    assert.deepEqual(ink[0], expected[row.name], row.name);
+    assert.equal(ink.length, 9);
+  }
+});
 
 test(
   "scene outfits and scripted sheet overrides preserve the original player anchor on a return trip",
@@ -19,6 +47,8 @@ test(
       name: "Pilot",
       symbol: "sprite_pilot",
       filename: "pilot.png",
+      canvasOriginX: 3,
+      canvasOriginY: -2,
       boundsX: 3,
       boundsY: -6,
       boundsWidth: 10,
@@ -95,6 +125,7 @@ test(
     Object.assign(other, {
       id: "second",
       name: "Second",
+      canvasOriginX: -3,
       boundsX: 2,
       boundsWidth: 12,
       filename: "second.png",

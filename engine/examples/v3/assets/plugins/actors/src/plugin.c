@@ -213,7 +213,7 @@ void HR(render)(void) BANKED {
 #endif
 #ifdef HR_DRAW_ORIGINS
         if (a->kind < HR_DRAW_ORIGINS) {
-            const int8_t *offset = hr_draw_origin(a->kind);
+            const int8_t *offset = hr_draw_origin(a);
             x += offset[0];
             y += offset[1];
         }

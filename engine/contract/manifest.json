@@ -2,12 +2,12 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1293,
+ "file_count": 1294,
  "symlink_count": 0,
- "total_bytes": 41368838,
+ "total_bytes": 41369993,
  "suffix_counts": {
   ".js": 480,
-  ".py": 275,
+  ".py": 276,
   ".c": 145,
   ".h": 132,
   ".json": 106,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "df6f76d18791532950c72336e9cded33a33f21c46449ccb1816cef06e3041063",
+ "aggregate_sha256": "02583710cb5289b0066996ae619bafdb72ef42d836d53997ad7ea1d8c2a3b6cb",
  "entries": [
   {
    "path": "LICENSE",
@@ -820,6 +820,13 @@
    "sha256": "3b2a89a73be440e32a6fe6c9914f9580ee54a1dc73e119878082d32520298a30"
   },
   {
+   "path": "examples/v3/assets/art/hermretro/actors/origins.py",
+   "type": "file",
+   "size": 1905,
+   "mode": "0o644",
+   "sha256": "7406b3bad34829f18475ce30bea8a179c107c0a87e64f79d37e26196ca527a1f"
+  },
+  {
    "path": "examples/v3/assets/art/hermretro/actors/pickups.h",
    "type": "file",
    "size": 401,
@@ -857,9 +864,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/prefabs.py",
    "type": "file",
-   "size": 8939,
+   "size": 9323,
    "mode": "0o644",
-   "sha256": "1910e95cc5f1650ed3f78bcca66efaf72fd361163cd9ca2045e6009517659ef1"
+   "sha256": "ebbb2e0156fdf5bbf47087489cb6976e151d0c21ec9e83900f0c8874475a22bb"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/projectiles.py",
@@ -906,9 +913,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/spawn.py",
    "type": "file",
-   "size": 10604,
+   "size": 9114,
    "mode": "0o644",
-   "sha256": "b12912f0fa94c4b4d135b123bd834499bb2cdf87db92b7ab478456b83fd0bc91"
+   "sha256": "9fe8a3b16e245c4aa5fc443bf3e238e930d2c5c7e8c77a0d4832421efd9dcf87"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/state_events.py",
@@ -1263,9 +1270,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/looks.py",
    "type": "file",
-   "size": 8877,
+   "size": 9115,
    "mode": "0o644",
-   "sha256": "82e995f846596845442b1ddc00e24294bc3952207a3d37f6b26b1ff8795afc62"
+   "sha256": "ade959dee3200da0b12747602b0da1c25d215f47fb96f8b07e8fc7a1f2074be1"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/maps.py",
@@ -2502,9 +2509,9 @@
   {
    "path": "examples/v3/assets/plugins/actors/src/plugin.c",
    "type": "file",
-   "size": 6853,
+   "size": 6847,
    "mode": "0o644",
-   "sha256": "3c1e5861ded9cc3b6127f20e4512771252e8d2174ea7dab135519e54bca39662"
+   "sha256": "6a5afebd020903baa0a29d0909bff7a1cfdce829c06b2d8b7cbd47e7a42bb521"
   },
   {
    "path": "examples/v3/assets/plugins/animation/plugin.json",
@@ -3713,9 +3720,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 100261,
+   "size": 100385,
    "mode": "0o644",
-   "sha256": "f2cb1b14550088e42628e5f9ec26447cb14bed5bfc7cbee08e5ad840dbec76c9"
+   "sha256": "a24cd008d182097b0bab8896b689dd553d6bd2575016e023c24604a35322d032"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
