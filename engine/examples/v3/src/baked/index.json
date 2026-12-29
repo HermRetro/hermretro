@@ -607,7 +607,7 @@
     "assets/art/hermretro/compat/studio/link.py": "05cbe1f5b441a755c094973b498e7f11dd78b30cd488ac3eb02fe4a66dcae9bc",
     "assets/art/hermretro/compat/studio/listeners.py": "ee0908b1cd07fb33e0277913306037475cad2f414d7ead99593cd523e88a816d",
     "assets/art/hermretro/compat/studio/looks.py": "784c7bc23f235f97d330bd159a40719e88c76d234c2df9fea80fbe492e50cc9f",
-    "assets/art/hermretro/compat/studio/maps.py": "f39fb4374cbde8f5682064d2ecfbb6c44da87c1eac1f5b1f94c8f0f9a6c74951",
+    "assets/art/hermretro/compat/studio/maps.py": "efa44b404d9895262ca641e2eb980b78c6c45855a911c8b9df288250026dfa0e",
     "assets/art/hermretro/compat/studio/motion.py": "31ee8a20452998eaad893b6d34a5b4b0040f05a72afd8e586ca9e2dc2c390160",
     "assets/art/hermretro/compat/studio/music.py": "289c98ec27c3a94ba393117c884c6533dd6f52ae7be299d97a4dd1c114f53e3b",
     "assets/art/hermretro/compat/studio/palettes.py": "3b0151bf0bc78c853696c3122d27bc9cd49550cdc46cf621fe19b04256e76abd",
@@ -778,7 +778,7 @@
     "assets/art/hermretro/world/room.py": "a9ffb92d971516b0161c8b32fa95260c4759b49b4dd66b59e3c030030edb9063",
     "assets/art/hermretro/world/screens.py": "7e516eb812da003fc22217886fd850cafaaf50129b9e204d05a4bd482a3bd042",
     "assets/art/hermretro/world/signals.py": "eac98acbe0e9348ed05b16b631e209de8f8af2b10d1ac463db376f97193be1a7",
-    "assets/art/hermretro/world/terrain.py": "1b9af041cc87c34342133c0b5ded3c53aff5a964a38221d20d7929cd4333d588",
+    "assets/art/hermretro/world/terrain.py": "1c24c5c1ff67b3712d9ab6f11f4059c2d3839bfa737d74135388e4f25d02bf5c",
     "assets/art/hermretro/world/tiles.py": "401c9d0baa9a261167005cc617e0b4d5f27eda01bf001787537ed67015e3bccd",
     "assets/art/make.py": "be8f41ff84b5a36dea95ffc49a8505bf664ba575433cde54a2643a7f62e94125",
     "assets/plugins.lock.json": "e7d50205ab354534749d319da2fa3fbb5caf81e0966ba0a899e052e90f603131",
@@ -940,7 +940,7 @@
     "assets/plugins/world/src/direct.h": "ef67c1af61ee41080e560dd8bcc6f1cde08aadc945f7c83693af1fc84750bcbd",
     "assets/plugins/world/src/plugin.c": "db8892aaec5de1f15e0d9752c9d0f56650144394888d457645e3f3b135d911e1",
     "assets/plugins/world/src/stream.h": "306113bf19d3c4883e5ae13b90d74842b1ba926315ae2630c102931e71e2debc",
-    "assets/plugins/world/src/terrain.h": "34c4ba4055e94b35899f3b174bb7e4d745b45358eae4d94fcba82ef4a9fb5dbc"
+    "assets/plugins/world/src/terrain.h": "0552e5777852a1f545ae162c1cc92bedcd3d6d228ecc3f3b0f8101b7d2d76c43"
   },
   "manual": {
     "actors": {
@@ -1309,7 +1309,8 @@
         "wall_left",
         "wall_right",
         "half_low",
-        "half_high"
+        "half_high",
+        "tagged"
       ]
     },
     "cable": {

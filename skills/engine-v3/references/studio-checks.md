@@ -8,7 +8,8 @@ decision points, including a failed attempt, a return trip and a save reload.
 * Each room has its own indexed background. Font and terrain tiles share space. Short compressed
   color and collision maps fill missing cells with zero.
 * Check entry through both sides of a [one-way tile](terrain.md). Ladder, 45° and paired
-  shallow ramps can share a tile with individual collision faces. Custom properties 8–F need a port.
+  shallow ramps can share a tile with individual collision faces. Bit 7 becomes `tagged`.
+  Map any custom behavior with `hr_tagged(x,y)` at pixel coordinates.
 * Include shared tileset PNGs and sidecars. V3 repacks patterns per room. Swap tiles by coordinate.
   Manual flips apply on color screens with automatic flips off.
 * Automatic color uses up to four colors per tile and eight palettes. A matching `.mono.png` fixes

@@ -6,6 +6,7 @@ Use `g.terrain("i", ["11111111"]*8, "ice", name="frost")` to add a tile.
 Choose material flags separated by spaces from solid, ledge, hurt, water, ice, ladder, breakable, left, right,
 rise, fall, bounce, mud, metal, rope and trigger.
 
+* Add `tagged` to mark tiles for a custom rule. `hr_tagged(x,y)` reads the live mark at a pixel.
 * `ledge`, `ceiling`, `wall_left` and `wall_right` block entry through the named face.
   A wall_left tile stops rightward movement. Combine faces as in `"ceiling wall_left"`.
   Use `solid` for a filled tile. Paths check the leading edge of the whole body.

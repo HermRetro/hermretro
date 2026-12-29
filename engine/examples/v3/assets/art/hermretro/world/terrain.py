@@ -22,7 +22,7 @@ MATERIALS = (
 )
 # Keep the original 16-bit native material API. Only rooms with extra
 # geometry need a second table, shared across all instances of a tile.
-SHAPES = ("ceiling", "wall_left", "wall_right", "half_low", "half_high")
+SHAPES = ("ceiling", "wall_left", "wall_right", "half_low", "half_high", "tagged")
 PROPERTIES = MATERIALS + SHAPES
 
 
@@ -57,6 +57,10 @@ def properties(records, header, plan):
     if flags & HALVES:
         header.append("#define HR_SHALLOW 1")
         header.append("uint8_t hr_half(int16_t x, int16_t y) BANKED;")
+    if flags & bit("tagged"):
+        header.append("uint8_t hr_tagged(int16_t x, int16_t y) BANKED;")
+    else:
+        header.append("#define hr_tagged(x,y) ((void)(x), (void)(y), 0u)")
     if flags & (SIDES | bit("ledge")):
         header.append("uint8_t hr_edge(int16_t x, int16_t y, uint8_t span, uint8_t face) BANKED;")
     for name in ("ledge", *SHAPES):

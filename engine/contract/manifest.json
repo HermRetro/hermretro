@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1286,
  "symlink_count": 0,
- "total_bytes": 41331522,
+ "total_bytes": 41332074,
  "suffix_counts": {
   ".js": 480,
   ".py": 273,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "b533f9b7ec78962afbd9e02ce7500382cced4279d25e12481385d1ab7e9af4f9",
+ "aggregate_sha256": "deb6d3102bbe687c580b24b2713c2ca07ffc15305cc50e6db0175ca7ffa2d9fb",
  "entries": [
   {
    "path": "LICENSE",
@@ -1263,9 +1263,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/maps.py",
    "type": "file",
-   "size": 10527,
+   "size": 10583,
    "mode": "0o644",
-   "sha256": "f39fb4374cbde8f5682064d2ecfbb6c44da87c1eac1f5b1f94c8f0f9a6c74951"
+   "sha256": "efa44b404d9895262ca641e2eb980b78c6c45855a911c8b9df288250026dfa0e"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/motion.py",
@@ -2460,9 +2460,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/world/terrain.py",
    "type": "file",
-   "size": 3205,
+   "size": 3403,
    "mode": "0o644",
-   "sha256": "1b9af041cc87c34342133c0b5ded3c53aff5a964a38221d20d7929cd4333d588"
+   "sha256": "1c24c5c1ff67b3712d9ab6f11f4059c2d3839bfa737d74135388e4f25d02bf5c"
   },
   {
    "path": "examples/v3/assets/art/hermretro/world/tiles.py",
@@ -3587,9 +3587,9 @@
   {
    "path": "examples/v3/assets/plugins/world/src/terrain.h",
    "type": "file",
-   "size": 5217,
+   "size": 5497,
    "mode": "0o644",
-   "sha256": "34c4ba4055e94b35899f3b174bb7e4d745b45358eae4d94fcba82ef4a9fb5dbc"
+   "sha256": "0552e5777852a1f545ae162c1cc92bedcd3d6d228ecc3f3b0f8101b7d2d76c43"
   },
   {
    "path": "examples/v3/assets/plugins.lock.json",
@@ -3664,9 +3664,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 99327,
+   "size": 99345,
    "mode": "0o644",
-   "sha256": "87c7418915b485a5117045aa6232f1bb3ae645b7b365c051e55bc740e49f6aa0"
+   "sha256": "04d46f221f40e979460490752b2cb409e251b173d0d948eaab22746b344bcebb"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

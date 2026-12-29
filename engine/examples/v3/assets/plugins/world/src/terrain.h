@@ -76,10 +76,22 @@ uint16_t hr_at(int16_t x, int16_t y) BANKED {
 #endif
 }
 
+#if defined(HR_SHALLOW) || defined(HR_TERRAIN_TAGGED)
+static uint8_t hr_shape_at(int16_t x, int16_t y) {
+    if ((uint16_t)x >= world_width || (uint16_t)y >= world_height) return 0;
+    return hr_shapes[*hr_tile_ptr(x >> 3, y >> 3)];
+}
+#endif
+
+#ifdef HR_TERRAIN_TAGGED
+uint8_t hr_tagged(int16_t x, int16_t y) BANKED {
+    return (hr_shape_at(x, y) & FACE_TAGGED) != 0;
+}
+#endif
+
 #ifdef HR_SHALLOW
 uint8_t hr_half(int16_t x, int16_t y) BANKED {
-    if ((uint16_t)x >= world_width || (uint16_t)y >= world_height) return 0;
-    return hr_shapes[*hr_tile_ptr(x >> 3, y >> 3)] & (FACE_HALF_HIGH | FACE_HALF_LOW);
+    return hr_shape_at(x, y) & (FACE_HALF_HIGH | FACE_HALF_LOW);
 }
 #endif
 

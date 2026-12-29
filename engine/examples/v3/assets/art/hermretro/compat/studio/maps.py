@@ -18,7 +18,10 @@ FACES = ("ledge", "ceiling", "wall_left", "wall_right")
 def collision(value):
     faces = value & 15
     material = "solid" if faces == 15 else " ".join(name for i, name in enumerate(FACES) if faces & (1 << i))
-    return mask(material + " " + PROPS[value >> 4])
+    # Studio's controller uses 0x70 for slopes and ladders. Keep the spare
+    # bit available to the game's own logic, independently of those shapes.
+    marker = " tagged" if value & 0x80 else ""
+    return mask(material + " " + PROPS[(value >> 4) & 7] + marker)
 
 
 CONTROLLERS = {
@@ -176,8 +179,6 @@ class Backgrounds:
         )
         self.floors[uid] = Floor(width, height, collisions, stationary)
         attrs = self.plane("background", bg, "tileColors", total)
-        if unknown := sorted(c for c in set(collisions) if c >> 4 >= len(PROPS)):
-            raise ValueError(f"Unsupported collision bytes {unknown[:8]}")
         if any(a & 8 for a in attrs):
             raise ValueError("V3 allocates VRAM banks. Remove explicit bank 1 flags from tileColors.")
         auto = bg.get("autoTileFlipOverride", catalog.options.get("autoTileFlipEnabled", True))
