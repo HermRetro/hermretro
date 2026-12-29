@@ -183,6 +183,13 @@ void hr_flush_input(void) {
     }
 }
 
+/* Suppress the entire submitted OAM list at the frame boundary. Include any
+   slots beyond the last visible frame so none can reappear on the next DMA. */
+void hr_blank_sprites(void) {
+    if (used > last) last = used;
+    used = 0;
+}
+
 void hr_frame(void) {
     uint8_t i;
     if (uploads || uploaded) hr_upload();

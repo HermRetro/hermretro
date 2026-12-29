@@ -3,8 +3,32 @@ uint8_t actor_count;
 uint8_t collected[(HR_PLACEMENTS + 7) / 8];
 uint8_t won, lost, retries, checkpoint = 255, refused;
 int16_t checkpoint_x, checkpoint_y;
+#ifdef HR_EMOTES
+uint8_t hr_bubble_slot, hr_bubble_pose;
+int16_t hr_bubble_x, hr_bubble_y;
+
+int8_t hr_bounce(uint16_t frame) BANKED {
+    if (frame > 12u) return 0;
+    return frame <= 7u ? 1 - (int8_t)frame : (int8_t)frame - 13;
+}
+#endif
+#ifdef HR_SKIP_ACTOR
+int16_t hr_actor_shift[HR_CAPACITY];
+#endif
+
+/* Effect commands last one simulation step. Pausing the simulation keeps
+   that drawing intact. Cancellation cannot strand an actor off screen. */
+static inline void reset_effects(void) {
+#ifdef HR_EMOTES
+    hr_bubble_slot = 0;
+#endif
+#ifdef HR_SKIP_ACTOR
+    memset(hr_actor_shift, 0, sizeof(hr_actor_shift));
+#endif
+}
 
 void HR(enter)(void) BANKED {
+    reset_effects();
     memset(actors, 0, sizeof(actors));
     actor_count = 0;
     hr_place();
@@ -89,6 +113,7 @@ uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
 }
 
 void HR(update)(void) BANKED {
+    reset_effects();
     uint8_t i;
     hr_actor_t *a = actors;
     for (i = 0; i < actor_count; ++i, ++a) {
@@ -135,12 +160,24 @@ void HR(animate)(void) BANKED {
 void HR(render)(void) BANKED {
     uint8_t i;
     hr_actor_t *a = actors;
+#ifdef HR_EMOTES
+    if (hr_bubble_slot && hr_bubble_slot <= actor_count) {
+        hr_actor_t *owner = actors + hr_bubble_slot - 1;
+        if (owner->enabled)
+            hr_draw_pose(hr_bubble_pose, owner->x + hr_bubble_x - camera_x,
+                         owner->y + hr_bubble_y - camera_y, 0);
+    }
+#endif
     for (i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled || a->hidden || (a->hurt & 2)) continue;
 #ifdef HR_USE_combat
         if ((a->windup & 2) && !a->clip) continue;
 #endif
         int16_t x = a->x - camera_x, y = a->y - camera_y;
+#ifdef HR_SKIP_ACTOR
+        if (hr_actor_shift[i] == HR_SKIP_ACTOR) continue;
+        x += hr_actor_shift[i];
+#endif
 #ifdef HR_DRAW_ORIGINS
         if (a->kind < sizeof(hr_origins) / sizeof(hr_origins[0])) {
             x += hr_origins[a->kind][0];

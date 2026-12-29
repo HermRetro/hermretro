@@ -17,6 +17,15 @@ g.build()
 * For directions pass `{"up":"back1 back2","down":"front1 front2"}` as frames. Players choose idle, run, jump, fall, climb, slide, hang, dash, hurt, swim or attack. In C use `HR_CLIP(&actors[1],CLIP_beetle_idle)`.
 * [Attack timing](attacks.md) covers frame delays, events, sockets and layers.
 
+## Actor effects
+
+In a [task](tasks.md) use `("emote","owl","heart",60)` to bounce the heart sprite above the owl for 60 updates.
+Append `(dx,dy)` to position it from the body origin. Simultaneous bubbles wait their turn.
+`("flicker","owl",20)` blinks. `("split","owl","in",24,2)` alternates sides, closing 24 pixels in
+2-pixel steps. Use `"out"` to reverse it. These leave the body and collisions in place.
+Use one named placement in the task's room. `("sprites",False)` hides all objects until
+`("sprites",True)` or room entry. Check the busiest row with the bubble visible.
+
 ## Hitboxes
 
 `fit_hitbox` trims transparency then the inset, using the overlap of all poses and flips. Frame boxes override it. Check with `g.debug`.

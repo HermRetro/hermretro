@@ -32,6 +32,7 @@ extern uint8_t hr_window_left, hr_window_bottom;
 
 void hr_begin(uint16_t seed, uint8_t height);
 void hr_frame(void);
+void hr_blank_sprites(void);
 uint8_t hr_step_allowed(void);
 void hr_flush_input(void);
 void hr_consume(uint8_t mask);

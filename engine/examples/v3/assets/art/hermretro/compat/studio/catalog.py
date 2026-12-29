@@ -20,10 +20,11 @@ KINDS = (
     "actorPrefab",
     "triggerPrefab",
     "avatar",
+    "emote",
     "tileset",
 )
 SINGLES = ("variables", "settings", "engineFieldValues", "metadata", "notes")
-ART = ("emote", "font", "music", "tilesetColor")
+ART = ("font", "music", "tilesetColor")
 
 
 def string(value, label, *, empty=False):

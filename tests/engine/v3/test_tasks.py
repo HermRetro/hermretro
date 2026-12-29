@@ -2,6 +2,27 @@ from .fixture import PortableGame
 
 
 class TaskCompilation(PortableGame):
+    def test_visual_steps_charge_only_selected_state_and_reject_invalid_targets(self):
+        setup = 'g=Game(); g.sprite("mark","1"); g.actor("owl",sprite="mark",at=(32,24)); '
+
+        def build(steps):
+            result = self.convert(setup + f'g.task("cue",{steps});g.build()')
+            return result["profile"]["estimates"]["wram"]
+
+        base = build('("wait",20)')
+        self.assertEqual(build('("emote","owl","mark",20)'), base + 6)
+        self.assertEqual(build('("flicker","owl",7),("split","owl","in",8,1)'), base + 2)
+        self.assertEqual(build('("sprites",False)'), base + 1)
+        for step, problem in [
+            (("split", "owl", "side", 16, 2), "in or out"),
+            (("split", "owl", "out", 16, 0), "split step"),
+            (("flicker", "fox", 12), "Unknown actor"),
+            (("emote", "owl", "lost", 21), "Unknown emote sprite"),
+            (("emote", "owl", "mark", 1, (4,)), "offset"),
+            (("sprites", 1), "show sprites"),
+        ]:
+            self.convert(setup + f'g.task("cue",{step!r});g.build()', fails=problem)
+
     def test_script_ownership_and_joins_charge_only_participating_builds(self):
         code = 'g=Game(); g.task("one",("wait",3)); '
         unused = self.convert(code + 'g.task("two",("wait",4)); g.build()')

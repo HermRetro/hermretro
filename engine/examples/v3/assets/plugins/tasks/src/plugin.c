@@ -8,6 +8,9 @@ uint8_t hr_actor_task[HR_CAPACITY];
 uint8_t hr_runnable[HR_TASK_GROUPS];
 static uint8_t ready[HR_TASK_GROUPS];
 static uint8_t leaving;
+#ifdef HR_SPRITE_MASK
+uint8_t hr_sprites_hidden;
+#endif
 
 #define VALID(id) ((id) && (id) <= HR_TASK_COUNT)
 #define SLOT(id) hr_tasks[(id) - 1u]
@@ -109,6 +112,9 @@ void HR(leave)(void) BANKED {
 }
 
 void HR(enter)(void) BANKED {
+#ifdef HR_SPRITE_MASK
+    hr_sprites_hidden = 0;
+#endif
     memset(hr_tasks, 0, sizeof(hr_tasks));
     camera_task = dialogue_task = input_task = 0;
 #ifdef HR_TASK_GATES
@@ -202,7 +208,9 @@ void HR(update)(void) BANKED {
             if (hr_locks) return;
             if (ready[group] & bit) {
                 run(id, group, bit);
+#ifdef HR_TASK_GATES
                 if (HR_TASK_OWNS(id)) return;
+#endif
             }
         }
     }

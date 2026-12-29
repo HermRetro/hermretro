@@ -37,13 +37,16 @@ class StudioProjects(PortableGame):
             ("OVERLAY_SHOW", {"color": "blue"}),
             ("OVERLAY_SET_SCANLINE_CUTOFF", {"units": "meters"}),
             ("FADE_OUT", {"speed": -1}),
+            ("ACTOR_EMOTE", {"actorId": "player", "emoteId": "absent"}),
+            ("ACTOR_EFFECTS", {"actorId": "player", "effect": "flicker", "timeUnits": "minutes"}),
+            ("ACTOR_EFFECTS", {"actorId": "player", "effect": "splitOut", "speed": 0}),
         ]
         self.change(SCENE, script=[dict(command="EVENT_" + key, args=args) for key, args in events])
         self.convert(
             IMPORT
             + """p=StudioProject("source")
 bad=p.report()["unsupported"]
-assert [row["at"].split(".script")[-1] for row in bad]==[f"[{i}]" for i in range(8)],bad
+assert [row["at"].split(".script")[-1] for row in bad]==[f"[{i}]" for i in range(11)],bad
 p.game()""",
             fails="GB Studio import blocked",
         )

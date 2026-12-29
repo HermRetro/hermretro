@@ -1,6 +1,7 @@
 """Optional task ownership, controller gating and typed thread handles."""
 
 from ..compiler.contract import number
+from .visuals import Visuals
 
 
 class Schedule:
@@ -9,6 +10,7 @@ class Schedule:
         self.gates = False
         self.joins = False
         self.terminate = False
+        self.visuals = Visuals(game)
 
     def field(self, name):
         if not isinstance(name, str) or name not in self.game.fields:
@@ -40,9 +42,10 @@ class Schedule:
                     f"if ((uint16_t)(ticks-(uint16_t){clock}) >= 0x8000u) return {after}; "
                     f"{clock}=(int16_t)(ticks+{frames}u); return {body};"
                 )
-        return None
+        return self.visuals.step(program, step, after)
 
     def compile(self, out, plan):
+        self.visuals.compile(out, plan)
         if self.gates:
             plan.charge("tasks", "wram", 3)
             out.remember(1, "hr_script_owner", "hr_script_depth", "hr_scene_paused")
