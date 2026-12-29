@@ -21,47 +21,47 @@ from .contract import BUTTONS, LIMITS, PHASES
 # These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
 GUIDES = {
     "api:studio": (
-        "Import a GB Studio .gbsproj zip. Preflight scenes, scripts and plugins. Find or override a source event by ID.",
+        "Preflight GB Studio .gbsproj zip scenes, scripts and plugins. Override events by ID and import.",
         "StudioProject StudioProject.report StudioProject.support StudioProject.ids StudioProject.events StudioProject.name StudioProject.game",
         'from hermretro import StudioProject\np=StudioProject("assets/source.zip")\nr=p.report(limit=3)\nassert r["ready"],r\ng=p.game()\ng.check("boot","-:8",overflow=0)',
     ),
     "api:controller": (
-        "Movement callbacks, landing, bounce and controller transitions.",
+        "Movement events, tuning and bounce.",
         "g.motion.on g.motion.off g.motion.set g.motion.bounce g.motion.tune g.motion.read",
         'g.state(bursts=0)\ng.player(at=(24,40)).ability("dash")\ng.motion.on("dashStart","++bursts")\ng.check("dash","b:2 -:8",bursts=1)',
     ),
     "api:events": (
-        "Reusable scripts, custom events, typed parameters, field references, nested calls and plugin actions.",
+        "Custom events with typed arguments, field references and nested calls.",
         "g.event g.call",
         'g.state(gold=0)\ng.event("award",("add","$to","$n"),params={"to":"field","n":"i16"})\ng.controls(a=g.call("award",to="gold",n=3))\ng.check("pay","a:4",gold=3)',
     ),
     "api:game": (
-        "Start a game, name states, bind controls, run native C, bank data, inspect costs and references, bulk edit assets and build.",
+        "Game states, controls, C, banked data, costs, bulk edits and builds.",
         "Game g.state g.states states.is_ states.set states.value g.controls g.use g.on g.native g.helper g.data g.pause g.freeze g.replace g.describe g.validate g.inspect g.review g.revise g.build",
         'g.state(ink=2)\ng.controls(a=("ink","--ink"))\ng.check("use","a:8",ink=1)',
     ),
     "api:checks": (
-        "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route.",
+        "Replay inputs, check rooms, saves and actors, and debug timing.",
         "g.check g.test scenario.expect scenario.then scenario.prove scenario.same_as g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.milestones g.reboot g.covers g.debug",
         'g.player(at=(8,8))\ng.test("walk","right:4",sync=True).expect(hero={"x":16}).then("-:1 left:4",hero={"x":8})',
     ),
     "api:art": (
-        "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds and tile stamps. Layer sprites with palette priority.",
+        "Draw pixel art and text. Import sprite sheets, backgrounds and tile stamps. Layer sprites with priority.",
         "g.palette g.recolor g.background g.canvas canvas.rect canvas.stamp canvas.pixel canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.metasprite g.art.sheet g.art.swap encode_tiles decode_tiles encode_palette preview_tiles",
         'g.sprite("dot","..11.. .1221. ..11..")\ng.draw("dot",72,64)\ng.check("lit","-:8",peak=1,screen=True)',
     ),
     "api:maps": (
-        "Generate room layouts, dungeons, paths and connected terrain. Layer foreground tiles, collision and markers. Import LDtk maps.",
+        "Generate room layouts, dungeons, paths and terrain. Layer foreground tiles, collision and markers. Import LDtk.",
         "g.world.layout layout.rect layout.stamp layout.scatter layout.road g.world.dungeon g.world.biome g.world.connected g.world.import_rooms g.world.load room.layer room.material room.path room.inputs room.reachable room.buffer",
         'r=g.world.layout(20,18).stamp(2,4,["@..k"])\ng.room("pier",r)\ng.player(at="@")\ng.pickup("key",at="k")\ng.check("get","right:16",key=1)',
     ),
     "api:device": (
-        "Detect Color, Advance and Super Game Boy. SGB supports color regions, borders and 2–4 controllers on compatible builds.",
+        "Detect Color, Advance and Super Game Boy. Compatible builds support SGB colors, borders and 2–4 pads.",
         "g.sgb.detect g.sgb.pad g.sgb.style g.sgb.area g.sgb.region g.sgb.recolor g.sgb.border",
         'g=Game(target="compatible",color=0)\ng.sgb.style("sea","ffffff 55aaff 113366 000000")\ng.on("HR_CGB","color=1")\ng.check("boot","-:8",color=1,hr_sgb=0)',
     ),
     "api:gbvm": (
-        "Translate GBVM scripts with stack, integer, input and wait operations to tasks.",
+        "Run supported GBVM instructions as tasks.",
         "g.gbvm",
         'g.state(score=0)\ng.gbvm("award","VM_SET_CONST VAR_REWARD, 7",variables={"VAR_REWARD":"score"})\ng.check("gift","-:5",score=7)',
     ),
@@ -190,10 +190,10 @@ def options(name):
         return dict(phases=PHASES, limits=LIMITS, target=["gbc", "compatible"], sprite_height=[8, 16])
     if name == "interface":
         return dict(
-            speed="Frames per nonblank tile. 0 is instant. A or B reveals text unless B cancels.",
-            portrait="g.ui.portrait or sprite name in the window palette.",
-            box="g.ui.box with position=top/bottom, close=a/b/any or delay in ticks. Menu layout=grid/list/columns/choice.",
-            check="dialogue='shop', choice='Buy' (original label), dialogue_page=0 (first), dialogue=0 (closed).",
+            speed="Frames per nonblank tile. 0 instant. A/B reveal unless B cancels.",
+            portrait="g.ui.portrait or sprite in the window palette.",
+            box="g.ui.box position=top/bottom, close=a/b/any or tick delay. Menu layout=grid/list/columns/choice.",
+            check="dialogue='shop', choice='Buy' (original), dialogue_page=0 (first), dialogue=0 (closed).",
         )
     if name == "api:controller":
         from ..actors.state_events import STATES

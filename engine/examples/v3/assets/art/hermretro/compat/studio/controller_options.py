@@ -1,12 +1,45 @@
 """Bind Studio's per-controller feature switches without changing other rooms."""
 
-from .field_table import MODES
+from .field_table import DIRECT, MODES, SETTINGS, VELOCITY
 
 ABILITIES = {
     "PLATFORM": ("RUN", "DOUBLE_JUMP", "WALL_JUMP", "FLOAT", "DASH", "LADDERS"),
     "ADVENTURE": ("RUN", "DASH", "PUSH"),
 }
 ROLES = {"PLATFORM": "plat", "ADVENTURE": "adv"}
+
+
+def defaults(fields, style):
+    # Studio uses its engine rates even when the project omits the whole
+    # settings file. Keep untouched defaults in ROM, never in the save state.
+    prefix = ROLES[style]
+    keys = ["walk_vel", "walk_acc", "turn_acc", "dec"]
+    if fields.configured[f"FEAT_{style}_RUN"]:
+        keys.extend(("run_vel", "run_acc"))
+    if style == "PLATFORM":
+        keys.extend(
+            (
+                "min_vel",
+                "grav",
+                "max_fall_vel",
+                "air_dec",
+                "jump_vel",
+                "jump_hold_frames",
+                "hold_grav",
+                "jump_buffer_frames",
+            )
+        )
+        if fields.configured["FEAT_PLATFORM_WALL_JUMP"]:
+            keys.extend(("wall_jump_max", "wall_kick", "wall_slide_vel"))
+    for key in keys:
+        name = f"{prefix}_{key}"
+        if name in fields.needed:
+            continue
+        value = SETTINGS[name]
+        if key in VELOCITY:
+            fields.live.override(VELOCITY[key], (value + 64) // 128, MODES[prefix])
+        else:
+            fields.live.override(DIRECT[key], value, MODES[prefix])
 
 
 def interact(options, style):
@@ -31,6 +64,61 @@ def dash(fields, style, mode, prefix):
         fields.needed.update(("plat_dash_from", "plat_dash_jump_from"))
 
 
+def adventure(fields, player):
+    options = fields.configured
+    grid = options["INPUT_ADVENTURE_MOVE_TYPE"] == "MOVE_TYPE_4_WAY"
+    player.movement(
+        directions=4 if grid else 8, axis_priority="recent" if grid else "first", normalize_diagonal=not grid
+    )
+    if options["INPUT_ADVENTURE_DIRECTION_TYPE"] == "DIRECTION_TYPE_HORIZONTAL":
+        fields.live.override("FACING_POLICY", 1, "TOPDOWN")
+
+
+def platform(fields, player):
+    options = fields.configured
+    fields.live.override("BRAKE_TURN", 1, "PLATFORMER")
+    jump = options["INPUT_PLATFORM_JUMP"].removeprefix("INPUT_").lower()
+    drop = options["INPUT_PLATFORM_DROP_THROUGH"]
+    chord = "JUMP" in drop
+    enabled = bool(options["FEAT_PLATFORM_DROP_THROUGH"])
+    can_jump = bool(options["FEAT_PLATFORM_JUMP"])
+    player.movement(
+        jump_button=jump if can_jump else None,
+        drop_button="down" if enabled else None,
+        drop_edge="hold" if drop.endswith("_HOLD") else "tap",
+        drop_jump=bool(enabled and can_jump and chord),
+    )
+    if enabled and chord and not can_jump:
+        # The configured button still participates in a drop chord with jumping disabled.
+        fields.live.expressions["DROP_CHORD"] = "J_" + jump.upper()
+    if options["FEAT_PLATFORM_COYOTE_TIME"]:
+        fields.needed.add("plat_coyote_frames")
+    else:
+        player.movement(coyote_frames=0)
+    if not options["FEAT_PLATFORM_SLOPES"]:
+        fields.live.expressions["DISABLE_PLATFORM_SLOPES"] = 1
+    if options["FEAT_PLATFORM_RUN"]:
+        ramp = options["PLATFORM_RUN_STYLE"]
+        if ramp != "RUN_STYLE_DEFAULT":
+            fields.live.override("RUN_RAMP", 1 if ramp == "RUN_STYLE_SMOOTH" else 2, "PLATFORMER")
+    if options["FEAT_PLATFORM_FLOAT"]:
+        hold = "up" if options["INPUT_PLATFORM_FLOAT"] == "FLOAT_INPUT_HOLD_UP" else jump
+        player.ability("float", button=hold, unlocked=False)
+    if options["FEAT_PLATFORM_DASH"] and options["FEAT_PLATFORM_DASH_USE_GRAVITY"]:
+        fields.live.override("DASH_GRAVITY", 1, "PLATFORMER")
+    if options["FEAT_PLATFORM_LADDERS"]:
+        player.ability(
+            "climb",
+            jump=bool(can_jump and options["FEAT_PLATFORM_LADDERS_JUMP"]),
+            drop=bool(options["FEAT_PLATFORM_LADDERS_DROP"]),
+            walk_off=bool(options["FEAT_PLATFORM_LADDERS_WALK_OFF"]),
+            unlocked=False,
+        )
+        fields.needed.add("plat_climb_vel")
+        if can_jump and options["FEAT_PLATFORM_LADDERS_HOP"]:
+            fields.live.expressions["CLIMB_USES_JUMP"] = 1
+
+
 def configure(fields):
     game = fields.game
     player = game.actors.player
@@ -42,6 +130,7 @@ def configure(fields):
             continue
         prefix = ROLES[style]
         mode = MODES[prefix]
+        defaults(fields, style)
         known = []
         active = []
         for feature in features:
@@ -53,27 +142,22 @@ def configure(fields):
             if feature == "DASH":
                 dash(fields, style, mode, prefix)
             elif feature == "RUN":
-                key = options[f"INPUT_{style}_RUN"].removeprefix("INPUT_").lower()
-                if key != "b":
-                    fields.live.override("RUN_BUTTON", "J_" + key.upper(), mode)
+                fields.live.expressions[f"STUDIO_{style}_RUN"] = 1
+                key = options[f"INPUT_{style}_RUN"].removeprefix("INPUT_")
+                if key != "B":
+                    fields.live.override("RUN_BUTTON", "J_" + key, mode)
             elif feature == "FLOAT":
                 fields.needed.add("plat_float_vel")
             elif feature == "PUSH":
                 fields.needed.add("adv_push_delay_frames")
+        if not options[f"FEAT_{style}_KNOCKBACK"]:
+            fields.live.override("KNOCK_ENABLED", 0, mode)
+        if not options[f"FEAT_{style}_BLANK"]:
+            fields.live.override("BLANK_ENABLED", 0, mode)
         if style == "PLATFORM":
-            jump = (
-                options["INPUT_PLATFORM_JUMP"].removeprefix("INPUT_").lower() if options["FEAT_PLATFORM_JUMP"] else None
-            )
-            drop = options["INPUT_PLATFORM_DROP_THROUGH"]
-            enabled = bool(options["FEAT_PLATFORM_DROP_THROUGH"])
-            player.movement(
-                jump_button=jump,
-                drop_button="down" if enabled else None,
-                drop_jump=bool(enabled and jump and drop == "DROP_THRU_INPUT_DOWN_JUMP_TAP"),
-            )
-            if "ABILITY_FLOAT" in active:
-                hold = "up" if options["INPUT_PLATFORM_FLOAT"] == "FLOAT_INPUT_HOLD_UP" else jump or "a"
-                player.ability("float", button=hold, unlocked=False)
+            platform(fields, player)
+        else:
+            adventure(fields, player)
         mask = "|".join(known)
         bits = "|".join(active) or "0"
         game.native(f"if(hr_mode[stage]==CONTROL_{mode}) abilities=(abilities & ~({mask})) | ({bits});", phase="enter")

@@ -47,10 +47,14 @@ static uint8_t ledge(int8_t y) {
 static uint8_t ladder(int8_t y, uint16_t terrain, int8_t sign) {
     (void)sign;
     if (!(terrain & (MAT_ROPE | MAT_LADDER))) {
-#if HR_CLIMB_HOP
+#if HR_CLIMB_HOP || defined(HR_CLIMB_USES_JUMP)
         if (on_ladder && y < 0) {
             on_ladder = 0;
+#ifdef HR_CLIMB_USES_JUMP
+            hero.vy = -sign * HR_JUMP;
+#else
             hero.vy = -sign * HR_CLIMB_HOP;
+#endif
             return 1;
         }
 #endif

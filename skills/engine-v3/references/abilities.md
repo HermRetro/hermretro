@@ -25,9 +25,13 @@ g.build()
 
 * Inspect `motion` for ranges, `api:actor.movement` or `api:actor.ability` for defaults. Use `turn_frames`, `stop_frames` or their
   `air_` equivalents to change direction or brake. Disable midair steering with `air_control=False`.
+  `brake_turn=True` stops you for one update before reversing direction.
   `face="horizontal"` ignores vertical turns. `face="fixed"` keeps the spawn facing.
+* `p.ability("run",ramp="smooth")` accelerates to walking speed before running.
+  `ramp="instant"` reaches run speed immediately.
 * `jump_button=None` or `drop_button=None` disables that action. `drop_jump=True` requires
-  Drop and a new Jump together on a ledge. `jump_cut` is the percentage of launch velocity
+  Drop and a new Jump together on a ledge. `drop_edge="tap"` accepts either chord order.
+  `drop_edge="hold"` accepts a held combination. `jump_cut` is the percentage of launch velocity
   retained at most on release. `jump_hold` applies `hold_speed` in pixels or `hold_gravity`
   in sixteenths for extra updates instead of the standard ascent table.
 * `p.ability("dash",button="b",axis="horizontal",from_state="ground",jump_after=2)`

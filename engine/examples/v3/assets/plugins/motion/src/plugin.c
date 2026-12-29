@@ -134,11 +134,21 @@ static void steer(uint8_t mode, int8_t x, int8_t y, uint16_t terrain, uint16_t u
 #if HR_HAS_RUN_TOP
     if (hr_controls.running) speed = HR_RUN_TOP;
 #endif
+#ifdef HR_STUDIO_ADVENTURE_RUN
+    if (mode == CONTROL_TOPDOWN) {
+        /* Releasing run lowers the limit before per-axis deceleration. */
+        hero.vx = hero.vx > speed ? speed : (hero.vx < -speed ? -speed : hero.vx);
+        hero.vy = hero.vy > speed ? speed : (hero.vy < -speed ? -speed : hero.vy);
+    }
+#endif
     int16_t accel = HR_ACCEL;
     uint8_t air = (mode == CONTROL_PLATFORMER || mode == CONTROL_CLIMB) && !grounded;
     if ((in_water && mode != CONTROL_SWIM) || (terrain & MAT_MUD)) speed = (speed + 1) >> 1;
 #if !HR_HAS_RUN_TOP
     if (hr_controls.running) speed += speed >> 1;
+#endif
+#if HR_NORMALIZE_DIAGONAL
+    if (mode == CONTROL_TOPDOWN && x && y) speed = (speed >> 1) + (speed >> 2);
 #endif
     if (((terrain | under) & MAT_ICE) || mode == CONTROL_SWIM || mode == CONTROL_FLY) accel = HR_FRICTION;
     hero.vx = accelerate(hero.vx, x, speed, accel, air);
@@ -192,6 +202,9 @@ void HR(before_movement)(void) BANKED {
     if (HR_CONTROLLER_BLOCKED) return;
 #endif
     if (won || lost || !hero.enabled || mode == CONTROL_NONE) return;
+#ifdef HR_STUDIO_PLATFORM_RUN
+    uint8_t was_running = hr_controls.running;
+#endif
     motion_buttons();
 #ifdef HR_USE_pointer
     if (mode == CONTROL_POINTER) {
@@ -205,6 +218,12 @@ void HR(before_movement)(void) BANKED {
 #ifdef HR_MOTION_EVENTS
     hr_motion_push = 0;
     uint8_t requested = hr_motion_next;
+#ifdef HR_LIVE_KNOCK_ENABLED
+    if (requested == HR_MOTION_KNOCKBACK && !HR_KNOCK_ENABLED) requested = hr_motion_next = 255;
+#endif
+#ifdef HR_LIVE_BLANK_ENABLED
+    if (requested == HR_MOTION_BLANK && !HR_BLANK_ENABLED) requested = hr_motion_next = 255;
+#endif
     if (requested != 255) start_state(mode, requested);
     if (scripted_step(mode)) { pose(); return; }
 #endif
@@ -227,10 +246,17 @@ void HR(before_movement)(void) BANKED {
 #endif
     int8_t x = !!(held & J_RIGHT) - !!(held & J_LEFT);
     int8_t y = !!(held & J_DOWN) - !!(held & J_UP);
-#if HR_DIRECTIONS == 4
-    if (x && mode == CONTROL_TOPDOWN) y = 0;
+    uint8_t horizontal = 1;
+#if HR_AXIS_PRIORITY
+    if (mode == CONTROL_TOPDOWN) horizontal = choose_horizontal(x, y);
 #endif
-    if (x && HR_FACING_POLICY != 2) {
+#if HR_DIRECTIONS == 4
+    if (x && y && mode == CONTROL_TOPDOWN) {
+        if (horizontal) y = 0;
+        else x = 0;
+    }
+#endif
+    if (x && HR_FACING_POLICY != 2 && (horizontal || HR_FACING_POLICY)) {
         facing = x < 0 ? J_LEFT : J_RIGHT;
         hero.dir = x;
     } else if (y && !HR_FACING_POLICY)
@@ -253,6 +279,16 @@ void HR(before_movement)(void) BANKED {
 #endif
     {
         dash_step = dash(button);
+#ifdef HR_STUDIO_PLATFORM_RUN
+        /* Studio spends this ground update changing state. A dash takes priority. */
+        if (mode == CONTROL_PLATFORMER && grounded && !dash_step && was_running != hr_controls.running) {
+            pose();
+            return;
+        }
+#endif
+#ifdef HR_RUN_STAGE
+        if (mode == CONTROL_PLATFORMER) HR_RUN_STAGE = 0;
+#endif
         if (!dash_step) free_move(mode, x, y);
         hr_controls.on_platform = 0;
         hr_move(&hero);

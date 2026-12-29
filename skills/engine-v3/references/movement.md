@@ -22,7 +22,9 @@ Use `hr_bound_view(x,y,width,height)` for a rectangle including the screen.
 and `hr_track_axes(HR_CAMERA_X,J_LEFT)` to follow horizontally and prevent backtracking.
 Use `HR_CAMERA_XY,0` to resume both axes. `hr_shake_axes(12,3,HR_CAMERA_Y)` shakes vertically.
 
-* Default `topdown` moves 2 pixels per update. Try `directions=4,acceleration_frames=4`. Rooms can override controller.
+* Default `topdown` moves 2 pixels per update. `directions=4,axis_priority="recent"` turns on a second press.
+  For eight directions try `normalize_diagonal=True,axis_priority="first"` to keep facing the first direction.
+  Each diagonal axis uses three quarters of full speed.
 * `grid` taps one cell. Set grid, grid_delay and turn_buffer. Ice keeps direction.
 * `platformer` uses A to jump and Down to drop. Tune jump_distance, jump_buffer and coyote_frames. `climb` adds ladders and ropes.
 * Also [pointer](pointer.md), swim, fly, gravity, vehicle and none. Inspect motion for abilities. Unlock `p.ability("double_jump",unlocked=False)` with `abilities |= ABILITY_DOUBLE_JUMP`.

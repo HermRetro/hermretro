@@ -53,17 +53,14 @@ def status(game, key, value):
     if dst not in live.values:
         live.register(dst, 0, "uint8_t")
         if key == "plat_run_stage":
-            expression = (
-                "(hero.vx==0 ? 0 : "
-                "((hero.vx<0 && (held&J_RIGHT)) || (hero.vx>0 && (held&J_LEFT))) ? 255 : "
-                "!hr_controls.running ? 1 : (hero.vx>=HR_RUN_TOP || hero.vx<=-HR_RUN_TOP) ? 3 : 2)"
-            )
+            # Only the acceleration step knows which part of the ramp ran.
+            live.expressions["RUN_STAGE"] = dst
         else:
             expression = (
                 "(grounded ? 0 : hr_controls.floating ? 4 : hr_controls.kick ? 3 : "
                 "jumps>1 ? 2 : (jumps || hero.vy<0) ? 1 : 0)"
             )
-        game.native(f"if(hr_mode[stage]==CONTROL_PLATFORMER) {dst}={expression};", phase="after_collision")
+            game.native(f"if(hr_mode[stage]==CONTROL_PLATFORMER) {dst}={expression};", phase="after_collision")
         game.native(f"{dst}=0;", phase="enter")
     return dst if value is None else f"{dst}=(uint8_t)({value})"
 

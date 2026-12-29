@@ -207,7 +207,7 @@ class Guidance:
                 inspect.append("api:controller")
             return {
                 **info,
-                "defaults": {k: v for k, v in defaults.items() if k not in ranges},
+                "defaults": {k: v for k, v in defaults.items() if k not in ranges and v is not False},
                 "ability": list(abilities),
                 "inspect": inspect,
             }

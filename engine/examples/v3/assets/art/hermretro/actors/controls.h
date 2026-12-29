@@ -20,6 +20,9 @@ typedef struct {
     uint8_t pulling, distance_left;
     int8_t flight_x, flight_y;
     uint8_t running, floating, wall_jumps, hold_left, dropping, on_platform;
+#if HR_AXIS_PRIORITY
+    uint8_t horizontal;
+#endif
 #if HR_HAS_PUSH_DELAY
     uint8_t push_target, push_dir, push_wait, push_held;
 #endif
@@ -28,8 +31,17 @@ typedef struct {
 #endif
 } hr_controls_t;
 extern hr_controls_t hr_controls;
-#if HR_DROP_JUMP
+#ifdef HR_DROP_CHORD
+#define HR_DROP_INPUT ((held & HR_DROP_BUTTON) && (held & HR_DROP_CHORD) && \
+                       (HR_DROP_EDGE == 1 || (pressed & (HR_DROP_BUTTON | HR_DROP_CHORD))))
+#elif HR_DROP_JUMP && HR_DROP_EDGE == 1
+#define HR_DROP_INPUT ((held & HR_DROP_BUTTON) && (held & HR_JUMP_BUTTON))
+#elif HR_DROP_JUMP && HR_DROP_EDGE == 2
+#define HR_DROP_INPUT ((held & HR_DROP_BUTTON) && (held & HR_JUMP_BUTTON) && (pressed & (HR_DROP_BUTTON | HR_JUMP_BUTTON)))
+#elif HR_DROP_JUMP
 #define HR_DROP_INPUT ((held & HR_DROP_BUTTON) && (pressed & HR_JUMP_BUTTON))
+#elif HR_DROP_EDGE == 2
+#define HR_DROP_INPUT (pressed & HR_DROP_BUTTON)
 #else
 #define HR_DROP_INPUT (held & HR_DROP_BUTTON)
 #endif

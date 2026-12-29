@@ -83,7 +83,7 @@ ABILITIES = dict(
     climb=dict(speed=0, jump=True, walk_off=True, drop=False, hop=0),
     stomp={},
     invert=dict(button="select"),
-    run=dict(button="b", speed=0, acceleration_frames=0, style="hold"),
+    run=dict(button="b", speed=0, acceleration_frames=0, style="hold", ramp="default"),
     ledge_grab={},
     slide=dict(speed=1),
     pull={},
@@ -160,6 +160,7 @@ def tuning(actors, out, plan):
     dash_sample = bool(live.overrides.keys() & {"DASH_ZONE", "DASH_MASK"})
     tap = dash["button"] == "double_tap" or "DASH_TAP" in live.overrides
     extra_controls = 6 + (2 if tap else 0) + int(dash_sample) + (4 if buffered else 0) + (4 if push_wait else 0)
+    extra_controls += int(options["axis_priority"] != "horizontal")
     plan.charge("motion", "wram", 48 + extra_controls)
     if "shooter" in plan.packages:
         out.remember(2, "scroll_x", "scroll_y")
@@ -191,6 +192,8 @@ def tuning(actors, out, plan):
         KNOCK_Y="(HR_PLATFORM_MODE ? 128 : 48)",
         KNOCK_TIME="(HR_PLATFORM_MODE ? 30 : 10)",
         BLANK_GRAVITY=0,
+        KNOCK_ENABLED=1,
+        BLANK_ENABLED=1,
         JUMP_REDUCTION=0,
         CAMERA_BLOCK=0,
         DROP_ENABLED=1,

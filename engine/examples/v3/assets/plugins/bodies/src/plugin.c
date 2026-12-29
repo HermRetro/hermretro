@@ -56,6 +56,9 @@ static uint8_t floor_at(hr_actor_t *a, int16_t y, int8_t dir) {
 #ifdef HR_SLOPES
 /* The foot at the horizontal midpoint chooses the ramp height. */
 static void ramp(hr_actor_t *a, int8_t step) {
+#ifdef HR_DISABLE_PLATFORM_SLOPES
+    if (hr_mode[stage] == CONTROL_PLATFORMER) return;
+#endif
     if (!HR_WORLD_BODY(a)) return;
     int16_t mid = a->x + (a->w >> 1), base = a->y + a->h;
     uint16_t m = hr_at(mid, base - 1);

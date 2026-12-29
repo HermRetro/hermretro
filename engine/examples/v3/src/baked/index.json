@@ -39,9 +39,12 @@
       "air_turn",
       "air_turn_frames",
       "auto_retry",
+      "axis_priority",
+      "brake_turn",
       "coyote_frames",
       "directions",
       "drop_button",
+      "drop_edge",
       "drop_jump",
       "face",
       "fast_grip",
@@ -59,6 +62,7 @@
       "jump_distance",
       "jump_height",
       "jump_hold",
+      "normalize_diagonal",
       "object_button",
       "restart",
       "reverse",
@@ -312,6 +316,8 @@
       "air_turn_frames",
       "at",
       "auto_retry",
+      "axis_priority",
+      "brake_turn",
       "coyote_frames",
       "damage",
       "delay",
@@ -319,6 +325,7 @@
       "directions",
       "distance",
       "drop_button",
+      "drop_edge",
       "drop_jump",
       "dx",
       "dy",
@@ -340,6 +347,7 @@
       "jump_distance",
       "jump_height",
       "jump_hold",
+      "normalize_diagonal",
       "object_button",
       "path",
       "persistent",
@@ -537,13 +545,13 @@
     "assets/art/hermretro/actors/camera.py": "d4e960e14818351eaace2b103d882442bec2b17a5dfa05dc7bc3e156862f0062",
     "assets/art/hermretro/actors/clips.py": "e17c1203a54afdd18fe37efd5709060bb8591870a3fa35a73de6fff17550fca5",
     "assets/art/hermretro/actors/combat.py": "3e4c534334e2ff7e6daa3ae1016064e35b5edb2683b1918cbf3234487d4f6cb9",
-    "assets/art/hermretro/actors/controls.h": "f035c4b934617dcac9b66ace89e2bdea284d7db3f70156412d408ccdcc10f76b",
+    "assets/art/hermretro/actors/controls.h": "88b966da3a82783a43740f643f77fc82ef3fbfc4c628b8985e86c4225dfddb05",
     "assets/art/hermretro/actors/doors.h": "0e79a4cc4b0fecd1528319e6dc90dd50f9b523f5293840e70834c878f7e8e2cb",
-    "assets/art/hermretro/actors/handling.py": "2ba019fab892de51e8774e8e225a9ef305a60e9c65a6774714de2e22baa76dc0",
+    "assets/art/hermretro/actors/handling.py": "e1877105a49fca6e7be1be9cfa8d3a3a5d86170337850ab451b48ffb4af5cd03",
     "assets/art/hermretro/actors/hitboxes.py": "b532e1993c22b07c67e4f483d2ef553f695d7f9a9b3902c0df51f00a9b2ca8bc",
     "assets/art/hermretro/actors/interactions.py": "cc4933a6b258d048d836d20093990ab5156a7cfab265dfaadc682df9d86a6b6c",
     "assets/art/hermretro/actors/layers.py": "072ecacfb285631c17829d94a2330074ed4eb99b9b6f63058ea9123847168cf1",
-    "assets/art/hermretro/actors/movement.py": "eec10caa739043fa19d08f2b35a839bf93fb304730f63e19a5c9e8c57b247645",
+    "assets/art/hermretro/actors/movement.py": "373f82f1612f634914665a3b2552f285f48ffb4be155aa0bd42b54ed84015de9",
     "assets/art/hermretro/actors/pickups.h": "d6ed853ea3c264a0e9cc666eaa313938de8055b56e8b931657bbe06a0db7b47d",
     "assets/art/hermretro/actors/place.h": "470628c8e28fabbf1d26304145ad12f9a58fb0367323c7f11be2165bfdfd1992",
     "assets/art/hermretro/actors/placements.py": "9b295893aa1f09166e4033d6c58642029e380a52cbdba10f23f539674652cd91",
@@ -559,7 +567,7 @@
     "assets/art/hermretro/actors/spawn.py": "b12912f0fa94c4b4d135b123bd834499bb2cdf87db92b7ab478456b83fd0bc91",
     "assets/art/hermretro/actors/state_events.py": "56c956f28a61895f1565480236f76c853c17ede405f95560387b75d772b49a67",
     "assets/art/hermretro/actors/trackmap.py": "faf77eb7f874a362959d01221b004b9f4bbc53f262c66d06ea1fd4c933807388",
-    "assets/art/hermretro/actors/tuning.py": "a2ccf5c4d5a9f2e27112e994e10fa09c7250b165935ac854cacb8820aa01e20c",
+    "assets/art/hermretro/actors/tuning.py": "93978ae3017e6495ba302afbaa58c71346dfc6e56c85ffda4b1d3ac6269a967d",
     "assets/art/hermretro/actors/waves.py": "0e0aa01694631154f31dee94ad0fbc58f65c1fa9c029f3faa3f0890d315ac042",
     "assets/art/hermretro/audio/__init__.py": "1a8a3f888fe197c78a9cdba423d314b7051ceadab4beb5e71445e47a3ab9cec7",
     "assets/art/hermretro/audio/audio.h": "d5154eae9f541d256a2b9e5b85f4e59029e9631746abf4b9dac0fc806af9190b",
@@ -594,10 +602,10 @@
     "assets/art/hermretro/compat/studio/auto_colors.py": "35019d0b31163b5f3f01ecbb9f20a5783619a30c35742b2196fefeffe721211f",
     "assets/art/hermretro/compat/studio/camera.py": "a35ba8e87f476d97e7e23c85e9a701ac6bca235c56e179602fc2862bf03809a4",
     "assets/art/hermretro/compat/studio/catalog.py": "735ae635b9441cc34cd86c57fc41b478e99be8f317f5bdab734aa00f8621a154",
-    "assets/art/hermretro/compat/studio/controller_options.py": "55f42ea03d461a899415013e43b64fa2848691803a3f9e2a771a433a4b2a4e5a",
+    "assets/art/hermretro/compat/studio/controller_options.py": "37ba943959b1d901aa627e967498a337a44e989dcc82a7ef6f76867aabfae5fb",
     "assets/art/hermretro/compat/studio/dialogue.py": "7e2d907310c1ca028c04c033c45c4572ea6eed9c23b54c62cd032a5b3c601708",
     "assets/art/hermretro/compat/studio/effects.py": "c91710ba5ecb1392da20c255c4791588b5c9433b0f16d40d09f6e4a66d4c520d",
-    "assets/art/hermretro/compat/studio/engine_fields.py": "d178290e2535e79279bde641f683b03b3a1e6677037a042b0f0493737eb87891",
+    "assets/art/hermretro/compat/studio/engine_fields.py": "143c4fb3fa509bec4e858df573da9fc8689948c855c46d35666215ea1aea96cd",
     "assets/art/hermretro/compat/studio/expressions.py": "262cbb2dfc20ebc3914a70999c6ed4dd8521ca0de540732e8c42f5b3afd34c57",
     "assets/art/hermretro/compat/studio/extensions.py": "3931e306ddff2529be37f5af0e38444c0d83caf834bc3dcfc47664e11868ae2b",
     "assets/art/hermretro/compat/studio/field_table.py": "302cd43ba8c42ad1d7fcd3ddf73a07a930b34a9ca1a33554a16a3ddd47fd5875",
@@ -616,7 +624,7 @@
     "assets/art/hermretro/compat/studio/presentation.py": "7078817c82cd52ab83268b3efe3f4990d1ac6f54197b4fd4c65fd7de17b56813",
     "assets/art/hermretro/compat/studio/project_options.py": "65f1e653f887e999ddb826a3b09cf4b4c8d62206e2d5d10e7b000f6e14196e7a",
     "assets/art/hermretro/compat/studio/projectiles.py": "f89e26ab15ccb54a0f70dd45099b072f147cec689df2dfebd3d01a5cc10280d7",
-    "assets/art/hermretro/compat/studio/registers.py": "ce2dafcfae40a7ca9f1007abbd37cd8edb343398882ee10813089d08f69837b7",
+    "assets/art/hermretro/compat/studio/registers.py": "36af6c45568f0959cac990ddaa4a529bdad5b44002b5605d8bfdd083ff8c7957",
     "assets/art/hermretro/compat/studio/repairs.py": "3493041e9a1dd0db8df2b310779d376d408769286a49237422f9181a860ce1d1",
     "assets/art/hermretro/compat/studio/scenes.py": "4d2464b1d2b65257f8ea5abdc20df95212181f0d227b12c93feb1220a7a35d34",
     "assets/art/hermretro/compat/studio/scripts.py": "39c2145ec8ffc128d5fca4096e14bcf9bc688020125063c97a5212811453773d",
@@ -647,7 +655,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "ae38520271f8cf85fdf0b1b6c46387eeabc3bb2553722cc5a8008c83508cf5c9",
+    "assets/art/hermretro/compiler/reference.py": "63654e7e2d5c78a498c4bb6d71bde3037650c696b5103ebeaa92d8cb08b49840",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/devices/__init__.py": "7fab427447a388353486babf0dad1e95686b233aba03e2310b1ce5ebceb24ae2",
@@ -796,7 +804,7 @@
     "assets/plugins/battle/plugin.json": "e9993f2e5f58bf3061aa6f7f492d6dbb992f4770b19da2cad2285162d773c5b5",
     "assets/plugins/battle/src/plugin.c": "8da35b82d2609f4e75298dbec01878b0325df0f856e05557bfea42906f1dfdc9",
     "assets/plugins/bodies/plugin.json": "88390d8118146aab14326cbe648240a69d2d7246f707b8b10a90d0c2b6df87a7",
-    "assets/plugins/bodies/src/plugin.c": "a82d9a56580962cb8e8abe95ed4cea66340e40d4f6a8e21fa97c0ce87f72592e",
+    "assets/plugins/bodies/src/plugin.c": "582002563e99bb663c471734a8901ec13d9be2ed9ebba5c46de39bcd2dcfcca1",
     "assets/plugins/cable/plugin.json": "41390b61e4108e77f3a53215fe38d2d594ea6b9db87e90cd291bdb16204d6f11",
     "assets/plugins/cable/src/api.h": "ae7d1b149ce1e5e4a8cf9522460a6551caa5f28693301f558de57f75b734cc6f",
     "assets/plugins/cable/src/plugin.c": "89a8eaed83552b9ae6444b8bf7345d33601bd0fa450aaff9fb17d2026dfcd78e",
@@ -852,10 +860,10 @@
     "assets/plugins/motion/src/controls.h": "3ef4b51e0a9d159761571069b128f89668ba49f9820175212e203248df1adece",
     "assets/plugins/motion/src/grid.h": "2ee82d35fa16e0081be99b599adff14fd4a1fe77ee58f2a68e1753df5ce4be38",
     "assets/plugins/motion/src/grid_input.h": "ff9461650c65b33caf4919125cd2450ce7edd7a77d322a53fe90ebc687e33047",
-    "assets/plugins/motion/src/handling.h": "d3b6b55e878024726f16038a3b7e0714c4e449743f1e95d96abaf48e1488b4b4",
+    "assets/plugins/motion/src/handling.h": "e55a4a2c527bb8520425282e0668abef015274f9cff4afcdc48b06a4ac270684",
     "assets/plugins/motion/src/objects.c": "fa67874d19920ad2ea5c8e2e6b796c5a2b93ddf2cb0b4d0864789f678a71a4a7",
-    "assets/plugins/motion/src/platform.c": "fe3cb42cc9273d227e57b11e3eed2f86dd127f2fc42bf180ceeff6f0640f2bbd",
-    "assets/plugins/motion/src/plugin.c": "9aadbd7b3e16c2650acf101cca760d4f03859b0cafdcee70c71dad62aa198974",
+    "assets/plugins/motion/src/platform.c": "03c4a2b06fc11815908d344844a87c9329e2bdde59e3b7ad48b010d184053770",
+    "assets/plugins/motion/src/plugin.c": "1fae90e60fc251e4fd2d19a9842d28f0bdd0b8e41861e9ba7b2729644c6ce3cc",
     "assets/plugins/motion/src/states.h": "9bf75c37dd7c49128abb8446cbf66a7518c67def04390e3196ab2bf114f82b18",
     "assets/plugins/motion/src/steering.c": "40046457c79bee769a8097f868e0c1ec1ea2820743f74ce92a4a120823434858",
     "assets/plugins/numbers/plugin.json": "34f80a2e06fa44cfdac736f383d57c1914ebdf5a145b5126b83a6b26f355a965",
@@ -1052,7 +1060,7 @@
         "encode_palette(colors)",
         "preview_tiles(data,colors='10182e 346483 79ccad ffe7aa',*,columns=1,height=8,sprite=False)"
       ],
-      "description": "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds and tile stamps. Layer sprites with palette priority.",
+      "description": "Draw pixel art and text. Import sprite sheets, backgrounds and tile stamps. Layer sprites with priority.",
       "example": "g.sprite(\"dot\",\"..11.. .1221. ..11..\")\ng.draw(\"dot\",72,64)\ng.check(\"lit\",\"-:8\",peak=1,screen=True)"
     },
     "api:checks": {
@@ -1075,7 +1083,7 @@
         "g.covers(name,*systems)",
         "g.debug(name,*,actors=None,room=None,tiles=(),terrain=True,read=())"
       ],
-      "description": "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route.",
+      "description": "Replay inputs, check rooms, saves and actors, and debug timing.",
       "example": "g.player(at=(8,8))\ng.test(\"walk\",\"right:4\",sync=True).expect(hero={\"x\":16}).then(\"-:1 left:4\",hero={\"x\":8})"
     },
     "api:controller": {
@@ -1087,7 +1095,7 @@
         "g.motion.tune(**settings)",
         "g.motion.read(name)"
       ],
-      "description": "Movement callbacks, landing, bounce and controller transitions.",
+      "description": "Movement events, tuning and bounce.",
       "events": "state + Start/End (jumpStart, jumpEnd) or dashReady",
       "example": "g.state(bursts=0)\ng.player(at=(24,40)).ability(\"dash\")\ng.motion.on(\"dashStart\",\"++bursts\")\ng.check(\"dash\",\"b:2 -:8\",bursts=1)",
       "states": [
@@ -1131,7 +1139,7 @@
         "g.sgb.recolor(slot,*palettes)",
         "g.sgb.border(image,*,palettes=())"
       ],
-      "description": "Detect Color, Advance and Super Game Boy. SGB supports color regions, borders and 2\u20134 controllers on compatible builds.",
+      "description": "Detect Color, Advance and Super Game Boy. Compatible builds support SGB colors, borders and 2\u20134 pads.",
       "example": "g=Game(target=\"compatible\",color=0)\ng.sgb.style(\"sea\",\"ffffff 55aaff 113366 000000\")\ng.on(\"HR_CGB\",\"color=1\")\ng.check(\"boot\",\"-:8\",color=1,hr_sgb=0)"
     },
     "api:events": {
@@ -1139,7 +1147,7 @@
         "g.event(name,*actions,params=None)",
         "g.call(name,/,**args)"
       ],
-      "description": "Reusable scripts, custom events, typed parameters, field references, nested calls and plugin actions.",
+      "description": "Custom events with typed arguments, field references and nested calls.",
       "example": "g.state(gold=0)\ng.event(\"award\",(\"add\",\"$to\",\"$n\"),params={\"to\":\"field\",\"n\":\"i16\"})\ng.controls(a=g.call(\"award\",to=\"gold\",n=3))\ng.check(\"pay\",\"a:4\",gold=3)"
     },
     "api:game": {
@@ -1166,7 +1174,7 @@
         "g.revise(changes,*,revision=None,preview=False)",
         "g.build(*,upgrade=(),own=())"
       ],
-      "description": "Start a game, name states, bind controls, run native C, bank data, inspect costs and references, bulk edit assets and build.",
+      "description": "Game states, controls, C, banked data, costs, bulk edits and builds.",
       "example": "g.state(ink=2)\ng.controls(a=(\"ink\",\"--ink\"))\ng.check(\"use\",\"a:8\",ink=1)",
       "limits": {
         "audio_channels": 4,
@@ -1211,7 +1219,7 @@
       "calls": [
         "g.gbvm(name,script,*,variables=None,constants=None,room=None,start=True,finish='',cancel='')"
       ],
-      "description": "Translate GBVM scripts with stack, integer, input and wait operations to tasks.",
+      "description": "Run supported GBVM instructions as tasks.",
       "example": "g.state(score=0)\ng.gbvm(\"award\",\"VM_SET_CONST VAR_REWARD, 7\",variables={\"VAR_REWARD\":\"score\"})\ng.check(\"gift\",\"-:5\",score=7)"
     },
     "api:maps": {
@@ -1233,7 +1241,7 @@
         "room.reachable(start, goal, *, blocked=None, body=(8, 8))",
         "room.buffer(name,count,kind='u8')"
       ],
-      "description": "Generate room layouts, dungeons, paths and connected terrain. Layer foreground tiles, collision and markers. Import LDtk maps.",
+      "description": "Generate room layouts, dungeons, paths and terrain. Layer foreground tiles, collision and markers. Import LDtk.",
       "example": "r=g.world.layout(20,18).stamp(2,4,[\"@..k\"])\ng.room(\"pier\",r)\ng.player(at=\"@\")\ng.pickup(\"key\",at=\"k\")\ng.check(\"get\",\"right:16\",key=1)"
     },
     "api:studio": {
@@ -1246,7 +1254,7 @@
         "StudioProject.name(kind,identifier)",
         "StudioProject.game()"
       ],
-      "description": "Import a GB Studio .gbsproj zip. Preflight scenes, scripts and plugins. Find or override a source event by ID.",
+      "description": "Preflight GB Studio .gbsproj zip scenes, scripts and plugins. Override events by ID and import.",
       "example": "from hermretro import StudioProject\np=StudioProject(\"assets/source.zip\")\nr=p.report(limit=3)\nassert r[\"ready\"],r\ng=p.game()\ng.check(\"boot\",\"-:8\",overflow=0)"
     },
     "audio": {
@@ -1444,7 +1452,7 @@
       ]
     },
     "interface": {
-      "box": "g.ui.box with position=top/bottom, close=a/b/any or delay in ticks. Menu layout=grid/list/columns/choice.",
+      "box": "g.ui.box position=top/bottom, close=a/b/any or tick delay. Menu layout=grid/list/columns/choice.",
       "calls": [
         "g.hud(text,*,row=0,when='1',align='left')",
         "g.ui.hearts(maximum,field='hero.health',**options)",
@@ -1468,9 +1476,9 @@
         "g.ui.pause(options,*,name='pause_menu',button='start',title='',columns=1)",
         "g.ui.settings(name,switches,*,button=None,title='',marker='*',on_change='')"
       ],
-      "check": "dialogue='shop', choice='Buy' (original label), dialogue_page=0 (first), dialogue=0 (closed).",
-      "portrait": "g.ui.portrait or sprite name in the window palette.",
-      "speed": "Frames per nonblank tile. 0 is instant. A or B reveals text unless B cancels."
+      "check": "dialogue='shop', choice='Buy' (original), dialogue_page=0 (first), dialogue=0 (closed).",
+      "portrait": "g.ui.portrait or sprite in the window palette.",
+      "speed": "Frames per nonblank tile. 0 instant. A/B reveal unless B cancels."
     },
     "inventory": {
       "calls": [
@@ -1559,6 +1567,7 @@
         "run": {
           "acceleration_frames": 0,
           "button": "b",
+          "ramp": "default",
           "speed": 0,
           "style": "hold"
         },
@@ -1602,9 +1611,12 @@
         "air_turn": true,
         "air_turn_frames": 0,
         "auto_retry": false,
+        "axis_priority": "horizontal",
+        "brake_turn": false,
         "coyote_frames": 5,
         "directions": 8,
         "drop_button": "down",
+        "drop_edge": "auto",
         "drop_jump": false,
         "face": "move",
         "fast_grip": 0,
@@ -1622,6 +1634,7 @@
         "jump_distance": 0,
         "jump_height": 28,
         "jump_hold": 0,
+        "normalize_diagonal": false,
         "object_button": "b",
         "restart": true,
         "reverse": false,

@@ -34,8 +34,7 @@ class EngineFields:
                     raise ValueError(f"{key} is a runtime register. Write it in a script.")
                 if key in SETTINGS:
                     value = initial(key, value)
-                    if value != SETTINGS[key]:
-                        self.setting(key)
+                    self.setting(key)
                 else:
                     value = option(key, value)
                 self.configured[key] = value
@@ -84,9 +83,10 @@ class EngineFields:
             if field in VELOCITY:
                 # Nearest sixteenth. Static code and reads keep the full signed
                 # word. The controller clamps negative magnitudes to zero.
-                expr = f"({name}<0 ? 0 : (int16_t)(((uint16_t){name}+64u)>>7))"
-                self.live.override(VELOCITY[field], expr, mode)
+                self.live.override(VELOCITY[field], self.live.rate(name), mode)
             elif field in DIRECT:
+                if field == "coyote_frames" and not self.configured["FEAT_PLATFORM_COYOTE_TIME"]:
+                    return
                 expr = name
                 if field in ("jump_buffer_frames", "coyote_frames", "extra_jumps"):
                     # The controller reserves one count for the current step.

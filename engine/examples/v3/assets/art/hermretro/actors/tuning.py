@@ -41,6 +41,12 @@ class Tuning:
         self.defaults = {}
         self.overrides = {}
         self.expressions = {}
+        self.uses_rates = False
+
+    def rate(self, word):
+        """Convert an unsigned magnitude stored in a signed 1/2048 pixel field."""
+        self.uses_rates = True
+        return f"hr_motion_rate({word})"
 
     def register(self, name, initial, kind="int16_t"):
         key = ident(name)
@@ -96,6 +102,13 @@ class Tuning:
                 reset.append(f"{key}={initial};")
             out.header += "\n"
             out.before["restart"] = out.before.get("restart", "") + "\n" + " ".join(reset)
+            if self.uses_rates:
+                # A single call keeps repeated rate comparisons small. SDCC
+                # can also lose the source register when inlining this shift
+                # inside a conditional with another live 16-bit operand.
+                signature = "int16_t hr_motion_rate(int16_t word) NONBANKED"
+                out.header += signature + ";\n"
+                rows.append(signature + " { return word < 0 ? 0 : (int16_t)(((uint16_t)word + 64u) >> 7); }")
             out.files["game_tuning.c"] = module("\n".join(rows))
         base_jump = values["JUMP"]
         base_extra = values["EXTRA_IMPULSE"]
@@ -126,7 +139,18 @@ class Tuning:
             values["STEERING_TUNED"] = 1
         # Preserve specialization if a field is not used. C preprocessor
         # guards must depend on availability, never a run-time expression.
-        for key in ("JUMP_HOLD", "HOLD_SPEED", "RUN_TOP", "WALL_LIMIT", "RUN_BOOST", "DASH_JUMP", "PUSH_DELAY"):
+        for key in (
+            "JUMP_HOLD",
+            "HOLD_SPEED",
+            "RUN_TOP",
+            "RUN_RAMP",
+            "BRAKE_TURN",
+            "WALL_LIMIT",
+            "RUN_BOOST",
+            "DASH_JUMP",
+            "DASH_GRAVITY",
+            "PUSH_DELAY",
+        ):
             values["HAS_" + key] = int(bool(values[key]))
         values["HAS_EXTRA_IMPULSE"] = int(values["JUMP"] != values["EXTRA_IMPULSE"])
         return bool(

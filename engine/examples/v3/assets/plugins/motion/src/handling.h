@@ -5,7 +5,12 @@ static void motion_buttons(void) {
     if (!(abilities & ABILITY_RUN)) hr_controls.running = 0;
     else if (pressed & HR_RUN_BUTTON) hr_controls.running ^= 1;
 #else
-    hr_controls.running = !!((abilities & ABILITY_RUN) && (held & HR_RUN_BUTTON));
+    uint8_t buttons = held;
+#ifdef HR_STUDIO_ADVENTURE_RUN
+    /* Adventure updates movement before checking for a new run state. */
+    if (hr_mode[stage] == CONTROL_TOPDOWN) buttons = (held & ~pressed) | released;
+#endif
+    hr_controls.running = !!((abilities & ABILITY_RUN) && (buttons & HR_RUN_BUTTON));
 #endif
 #if HR_DASH_SAMPLE
     hr_controls.dash_frame = 0;
@@ -18,20 +23,58 @@ static void motion_buttons(void) {
 #endif
 }
 
+#if HR_AXIS_PRIORITY
+/* Eight-way walking can keep the first axis for facing. Four-way walking
+   can turn on a fresh press without snapping back while both remain held. */
+static uint8_t choose_horizontal(int8_t x, int8_t y) {
+    if (!x || !y)
+        hr_controls.horizontal = !!x;
+#if HR_AXIS_PRIORITY == 2
+    else if (pressed & (J_LEFT | J_RIGHT | J_UP | J_DOWN))
+        hr_controls.horizontal = !!(pressed & (J_LEFT | J_RIGHT));
+#endif
+    return hr_controls.horizontal;
+}
+#endif
+
+#ifdef HR_RUN_STAGE
+#define REPORT_RUN(value) do { if (hr_mode[stage] == CONTROL_PLATFORMER) HR_RUN_STAGE = (value); } while (0)
+#else
+#define REPORT_RUN(value) ((void)0)
+#endif
+
 static int16_t accelerate(int16_t now, int8_t input, int16_t speed, int16_t rate, uint8_t air) {
-#if HR_STEERING_TUNED
+#if HR_STEERING_TUNED || HR_HAS_RUN_RAMP
+    if (!input) return approach(now, 0, air ? HR_AIR_STOP_RATE : HR_STOP_RATE);
     uint8_t turning = (input < 0 && now > 0) || (input > 0 && now < 0);
-    if (!input) rate = air ? HR_AIR_STOP_RATE : HR_STOP_RATE;
-    else if (air && (!HR_AIR_CONTROL || (!HR_AIR_TURN && turning))) return now;
-    else if (turning) rate = air ? HR_AIR_TURN_RATE : HR_TURN_RATE;
-    else if (hr_controls.running && HR_RUN_ACCEL) rate = HR_RUN_ACCEL;
-    else if (air) rate = HR_AIR_ACCEL;
-    if (!now && input && rate < HR_MIN_SPEED) rate = HR_MIN_SPEED;
+    if (air && (!HR_AIR_CONTROL || (!HR_AIR_TURN && turning))) return now;
+    if (turning) {
+        REPORT_RUN(255);
+        rate = air ? HR_AIR_TURN_RATE : HR_TURN_RATE;
+#if HR_HAS_BRAKE_TURN
+        if (HR_BRAKE_TURN) return approach(now, 0, rate);
+#endif
+    } else if (hr_controls.running) {
+        REPORT_RUN(3);
+#if HR_HAS_RUN_RAMP
+        if (HR_RUN_RAMP == 2) return input * speed;
+        if (HR_RUN_RAMP == 1 && now > -HR_SPEED && now < HR_SPEED) {
+            REPORT_RUN(1);
+            if (!now && rate < HR_MIN_SPEED) rate = HR_MIN_SPEED;
+            return approach(now, input * speed, rate);
+        }
+        if (HR_RUN_RAMP == 1 && now > -speed && now < speed) REPORT_RUN(2);
+#endif
+        if (HR_RUN_ACCEL) rate = HR_RUN_ACCEL;
+        else if (air) rate = HR_AIR_ACCEL;
+    } else if (air) rate = HR_AIR_ACCEL;
+    if (!now && rate < HR_MIN_SPEED) rate = HR_MIN_SPEED;
 #else
     (void)air;
 #endif
     return approach(now, input * speed, rate);
 }
+#undef REPORT_RUN
 
 #if HR_HAS_DASH_TAP
 /* A second press, not a held direction. Changing direction starts a new pair. */
@@ -111,8 +154,8 @@ static uint8_t dash(uint8_t button) {
     if (speed > 512) speed = 512;
 #endif
     hero.vx = hr_controls.dash_dir == J_LEFT ? -speed : (hr_controls.dash_dir == J_RIGHT ? speed : 0);
-#if HR_DASH_GRAVITY
-    if (hero.vx) {
+#if HR_HAS_DASH_GRAVITY
+    if (hero.vx && HR_DASH_GRAVITY) {
         hero.vy = approach(hero.vy, inverted ? -HR_TERMINAL : HR_TERMINAL, HR_GRAVITY);
         return 1;
     }
