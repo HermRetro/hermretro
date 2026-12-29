@@ -39,7 +39,12 @@ static uint8_t impact(hr_flight_t *s, const projectile_t *p, int8_t dx, int8_t d
         if (distance == 255) continue;
         if (p->pierce) {
             /* Once per crossing, even when the projectile is stationary. */
-            if (distance || s->life == p->life) hr_impact(a,p->group);
+#if HR_IMPACT_SPREAD > 1
+            uint8_t first = !s->checked;
+#else
+            uint8_t first = s->life == p->life;
+#endif
+            if (distance || first) hr_impact(a,p->group);
         } else {
             nearest = distance;
             receiver = a;
@@ -50,15 +55,29 @@ static uint8_t impact(hr_flight_t *s, const projectile_t *p, int8_t dx, int8_t d
     return 1;
 }
 
-static uint8_t advance(hr_flight_t *s, const projectile_t *p) {
+static uint8_t advance(hr_flight_t *s, const projectile_t *p, uint8_t slot) {
     int16_t x = s->fx + s->dx, y = s->fy + s->dy;
     s->fx = x & 15;
     s->fy = y & 15;
     s->x += x >> 4;
     s->y += y >> 4;
-    if ((uint16_t)(s->x - camera_x + 16) >= 192u ||
-        (uint16_t)(s->y - camera_y + 16) >= 176u) return 0;
+    uint8_t outside = (uint16_t)(s->x - camera_x + 16) >= 192u ||
+                      (uint16_t)(s->y - camera_y + 16) >= 176u;
+#if HR_IMPACT_SPREAD > 1
+    /* Stable slots keep a shot's phase when another shot expires. Speed is
+       under 16 px/update, so four updates fit in signed bytes on each axis. */
+    s->travel_x += x >> 4;
+    s->travel_y += y >> 4;
+    if (outside || s->life == 1 || !((updates + slot) & (HR_IMPACT_SPREAD - 1))) {
+        if (p->mask && impact(s,p,s->travel_x,s->travel_y)) return 0;
+        s->travel_x = s->travel_y = 0;
+        s->checked = 1;
+    }
+#else
+    (void)slot;
     if (p->mask && impact(s,p,x >> 4,y >> 4)) return 0;
+#endif
+    if (outside) return 0;
     --s->life;
     if (p->period && ++s->clock == p->period) {
         s->clock = 0;

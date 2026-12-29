@@ -198,7 +198,10 @@ class Projectiles:
         self.receivers.compile(out, plan, self.defaults)
         if not self.types:
             return
-        slots = plan.packages["projectiles"].values["slots"]
+        settings = plan.packages["projectiles"].values
+        slots = settings["slots"]
+        spread = 1 << settings["spread"]
+        storage = slots * (18 if spread > 1 else 15)
         poses = []
         offsets = {}
         pieces = 0
@@ -215,15 +218,16 @@ class Projectiles:
                     poses.append("POSE_" + pose)
         number(len(poses), 1, 4096, "projectile frames")
         plan.charge("projectiles", "sprites", slots * pieces)
-        plan.charge("projectiles", "wram", slots * 15 + self.slots + 4)
+        plan.charge("projectiles", "wram", storage + self.slots + 4)
         plan.charge("projectiles", "rom", len(poses) + len(self.types) * 31 + 65)
         out.remember(1, "flights", "flight_drops")
-        out.remember(15 * slots, "hr_flights")
+        out.remember(storage, "hr_flights")
         if self.slots:
             out.remember(self.slots, "hr_launchers")
         rows = ",\n    ".join(p.encode(offsets) for p in self.types.values())
         out.header += f"""
 #define HR_FLIGHTS {slots}
+#define HR_IMPACT_SPREAD {spread}
 #define HR_LAUNCHERS {self.slots}
 #define HR_PROJECTILE_TYPES {len(self.types)}
 #if HR_LAUNCHERS
@@ -232,6 +236,10 @@ extern uint8_t hr_launchers[HR_LAUNCHERS];
 typedef struct {{
     int16_t x, y, dx, dy;
     uint8_t fx, fy, kind, life, dir, frame, clock;
+#if HR_IMPACT_SPREAD > 1
+    int8_t travel_x, travel_y;
+    uint8_t checked;
+#endif
 }} hr_flight_t;
 extern hr_flight_t hr_flights[HR_FLIGHTS];
 extern uint8_t flights, flight_drops;

@@ -4,6 +4,19 @@ from .fixture import PortableGame
 
 
 class Projectiles(PortableGame):
+    def test_deferred_hit_checks_charge_only_the_games_that_use_them(self):
+        def cost(mode):
+            reply = self.convert(f"""g=Game()
+g.player()
+g.shots.define("spot")
+g.use("projectiles",slots=4,spread="{mode}")
+g.build()""")
+            return reply["profile"]["systems"]["projectiles"]["wram"]
+
+        basic = cost("every")
+        for mode in ("two", "four"):
+            self.assertEqual(cost(mode), basic + 12)
+
     def test_forward_references_and_optional_target_groups(self):
         self.convert("""g=Game(bells=0)
 g.player()
@@ -25,6 +38,7 @@ g.build()""")
     def test_invalid_flights_are_caught_before_compilation(self):
         for line, problem in [
             ('g.shots.define("pulse",speed=0.3)', "sixteenths"),
+            ('g.use("projectiles",spread="random")', "spread"),
             ('g.shots.define("pulse",mask=[8])', "target group"),
             ('g.shots.define("pulse",life=-1)', "projectile life"),
             ('g.shots.define("pulse",sprite={"up":"bell"})', "right"),

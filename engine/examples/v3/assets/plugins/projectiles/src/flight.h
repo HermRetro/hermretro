@@ -84,6 +84,9 @@ uint8_t hr_launch(uint8_t kind, int16_t x, int16_t y, uint8_t angle) BANKED {
         s->y = y;
         s->life = p->life;
         s->frame = s->clock = 0;
+#if HR_IMPACT_SPREAD > 1
+        s->travel_x = s->travel_y = s->checked = 0;
+#endif
         aim(s, p, angle);
         ++flights;
         return 1;

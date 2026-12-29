@@ -75,7 +75,12 @@ test(
       `from hermretro import StudioProject
 p=StudioProject("assets/source.zip")
 assert p.report()["ready"],p.report()
+for flag,policy in (("EVERY_FRAME","every"),("SPREAD_2","two"),("SPREAD_4","four")):
+    settings={"engineFieldValues":[dict(id="PROJECTILES_COLLISION_SPREAD",value=flag)]}
+    other=StudioProject("assets/source.zip",overrides={"engineFieldValues":settings}).game()
+    assert other.requested["projectiles"]["spread"]==policy
 g=p.game()
+assert g.requested["projectiles"]["spread"]=="four"
 g.check("shots","-:85",flights=0,overflow=0,**{p.name("variable",str(i)):v for i,v in enumerate([1,1,1,64])})
 g.build()`,
       await archive(project),

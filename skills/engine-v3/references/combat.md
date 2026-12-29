@@ -39,6 +39,7 @@ g.build()
 * `aim="facing"` follows the player. Use `aim="up"`, an angle (0 up, 64 right, 128 down, 192 left), or an angle field name. Use `source="turret"` for another actor. Offset the launch in pixels with `offset=(x,y)`.
 * `mask` lists receivers, 0 for player and 1–7 for actors. `hits` maps incoming groups to C actions or returned task calls. `touch=` handles direct contact with the player. Set `pierce=True` for one hit per crossing. Shots pass through terrain.
 * `g.shots.load(0,"spark")` equips a slot during play. Fire it with `g.shots.fire(0)`. Empty slots return 0. Room entry clears flights and equipment. `g.use("projectiles",slots=8)` raises the default of five simultaneous shots.
+* For dense volleys, `g.use("projectiles",spread="two")` or `"four"` spreads hit checks over updates. Each shot checks its whole path, including the last segment. Hits can arrive up to three updates later. Use `"every"` (default) for fast moving targets.
 * Supply one sprite, a frame list, or a map of all four directions to frames. `period` and `life` count updates. Speed accepts sixteenths of a pixel. `advance` moves the starting point along the ray.
 
 [Hit timing](attacks.md) · [Hitboxes](animation.md#hitboxes) · [Waves](prefabs.md) · [Machines](machines.md)

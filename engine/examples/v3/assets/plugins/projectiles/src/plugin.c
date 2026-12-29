@@ -58,7 +58,7 @@ void HR(after_collision)(void) BANKED {
     for (uint8_t i = 0; i < HR_FLIGHTS; ++i, ++s) {
         if (!s->kind || (s->kind & PENDING)) continue;
         const projectile_t *p = &types[s->kind - 1];
-        if (!s->life || !advance(s,p)) {
+        if (!s->life || !advance(s,p,i)) {
             s->kind = 0;
             --flights;
         }

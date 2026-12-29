@@ -103,6 +103,9 @@ class EngineFields:
 
     def finish(self):
         configure(self)
+        if self.game.shots.types:
+            spread = {"SPREAD_4": "four", "SPREAD_2": "two", "EVERY_FRAME": "every"}
+            self.game.use("projectiles", spread=spread[self.configured["PROJECTILES_COLLISION_SPREAD"]])
         for prefix in MODES:
             dash = {prefix + "_dash_frames", prefix + "_dash_dist"}
             if dash & self.needed:

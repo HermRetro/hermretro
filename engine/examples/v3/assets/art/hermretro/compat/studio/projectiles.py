@@ -131,7 +131,9 @@ class Launchers:
             origin=(body.offset[0] + body.left, body.offset[1] + body.top),
         )
         self.types[key] = name
-        self.catalog.diag.note("V3 sweeps projectiles every update. Piercing shots trigger once per crossing.")
+        self.catalog.diag.note(
+            "V3 sweeps the full path between collision checks. Piercing shots trigger once per crossing."
+        )
         return name
 
     def action(self, site, cmd, args):
