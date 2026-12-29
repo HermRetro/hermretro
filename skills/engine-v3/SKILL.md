@@ -11,10 +11,10 @@ metadata:
 
 # HermRetro V3
 
-Prove one interaction early. Player, controls and endings are optional.
+Prove one interaction early. Player and endings are optional.
 
 * Resume with `chromatic_project_inspect {"summary":true}`. [Check uses](references/resources.md) before bulk edits.
-* Start with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}` for built-ins and native plugins. Choose `"foundation":"bare"` for your own C loop in `src/main.c`.
+* Start with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}` for built-ins and native plugins. Use `"foundation":"bare"` for a custom loop in `src/main.c`.
 
 ## First ROM
 
@@ -40,10 +40,10 @@ Run `chromatic_rom_build {"convert":true}` or `{}` for bare C. Check `verificati
 ## Common edits
 
 * **Input** — `g.state(energy=3,turns=0)` declares counters. `g.controls(b=("energy","--energy"))` pairs a C guard and action. `g.on("held & J_B","++turns")` runs while held.
-* **Actors** — Use pixels or markers on 8×8 tiles. `#` is solid. Player defaults include speed 2 and Start to retry. `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
+* **Actors** — Use pixels or 8×8 tile markers. `#` is solid. Defaults are speed 2 and Start to retry. `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
 * **Art** — `c=g.canvas()` is 160×144. Try `c.rect(0,80,160,64,1).text(8,88,"PIER")` then `g.background("bay",c)`. Painted walls need [materials](references/art.md). Sprites fit 64×64. Dots are transparent. HUD rows fit 20 cells.
 * **Tests** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)` captures both steps. Use 1–8 fields per step. For exact ticks add `sync=True`.
 
 ## Lookups
 
-Search by mechanic with `chromatic_component_search`. Built-ins activate on use. Batch examples and signatures in `chromatic_component_inspect {"names":["encounters","api:g.enemy","api:actor.pose"]}`. Ask for one name to see options. Open one [topic](references/topics.md) or [write a plugin](references/plugins.md).
+Find mechanics with `chromatic_component_search`. Built-ins activate on use. Batch lookups with `chromatic_component_inspect {"names":["encounters","api:g.enemy","api:actor.pose"]}`. One name shows options. Open one [topic](references/topics.md) or [write a plugin](references/plugins.md).
