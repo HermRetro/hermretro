@@ -377,6 +377,8 @@ class PluginTools(ComponentCase):
         self.assertNotIn("keywords", motion)
         self.assertLess(len(json.dumps(motion)), 2200)
         self.assertNotIn("brake_turn", motion["guide"]["defaults"])
+        self.assertNotIn("air_control", motion["guide"]["defaults"])
+        self.assertEqual(motion["guide"]["defaults"]["directions"], 8)
         self.assertIn("api:controller", motion["guide"]["inspect"])
         callbacks = self.call("inspect", name="api:controller")["guide"]
         self.assertIn("dashReady", callbacks["events"])
@@ -401,6 +403,7 @@ class PluginTools(ComponentCase):
         movement = self.call("inspect", name=player["also"])["guide"]
         self.assertEqual(movement["defaults"]["jump_cut"], 50)
         self.assertIs(movement["defaults"]["brake_turn"], False)
+        self.assertIs(movement["defaults"]["air_control"], True)
         self.assertEqual(movement["defaults"]["axis_priority"], "horizontal")
         self.assertEqual(self.call("inspect", name="api:actor.ability")["guide"]["ability"]["dash"]["frames"], 6)
         batch = self.call("inspect", names=[method, "api:g.enemy"])
