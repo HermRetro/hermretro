@@ -73,7 +73,13 @@ FOCUS = (
     Focus(
         "api:device",
         None,
-        ("detect hardware", "color handheld", "detect color", "cgb", "gba", "monochrome support"),
+        ("detect hardware", "color handheld", "detect color", "cgb", "gba", "monochrome support", "dmg cartridge"),
+        page="devices",
+    ),
+    Focus(
+        "api:device",
+        "g.shades",
+        ("monochrome shade", "dmg palette", "grayscale sprite", "grey scale palette", "obp0", "obp1"),
         page="devices",
     ),
     Focus(

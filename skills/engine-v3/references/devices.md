@@ -2,6 +2,9 @@
 
 * `Game()` builds Color-only. `Game(target="compatible")` runs in color or grayscale. Both write `build/game.gbc`.
 * `Game(target="dmg")` writes a monochrome `build/game.gb`. Check `late` during the busiest scene at single speed.
+* Set monochrome contrast with `g.shades(background="0123",sprites="0013",alternate="0023")`.
+  Each digit maps a source index to white (0) through black (3). Sprite index 0 stays transparent.
+  Use `g.sprite(...,dmg=1)` for the alternate row. Fades restore all three. Color hardware uses RGB palettes in color mode.
 * `HR_CGB` means color registers are enabled. `HR_GBA` also requires Advance hardware. Both are false in monochrome mode.
 
 ```python

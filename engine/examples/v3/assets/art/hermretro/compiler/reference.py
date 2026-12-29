@@ -31,7 +31,7 @@ GUIDES = {
         'g.state(bursts=0)\ng.player(at=(24,40)).ability("dash")\ng.motion.on("dashStart","++bursts")\ng.check("dash","b:2 -:8",bursts=1)',
     ),
     "api:events": (
-        "Custom events with typed arguments, field references and nested calls.",
+        "Typed events, field references and nested calls.",
         "g.event g.call",
         'g.state(gold=0)\ng.event("award",("add","$to","$n"),params={"to":"field","n":"i16"})\ng.controls(a=g.call("award",to="gold",n=3))\ng.check("pay","a:4",gold=3)',
     ),
@@ -41,24 +41,24 @@ GUIDES = {
         'g.state(ink=2)\ng.controls(a=("ink","--ink"))\ng.check("use","a:8",ink=1)',
     ),
     "api:checks": (
-        "Replay inputs, check rooms, saves and actors, and debug timing.",
+        "Input replay, rooms, saves, actors and timing.",
         "g.check g.test scenario.expect scenario.then scenario.prove scenario.same_as g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.milestones g.reboot g.covers g.debug",
         'g.player(at=(8,8))\ng.test("walk","right:4",sync=True).expect(hero={"x":16}).then("-:1 left:4",hero={"x":8})',
     ),
     "api:art": (
-        "Draw pixel art and text. Import sprite sheets, backgrounds and tile stamps. Layer sprites with priority.",
+        "Pixel art, text, sprite sheets, priority layers, backgrounds and tile stamps.",
         "g.palette g.recolor g.background g.canvas canvas.rect canvas.stamp canvas.pixel canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.metasprite g.art.sheet g.art.swap encode_tiles decode_tiles encode_palette preview_tiles",
         'g.sprite("dot","..11.. .1221. ..11..")\ng.draw("dot",72,64)\ng.check("lit","-:8",peak=1,screen=True)',
     ),
     "api:maps": (
-        "Generate room layouts, dungeons, paths and terrain. Layer foreground tiles, collision and markers. Import LDtk.",
+        "Room layouts, dungeons, paths and terrain. Layer foreground tiles, collision and markers. Import Tiled or LDtk.",
         "g.world.layout layout.rect layout.stamp layout.scatter layout.road g.world.dungeon g.world.biome g.world.connected g.world.import_rooms g.world.load room.layer room.material room.path room.inputs room.reachable room.buffer",
         'r=g.world.layout(20,18).stamp(2,4,["@..k"])\ng.room("pier",r)\ng.player(at="@")\ng.pickup("key",at="k")\ng.check("get","right:16",key=1)',
     ),
     "api:device": (
-        "Choose gbc, compatible or dmg. Detect Color and Advance. Compatible and DMG support SGB colors, borders and 2–4 pads.",
-        "g.sgb.detect g.sgb.pad g.sgb.style g.sgb.area g.sgb.region g.sgb.recolor g.sgb.border",
-        'g=Game(target="compatible",color=0)\ng.sgb.style("sea","ffffff 55aaff 113366 000000")\ng.on("HR_CGB","color=1")\ng.check("boot","-:8",color=1,hr_sgb=0)',
+        "Detect Color and Advance. DMG shades, SGB palettes, borders and pads.",
+        "g.shades g.sgb.detect g.sgb.pad g.sgb.style g.sgb.area g.sgb.region g.sgb.recolor g.sgb.border",
+        'g=Game(target="compatible",color=0)\ng.sgb.detect()\ng.on("HR_CGB","color=1")\ng.check("boot","-:8",color=1,hr_sgb=0)',
     ),
     "api:gbvm": (
         "Run supported GBVM instructions as tasks.",
@@ -94,7 +94,7 @@ CALLS = {
     "materials": "g.simulate g.terrain",
     "motion": "g.player actor.movement actor.ability",
     "numbers": "g.lookup g.use",
-    "palettes": "g.palette g.recolor",
+    "palettes": "g.palette g.recolor g.shades",
     "particles": "g.burst g.trail",
     "pause": "g.pause g.freeze",
     "printer": "g.printer.image g.printer.capture",

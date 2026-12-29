@@ -216,6 +216,13 @@ class Game(Checks, Gameplay):
     def palette(self, name, colors, *, independent=False):
         return recolor.define(self.art, name, colors, independent)
 
+    def shades(self, background="0123", sprites="0123", alternate="0123"):
+        """Set the four monochrome shades for the background and each object palette."""
+        if self.target == "gbc":
+            raise ValueError("Use target='dmg' or 'compatible' for monochrome shades")
+        self.art.monochrome = tuple(map(recolor.shades, (background, sprites, alternate)))
+        return self
+
     def recolor(self, name, colors=None, *, sprite=False):
         """Return an action changing one hardware palette. Omit colors to restore its original shades."""
         return recolor.recolor(self, name, colors, sprite)

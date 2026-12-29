@@ -105,6 +105,8 @@ class ComponentTopics(ComponentCase):
             ("sliding window panel", "overlay", "g.ui.overlay"),
             ("parallel cutscene", "tasks", "g.sequence"),
             ("ride a moving platform", "bodies", "g.platform"),
+            ("change the DMG palette", "api:device", "g.shades"),
+            ("monochrome shades", "api:device", "g.shades"),
             ("read the second controller", "api:device", "g.sgb.pad"),
             ("two players using separate gamepads", "api:device", "g.sgb.pad"),
             ("read four joypads", "api:device", "g.sgb.pad"),

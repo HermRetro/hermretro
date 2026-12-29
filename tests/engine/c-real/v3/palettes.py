@@ -32,7 +32,16 @@ def color_trace(gb):
     assert len(set(heights)) == 17 and 0 in heights, heights
 
 
-def monochrome_trace(gb):
+def monochrome_trace(gb, custom):
+    start = (0xE4, 0xD0, 0xE0) if custom else (0xE4,) * 3
+
+    def registers():
+        return tuple(gb.memory[0xFF47:0xFF4A])
+
+    def transform(palette, shades):
+        return sum(((shades >> (2 * ((palette >> i) & 3))) & 3) << i for i in range(0, 8, 2))
+
+    assert registers() == start, registers()
     values = {gb.memory[0xFF47]}
     gb.button_press("a")
     for frame in range(96):
@@ -40,10 +49,11 @@ def monochrome_trace(gb):
             gb.button_release("a")
         gb.tick(1, True)
         bg = gb.memory[0xFF47]
-        assert bg == gb.memory[0xFF48] == gb.memory[0xFF49]
+        expected = tuple(transform(row, bg) for row in start)
+        assert registers() == expected, (frame, registers(), expected)
         values.add(bg)
     assert values == {0xFF, 0xFE, 0xF9, 0xE4}, values
-    assert bg == 0xE4
+    assert registers() == start
 
 
 def retry_trace(gb):
@@ -65,9 +75,11 @@ def retry_trace(gb):
 
 
 def main():
-    color = sys.argv[1] != "mono"
+    custom = sys.argv[1] == "shades"
+    color = sys.argv[1] != "mono" and not custom
     boot = Path(pyboy.__file__).parent / "core" / ("bootrom_cgb.bin" if color else "bootrom_dmg.bin")
-    gb = pyboy.PyBoy("build/game.gbc", bootrom=str(boot), cgb=color, window="null", sound_emulated=False)
+    rom = "build/game.gb" if custom else "build/game.gbc"
+    gb = pyboy.PyBoy(rom, bootrom=str(boot), cgb=color, window="null", sound_emulated=False)
     gb.set_emulation_speed(0)
     try:
         gb.tick(160, True)
@@ -76,7 +88,7 @@ def main():
         elif color:
             color_trace(gb)
         else:
-            monochrome_trace(gb)
+            monochrome_trace(gb, custom)
     finally:
         gb.stop(save=False)
 

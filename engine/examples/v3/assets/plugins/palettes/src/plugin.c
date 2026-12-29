@@ -16,8 +16,29 @@ void HR(set)(uint8_t first, uint8_t count, const uint16_t *values) NONBANKED {
     }
 }
 
+#ifdef HR_DMG_BG
+static volatile uint8_t sprite0, sprite1;
+
+/* Transform the original three palettes before VBlank. Never fade an
+   already faded value or run the remapping loop in the interrupt. */
+static uint8_t remap(uint8_t row, uint8_t mapping) NONBANKED {
+    uint8_t result = 0;
+    for (uint8_t i = 0; i < 4; ++i) {
+        result = (result >> 2) | ((mapping >> ((row & 3u) << 1)) << 6);
+        row >>= 2;
+    }
+    return result;
+}
+#endif
+
 void HR(mono)(uint8_t mapping) NONBANKED {
+#ifdef HR_DMG_BG
+    shades = remap(HR_DMG_BG, mapping);
+    sprite0 = remap(HR_DMG_OBJ0, mapping);
+    sprite1 = remap(HR_DMG_OBJ1, mapping);
+#else
     shades = mapping;
+#endif
     update_mono = 1;
 }
 
@@ -73,7 +94,13 @@ __endasm;
 
 static uint8_t commit(void) NONBANKED {
     if (update_mono) {
-        BGP_REG = OBP0_REG = OBP1_REG = shades;
+        BGP_REG = shades;
+#ifdef HR_DMG_BG
+        OBP0_REG = sprite0;
+        OBP1_REG = sprite1;
+#else
+        OBP0_REG = OBP1_REG = shades;
+#endif
         update_mono = 0;
     }
     if (!hr_dirty_rows[0] && !hr_dirty_rows[1]) return 1;

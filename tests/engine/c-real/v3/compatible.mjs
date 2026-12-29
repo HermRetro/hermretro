@@ -116,9 +116,10 @@ assert p.report()["target"]=="dmg",p.report()
 blocked=StudioProject(src,target="dmg",overrides={"settings":{"colorMode":"color"}}).report()
 assert not blocked["ready"] and "for a color project" in str(blocked["unsupported"]),blocked
 g=p.game()
-g.state(color=9)
+g.state(color=9,first=0,second=0)
 g.native("color=HR_CGB;",phase="init")
-g.check("start","-:70",color=0,overflow=0)
+g.native("first=OBP0_REG;second=OBP1_REG;",phase="events")
+g.check("start","-:70",color=0,first=208,second=224,overflow=0)
 g.build()`,
     await archive(project),
   );

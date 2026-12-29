@@ -7,6 +7,29 @@ from ..compiler.emit import array, module
 from .pixels import palette, word
 
 
+def shades(row):
+    """Pack four shade indices in the order used by BGP and OBP."""
+    if not isinstance(row, str) or len(row) != 4 or not set(row) <= set("0123"):
+        raise ValueError("Give four monochrome shades from 0 to 3, for example '0123'")
+    return sum(int(value) << (index * 2) for index, value in enumerate(row))
+
+
+def monochrome(rows, plan, header, loads):
+    if not rows:
+        return
+    background, first, second = rows
+    header.extend(
+        [
+            f"#define HR_DMG_BG {background}u",
+            f"#define HR_DMG_OBJ0 {first}u",
+            f"#define HR_DMG_OBJ1 {second}u",
+        ]
+    )
+    loads.append("if (!HR_CGB) { BGP_REG=HR_DMG_BG; OBP0_REG=HR_DMG_OBJ0; OBP1_REG=HR_DMG_OBJ1; }")
+    if "palettes" in plan.packages:
+        plan.charge("palettes", "wram", 2)
+
+
 @dataclass(frozen=True)
 class Binding:
     """Keep equal starting colors independently addressable by their authored name."""

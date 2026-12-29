@@ -2,6 +2,18 @@ from .fixture import PortableGame
 
 
 class Graphics(PortableGame):
+    def test_monochrome_mappings_validate_and_charge_only_the_optional_queue(self):
+        for row in ['"013"', '"4142"', '"00000"', '"dark"', "None", "123"]:
+            self.convert(f'g=Game(target="dmg");g.shades({row})', fails="four monochrome shades")
+        self.convert('g=Game();g.shades()', fails="dmg")
+        bare = self.convert('g=Game(target="dmg");g.use("palettes");g.build()')
+        custom = self.convert('g=Game(target="compatible");g.use("palettes");g.shades("3210","0013","0023");g.build()')
+        self.assertEqual(custom["profile"]["estimates"]["wram"] - bare["profile"]["estimates"]["wram"], 2)
+        header = (self.index.parent / "game_runtime.h").read_text()
+        self.assertIn("#define HR_DMG_BG 27u", header)
+        self.assertIn("#define HR_DMG_OBJ0 208u", header)
+        self.assertIn("#define HR_DMG_OBJ1 224u", header)
+
     def test_coloring_reserves_a_slot_only_for_deliberately_independent_palettes(self):
         self.convert("""g=Game()
 sea="000000 114488 77bbff ffffff"

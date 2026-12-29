@@ -70,7 +70,10 @@ class Palettes:
     def __init__(self, catalog, game):
         self.catalog = catalog
         self.game = game
-        self.mono = catalog.options.get("colorMode") == "mono"
+        self.mono = catalog.options.get("colorMode", "mono") == "mono"
+        if game.target != "gbc":
+            # Studio's two monochrome sprite palettes differ in their middle shade.
+            game.shades(sprites="0013", alternate="0023")
         commands = {e.node["command"] for e in events(catalog)}
         self.sgb = bool(game.sgb.enabled and commands & (SGB | BACKGROUND))
         self.active = {False: bool(commands & (BACKGROUND | SGB)), True: bool(commands & SPRITE)}

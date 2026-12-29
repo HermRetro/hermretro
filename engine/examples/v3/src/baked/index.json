@@ -621,7 +621,7 @@
     "assets/art/hermretro/compat/studio/maps.py": "efa44b404d9895262ca641e2eb980b78c6c45855a911c8b9df288250026dfa0e",
     "assets/art/hermretro/compat/studio/motion.py": "31ee8a20452998eaad893b6d34a5b4b0040f05a72afd8e586ca9e2dc2c390160",
     "assets/art/hermretro/compat/studio/music.py": "289c98ec27c3a94ba393117c884c6533dd6f52ae7be299d97a4dd1c114f53e3b",
-    "assets/art/hermretro/compat/studio/palettes.py": "3b0151bf0bc78c853696c3122d27bc9cd49550cdc46cf621fe19b04256e76abd",
+    "assets/art/hermretro/compat/studio/palettes.py": "03b356a2eb49c02465f2ca2a8d15f506c4bdd1d1d56b542f3c6f902d39fa1c2a",
     "assets/art/hermretro/compat/studio/paper.py": "b64d6cce09d015f0fbbe45dc70533c5a905b0009d7f4acadd1b0295fd5df7866",
     "assets/art/hermretro/compat/studio/paths.py": "3f111427d9f4c7311a2a54db17597e1a55f743381a4b5d9991bc9da74ded3192",
     "assets/art/hermretro/compat/studio/presentation.py": "2dfe1a3724e7c5413766e5dd7a4b4149b37f6e0bbb581058099d954ae1275f2f",
@@ -662,7 +662,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "79570d2d72e9cab669972a6f08ba6e7e036b98544783f4a3f75cbdcd29bfa45f",
+    "assets/art/hermretro/compiler/reference.py": "e6b7f006b7e53aa31595b4e8530e770827f426de7d749f02f092e39a70107221",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/devices/__init__.py": "7fab427447a388353486babf0dad1e95686b233aba03e2310b1ce5ebceb24ae2",
@@ -672,10 +672,10 @@
     "assets/art/hermretro/events/authoring.py": "76907cc1a351102a14ec8589f6cf8546eca2d11e4376a84e056598ec19ce432c",
     "assets/art/hermretro/events/program.py": "a90aea3d0a9803b99c855ff9f7c0a663fe53a43e8562115626808ba3daadf447",
     "assets/art/hermretro/events/signature.py": "4a15b0274245b6d06632421c5b9d5415ec29c9d8bfbdfeaf6f9700de16563be5",
-    "assets/art/hermretro/game.py": "45b444b2ea4b320796c35097aa051b7260d40f682ff9e6588fb37c090e46e07f",
+    "assets/art/hermretro/game.py": "f91ca415d4fa657c203a19c4e78a3ab0b610aee5fcce02d166ee0f7e02124711",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "d9b9536c7516fc0e7090657a30c87d579565f8d3edede7f34ec49796591efddb",
-    "assets/art/hermretro/graphics/art.py": "a1e345ebe871ab8ccf3d39aeb35f5ddbbcfc943463a086a4f8a5cb0d9da9c31f",
+    "assets/art/hermretro/graphics/art.py": "7debee955b78b4a15e168494e16639f708a23eb55bd981d609b0e28d2e5eb0dc",
     "assets/art/hermretro/graphics/background.py": "26a0e25fb0a9c9b79ae313f74ae6a631d34f061cf087458ae8438af5a3bac9b7",
     "assets/art/hermretro/graphics/cache.py": "2938f1dfbcd7233be473ec6d28d7823d12fe550c41416f522e3777c59778e2e5",
     "assets/art/hermretro/graphics/canvas.py": "34e357c0ccd8f7fb014eee704140be4506447119e28d3898431cf6d704ac7dd0",
@@ -691,7 +691,7 @@
     "assets/art/hermretro/graphics/printer.py": "b6651e14f30369297abf45f770e9d61970a52e2dadb1f4fb88eb5b43b4201d21",
     "assets/art/hermretro/graphics/quantize.py": "a887f903b23a66f6a6a3366eccb108b1056458fde022ddc460bc32c0c4aeb38f",
     "assets/art/hermretro/graphics/raster.py": "a19393cdc6438f1915c4a299fc81c886d52659a1468c3570f745a5cd3c22d4e0",
-    "assets/art/hermretro/graphics/recolor.py": "32aa9660fcf06e4bafabfdb90e151bbb6eb6b527886e17557795c4bb299ee7f9",
+    "assets/art/hermretro/graphics/recolor.py": "1ed330b809e1cc68e35856c6bfb2ae11fb41fe27f6361887b2b6ed1ecaac1fa8",
     "assets/art/hermretro/graphics/scene_banks.py": "89fa083bfb938db54debc7eb7f49032e16ca104985174da27608f9d0be3385c9",
     "assets/art/hermretro/graphics/scene_strip.c": "b876c33f5bdaae4df814af9d0b683c4176288581909d5ab3a06ea2c599a8f6d7",
     "assets/art/hermretro/graphics/scenery.py": "875247f3365a6e4719f42a97db8fd7cf96d4f5d2df45dc34bc7977c8908c6cb0",
@@ -887,7 +887,7 @@
     "assets/plugins/overlay/src/plugin.c": "c0950728506f695acac84cbc4451be1df454878be63cf52e988b869d70328736",
     "assets/plugins/palettes/plugin.json": "c0c8dd455d80f1011d9628adb6ca12ccf3da383c779f2329c7a4d67e001211b3",
     "assets/plugins/palettes/src/api.h": "44288130cfe611d939dbb15d18363745aec855a35fd1cf4de4f267195a395375",
-    "assets/plugins/palettes/src/plugin.c": "36235d7fc09b7a4f5dd2faa063ac0c6cd1042563bd6a5f2012253db1de7f5e6f",
+    "assets/plugins/palettes/src/plugin.c": "e91845785574538b34318dd057e41724828615120c8ce035cefa18fa1a119313",
     "assets/plugins/particles/plugin.json": "877c77aa08278b33cee51b22500851f11c7147f37d7e68abd4699c563c1a5eee",
     "assets/plugins/particles/src/plugin.c": "da438e99a24b8b2739a5caaf58bcf40aed88f1b0a4189b4d999efd61448380d7",
     "assets/plugins/pause/plugin.json": "67f2508c29189fb3a12393f4885f67626cd29b36f581feeb64260b8051f7bf87",
@@ -1075,7 +1075,7 @@
         "encode_palette(colors)",
         "preview_tiles(data,colors='10182e 346483 79ccad ffe7aa',*,columns=1,height=8,sprite=False)"
       ],
-      "description": "Draw pixel art and text. Import sprite sheets, backgrounds and tile stamps. Layer sprites with priority.",
+      "description": "Pixel art, text, sprite sheets, priority layers, backgrounds and tile stamps.",
       "example": "g.sprite(\"dot\",\"..11.. .1221. ..11..\")\ng.draw(\"dot\",72,64)\ng.check(\"lit\",\"-:8\",peak=1,screen=True)"
     },
     "api:checks": {
@@ -1098,7 +1098,7 @@
         "g.covers(name,*systems)",
         "g.debug(name,*,actors=None,room=None,tiles=(),terrain=True,read=())"
       ],
-      "description": "Replay inputs, check rooms, saves and actors, and debug timing.",
+      "description": "Input replay, rooms, saves, actors and timing.",
       "example": "g.player(at=(8,8))\ng.test(\"walk\",\"right:4\",sync=True).expect(hero={\"x\":16}).then(\"-:1 left:4\",hero={\"x\":8})"
     },
     "api:controller": {
@@ -1146,6 +1146,7 @@
     },
     "api:device": {
       "calls": [
+        "g.shades(background='0123',sprites='0123',alternate='0123')",
         "g.sgb.detect()",
         "g.sgb.pad(player,state='held')",
         "g.sgb.style(name,*palettes,areas=())",
@@ -1154,15 +1155,15 @@
         "g.sgb.recolor(slot,*palettes)",
         "g.sgb.border(image,*,palettes=())"
       ],
-      "description": "Choose gbc, compatible or dmg. Detect Color and Advance. Compatible and DMG support SGB colors, borders and 2\u20134 pads.",
-      "example": "g=Game(target=\"compatible\",color=0)\ng.sgb.style(\"sea\",\"ffffff 55aaff 113366 000000\")\ng.on(\"HR_CGB\",\"color=1\")\ng.check(\"boot\",\"-:8\",color=1,hr_sgb=0)"
+      "description": "Detect Color and Advance. DMG shades, SGB palettes, borders and pads.",
+      "example": "g=Game(target=\"compatible\",color=0)\ng.sgb.detect()\ng.on(\"HR_CGB\",\"color=1\")\ng.check(\"boot\",\"-:8\",color=1,hr_sgb=0)"
     },
     "api:events": {
       "calls": [
         "g.event(name,*actions,params=None)",
         "g.call(name,/,**args)"
       ],
-      "description": "Custom events with typed arguments, field references and nested calls.",
+      "description": "Typed events, field references and nested calls.",
       "example": "g.state(gold=0)\ng.event(\"award\",(\"add\",\"$to\",\"$n\"),params={\"to\":\"field\",\"n\":\"i16\"})\ng.controls(a=g.call(\"award\",to=\"gold\",n=3))\ng.check(\"pay\",\"a:4\",gold=3)"
     },
     "api:game": {
@@ -1257,7 +1258,7 @@
         "room.reachable(start, goal, *, blocked=None, body=(8, 8))",
         "room.buffer(name,count,kind='u8')"
       ],
-      "description": "Generate room layouts, dungeons, paths and terrain. Layer foreground tiles, collision and markers. Import LDtk.",
+      "description": "Room layouts, dungeons, paths and terrain. Layer foreground tiles, collision and markers. Import Tiled or LDtk.",
       "example": "r=g.world.layout(20,18).stamp(2,4,[\"@..k\"])\ng.room(\"pier\",r)\ng.player(at=\"@\")\ng.pickup(\"key\",at=\"k\")\ng.check(\"get\",\"right:16\",key=1)"
     },
     "api:studio": {
@@ -1797,7 +1798,8 @@
     "palettes": {
       "calls": [
         "g.palette",
-        "g.recolor"
+        "g.recolor",
+        "g.shades"
       ]
     },
     "particles": {

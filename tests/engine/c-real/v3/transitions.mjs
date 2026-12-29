@@ -102,3 +102,24 @@ g.check("saved","b:5 -:30 a:5 -:8 start:4 -:80",hero={"x":96},gems=7,transition_
 g.build()`,
   );
 });
+
+test("the two monochrome sprite palettes retain distinct shades through every fade step", { skip }, async (t) => {
+  const { root } = await compose(
+    t,
+    `from hermretro import Game
+g=Game(target="dmg")
+g.shades(sprites="0013",alternate="0023")
+g.room("marsh")
+g.room("canal")
+g.sprite("moth","123")
+g.sprite("bat","123",dmg=1)
+p=g.player(at=(32,56),sprite="moth")
+g.spawn(p,room="canal",at=(48,64))
+g.actor("pip",room="canal",at=(72,64),sprite="bat")
+g.transition(fade=8,hold=4,reveal=8)
+g.controls(a="hr_push(ROOM_canal,48,64)")
+g.check("cross","-:10 a:3 -:80",stage=1,overflow=0)
+g.build()`,
+  );
+  await inspect(root, "shades");
+});

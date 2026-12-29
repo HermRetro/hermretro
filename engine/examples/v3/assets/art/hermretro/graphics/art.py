@@ -10,7 +10,7 @@ from .cache import FitCache
 from . import metasprites
 from .pixels import COLORS, palette, pixels, planar, word
 from .poses import emit_poses
-from .recolor import Changes
+from .recolor import Changes, monochrome
 from .sheets import Sheet
 
 
@@ -19,6 +19,7 @@ class Art:
         self.height = height
         self.palettes = {"default": palette(COLORS)}
         self.changes = Changes()
+        self.monochrome = None
         self.bg = [self.palettes["default"]]
         self.default_used = False
         self.obj = []
@@ -160,6 +161,7 @@ class Art:
         for key, (tile, color) in self.tile_names.items():
             header.extend([f"#define TILE_{key} {tile}", f"#define PAL_{key} {color}"])
         loads = []
+        monochrome(self.monochrome, plan, header, loads)
         for bank, offset in ((self.bg, 0), (self.obj, 8)):
             if bank:
                 name = f"pal_{offset}"
