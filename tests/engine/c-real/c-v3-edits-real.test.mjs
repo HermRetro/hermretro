@@ -20,8 +20,9 @@ test("incremental V3 edits match clean ROMs, symbols and diagnostics", { skip },
     .map((line) => JSON.parse(line));
   assert.deepEqual(
     cases.map(({ id }) => id),
-    ["unchanged", "check", "art", "map", "rule", "setting", "plugin"],
+    ["unchanged", "check", "art", "map", "rule", "setting", "plugin", "pads-on", "pads-off"],
   );
+  assert.notEqual(cases.at(-2).sha256, cases.at(-1).sha256);
   for (const { id, reuse } of cases) {
     if (["art", "map", "rule", "plugin"].includes(id)) assert.equal(reuse.compiled, 1, id);
   }

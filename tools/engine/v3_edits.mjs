@@ -31,24 +31,42 @@ const changes = [
   ["plugin", "HR(y) = 68;", "HR(y) = 60;"],
 ];
 
+async function generate(python, root, game, pluginEdit) {
+  await stageCSources(starter, root, "gbdk.json", 3);
+  await writeFile(path.join(root, "assets/art/make.py"), game);
+  const args = ["-B", "assets/art/make.py"];
+  if (pluginEdit) {
+    const file = path.join(root, "assets/plugins/drift/src/plugin.c");
+    const original = await readFile(file, "utf8");
+    const updated = original.replace(...pluginEdit);
+    assert.notEqual(updated, original, "Update V3 plugin edit");
+    await writeFile(file, updated);
+    args.push("accept", "drift");
+  }
+  await promisify(execFile)(python, args, { cwd: root, timeout: 30000 });
+}
+
 export async function v3Edits(work, toolchainRoot) {
   const python = runtimeExecutablePaths(toolchainRoot).emulatorPython;
   const pairs = [];
   const before = path.join(work, "unchanged");
   for (const [id, from, to] of changes) {
     const after = path.join(work, id);
-    await stageCSources(starter, after, "gbdk.json", 3);
     const plugin = id === "plugin";
-    const file = path.join(after, plugin ? "assets/plugins/drift/src/plugin.c" : "assets/art/make.py");
-    const original = plugin ? await readFile(file, "utf8") : recipe;
-    const source = from ? original.replace(from, to) : original;
-    if (from) assert.notEqual(source, original, "Update V3 edit " + id);
-    await writeFile(file, source);
-    if (plugin) await writeFile(path.join(after, "assets/art/make.py"), recipe);
-    const args = ["-B", "assets/art/make.py", ...(plugin ? ["accept", "drift"] : [])];
-    await promisify(execFile)(python, args, { cwd: after, timeout: 30000 });
+    const game = from && !plugin ? recipe.replace(from, to) : recipe;
+    if (from && !plugin) assert.notEqual(game, recipe, "Update V3 edit " + id);
+    await generate(python, after, game, plugin ? [from, to] : null);
     pairs.push({ id, before, after });
   }
+
+  // Keep target and boot probe fixed. Changing the pad count must invalidate
+  // the input interrupt in core.c in both directions, including 4 back to 1.
+  const sgb = recipe.replace('Game("Workshop")', 'Game("Workshop", target="compatible")\ng.sgb.detect()');
+  const solo = path.join(work, "solo");
+  const multi = path.join(work, "multi");
+  await generate(python, solo, sgb);
+  await generate(python, multi, sgb.replace("g.build()", "g.sgb.pad(4)\ng.build()"));
+  pairs.push({ id: "pads-on", before: solo, after: multi }, { id: "pads-off", before: multi, after: solo });
   return pairs;
 }
 
