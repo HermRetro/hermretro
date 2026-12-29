@@ -8,6 +8,32 @@ from .tracker_fixture import uge
 
 
 class StudioMedia(StudioFixture):
+    def test_studio_extra_flags_keep_native_bit_order_and_legacy_frames_follow_the_sheet(self):
+        flags = (["solid"], ["platform"], ["1", "4"], ["2", "3"], ["1", "2", "3", "4"], [])
+        for i, extra in enumerate(flags):
+            path = f"project/scenes/start/actors/f{i}.gbsres"
+            self.change(path, _resourceType="actor", id=str(i), x=2 + i, y=2, collisionExtraFlags=extra, frame=3)
+        self.convert(
+            IMPORT
+            + """
+p=StudioProject("source")
+report=p.report()
+assert report["ready"] and "legacy actor.frame" in str(report["changes"]),report
+g=p.game()
+g.actors.prepare()
+assert sorted(a.surface for a in g.actors.records[0] if not a.player)==[0,4,6,8,9,15]
+g.build()"""
+        )
+        for bad in (["5"], "solid", [{}]):
+            self.change(path, collisionExtraFlags=bad)
+            self.convert(
+                IMPORT
+                + """
+p=StudioProject("source")
+assert "collisionExtraFlags" in str(p.report()["unsupported"]), p.report()
+Game().build()"""
+            )
+
     def test_pinned_and_persistent_actor_flags_have_separate_effects(self):
         for i, key in enumerate(["isPinned", "persistent"]):
             path = f"project/scenes/start/actors/a{i}.gbsres"

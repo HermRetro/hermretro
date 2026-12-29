@@ -28,6 +28,13 @@ Use `watch.collisions(world=True,actors="!ghost")` to pass through other actors 
 Use `g.actor("dial",at=(8,8),pinned=True)` for a screen sprite. It stays awake and ignores collisions by default.
 Use `always_awake=True` to keep a world actor active offscreen. `persistent=True` remembers a collected actor.
 
+Use `surface="solid"` to block the player from every side or `surface="platform"` to
+allow jumping up through the actor. A platformer can ride either on an AI path or
+scripted move. The actor keeps its own role, animation and interaction. Disable actor
+contacts to pass through. Players and crates have their own collision rules.
+Studio flags 1 and 2 are available to native code as `HR_SURFACE_FLAG1` and
+`HR_SURFACE_FLAG2` in the actor's `surface` byte.
+
 ## Interactions
 
 Use `g.npc("ada","WAIT",at=(28,40),button="b",reach=8,facing=True)` to talk from nearby.

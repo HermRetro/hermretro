@@ -165,8 +165,9 @@ class Scenes:
 
     def actor(self, scene, path, row):
         check_scripts(row, {"script", "startScript", "updateScript", *ACTOR_HITS})
-        if row.get("collisionExtraFlags") or row.get("frame"):
-            raise ValueError("Port extra collision flags and explicit initial frames")
+        if row.get("frame"):
+            number(row["frame"], 0, 255, "legacy frame")
+            self.diag.note("Studio 4.3 starts on the sheet's first frame and ignores legacy actor.frame.")
         uid = scene["id"]
         room = self.catalog.name("scene", uid)
         name = self.catalog.name("actor", row["id"])
@@ -176,6 +177,19 @@ class Scenes:
         face = direction(row.get("direction", "down"))
         body, clips = self.sprites.load(scene, row.get("spriteSheetId"), face)
         options = body.placement(x, y)
+        if "collisionExtraFlags" in row:
+            extra = row["collisionExtraFlags"]
+            names = {
+                "1": "flag1",
+                "2": "flag2",
+                "3": "platform",
+                "4": "solid",
+                "solid": "solid",
+                "platform": "platform",
+            }
+            if not isinstance(extra, list) or any(not isinstance(k, str) or k not in names for k in extra):
+                raise ValueError("Use collisionExtraFlags with solid, platform or flag names 1–4")
+            options["surface"] = " ".join(names[k] for k in extra)
         for key, option in (("isPinned", "pinned"), ("persistent", "always_awake")):
             value = row.get(key, False)
             if type(value) is not bool:

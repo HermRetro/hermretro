@@ -42,7 +42,18 @@ typedef struct {
 #ifdef HR_CUSTOM_RECOVERY
     uint8_t recoil_at;
 #endif
+#ifdef HR_ACTOR_SURFACES
+    uint8_t surface;
+#endif
 } hr_actor_t;
+
+#ifdef HR_ACTOR_SURFACES
+#define HR_SOLID_ACTOR(a) ((a)->surface & HR_SURFACE_SOLID)
+#define HR_PLATFORM_ACTOR(a) ((a)->role == ROLE_PLATFORM || ((a)->surface & (HR_SURFACE_PLATFORM | HR_SURFACE_SOLID)))
+#else
+#define HR_SOLID_ACTOR(a) 0
+#define HR_PLATFORM_ACTOR(a) ((a)->role == ROLE_PLATFORM)
+#endif
 
 #ifdef HR_RESIZABLE
 #define HR_BOX_X(a) ((a)->box_dx)
@@ -88,6 +99,9 @@ void hr_move(hr_actor_t *a) BANKED;
 uint8_t hr_terrain_clear(int16_t x, int16_t y, uint8_t w, uint8_t h) BANKED;
 uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED;
 uint8_t hr_slide(hr_actor_t *a, int16_t dx, int16_t dy) BANKED;
+#ifdef HR_HAS_PLATFORM
+void hr_carry_rider(hr_actor_t *a, int16_t x, int16_t y) BANKED;
+#endif
 void hr_place(void) BANKED;
 void hr_touch(hr_actor_t *other) BANKED;
 void hr_take(hr_actor_t *a) BANKED;

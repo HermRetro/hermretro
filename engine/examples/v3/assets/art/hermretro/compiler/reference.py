@@ -252,7 +252,7 @@ def call_options():
 
     placement = OPTIONS | {"room"}
     fixed_role = placement - {"role", "controller"}
-    player = fixed_role - {"pinned", "always_awake", "behavior"}
+    player = fixed_role - {"pinned", "always_awake", "behavior", "surface"}
     return {
         "g.motion.tune": sorted(DIALS),
         "g.actor": sorted(placement),
@@ -267,7 +267,8 @@ def call_options():
         "g.boss": sorted(fixed_role - {"behavior", "health"}),
         "g.platform": sorted(fixed_role - {"behavior"}),
         "g.trigger": sorted(fixed_role - {"persistent"}),
-        **{name: sorted(fixed_role) for name in ("g.crate", "g.door", "g.pickup", "g.npc", "g.checkpoint")},
+        "g.crate": sorted(fixed_role - {"surface"}),
+        **{name: sorted(fixed_role) for name in ("g.door", "g.pickup", "g.npc", "g.checkpoint")},
         "actor.movement": sorted(MOVEMENT),
         "actor.attack": sorted(asdict(Weapon()).keys() - {"style"}),
         "g.controls": sorted(BUTTONS),

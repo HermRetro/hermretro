@@ -2,6 +2,32 @@ from .fixture import PortableGame
 
 
 class Gameplay(PortableGame):
+    def test_optional_actor_surfaces_are_per_placement_and_leave_save_keys_unchanged(self):
+        self.convert("""
+from hermretro.saves.fields import placement_key
+g=Game()
+g.room("pier")
+g.room("roof")
+box=g.prefab("box",at=(24,40))
+g.spawn(box,room="pier",surface="solid flag1",persistent=True)
+g.spawn(box,room="roof",surface="platform flag2",persistent=True,always_awake=True)
+g.actors.prepare()
+first,second=[row[0] for row in g.actors.records]
+assert (first.surface,second.surface)==(9,6)
+assert placement_key(g,first)==placement_key(g,second)==("box",24,40,1)
+assert "surface" in g.describe("api:g.actor")["keywords"]
+assert "surface" not in g.describe("api:g.crate")["keywords"]
+assert "surface" not in g.describe("api:g.player")["keywords"]
+g.build()""")
+        for expression, reason in [
+            ('g.player(surface="solid")', "own collision rules"),
+            ('g.crate("c",surface="platform")', "own collision rules"),
+            ('g.actor("e",surface="rail")', "unknown surface"),
+            ('g.actor("e",surface=True)', "use surface="),
+        ]:
+            with self.subTest(expression=expression):
+                self.convert(f'g=Game();g.room("dock");{expression};g.build()', fails=reason)
+
     def test_placement_flags_do_not_change_save_identity_or_leak_between_placements(self):
         self.convert(
             """from hermretro.saves.fields import placement_key

@@ -227,15 +227,12 @@ static void act(hr_actor_t *a) {
         a->flip = dx < 0 ? S_FLIPX : 0;
     }
     if (a->y + dy + a->h > world_height) dy = world_height - a->h - a->y;
-#ifdef HR_PLAYER
+#if defined(HR_HAS_PLATFORM) && defined(HR_PLAYER)
     int16_t x = a->x, y = a->y;
-    uint8_t ride = a->role == ROLE_PLATFORM && HR_CONTACT_BODY(a) && HR_CONTACT_BODY(&hero) &&
-                   hero.y + hero.h == y && hero.x < x + a->w &&
-                   hero.x + hero.w > x && !HR_DROP_ACTIVE;
 #endif
     a->hits = hr_slide(a, dx, dy);
-#ifdef HR_PLAYER
-    if (ride) hr_slide(&hero, a->x - x, a->y - y);
+#if defined(HR_HAS_PLATFORM) && defined(HR_PLAYER)
+    if (HR_PLATFORM_ACTOR(a)) hr_carry_rider(a, x, y);
 #endif
 }
 

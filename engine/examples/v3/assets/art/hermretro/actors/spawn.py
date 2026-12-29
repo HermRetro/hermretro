@@ -10,7 +10,7 @@ from .hitboxes import hitboxes
 from .interactions import compile_interactions
 from .movement import tuning
 from .prefabs import AI, CONTROLS, ROLES, defines
-from .records import ALWAYS_AWAKE, PINNED
+from .records import ALWAYS_AWAKE, PINNED, SURFACES
 from .rules import compile_rules
 from .slots import named_slots
 from . import trackmap
@@ -63,6 +63,19 @@ def compile_actors(actors, out, plan):
     flags = (count + 7) // 8
     custom_recovery = any(actor.hit_recovery for actor in actors.types.values())
     base_size = 49 + int(custom_recovery)
+    roles = {row.role for room in actors.records for row in room}
+    surfaces = 0
+    for room in actors.records:
+        for row in room:
+            surfaces |= row.surface
+    if surfaces:
+        out.header += "\n#define HR_ACTOR_SURFACES 1\n"
+        out.header += "".join(f"#define HR_SURFACE_{name.upper()} {flag}u\n" for name, flag in SURFACES.items())
+        base_size += 1
+        if surfaces & (SURFACES["solid"] | SURFACES["platform"]):
+            roles.add(ROLES.index("platform"))
+        if surfaces & SURFACES["solid"]:
+            out.header += "#define HR_HAS_SOLID_ACTORS 1\n"
     if actors.resize:
         out.header += "\n#define HR_RESIZABLE 1\n"
         base_size += 4
@@ -106,7 +119,7 @@ def compile_actors(actors, out, plan):
         defines("CONTROL", CONTROLS),
         f"#define HR_CAPACITY {actors.capacity}",
         f"#define HR_PLACEMENTS {count}",
-        *(f"#define HR_HAS_{ROLES[i].upper()} 1" for i in sorted({e.role for scene in actors.records for e in scene})),
+        *(f"#define HR_HAS_{ROLES[i].upper()} 1" for i in sorted(roles)),
         *(f"#define HR_AI_{name.upper()} 1" for name in AI if name in modes),
         *(["#define HR_REACTIONS 1"] if reactive else []),
         *(["#define HR_HEARING 1"] if hears_targets else []),

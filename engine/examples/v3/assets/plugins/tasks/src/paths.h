@@ -82,6 +82,9 @@ uint8_t hr_task_move(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint8_t rat
         else dy = 0;
     }
     face_path(a, dx, dy, flags);
+#if defined(HR_HAS_PLATFORM) && defined(HR_PLAYER)
+    int16_t old_x = a->x, old_y = a->y;
+#endif
     uint16_t distance = job->fraction + rate;
     job->fraction = distance & 15;
     for (uint8_t left = distance >> 4; left && (dx || dy); --left) {
@@ -102,6 +105,9 @@ uint8_t hr_task_move(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint8_t rat
             if (a->y == job->y) dy = 0;
         }
     }
+#if defined(HR_HAS_PLATFORM) && defined(HR_PLAYER)
+    if (HR_PLATFORM_ACTOR(a)) hr_carry_rider(a, old_x, old_y);
+#endif
     if (a->x != job->x || a->y != job->y) return job->step;
     release_actor(job);
     return next;

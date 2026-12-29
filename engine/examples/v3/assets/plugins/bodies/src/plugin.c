@@ -80,13 +80,14 @@ static void ramp(hr_actor_t *a, int8_t step) {
 }
 #endif
 
-#ifdef HR_HAS_CRATE
-static uint8_t crates_clear(hr_actor_t *a, int16_t x, int16_t y) {
+#if defined(HR_HAS_CRATE) || defined(HR_HAS_SOLID_ACTORS)
+static uint8_t actors_clear(hr_actor_t *a, int16_t x, int16_t y) {
     if (!HR_CONTACT_BODY(a)) return 1;
     hr_actor_t *other = actors;
     for (uint8_t i = 0; i < actor_count; ++i, ++other) {
-        if (a == other || !other->enabled || other->role != ROLE_CRATE || !HR_CONTACT_BODY(other)) continue;
-#ifdef HR_PLAYER
+        if (a == other || !other->enabled || !HR_CONTACT_BODY(other)) continue;
+        if (other->role != ROLE_CRATE && !HR_SOLID_ACTOR(other)) continue;
+#if defined(HR_PLAYER) && defined(HR_HAS_CRATE)
         if (i == carrying) continue;
 #endif
         if (x < other->x + other->w && x + a->w > other->x && y < other->y + other->h && y + a->h > other->y)
@@ -103,8 +104,8 @@ uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
     } else if (x < 0 || y < 0 || x > world_width - a->w || y > world_height - a->h) {
         return 0;
     }
-#ifdef HR_HAS_CRATE
-    return crates_clear(a, x, y);
+#if defined(HR_HAS_CRATE) || defined(HR_HAS_SOLID_ACTORS)
+    return actors_clear(a, x, y);
 #else
     return 1;
 #endif
@@ -140,10 +141,23 @@ static uint8_t push(hr_actor_t *box, int8_t dx, int8_t dy) {
         if (floor_at(box, dy > 0 ? box->y + box->h : box->y - 1, dy)) return 0;
     }
     int16_t x = box->x + dx, y = box->y + dy;
-    if (!crates_clear(box, x, y)) return 0;
+    if (!actors_clear(box, x, y)) return 0;
     box->x = x;
     box->y = y;
     return 1;
+}
+#endif
+
+#if defined(HR_HAS_PLATFORM) && defined(HR_PLAYER)
+/* AI and scripted paths both carry a rider by the platform's actual
+   displacement. The rider still stops at walls and other bodies. */
+void hr_carry_rider(hr_actor_t *a, int16_t x, int16_t y) BANKED {
+    if ((x == a->x && y == a->y) || !HR_PLATFORM_ACTOR(a) || !HR_CONTACT_BODY(a) ||
+        !hero.enabled || !HR_CONTACT_BODY(&hero) || hero.y + hero.h != y ||
+        hero.x >= x + a->w || hero.x + hero.w <= x) return;
+    if (a->role != ROLE_PLATFORM && hr_mode[stage] != CONTROL_PLATFORMER && hr_mode[stage] != CONTROL_CLIMB) return;
+    if (!HR_SOLID_ACTOR(a) && HR_DROP_ACTIVE) return;
+    hr_slide(&hero, a->x - x, a->y - y);
 }
 #endif
 
@@ -161,8 +175,15 @@ static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
     hr_actor_t *b = actors + 1;
     for (uint8_t i = 1; i < actor_count; ++i, ++b) {
         if (!b->enabled || !b->awake || !HR_CONTACT_BODY(b)) continue;
-        if (b->role == ROLE_PLATFORM) {
-            if (dy <= 0 || a->y + a->h != b->y || HR_DROP_ACTIVE) continue;
+        if (HR_PLATFORM_ACTOR(b)) {
+#ifdef HR_HAS_SOLID_ACTORS
+            /* A solid actor can be left from an existing overlap. Only
+               stop movement that would introduce a new intersection. */
+            if (HR_SOLID_ACTOR(b) && dy <= 0 && !HR_OVERLAP(a, b) &&
+                a->x + dx < b->x + b->w && a->x + a->w + dx > b->x &&
+                a->y + dy < b->y + b->h && a->y + a->h + dy > b->y) return 1;
+#endif
+            if (dy <= 0 || a->y + a->h != b->y || (!HR_SOLID_ACTOR(b) && HR_DROP_ACTIVE)) continue;
             if (a->x < b->x + b->w && a->x + a->w > b->x) {
 #ifdef HR_PLAYER
                 hr_controls.on_platform = i;

@@ -30,6 +30,7 @@ OPTIONS = {
     "persistent",
     "pinned",
     "always_awake",
+    "surface",
     "path",
 }
 

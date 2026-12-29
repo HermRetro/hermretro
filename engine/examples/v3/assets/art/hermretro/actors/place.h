@@ -20,8 +20,12 @@ static uint8_t hr_place_rows(const hr_spawn_t *rows, uint16_t base, uint8_t coun
         a->id = base + i;
         /* Persistence is the low bit. Placement flags share the ROM byte. */
         a->persistent = s->flags & 1;
+#ifdef HR_ACTOR_SURFACES
+        a->surface = (s->flags >> 1) & 15u;
+#endif
 #if defined(HR_NAMED_SLOT) || defined(HR_KEEP_AWAKE)
-        a->ignore = s->flags & 0xfeu;
+        /* Bits 1..4 are initial surface flags, not runtime collision latches. */
+        a->ignore = s->flags & 0xe0u;
 #endif
 #ifdef HR_PINNED
         if (HR_ON_SCREEN(a)) a->ignore |= HR_IGNORE_WORLD | HR_IGNORE_ACTORS;

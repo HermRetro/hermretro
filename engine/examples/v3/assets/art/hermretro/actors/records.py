@@ -7,6 +7,18 @@ from .prefabs import AI, ROLES, index
 
 PINNED = 64
 ALWAYS_AWAKE = 128
+SURFACES = {"flag1": 1, "flag2": 2, "platform": 4, "solid": 8}
+
+
+def surfaces(value, name):
+    if not isinstance(value, str):
+        raise ValueError(f"{name}: use surface='solid' or 'platform'")
+    bits = 0
+    for kind in value.split():
+        if kind not in SURFACES:
+            raise ValueError(f"{name}: unknown surface {kind}. Choose from {', '.join(SURFACES)}")
+        bits |= SURFACES[kind]
+    return bits
 
 
 class Spawn(NamedTuple):
@@ -33,6 +45,10 @@ class Spawn(NamedTuple):
         return self.flags & 1
 
     @property
+    def surface(self):
+        return (self.flags >> 1) & 15
+
+    @property
     def player(self):
         return ROLES[self.role] == "player"
 
@@ -56,6 +72,10 @@ def record(actor, room, data, position, pose):
     if pinned and role == "player":
         raise ValueError("Use a separate pinned actor for screen artwork. The player uses world coordinates.")
     flags = int(bool(data.get("persistent", role == "pickup")))
+    shape = surfaces(data.get("surface", ""), actor.name)
+    if shape and role in ("player", "crate"):
+        raise ValueError(f"{actor.name}: a {role} already has its own collision rules")
+    flags |= shape << 1
     if pinned:
         flags |= PINNED
     if pinned or always:
