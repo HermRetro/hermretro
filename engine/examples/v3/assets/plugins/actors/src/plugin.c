@@ -1,5 +1,8 @@
 hr_actor_t actors[HR_CAPACITY];
 uint8_t actor_count;
+#ifdef HR_SYNC_CLIPS
+uint8_t hr_clip_tick;
+#endif
 uint8_t collected[(HR_PLACEMENTS + 7) / 8];
 uint8_t won, lost, retries, checkpoint = 255, refused;
 int16_t checkpoint_x, checkpoint_y;
@@ -31,6 +34,9 @@ void HR(enter)(void) BANKED {
     reset_effects();
     memset(actors, 0, sizeof(actors));
     actor_count = 0;
+#ifdef HR_SYNC_CLIPS
+    hr_clip_tick = 0;
+#endif
     hr_place();
 #ifdef HR_PLAYER
     if (spawn_x >= 0) hero.x = spawn_x;
@@ -174,25 +180,13 @@ void HR(update)(void) BANKED {
     }
 }
 
+#ifdef HR_CLIPS
+#include "animation.h"
+#endif
+
 void HR(animate)(void) BANKED {
 #ifdef HR_CLIPS
-    uint8_t i;
-    hr_actor_t *a = actors;
-    for (i = 0; i < actor_count; ++i, ++a) {
-        if (a->enabled && a->awake && a->clip) {
-#ifndef HR_PLAYBACK
-            /* Most frames only count down. Skip the switch to the clip
-               data bank unless the next frame is due. Explicit playback
-               also handles pause and seek before advancing the clock. */
-            if (a->clock > 1) --a->clock;
-            else
-#endif
-                hr_animate(a);
-#ifdef HR_DIRECTED
-            if (HR_DIRECTED(a)) a->flip &= ~S_FLIPX;
-#endif
-        }
-    }
+    play_clips(CLIPS_LIVE);
 #endif
 }
 

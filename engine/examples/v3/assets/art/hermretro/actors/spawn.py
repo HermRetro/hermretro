@@ -99,7 +99,7 @@ def compile_actors(actors, out, plan):
     _placements(actors, out, header, "waves" in plan.packages)
     if "encounters" in plan.packages:
         header += behavior(actors, out, plan, modes)
-    header += compile_clips(actors, out)
+    header += compile_clips(actors, out, plan)
     out.header += "\n" + "\n".join(header)
     trackmap.choose(actors, out, plan)
     if actors.player:

@@ -5,8 +5,59 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { PNG } from "pngjs";
-import { starter, modify, archive, add, nativeBuild } from "./native-project.mjs";
+import { starter, modify, archive, add, bell, nativeBuild } from "./native-project.mjs";
 import { compose, skip, paths } from "./fixture.mjs";
+
+test(
+  "idle actors share Studio's animation clock, including pause, irregular speeds and live changes",
+  { skip, timeout: 120000 },
+  async (t) => {
+    const { project } = await bell(t, [], { x: 4, y: 3, animSpeed: 5 }, 4);
+    await modify(project, "assets/sprites/marker.png.gbsres", (sheet) => {
+      // A blink takes one whole frame even though it uses no hardware pieces.
+      sheet.states[0].animations[0].frames[1].tiles = [];
+    });
+    const folder = project + "/project/scenes/start/actors/";
+    const first = JSON.parse(await readFile(folder + "bell.gbsres", "utf8"));
+    for (const [i, id] of ["rest", "chime"].entries()) {
+      await add(project, "project/scenes/start/actors/" + id + ".gbsres", {
+        ...first,
+        id,
+        _index: i + 1,
+        name: id,
+        symbol: "actor_" + id,
+        y: 5 + 3 * i,
+        animSpeed: 255,
+        animate: true,
+      });
+    }
+    const wait = (key) => ({ command: "EVENT_AWAIT_INPUT", args: { input: [key] } });
+    const speed = (speed) => ({ command: "EVENT_ACTOR_SET_ANIMATION_SPEED", args: { actorId: "chime", speed } });
+    await modify(project, "project/scenes/start/scene.gbsres", (room) => {
+      room.script = [
+        wait("a"), speed(5), wait("b"), speed(255),
+        { command: "EVENT_TEXT", args: { text: ["Listen"] } },
+      ];
+    });
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+g.check("rings","-:36 a:5 -:48 b:5 -:30 right:32",hero={"x":72},overflow=0)
+g.build()`,
+      await archive(project),
+    );
+    const { rom, defs } = await nativeBuild(project);
+    const probe = fileURLToPath(new URL("./studio_clock.py", import.meta.url));
+    await promisify(execFile)(
+      paths.emulatorPython,
+      ["-B", probe, rom, build.rom.path, String(defs.get("_game_time"))],
+      { timeout: 30000 },
+    );
+  },
+);
 
 test("conditional origins move only the ink and beat room defaults in declaration order", { skip }, async (t) => {
   const { images, build } = await compose(

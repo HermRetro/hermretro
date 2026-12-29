@@ -49,6 +49,13 @@ def motion_clips(actor):
 
 
 @dataclass(frozen=True)
+class FrameMask:
+    """Use a shared scene clock for imported animation tracks."""
+
+    value: int
+
+
+@dataclass(frozen=True)
 class Clip:
     frames: tuple
     delays: tuple
@@ -57,11 +64,16 @@ class Clip:
     then: str | None
     boxes: dict
     sockets: dict
+    mask: int | None
 
 
 def clip(poses, speed, loop, events, then, boxes, sockets):
     frames = tuple(poses.split() if isinstance(poses, str) else poses)
     number(len(frames), 1, 64, "clip length")
+    mask = None
+    if isinstance(speed, FrameMask):
+        mask = number(speed.value, 0, 255, "animation speed")
+        speed = 1
     delays = (speed,) * len(frames) if isinstance(speed, int) else tuple(speed)
     if len(delays) != len(frames):
         raise ValueError("Supply one delay per frame or one common delay")
@@ -72,4 +84,4 @@ def clip(poses, speed, loop, events, then, boxes, sockets):
     for key, positions in (sockets or {}).items():
         if len(positions) != len(frames):
             raise ValueError(f"{key} needs one offset per frame")
-    return Clip(frames, delays, bool(loop), events or {}, ident(then) if then else None, boxes or {}, sockets or {})
+    return Clip(frames, delays, bool(loop), events or {}, ident(then) if then else None, boxes or {}, sockets or {}, mask)

@@ -84,7 +84,7 @@ class Look:
             action = f"hr_seek_frame(&{ref},(uint8_t)({offset}))"
         else:
             rate = number(args.get("speed", 3), 0, 255, "animation speed")
-            action = f"hr_clip_speed(&{ref},{0 if rate == 255 else rate + 1})"
+            action = f"hr_clip_set_mask(&{ref},{rate})"
         return [("write", f"if (!{ref}.clip) {{ {self.select}; }} {action}")]
 
     def frames(self):
@@ -150,7 +150,7 @@ class Look:
 
     def actor_tracks(self, actor, moving, variant):
         delay = animation_speed(self.target.row.get("animSpeed", 15))
-        labels = {}
+        labels = {actor.clips["idle"].frames: "idle"} if "idle" in actor.clips else {}
         tables = []
         for _, _, clips in self.frames():
             row = []

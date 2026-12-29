@@ -43,6 +43,11 @@ DECLARATIONS = """
 #define HR_CLIP_HOLD 2u
 #define HR_CLIP_REPEAT 4u
 #define HR_CLIP_DRAWN 8u
+#define HR_CLIP_MASK 16u
+static inline void hr_clip_set_mask(hr_actor_t *a, uint8_t mask) {
+    a->play = (a->play & ~HR_CLIP_PAUSED) | HR_CLIP_MASK;
+    a->period = mask;
+}
 void hr_seek_frame(hr_actor_t *a, uint8_t position) BANKED;
 void hr_clip_speed(hr_actor_t *a, int16_t ticks_per_frame) BANKED;
 void hr_clip_end(hr_actor_t *a, uint8_t mode) BANKED;
@@ -94,7 +99,7 @@ void hr_clip_speed(hr_actor_t *a, int16_t ticks_per_frame) BANKED {
         a->play |= HR_CLIP_PAUSED;
         return;
     }
-    a->play &= ~HR_CLIP_PAUSED;
+    a->play &= ~(HR_CLIP_PAUSED | HR_CLIP_MASK);
     a->period = ticks_per_frame < 0 ? 0 : (uint8_t)ticks_per_frame;
     if (a->frame && a->clip) hr_seek_frame(a, a->frame - 1u);
 }

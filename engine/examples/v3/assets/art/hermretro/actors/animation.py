@@ -73,9 +73,39 @@ void hr_animate(hr_actor_t *a) BANKED {{
 """
 
 
-def compile_clips(actors, out):
+def compile_clock(masks, out, plan, names, player):
+    """Only animated Studio clips need the shared clock. Native clips keep their own delays."""
+    if all(mask is None for mask in masks):
+        return
+    names.extend(("#define HR_SYNC_CLIPS 1", "extern uint8_t hr_clip_tick;", "void hr_prime_clips(void) BANKED;"))
+    # Studio draws active actors during room setup, before its first timed update.
+    prime = ""
+    if player and any(c.mask is not None and len(c.frames) > 1 for c in player.clips.values()):
+        prime = "#ifdef HR_CLIP_IDLE\nif (!hero.clip) HR_CLIP(&hero,HR_CLIP_IDLE);\n#endif\n"
+    out.after["enter"] = out.after.get("enter", "") + "\n" + prime + "hr_prime_clips();"
+    if "interface" in plan.packages:
+        names.extend(("#define HR_UI_CLIPS 1", "void hr_ui_clips(void) BANKED;"))
+        # Dispatch after the UI has consumed input. The ordinary animation
+        # step is skipped while the dialogue owns the simulation lock.
+        out.after["input"] = out.after.get("input", "") + "\nif (hr_locks == HR_LOCK_UI && !paused) hr_ui_clips();"
+    out.remember(1, "hr_clip_tick")
+    plan.charge("actors", "wram", 1)
+    if len(set(masks)) == 1:
+        out.files["game_clip_masks.h"] = f"#define HR_FRAME_MASK(clip) {masks[0]}u\n"
+        return
+    # The sentinel falls outside the eight-bit mask range. Mask 255 pauses
+    # even on an update where the low byte of the scene clock wraps to zero.
+    values = ["HR_LOCAL_CLOCK" if mask is None else mask for mask in masks]
+    plan.charge("actors", "rom", len(masks) * 2)
+    out.files["game_clip_masks.h"] = array("hr_frame_masks", values, "uint16_t", private=True) + (
+        f"#define HR_FRAME_MASK(clip) ((clip) <= {len(masks)} ? hr_frame_masks[(clip) - 1u] : HR_LOCAL_CLOCK)\n"
+    )
+
+
+def compile_clips(actors, out, plan):
     tables = {}
     stills = []
+    masks = []
     cases = []
     names = []
     for actor in actors.types.values():
@@ -86,6 +116,7 @@ def compile_clips(actors, out):
             poses, delays, loop, events = clip.frames, clip.delays, clip.loop, clip.events
             label = f"CLIP_{actor.name}_{name}"
             names.append(f"#define {label} {len(names) + 1}")
+            masks.append(clip.mask if len(poses) > 1 else None)
             ids = [index(list(actors.game.art.poses), p, "sprite") for p in poses]
             event = " ".join(f"if (a->frame == {i + 1}) {{ {v}; }}" for i, v in events.items())
             if len(ids) == 1 and loop and not clip.then and not events:
@@ -109,6 +140,7 @@ def compile_clips(actors, out):
         break;""")
     if cases:
         names += ["#define HR_CLIPS 1", "void hr_animate(hr_actor_t *a) BANKED;"]
+        compile_clock(masks, out, plan, names, actors.player)
         branches = "\n        ".join(cases)
         if actors.playback.uses:
             names.append(playback.DECLARATIONS)

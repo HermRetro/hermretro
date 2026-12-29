@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from ...actors.clips import FrameMask
 from ...compiler.contract import number
 from .catalog import items, symbol
 from .controller_animations import ControllerAnimations
@@ -10,7 +11,7 @@ from .sprite_slots import DIRECTIONS, tracks
 
 
 def animation_speed(value):
-    return min(255, 1 + number(value, 0, 255, "animation speed"))
+    return FrameMask(number(value, 0, 255, "animation speed"))
 
 
 def shade(r, g, b, a):
@@ -135,7 +136,8 @@ class Sprites:
             if index >= len(animations):
                 return []
             frames = items(animations[index].get("frames"), "frames", limit=64)
-            return [self._frame(scene, sheet, picture, frame, mirror) for frame in frames if frame.get("tiles")]
+            # An empty tile list still takes one frame of animation time.
+            return [self._frame(scene, sheet, picture, frame, mirror) for frame in frames]
 
         clips = tracks(uid, state, frames, facing, directional=directional, platform=platform)
         w = number(sheet.get("boundsWidth", 16), 0, 128, "bounds width")

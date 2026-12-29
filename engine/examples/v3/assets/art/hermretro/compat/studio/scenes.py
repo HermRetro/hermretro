@@ -223,7 +223,9 @@ class Scenes:
         if face != "down":
             ref = self.game.actor_ref(name, room=room)
             self.game.native(f"if (stage==ROOM_{room}) {ref}.state={DIRECTIONS.index(face)};", phase="enter")
-        if clips and row.get("animate"):
+        # The idle track itself controls animation. Modern sheets no longer
+        # require the legacy placement flag to play more than one frame.
+        if clips and len(clips["idle"][face]) > 1:
             actor.animation("idle", clips["idle"][face], speed=animation_speed(row.get("animSpeed", 15)))
 
     def trigger(self, scene, path, row):

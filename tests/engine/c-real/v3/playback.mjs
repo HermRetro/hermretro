@@ -1,6 +1,29 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("rewind restores the scene clock alongside independent native tracks", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+from hermretro.actors.clips import FrameMask
+g=Game(mismatch=0,replayed=0)
+g.sprite("off","1")
+g.sprite("lit","2")
+g.actor("beacon",sprite="off",at=(8,16)).animation("idle","off lit",speed=FrameMask(3))
+g.actor("torch",sprite="off",at=(32,16)).animation("idle","off lit",speed=3)
+g.rewind(steps=12,every=1,fields=[])
+g.native("""
+    if (rewinding) ++replayed;
+    if (hr_clip_tick!=(uint8_t)updates) mismatch|=1;
+    /* The masked loop advances on room setup, then on updates 0,4,8,... */
+    if (updates && actors[0].frame!=2-(((updates+3u)>>2)&1u)) mismatch|=2;
+    if (updates && actors[1].frame!=1+(((updates-1u)/3u)&1u)) mismatch|=4;
+""",phase="render")
+g.check("undo","-:16 select:7 -:15",sync=True,mismatch=0,replayed=7,overflow=0)
+g.build()`,
+  );
+});
+
 test("one-frame clips keep independent clocks and switch poses on the first tick", { skip }, async (t) => {
   await compose(
     t,

@@ -172,6 +172,26 @@ g.build()
         self.assertLess(mirror.index("CLIP_mirror_frame7"), mirror.index("CLIP_mirror_frame0"))
         self.assertIn("set>=2", (directory / "game_tracks_4.c").read_text())
 
+    def test_only_masked_multiframe_tracks_allocate_a_rewindable_scene_clock(self):
+        setup = """from hermretro.actors.clips import FrameMask
+g=Game()
+g.sprite("off","1")
+g.sprite("lit","2")
+g.actor("torch",sprite="off",at=(8,16)).animation("idle","off lit",speed=3)
+p=g.actor("lamp",sprite="lit",at=(32,16))
+g.rewind(steps=4)
+"""
+
+        def build(frames):
+            return self.convert(setup + f'p.animation("idle","{frames}",speed=FrameMask(5))\ng.build()')["profile"]
+
+        masks = self.index.parent / "game_clip_masks.h"
+        self.assertNotIn("hr_clip_tick", build("lit")["rewind"]["blocks"])
+        self.assertFalse(masks.exists())
+        self.assertEqual(build("lit off")["rewind"]["blocks"]["hr_clip_tick"], 1)
+        self.assertIn("HR_LOCAL_CLOCK, 5", masks.read_text())
+        self.convert(setup + 'p.animation("idle","lit off",speed=FrameMask(256))', fails="animation speed")
+
     def test_single_frame_loops_share_lookups_without_optimizing_away_events_or_playback(self):
         source = """g=Game(hits=0)
 g.sprite("off","1")
