@@ -15,11 +15,11 @@ IGNORE = frozenset(FILLER.split())
 
 
 def singular(word):
-    if word == "always":
+    if word in ("always", "atlas"):
         return word
     if word.endswith("ies"):
         return word[:-3] + "y"
-    if word.endswith(("xes", "ches", "shes")) or word in ("zeroes", "heroes", "echoes"):
+    if word.endswith(("xes", "ches", "shes", "sses", "zzes")) or word in ("zeroes", "heroes", "echoes", "atlases"):
         return word[:-2]
     if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
         return word[:-1]
@@ -58,6 +58,10 @@ BOILERPLATE = frozenset(
 def ranked(catalog, query, brief="", suggestions=(), *, preferred=None):
     explicit = terms(query)
     words = explicit | (terms(brief) - BOILERPLATE)
+    # In a full sentence, generic verbs and counts match dozens of argument
+    # names. Keep them for tie-breaking, and for literal or single-word searches.
+    intent = topics.intent(explicit) if isinstance(catalog, Packages) else set()
+    words |= intent
     candidates = []
     wanted = {tip.package for tip in suggestions}
     for name, meta in catalog.summaries():
@@ -73,19 +77,20 @@ def ranked(catalog, query, brief="", suggestions=(), *, preferred=None):
                 continue
         # Multiple declared mechanics beat incidental argument names.
         # A single common keyword should not swamp more specific requests.
-        topics = terms(meta.topics) & words
-        declared = (topics | description) if isinstance(catalog, Packages) else set()
+        labels = terms(meta.topics) & words
+        declared = (labels | description) if isinstance(catalog, Packages) else set()
         score = (
             name == query,
             name in wanted,
             name == preferred,
-            len(declared & explicit) >= 2 or bool(direct & declared & explicit),
+            len(declared & intent) >= 2 or bool(direct & declared & intent),
+            len(matched & intent),
             len(matched & explicit),
             len(matched),
             len(direct),
             len(declared),
             len(description),
-            len(topics),
+            len(labels),
             len(tags),
         )
         candidates.append((score, matched, name, meta))

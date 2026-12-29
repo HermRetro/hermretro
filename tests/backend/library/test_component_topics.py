@@ -16,6 +16,40 @@ class ComponentTopics(ComponentCase):
                 with self.subTest(cue=cue):
                     self.assertEqual(set(cue.split()), discovery.terms(cue))
 
+    def test_singular_terms_keep_sibilants_and_sprite_atlases_searchable(self):
+        for plural, single in (
+            ("bosses", "boss"),
+            ("presses", "press"),
+            ("passes", "pass"),
+            ("buzzes", "buzz"),
+            ("atlases", "atlas"),
+        ):
+            self.assertEqual(discovery.terms(f"{plural} {single}"), {single})
+
+    def test_packed_movement_defaults_round_trip_without_changing_older_games(self):
+        guidance = Packages(self.one, None).guidance
+        options = {"directions": 8}
+        bounds = {"gravity": [0, 64, 0], "grid": [1, 32, 8]}
+        info = {"calls": ["g.player(**values)"], "ranges": bounds, "defaults": options}
+        guidance.manual = {"motion": info}
+        packed = guidance.topic("motion")
+        self.assertEqual(packed["defaults"], {"directions": 8, "gravity": 0, "grid": 8})
+        self.assertEqual(packed["ranges"], {"gravity": [0, 64], "grid": [1, 32]})
+        self.assertEqual(bounds["grid"], [1, 32, 8])
+        self.assertEqual(options, {"directions": 8})
+        guidance.manual = {"motion": packed}
+        self.assertEqual(guidance.topic("motion"), packed)
+        for invalid in ({"gravity": [0]}, {"gravity": [0, 64, True]}, {"directions": [4, 8, 4]}):
+            guidance.manual = {"motion": {**info, "ranges": invalid}}
+            self.assertEqual(guidance.topic("motion"), {})
+
+    def test_index_expands_only_real_forwarded_choices(self):
+        guidance = Packages(self.one, None).guidance
+        for topic, key, method in (("actors", "options", "g.actor"), ("api:controller", "tuning", "g.motion.tune")):
+            self.assertEqual(guidance.topic(topic)[key], guidance.call_options[method])
+        guidance.manual = {"one": {"calls": ["g.one()"], "shared": {"options": "call:g.one"}}}
+        self.assertEqual(guidance.topic("one"), {})
+
     def test_shared_choices_resolve_once_from_the_selected_game(self):
         guidance = Packages(self.one, None).guidance
         for pair, key, choice in [
@@ -92,6 +126,29 @@ class ComponentTopics(ComponentCase):
     def test_first_page_supplies_an_action_and_only_short_signatures(self):
         for query, first, call in [
             ("pin the score bug to the screen", "actors", "g.actor"),
+            ("keep an icon fixed to the camera", "actors", "g.actor"),
+            ("a new walk cycle", "actors", "actor.animation"),
+            ("I want a fuel gauge at the top of the screen", "interface", "g.ui.meter"),
+            ("block a hit with a precise parry", "combat", "g.combat.block"),
+            ("cycle the waterfall tiles", "animation", "g.animated_tile"),
+            ("wind the game backward in time", "rewind", "g.rewind"),
+            ("daylight tint over the map", "lighting", "g.lighting.tint"),
+            ("two layers scroll at different speeds", "raster", "g.band"),
+            ("display the movement costs", "tactics", "g.tactics.reach"),
+            ("shoot through several enemies", "projectiles", "g.shots.define"),
+            ("test until the right door opens", "api:checks", "scenario.until"),
+            ("route waits for the next page", "api:checks", "scenario.until"),
+            ("show the health hearts", "interface", "g.ui.hearts"),
+            ("take time backwards in gameplay", "rewind", "g.rewind"),
+            ("upgrade an older save", "save", "g.save.migrate"),
+            ("test the order of pulses", "api:checks", "g.milestones"),
+            ("a packed atlas from Aseprite", "api:art", "g.art.aseprite"),
+            ("seeded maze", "api:maps", "g.world.maze"),
+            ("which sound was cut", "audio", "g.audio.diagnostics"),
+            ("add a guard alarm", "encounters", "actor.react"),
+            ("give a sound variant another pitch", "audio", "g.audio.vary"),
+            ("send one byte over a cable", "cable", "g.link.transfer"),
+            ("show Super Game Boy colours", "api:device", "g.sgb.style"),
             ("select a costume for my NPC", "actors", "actor.pose"),
             ("Tiled map JSON", "api:maps", "g.world.load"),
             ("compare screen pixels", "api:checks", "scenario.same_as"),
@@ -147,6 +204,23 @@ class ComponentTopics(ComponentCase):
         native = self.call("search", query="typed plugin events")
         self.assertEqual(native["reference"], "references/plugin-api.md")
         self.assertEqual(native["inspect"], ["api:g.call"])
+
+    def test_boolean_hints_follow_current_signatures_and_never_a_negated_option(self):
+        for query, key in (("piercing bullets", "pierce"), ("verify the sound", "audio")):
+            self.assertEqual(self.call("search", query=query)["use"], key + "=True")
+        for query in (
+            "a fixed camera in a puzzle",
+            "a spear that pierces an enemy",
+            "fire arrows without piercing shots",
+            "do not verify the sound",
+        ):
+            self.assertNotIn("use", self.call("search", query=query))
+        index = self.one / "src/baked/index.json"
+        index.parent.mkdir(parents=True, exist_ok=True)
+        for signature in ("g.shots.define(name)", "g.shots.define(name,old_pierce=False)"):
+            content = {"version": 3, "manual": {"projectiles": {"calls": [signature]}}}
+            index.write_text(json.dumps(content))
+            self.assertNotIn("use", self.call("search", query="piercing arrows"))
 
     def test_actions_refine_only_the_leading_topic_and_preserve_recipes(self):
         query = "print a postcard of the current screen"
