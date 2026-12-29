@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1308,
  "symlink_count": 0,
- "total_bytes": 41448601,
+ "total_bytes": 41449197,
  "suffix_counts": {
   ".js": 480,
   ".py": 286,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "e78bb07583830424fc926d5d7d1e70b25c2f30a6b610b1936c5dc5abf98258ea",
+ "aggregate_sha256": "40b3f88dbd10d140a817afd0e81ce7e90dd28b761b89cf44ab6466207266dc1b",
  "entries": [
   {
    "path": "LICENSE",
@@ -1795,9 +1795,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/poses.py",
    "type": "file",
-   "size": 4828,
+   "size": 5424,
    "mode": "0o644",
-   "sha256": "0372f54bc3fa47c4bd49bb6112d7c88bca1ea631fac384efd6cdd732d8c2d17d"
+   "sha256": "251edf6fa534fe071a3b0677fd680fd7d7e4c8e48c36c3a00e08c044a3c05848"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/printer.py",
@@ -3820,7 +3820,7 @@
    "type": "file",
    "size": 103094,
    "mode": "0o644",
-   "sha256": "69d293cbc901f3b9728b6491afbb2a4dacc62c5d0cd4cd53871824226e09fa7a"
+   "sha256": "bd7b898f885529f6eb068d3fafbf64bb6f1f44e560b06ea08c2490d307d5c854"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

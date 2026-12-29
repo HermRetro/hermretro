@@ -46,7 +46,7 @@ void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {
 """)
         return
 
-    renderers = sorted({"actors", "combat", "particles"} & plan.packages.keys())
+    renderers = sorted({"actors", "combat", "particles", "projectiles"} & plan.packages.keys())
     if any(single) and renderers:
         # Each renderer reads a table in its own bank. Attribute 255 is
         # outside the compiler's palette/flip bits and selects multipart art.
@@ -59,36 +59,51 @@ void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {
         for plugin in renderers:
             plan.charge(plugin, "rom", count * 2)
 
-    # Repeated multipart poses can share their offsets and flags as well as their tiles.
+    emit_groups(art, definitions, plan)
+
+
+def bounds(art, name, parts):
+    # A partly filled tile still covers a full OAM cell. Its edge can
+    # extend past the canvas, especially on offset layers.
+    width, height = art.pose_info[name][:2]
+    right = max((p[0] + 8 for p in parts), default=0)
+    bottom = max((p[1] + art.height for p in parts), default=0)
+    return len(parts), width, height, right, bottom
+
+
+def emit_groups(art, definitions, plan):
+    # A cast of equal-sized characters can share the same five bounds
+    # in the draw routine. Mixed layouts keep them in each record.
+    layouts = {name: bounds(art, name, parts) for name, parts in art.poses.items()}
+    shapes = set(layouts.values())
+    shared = shapes.pop() if len(shapes) == 1 and all(art.poses.values()) else None
     tables = {}
     refs = []
     for name, parts in art.poses.items():
-        width, height = art.pose_info[name][:2]
-        # A partly filled tile still covers a full OAM cell. Its edge
-        # can extend past the canvas, especially on offset layers.
-        right = max((p[0] + 8 for p in parts), default=0)
-        bottom = max((p[1] + art.height for p in parts), default=0)
-        record = (len(parts), width, height, right, bottom, *relative_pieces(parts))
+        record = (() if shared else layouts[name]) + tuple(relative_pieces(parts))
         if record not in tables:
             tables[record] = f"parts_{name}"
             definitions.append(array(tables[record], record, private=True))
         refs.append(tables[record])
     definitions.append("static const uint8_t *const hr_poses[] = { " + ", ".join(refs) + " };")
-    plan.charge("art", "rom", 2 * count + sum(map(len, tables)))
-    definitions.append(draw_many(count, art.height))
+    plan.charge("art", "rom", 2 * len(refs) + sum(map(len, tables)))
+    definitions.append(draw_many(len(refs), art.height, shared))
 
 
-def draw_many(count, height):
+def draw_many(count, height, shared):
+    if shared:
+        n, w, h, right, bottom = shared
+        layout = f"uint8_t n = {n}, w = {w}, h = {h}, right = {right}, bottom = {bottom};"
+    else:
+        layout = """uint8_t n = *p++, w = *p++, h = *p++;
+    if (!n) return;
+    uint8_t right = *p++, bottom = *p++;"""
     return f"""
 #include <gb/metasprites.h>
 void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {{
-    const uint8_t *p;
-    uint8_t n, w, h, right, bottom;
     if (pose >= {count}) return;
-    p = hr_poses[pose];
-    n = *p++; w = *p++; h = *p++;
-    if (!n) return;
-    right = *p++; bottom = *p++;
+    const uint8_t *p = hr_poses[pose];
+    {layout}
     /* One capacity check for a visible group. Fall back to individual
        pieces at the screen, window or OAM limit to preserve priority. */
     if (!flip && (uint16_t)x <= 160u - right && (uint16_t)y <= 144u - bottom &&

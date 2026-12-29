@@ -179,9 +179,11 @@ g.build()
 
         single = cost([("still", 8)])
         wide = cost([("run", 16)])
-        # Same tile, two single-pose bytes versus a two-byte reference,
-        # five bounds/count bytes, two pieces and a one-byte terminator.
-        self.assertEqual(wide, single + 14)
+        # One tile in both cases. Uniform poses replace a two-byte
+        # direct lookup with a pointer, two pieces and the terminator.
+        self.assertEqual(wide, single + 9)
+        # Varying shapes also store the five bounds bytes per record.
+        self.assertEqual(cost([("run", 16), ("charge", 24)]), wide + 10 + 2 + 12 + 1)
         self.assertEqual(cost([("run", 16), ("rest", 16)]), wide + 2)
 
     def test_repeated_multipart_records_and_sequences_share_data(self):
