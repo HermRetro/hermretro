@@ -1,0 +1,155 @@
+"""Resolve sprite sheets and named states only for actors a script changes."""
+
+from ...actors.clips import MOTIONS, selection
+from ...compiler.contract import number
+from .catalog import items, string
+from .sprites import animation_speed
+from .targets import DIRECTIONS
+
+COMMANDS = {
+    "EVENT_ACTOR_SET_ANIMATION_SPEED",
+    "EVENT_ACTOR_SET_FRAME",
+    "EVENT_ACTOR_SET_SPRITE",
+    "EVENT_ACTOR_SET_STATE",
+    "EVENT_PLAYER_SET_SPRITE",
+}
+
+
+class Look:
+    def __init__(self, game, catalog, sprites, uid, target, index):
+        self.game = game
+        self.catalog = catalog
+        self.sprites = sprites
+        self.uid = uid
+        self.target = target
+        self.index = index
+        self.sheets = [target.row.get("spriteSheetId")]
+        self.states = {"": None}
+        self.changing = False
+        self.select = f"GS_LOOK_{index}()"
+        self.sheet = f"gs_sheet_{index}"
+        self.state = f"gs_anim_{index}"
+        self.room = self.catalog.name("scene", uid)
+
+    def action(self, site, cmd, args, variables):
+        target = self.target
+        ref = target.ref
+        if not self.sheets[0]:
+            raise ValueError("Give this actor a starting sprite before changing its animation")
+        if cmd in ("EVENT_ACTOR_SET_SPRITE", "EVENT_PLAYER_SET_SPRITE"):
+            self.changing = True
+            uid = args.get("spriteSheetId")
+            self.catalog.get("sprite", uid)
+            if uid not in self.sheets:
+                self.sheets.append(uid)
+            return [("write", f"{self.sheet}={self.sheets.index(uid)}; {self.state}=0; {self.select}")]
+        self.game.actors.playback.bind(target.name)
+        if cmd == "EVENT_ACTOR_SET_STATE":
+            self.changing = True
+            name = string(args.get("spriteStateId", ""), "animation state name", empty=True)
+            loop = args.get("loopAnim", True)
+            if type(loop) is not bool:
+                raise ValueError("Use a boolean loopAnim for the animation state")
+            self.states.setdefault(name, site.path)
+            index = list(self.states).index(name)
+            return [("write", f"{self.state}={index}; hr_clip_end(&{ref},{2 if loop else 1}); {self.select}")]
+        if cmd == "EVENT_ACTOR_SET_FRAME":
+            offset = variables.value(args.get("frame"), site)
+            action = f"hr_seek_frame(&{ref},(uint8_t)({offset}))"
+        else:
+            rate = number(args.get("speed", 3), 0, 255, "animation speed")
+            action = f"hr_clip_speed(&{ref},{0 if rate == 255 else rate + 1})"
+        return [("write", f"if (!{ref}.clip) {{ {self.select}; }} {action}")]
+
+    def frames(self):
+        scene = self.catalog.get("scene", self.uid)
+        original = None
+        used = set()
+        number(len(self.sheets) * len(self.states), 1, 255, "sheet and state combinations")
+        for i, uid in enumerate(self.sheets):
+            states = items(self.catalog.get("sprite", uid).get("states"), "sprite states", limit=64)
+            for j, name in enumerate(self.states):
+                actual = name if any(s.get("name") == name for s in states) else ""
+                used.add(actual)
+                body, clips = self.sprites.load(scene, uid, self.target.face, player=True, state_name=actual)
+                if original is None:
+                    original = body
+                if body.offset != original.offset:
+                    raise ValueError("Use the same drawing origin across sprite sheets")
+                if (body.width, body.height) != (original.width, original.height):
+                    self.catalog.diag.note("Sprite changes preserve the original collision box.")
+                yield i, j, clips
+        for name, where in self.states.items():
+            if name and name not in used:
+                self.catalog.diag.block(where, f"Missing animation state {name!r} on this actor's sprite sheets")
+
+    def compile(self, moving):
+        actor = self.game.actors.types[self.target.name]
+        if self.changing:
+            self.game.state(**{self.sheet: 0, self.state: 0})
+            self.game.native(f"{self.sheet}={self.state}=0;", phase="enter")
+            variant = f"({self.sheet}*{len(self.states)}+{self.state})"
+        else:
+            variant = "0"
+        if self.target.player:
+            delay = animation_speed(self.catalog.options.get("startAnimSpeed", 15))
+            for i, j, clips in self.frames():
+                if not i and not j:
+                    continue
+                when = f"stage==ROOM_{self.room} && {variant}=={i * len(self.states) + j}"
+                for motion in MOTIONS:
+                    if selection(actor, motion):
+                        actor.animation(motion, clips.get(motion, clips["idle"]), speed=delay, when=when)
+            call = "HR_CLIP(&hero,HR_CLIP_IDLE)"
+        else:
+            call = self.actor_tracks(actor, moving, variant)
+        self.game.headers.append(f"#define {self.select} {call}")
+        self.game.native(f"if (stage==ROOM_{self.room}) {{ {self.select}; }}", phase="enter")
+        if moving:
+            self.game.native(f"if (stage==ROOM_{self.room}) {{ {self.select}; }}", phase="events")
+
+    def actor_tracks(self, actor, moving, variant):
+        delay = animation_speed(self.target.row.get("animSpeed", 15))
+        labels = {}
+        tables = []
+        for _, _, clips in self.frames():
+            row = []
+            for group in ("idle", "run"):
+                for face in DIRECTIONS:
+                    frames = tuple(clips.get(group, clips["idle"])[face])
+                    if frames not in labels:
+                        label = f"gs_track{len(labels)}"
+                        actor.animation(label, frames, speed=delay)
+                        labels[frames] = label
+                    row.append(labels[frames])
+            tables.append(row)
+        self.game.actors.track_maps[actor.name] = tables
+        ref = self.target.ref
+        walking = f"hr_actor_task[&{ref}-actors]" if moving else "0"
+        return f"hr_tracks_{actor.name}(&{ref},{variant},{walking})"
+
+
+class Looks:
+    def __init__(self, game, catalog, sprites):
+        self.game = game
+        self.catalog = catalog
+        self.sprites = sprites
+        self.entries = {}
+
+    def for_actor(self, uid, target):
+        key = uid, target.name
+        if key not in self.entries:
+            self.entries[key] = Look(self.game, self.catalog, self.sprites, uid, target, len(self.entries))
+        return self.entries[key]
+
+    def finish(self, movers):
+        for (uid, _), target in movers.items():
+            self.for_actor(uid, target)
+        for key, look in self.entries.items():
+            if look.target.name not in self.game.actors.types:
+                continue
+            try:
+                look.compile(key in movers)
+            except ValueError as exc:
+                resource = ("scene", look.uid) if look.target.player else ("actor", look.target.row["id"])
+                self.catalog.diag.block(self.catalog.paths[resource], exc)

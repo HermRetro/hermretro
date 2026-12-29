@@ -12,6 +12,7 @@ from .movement import tuning
 from .prefabs import AI, CONTROLS, ROLES, defines
 from .rules import compile_rules
 from .slots import named_slots
+from . import trackmap
 
 
 def compile_actors(actors, out, plan):
@@ -85,6 +86,7 @@ def compile_actors(actors, out, plan):
         header += behavior(actors, out, plan, modes)
     header += compile_clips(actors, out)
     out.header += "\n" + "\n".join(header)
+    trackmap.choose(actors, out, plan)
     if actors.player:
         tuning(actors, out, plan)
     if "contact" in plan.packages:

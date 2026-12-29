@@ -27,6 +27,24 @@ class StudioProjects(PortableGame):
         path.write_text(json.dumps(row))
         return row
 
+    def test_unknown_animation_states_and_bad_frame_speeds_are_located(self):
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_ACTOR_SET_STATE", args=dict(actorId="player", spriteStateId="Absent")),
+                dict(command="EVENT_ACTOR_SET_ANIMATION_SPEED", args=dict(actorId="player", speed=256)),
+                dict(command="EVENT_ACTOR_SET_SPRITE", args=dict(actorId="player", spriteSheetId="missing")),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=p.report()["unsupported"]
+assert sorted(row["at"].split(".script")[-1] for row in bad)==["[0]","[1]","[2]"],bad
+p.game()""",
+            fails="GB Studio import blocked",
+        )
+
     def test_invalid_motion_and_effects_identify_each_source_node_before_build(self):
         events = [
             ("ACTOR_MOVE_TO", {"actorId": "player", "moveType": "wavy"}),

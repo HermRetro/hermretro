@@ -39,6 +39,8 @@ movement, save/load and text on the ROM. A ready report verifies conversion only
 
 Each scene loads its own indexed background. Keep the shared font and terrain budget in mind.
 Sprites retain [layer order](images.md#layered-sprites), per-piece palettes and priority.
+State events select the Studio **name**. Check the held final frame and the next direction.
+Animation speed 255 pauses. Frame offsets wrap within the current track. See [playback](animation.md#playback).
 Actor events resolve IDs, `$self$` and script arguments per scene. Player sprite swaps preserve
 the original collision box. Position events read `x` and `y` to move, `vectorX` and `vectorY` to measure.
 Math accepts Studio operators and references like `$0$`. A data table reads a zero-based

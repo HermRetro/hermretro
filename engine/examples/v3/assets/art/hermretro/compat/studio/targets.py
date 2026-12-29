@@ -92,8 +92,10 @@ def placements(game, catalog, uid, player, children):
     room = catalog.name("scene", uid)
     targets = {}
     if player:
-        _, body, _ = player
-        targets["player"] = Target("player", "hero", body.left, body.top, "down", player=True)
+        sheet, body, _ = player
+        targets["player"] = Target(
+            "player", "hero", body.left, body.top, "down", player=True, row={"spriteSheetId": sheet}
+        )
     for kind, path, row in children:
         if kind != "actor":
             continue

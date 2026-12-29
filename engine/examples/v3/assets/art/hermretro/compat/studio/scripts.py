@@ -186,11 +186,6 @@ class Scripts:
             return self.sounds.play(args)
         if cmd == "EVENT_SWITCH_SCENE":
             return self.travel(args)
-        if cmd == "EVENT_PLAYER_SET_SPRITE":
-            if "gs_player_skin" not in self.game.fields:
-                self.game.state(gs_player_skin=0)
-                self.game.native("gs_player_skin=0;", phase="enter")
-            return self.actors.player_sprite(site, args, self.players)
         if cmd == "EVENT_CALL_CUSTOM_EVENT":
             return self.call_script(site, args)
         if cmd == "EVENT_GBVM_SCRIPT":

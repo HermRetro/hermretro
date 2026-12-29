@@ -491,7 +491,7 @@
     "assets/art/hermretro/actors/movement.py": "41759983d48fd2f8d496c29bf626b15e811cae4c817b74b6d1805e593adf9d96",
     "assets/art/hermretro/actors/pickups.h": "d6ed853ea3c264a0e9cc666eaa313938de8055b56e8b931657bbe06a0db7b47d",
     "assets/art/hermretro/actors/place.h": "0103f5a9f7fd17442cd9bce7f6593ec666582ebc8ee51b9c6cdf6acbaf82f92b",
-    "assets/art/hermretro/actors/placements.py": "cff2c5813cc8c1f5437db2eeeede1d437cdc6ee189eaf3c39e75bef25d0b1656",
+    "assets/art/hermretro/actors/placements.py": "9e66ba94ff0d1881c99ed7d035a392b4061db5cfceb61343b1b471fd54bd6b3c",
     "assets/art/hermretro/actors/playback.py": "207657340eccadaffc34c6dc6abebbedec0a1686faf80e906826c8baf2a0af44",
     "assets/art/hermretro/actors/pointer.py": "58797429ab296daec7bb7a494d538f1fd2325146da71ca3840b521f1a0b4e67f",
     "assets/art/hermretro/actors/prefabs.py": "09f71be92fb62110996e3c586c0eb314a08aa4d9793235248eccc7d664b2f671",
@@ -499,7 +499,8 @@
     "assets/art/hermretro/actors/records.py": "e1c1659bdc4fbbda7432bf04229b82320a2f0f93a097219f0c2d3c1d788a1983",
     "assets/art/hermretro/actors/rules.py": "fd446786f7c012d1366780abc1343946be45c9118beda0d37d53b1a0aa7e2d6a",
     "assets/art/hermretro/actors/slots.py": "fd435246383f17fe753636cd24311b454514d935d947aef0986c0008233d2826",
-    "assets/art/hermretro/actors/spawn.py": "f7f2332d4e790ec4969da43968e6e67a16864f3448b0eb6abbb472e0e0299aff",
+    "assets/art/hermretro/actors/spawn.py": "ce586fc88ae89d32b5adbf9c842716e82b9b34454534f783edff30dc5a1a72f6",
+    "assets/art/hermretro/actors/trackmap.py": "faf77eb7f874a362959d01221b004b9f4bbc53f262c66d06ea1fd4c933807388",
     "assets/art/hermretro/actors/waves.py": "0e0aa01694631154f31dee94ad0fbc58f65c1fa9c029f3faa3f0890d315ac042",
     "assets/art/hermretro/audio/__init__.py": "1a8a3f888fe197c78a9cdba423d314b7051ceadab4beb5e71445e47a3ab9cec7",
     "assets/art/hermretro/audio/audio.h": "25d142c75beb5b206fdd407f667b809be9dacdbe7c07c9b38d5e310989e9ce4c",
@@ -520,7 +521,7 @@
     "assets/art/hermretro/compat/gbvm/expression.py": "9e119e1c0b3aaae6e12945e65f03415de2bbd7ab7998ba830fb464338fe18ad0",
     "assets/art/hermretro/compat/gbvm/lower.py": "d50ba9220793ad3d607233253bc662d9050ed896da1c890b341446788a5add40",
     "assets/art/hermretro/compat/studio/__init__.py": "afb77c5f9c0aa2f424d3874bc18d0348082e1c8d65a7ffe1c45fa206a8462f06",
-    "assets/art/hermretro/compat/studio/actor_events.py": "f8544f6c78347ef7278f90b60d80493332e884d92598e3b6fc7ad553b439c392",
+    "assets/art/hermretro/compat/studio/actor_events.py": "4ca4107100574c6919b24f3ceeca08a2a41b24b5c624cec2c3e12368d091a087",
     "assets/art/hermretro/compat/studio/arithmetic.py": "2446f7150db16c76df7336fb6cfbb93537d7ad76a3e2913bdcdb9a38d47c4a5b",
     "assets/art/hermretro/compat/studio/camera.py": "a35ba8e87f476d97e7e23c85e9a701ac6bca235c56e179602fc2862bf03809a4",
     "assets/art/hermretro/compat/studio/catalog.py": "45f0b0e3358effaf5f49c9d81059eab07dcb2db4d192708088abfab3597aa302",
@@ -530,17 +531,18 @@
     "assets/art/hermretro/compat/studio/files.py": "16d03ad35e0c8a53310bccefac25cea533cba2c91379541e8e0d2ef1b57445c8",
     "assets/art/hermretro/compat/studio/flow.py": "47bb5c56351799a7f09ad9c8cf34e963b0374b32190214ccbdb5ca5a25b497b7",
     "assets/art/hermretro/compat/studio/listeners.py": "ee0908b1cd07fb33e0277913306037475cad2f414d7ead99593cd523e88a816d",
+    "assets/art/hermretro/compat/studio/looks.py": "a4b8a1ed6d41a7fe6586fc39120be175cc516d774239234a7dc6e1d272b5bff8",
     "assets/art/hermretro/compat/studio/maps.py": "b09c7b8e8ceb1013eea478f4be0cfb6f4c2116837800809af3d8ed3a131d1434",
-    "assets/art/hermretro/compat/studio/paths.py": "6ab88e56b7a9f4ac0a8a264c3490d5a743dfc86aad6e750c567cc42b66dc1965",
+    "assets/art/hermretro/compat/studio/paths.py": "9394bafbd95f151bdf5f62f1fecb71f0f239438b6ca80c20007bd40b29ce1988",
     "assets/art/hermretro/compat/studio/presentation.py": "4c9fab552f4bf879a8f83753d83d0b615b6cdc1f865372c5901fc2b8a7cf68f4",
     "assets/art/hermretro/compat/studio/repairs.py": "a4d4bbbfbf090ebb3de1f2208bfab9f008390e7d3b7287f29178b2c5f6909fd0",
     "assets/art/hermretro/compat/studio/scenes.py": "2425bd01146c82ea88496a78a89dc5c9a53d42ea48cf6a4fb40f6e58e5b4d04c",
-    "assets/art/hermretro/compat/studio/scripts.py": "967fb0b3e4c69423ed5c21f6ad1d32f5fc401c51f2b11dbc2eb6b6cc396e503e",
+    "assets/art/hermretro/compat/studio/scripts.py": "b647b48ae02a9b09d06e7aa133eb869c64ed8e832680a21e3e2766ad9341b7ed",
     "assets/art/hermretro/compat/studio/sound.py": "5db951f555968dec7abe338f2eef6c85df65dd08bf8506cd0793f64940e906d5",
     "assets/art/hermretro/compat/studio/source_events.py": "250ee4f84f81b1c01fdb7b0c2287eb3287116c51c57ccac074ca978678c52279",
-    "assets/art/hermretro/compat/studio/sprites.py": "80cbc2804c20575e2e0725d1226ec23e18c11f8392661af6be80de0db3929fff",
-    "assets/art/hermretro/compat/studio/support.py": "734bdfa4d3430a9385bb550107b5d1b9e1bcb3abf73be0b6b2d8db36ded8481c",
-    "assets/art/hermretro/compat/studio/targets.py": "5feddc68b347f020349375913d124eb14c39911199fbbc26d55b8edd736f1bf7",
+    "assets/art/hermretro/compat/studio/sprites.py": "dcb62660e2c67eb8402fc44ec2f60a97939c188564492230ac92aa8cf4555235",
+    "assets/art/hermretro/compat/studio/support.py": "477fc55b045be590255a3d410f7857e711835369d15dbc2816d6e4046e448f76",
+    "assets/art/hermretro/compat/studio/targets.py": "480da6ca15553298367ecabea21319c4c185fc8697d5fdb691823eddbc213782",
     "assets/art/hermretro/compat/studio/timing.py": "1361e04f275033428e12165ad8f3001b34425d64ddd8fd491cb550e8f0683c7b",
     "assets/art/hermretro/compat/studio/values.py": "1b3d2a912741116c36ce0c31baf01018db82ffdb43ab050f660664c3d7abf554",
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
@@ -1914,14 +1916,6 @@
     },
     {
       "commands": [
-        "EVENT_PLAYER_SET_SPRITE"
-      ],
-      "inspect": "animation",
-      "route": "import",
-      "verify": "Check all directions and the original collision box."
-    },
-    {
-      "commands": [
         "EVENT_ACTOR_EFFECTS",
         "EVENT_ACTOR_EMOTE",
         "EVENT_HIDE_SPRITES",
@@ -1930,6 +1924,18 @@
       "inspect": "tasks",
       "route": "import",
       "verify": "Check the visible effect, sprite pressure and body position at each end."
+    },
+    {
+      "commands": [
+        "EVENT_ACTOR_SET_ANIMATION_SPEED",
+        "EVENT_ACTOR_SET_FRAME",
+        "EVENT_ACTOR_SET_SPRITE",
+        "EVENT_ACTOR_SET_STATE",
+        "EVENT_PLAYER_SET_SPRITE"
+      ],
+      "inspect": "animation",
+      "route": "import",
+      "verify": "Check the frame, animation speed, direction and collision box after a sheet change."
     },
     {
       "commands": [
@@ -2113,17 +2119,6 @@
       "inspect": "bodies",
       "route": "port",
       "verify": "Check the resized box at a wall and a doorway."
-    },
-    {
-      "commands": [
-        "EVENT_ACTOR_SET_ANIMATION_SPEED",
-        "EVENT_ACTOR_SET_FRAME",
-        "EVENT_ACTOR_SET_SPRITE",
-        "EVENT_ACTOR_SET_STATE"
-      ],
-      "inspect": "animation",
-      "route": "port",
-      "verify": "Check the visible frame, facing and sprite pressure."
     },
     {
       "commands": [

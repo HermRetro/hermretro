@@ -1,8 +1,5 @@
 """Turn actor motion events into owned task moves and directional tracks."""
 
-from .sprites import animation_speed
-from .targets import DIRECTIONS
-
 COMMANDS = {
     "EVENT_ACTOR_MOVE_TO",
     "EVENT_ACTOR_MOVE_RELATIVE",
@@ -45,11 +42,9 @@ def destination(target, axis, units, amount, relative):
 
 
 class Paths:
-    def __init__(self, catalog, game, variables, sprites):
+    def __init__(self, catalog, variables):
         self.catalog = catalog
-        self.game = game
         self.variables = variables
-        self.sprites = sprites
         self.movers = {}
 
     def action(self, site, cmd, args):
@@ -97,43 +92,3 @@ class Paths:
             else:
                 coords.append(destination(target, axis, units, amount, relative))
         return [("move", target.name, *coords, opts)]
-
-    def finish(self):
-        for (uid, name), target in self.movers.items():
-            try:
-                self.tracks(uid, name, target)
-            except ValueError as exc:
-                self.catalog.diag.block(self.catalog.paths["actor", target.row["id"]], exc)
-
-    def tracks(self, uid, name, target):
-        if name not in self.game.actors.types:
-            return
-        actor = self.game.actors.types[name]
-        scene = self.catalog.get("scene", uid)
-        _, clips = self.sprites.load(scene, target.row["spriteSheetId"], target.face, player=True)
-        delay = animation_speed(target.row.get("animSpeed", 15))
-        tracks = {}
-        cases = []
-        for i, d in enumerate(DIRECTIONS):
-            rest = clips["idle"][d]
-            walk = clips.get("run", clips["idle"])[d]
-            labels = []
-            for poses in (rest if target.row.get("animate") else rest[:1], walk):
-                key = tuple(poses)
-                if key not in tracks:
-                    label = f"gs_path{len(tracks)}"
-                    actor.animation(label, poses, speed=delay)
-                    tracks[key] = f"CLIP_{name}_{label}"
-                labels.append(tracks[key])
-            cases.append(f"case {i}: next_clip=moving?{labels[1]}:{labels[0]};break;")
-        room = self.catalog.name("scene", uid)
-        self.game.native(
-            f"""if (stage==ROOM_{room}) {{
-            hr_actor_t *body=&{target.ref};
-            uint8_t moving=hr_actor_task[body-actors];
-            uint8_t next_clip=0;
-            switch(body->state) {{ {' '.join(cases)} }}
-            HR_CLIP(body,next_clip);
-        }}""",
-            phase="events",
-        )

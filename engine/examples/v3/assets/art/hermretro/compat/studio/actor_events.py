@@ -1,10 +1,8 @@
 """Studio actor commands become checked references and small room-task actions."""
 
-from ...actors.clips import MOTIONS, selection
 from ...compiler.contract import number
 from .arithmetic import COMPARE
-from . import paths
-from .sprites import animation_speed
+from . import looks, paths
 from .targets import DIRECTIONS
 from .values import literal
 
@@ -14,22 +12,26 @@ ACTOR_CONDITIONS = {
     "EVENT_IF_ACTOR_DISTANCE_FROM_ACTOR",
     "EVENT_IF_ACTOR_RELATIVE_TO_ACTOR",
 }
-ACTOR_EVENTS = paths.COMMANDS | {
-    "EVENT_ACTOR_ACTIVATE",
-    "EVENT_ACTOR_DEACTIVATE",
-    "EVENT_ACTOR_HIDE",
-    "EVENT_ACTOR_SHOW",
-    "EVENT_ACTOR_COLLISIONS_ENABLE",
-    "EVENT_ACTOR_COLLISIONS_DISABLE",
-    "EVENT_ACTOR_GET_POSITION",
-    "EVENT_ACTOR_GET_DIRECTION",
-    "EVENT_ACTOR_SET_POSITION",
-    "EVENT_ACTOR_SET_POSITION_RELATIVE",
-    "EVENT_ACTOR_SET_DIRECTION",
-    "EVENT_ACTOR_SET_MOVEMENT_SPEED",
-    "EVENT_ACTOR_START_UPDATE",
-    "EVENT_ACTOR_STOP_UPDATE",
-}
+ACTOR_EVENTS = (
+    paths.COMMANDS
+    | looks.COMMANDS
+    | {
+        "EVENT_ACTOR_ACTIVATE",
+        "EVENT_ACTOR_DEACTIVATE",
+        "EVENT_ACTOR_HIDE",
+        "EVENT_ACTOR_SHOW",
+        "EVENT_ACTOR_COLLISIONS_ENABLE",
+        "EVENT_ACTOR_COLLISIONS_DISABLE",
+        "EVENT_ACTOR_GET_POSITION",
+        "EVENT_ACTOR_GET_DIRECTION",
+        "EVENT_ACTOR_SET_POSITION",
+        "EVENT_ACTOR_SET_POSITION_RELATIVE",
+        "EVENT_ACTOR_SET_DIRECTION",
+        "EVENT_ACTOR_SET_MOVEMENT_SPEED",
+        "EVENT_ACTOR_START_UPDATE",
+        "EVENT_ACTOR_STOP_UPDATE",
+    }
+)
 
 
 def facing(raw, variables, site):
@@ -63,11 +65,9 @@ class ActorEvents:
         self.catalog = catalog
         self.game = game
         self.variables = variables
-        self.sprites = sprites
-        self.clips = {}
+        self.looks = looks.Looks(game, catalog, sprites)
         self.updates = {}
-        self.wardrobe = {}
-        self.paths = paths.Paths(catalog, game, variables, sprites)
+        self.paths = paths.Paths(catalog, variables)
 
     def condition(self, site, cmd, args):
         target = site.actor(args.get("actorId"))
@@ -108,6 +108,9 @@ class ActorEvents:
 
     def rotate(self, site, target, raw):
         value = facing(raw, self.variables, site)
+        apply = ""
+        if target.row.get("spriteSheetId"):
+            apply = self.looks.for_actor(site.scene, target).select + ";"
         if target.player:
             return [
                 (
@@ -116,31 +119,19 @@ class ActorEvents:
                 uint8_t gs_direction=({value});
                 facing=gs_direction==1?J_RIGHT:gs_direction==2?J_UP:gs_direction==3?J_LEFT:J_DOWN;
                 if (facing==J_RIGHT || facing==J_LEFT) hero.dir=facing==J_LEFT?-1:1;
+                {apply}
             }}""",
                 )
             ]
         a = target.ref
-        scene = self.catalog.get("scene", site.scene)
-        sheet = target.row.get("spriteSheetId")
-        lines = [f"{a}.state=({value});", f"if ({a}.state>3) {a}.state=0;"]
-        if sheet:
-            lines.append(f"switch ({a}.state) {{")
-            for index, name in enumerate(DIRECTIONS):
-                body, clips = self.sprites.load(scene, sheet, name)
-                lines.append(f"case {index}: {a}.pose=POSE_{body.pose};")
-                if target.row.get("animate"):
-                    label = "gs_" + name
-                    delay = animation_speed(target.row.get("animSpeed", 15))
-                    self.clips[target.name, label] = clips["idle"][name], delay
-                    lines.append(f"HR_CLIP(&{a},CLIP_{target.name}_{label});")
-                lines.append("break;")
-            lines.append("}")
-        return [("write", " ".join(lines))]
+        return [("write", f"{a}.state=({value}); if ({a}.state>3) {a}.state=0; {apply}")]
 
     def action(self, site, cmd, args):
         if cmd in paths.COMMANDS:
             return self.paths.action(site, cmd, args)
-        target = site.actor(args.get("actorId"))
+        target = site.actor("player" if cmd == "EVENT_PLAYER_SET_SPRITE" else args.get("actorId"))
+        if cmd in looks.COMMANDS:
+            return self.looks.for_actor(site.scene, target).action(site, cmd, args, self.variables)
         a = target.ref
         if cmd in ("EVENT_ACTOR_HIDE", "EVENT_ACTOR_SHOW"):
             return [("write", f"{a}.hidden={int(cmd.endswith('_HIDE'))}")]
@@ -172,39 +163,8 @@ class ActorEvents:
             return [("do", f"{enable}{fn}(TASK_{target.update})")]
         return [("write", enable)] if enable else []
 
-    def player_sprite(self, site, args, players):
-        sprite = args.get("spriteSheetId")
-        if site.scene not in players or not self.game.actors.player:
-            raise ValueError("Set the starting player before changing sprites")
-        original, body, _ = players[site.scene]
-        if not isinstance(sprite, str) or not sprite:
-            raise ValueError("Expected a player sprite sheet ID")
-        if sprite == original:
-            return [("write", "gs_player_skin=0")]
-        key = site.scene, sprite
-        if key not in self.wardrobe:
-            scene = self.catalog.get("scene", site.scene)
-            alternate, groups = self.sprites.load(scene, sprite, "down", player=True)
-            if alternate.offset != body.offset:
-                raise ValueError("Use the same player drawing origin when swapping sprite sheets")
-            player = self.game.actors.player
-            index = len(self.wardrobe) + 1
-            if not player.clips:
-                raise ValueError("Add a starting player sprite with an animation before a swap")
-            speed = animation_speed(self.catalog.options.get("startAnimSpeed", 15))
-            for group in MOTIONS:
-                if selection(player, group):
-                    poses = groups.get(group, groups["idle"])
-                    player.animation(group, poses, speed=speed, when=f"gs_player_skin=={index}")
-            self.wardrobe[key] = index
-            self.catalog.diag.note("Player sprite changes keep the original collision box.")
-        return [("write", f"gs_player_skin={self.wardrobe[key]}")]
-
     def finish(self):
-        self.paths.finish()
-        for (name, label), (frames, speed) in self.clips.items():
-            if name in self.game.actors.types:
-                self.game.actors.types[name].animation(label, frames, speed=speed)
+        self.looks.finish(self.paths.movers)
         for task, where in self.updates.items():
             if task not in self.game.tasks.items:
                 self.catalog.diag.block(where, "An actor update event needs a nonempty updateScript")

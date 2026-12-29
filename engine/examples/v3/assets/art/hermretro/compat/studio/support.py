@@ -1,6 +1,6 @@
 """Route a Studio command to its built-in translator or to a small, named port."""
 
-from . import camera, dialogue, effects, flow, listeners, paths, presentation, timing
+from . import camera, dialogue, effects, flow, listeners, looks, paths, presentation, timing
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS
 from .catalog import string
 from .scripts import ACTIONS, ASSIGNMENTS, CONDITIONS, FLAGS, SAVES
@@ -19,12 +19,16 @@ def groups():
     # automatic translation. A particular project still needs preflight.
     yield group(paths.COMMANDS, "tasks", "Check body position, direction and collisions after the move.")
     yield group(
-        ACTOR_EVENTS - paths.COMMANDS | ACTOR_CONDITIONS,
+        ACTOR_EVENTS - paths.COMMANDS - looks.COMMANDS | ACTOR_CONDITIONS,
         "actors",
         "Check actor state and position by source ID, including the collision box offset.",
     )
-    yield group({"EVENT_PLAYER_SET_SPRITE"}, "animation", "Check all directions and the original collision box.")
     yield group(effects.COMMANDS, "tasks", "Check the visible effect, sprite pressure and body position at each end.")
+    yield group(
+        looks.COMMANDS,
+        "animation",
+        "Check the frame, animation speed, direction and collision box after a sheet change.",
+    )
     yield group(camera.COMMANDS, "camera", "Check camera_x and camera_y after both forward and reverse movement.")
     yield group(presentation.FADES, "transition", "Check the covered screen and the restored palette.")
     yield group(
@@ -56,11 +60,6 @@ def groups():
     yield group({"EVENT_SOUND_PLAY_EFFECT"}, "audio", "Check effect ownership, routing and audible response.")
 
     yield port("ACTOR_SET_COLLISION_BOX", "bodies", "Check the resized box at a wall and a doorway.")
-    yield port(
-        "ACTOR_SET_ANIMATION_SPEED ACTOR_SET_FRAME ACTOR_SET_SPRITE ACTOR_SET_STATE",
-        "animation",
-        "Check the visible frame, facing and sprite pressure.",
-    )
     yield port(
         "MUSIC_PLAY MUSIC_STOP MUTE_CHANNEL SET_MUSIC_ROUTINE TEXT_SET_SOUND_EFFECT",
         "audio",

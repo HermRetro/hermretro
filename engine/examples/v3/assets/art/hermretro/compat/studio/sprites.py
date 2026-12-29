@@ -117,7 +117,7 @@ class Sprites:
         self.frames[stamp] = self.packed[key]
         return self.frames[stamp]
 
-    def load(self, scene, uid, facing, *, player=False):
+    def load(self, scene, uid, facing, *, player=False, state_name=""):
         facing = direction(facing)
         if not uid:
             self.catalog.diag.note("Actors without a sprite are transparent and keep an 8x8 interaction body.")
@@ -126,9 +126,12 @@ class Sprites:
         states = items(sheet.get("states"), "sprite states", limit=64)
         if not states:
             raise ValueError(f"{uid}: missing default animation state")
-        if len(states) > 1:
-            self.catalog.diag.note("Only the default sprite state is imported. State-changing events need a port.")
         state = states[0]
+        if state_name:
+            matches = [item for item in states if item.get("name") == state_name]
+            if len(matches) != 1:
+                raise ValueError(f"{uid}: expected one animation state named {state_name!r}")
+            state = matches[0]
         kind = state.get("animationType")
         if not isinstance(kind, str) or kind not in STATES:
             raise ValueError(f"{uid}: unknown animation type {kind}")
