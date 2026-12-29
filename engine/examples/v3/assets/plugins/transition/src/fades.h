@@ -34,7 +34,7 @@ void HR(render)(void) BANKED {
     uint8_t key = level + (dark && level ? 6 : 0);
     if (previous == key) return;
     previous = key;
-    if (_cpu != CGB_TYPE) {
+    if (!HR_CGB) {
         static const uint8_t shades[] = {0xe4,0x90,0x40,0,0,0,0xe4,0xf9,0xfe,0xff,0xff,0xff};
         hrp_palettes_mono(shades[key]);
         return;

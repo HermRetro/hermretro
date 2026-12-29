@@ -17,7 +17,7 @@ uint8_t hr_load_map(const hr_data_t *data, uint32_t offset, uint8_t x, uint8_t y
                     uint8_t height, uint8_t flags) BANKED {
     uint16_t bytes = (uint16_t)width * height;
     if (!width || !height || (uint16_t)x + width > 32 || (uint16_t)y + height > 32 ||
-        ((flags & HR_MAP_ATTRIBUTES) && _cpu != CGB_TYPE) || offset >= data->size ||
+        ((flags & HR_MAP_ATTRIBUTES) && !HR_CGB) || offset >= data->size ||
         bytes > data->size - offset)
         return hr_reject_upload();
 
@@ -25,7 +25,7 @@ uint8_t hr_load_map(const hr_data_t *data, uint32_t offset, uint8_t x, uint8_t y
     const hr_page_t *page = &data->pages[offset >> HR_PAGE_BITS];
     uint16_t start = (uint16_t)offset & (PAGE_SIZE - 1);
     const uint8_t *source = page->bytes + start;
-    if (_cpu == CGB_TYPE) VBK_REG = flags & HR_MAP_ATTRIBUTES ? VBK_ATTRIBUTES : VBK_TILES;
+    if (HR_CGB) VBK_REG = flags & HR_MAP_ATTRIBUTES ? VBK_ATTRIBUTES : VBK_TILES;
     if (start + bytes > PAGE_SIZE) {
         uint16_t available = PAGE_SIZE - start;
         uint8_t rows = available / width, tail = available % width;
@@ -45,6 +45,6 @@ uint8_t hr_load_map(const hr_data_t *data, uint32_t offset, uint8_t x, uint8_t y
         }
     }
     if (height) block(page->bank, flags, x, y, width, height, source);
-    if (_cpu == CGB_TYPE) VBK_REG = vram;
+    if (HR_CGB) VBK_REG = vram;
     return 1;
 }

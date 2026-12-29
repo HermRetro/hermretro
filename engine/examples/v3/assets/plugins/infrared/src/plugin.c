@@ -53,7 +53,7 @@ void HR(restart)(void) BANKED {
 }
 
 uint8_t hr_ir_pulse(void) BANKED {
-    if (_cpu != CGB_TYPE || ir_active) return 0;
+    if (!HR_CGB || ir_active) return 0;
     CRITICAL {
         ir_active = 2;
         RP_REG = 1;
@@ -67,7 +67,7 @@ void hr_ir_listen(uint8_t on) BANKED {
         hr_ir_off();
         return;
     }
-    if (_cpu != CGB_TYPE || ir_listening) return;
+    if (!HR_CGB || ir_listening) return;
     CRITICAL {
         ir_listening = 1;
         if (!ir_active) {

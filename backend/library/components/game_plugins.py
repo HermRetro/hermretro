@@ -40,7 +40,7 @@ class GamePlugins:
         if not isinstance(index, dict) or not isinstance(index.get("inputs", {}), dict):
             raise ValueError("Repair the game's conversion index.")
         profile = index.get("profile")
-        if isinstance(profile, dict) and profile.get("target") in ("gbc", "compatible"):
+        if isinstance(profile, dict) and profile.get("target") in contract()["targets"]:
             self.target = profile["target"]
         key = "assets/plugins.lock.json"
         locked = index.get("inputs", {}).get(key)

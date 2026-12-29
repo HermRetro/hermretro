@@ -2,6 +2,9 @@
 
 Inspect a built-in with `chromatic_component_inspect {"name":"motion"}`. Built-ins cost ROM only when used. For one game use [private C](native.md). For a shared mechanic give the plugin its own state, hooks and ROM check.
 
+Omit `targets` for portable plugins. A list restricts the package to the named builds, e.g.
+`"targets":["compatible","dmg"]` for dual-mode and monochrome. Use `["gbc"]` for color-only hardware.
+
 ## Add a capability
 
 For reusable button, menu or script actions [generate typed handlers](plugin-api.md#typed-events).

@@ -72,7 +72,8 @@
   ],
   "targets": [
     "gbc",
-    "compatible"
+    "compatible",
+    "dmg"
   ],
   "lists": [
     "requires",

@@ -288,14 +288,30 @@ def project_exists(root: Path) -> bool:
         return False
 
 
+def _monochrome_c(root: Path, settings: dict) -> bool:
+    if isinstance(settings.get("standaloneSource"), str):
+        return settings.get("colorMode", "dmg") == "dmg"
+    if settings.get("hermretro") != 3 or settings.get("converterVersion", 3) != 3:
+        return False
+    if "colorMode" in settings:
+        return settings["colorMode"] == "dmg"
+    # Conversion runs before the broker chooses the output. A bare game has
+    # no index and defaults to Color. The engine validates all input hashes.
+    index = Path(os.path.realpath(root), "src", "baked", "index.json")
+    try:
+        profile = shelf_reads.source_field(index, MAX_C_PROJECT_BYTES, "profile")
+    except (OSError, ValueError, RecursionError):
+        return False
+    return isinstance(profile, dict) and profile.get("target") == "dmg"
+
+
 def canonical_rom(root: Path) -> str:
     """The game's one ROM, relative to its project: every build of the project writes it (the broker sets
     ``chromatic_rom_build``'s ``outputPath``). ``build/game.gb`` for a monochrome project (``colorMode`` ``mono``),
-    or a standalone DMG source, else ``build/game.gbc``."""
+    or a DMG C cartridge, else ``build/game.gbc``."""
     descriptor = game_project_file(Path(root))
     if descriptor is not None and descriptor.name.lower() == C_PROJECT_FILE:
-        settings = _c_project_json(descriptor)
-        mono = isinstance(settings.get("standaloneSource"), str) and settings.get("colorMode", "dmg") == "dmg"
+        mono = _monochrome_c(root, _c_project_json(descriptor))
     else:
         mono = project_settings(root).get("colorMode") == "mono"
     return ROM_STEM + (".gb" if mono else ".gbc")

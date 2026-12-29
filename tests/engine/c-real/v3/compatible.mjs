@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import test from "node:test";
 import { compose, paths, skip } from "./fixture.mjs";
+import { archive, modify, starter } from "./native-project.mjs";
 
 test("a compatible cartridge boots and collects the same pickup in DMG and CGB mode", { skip }, async (t) => {
   const { root, call, build, attempt, write } = await compose(
@@ -67,4 +68,61 @@ for mode in [False, True]:
   const mismatch = await attempt("rom_build");
   assert.equal(mismatch.isError, true);
   assert.match(mismatch.content[0].text, /conflicts with the V3 target/);
+});
+
+test("a monochrome cartridge keeps SGB, exposes its own symbols and rejects a color descriptor", { skip }, async (t) => {
+  const { call, attempt, write, build } = await compose(
+    t,
+    `from hermretro import Game
+g=Game("Ink Works",target="dmg",color=9,advance=9)
+g.player(at=(32,40))
+g.pickup("stamp",at=(64,40))
+g.sgb.detect()
+g.native("color=HR_CGB; advance=HR_GBA;",phase="init")
+g.check("collect","right:32 -:5",color=0,advance=0,stamp=1,overflow=0,screen=True)
+g.build()`,
+  );
+  assert.match(build.rom.path,/game\.gb$/);
+  const rom = await readFile(build.rom.path);
+  assert.equal(rom[0x143], 0);
+  assert.equal(rom[0x146], 3);
+  assert.equal(rom[0x14b], 0x33);
+  const info = await call("project_inspect", { summary: true });
+  assert.equal(info.settings.colorMode, "dmg");
+  assert.equal(info.lastConversion.target, "dmg");
+  await call("emulator_run", { romPath: build.rom.path, restart: true, recording: false });
+  await call("emulator_step", { buttons: [], frames: 180 });
+  const value = await call("emulator_inspect", { view: "memory", symbol: "color", length: 2 });
+  assert.equal(value.value, 0);
+  await write("gbdk.json", JSON.stringify({ hermretro: 3, colorMode: "gbc", saveKiB: 8 }));
+  const mismatch = await attempt("rom_build");
+  assert.equal(mismatch.isError, true);
+  assert.match(mismatch.content[0].text, /conflicts with the V3 target/);
+});
+
+test("mono sources can retain a DMG header while default imports stay dual-mode", { skip }, async (t) => {
+  const project=await starter(t);
+  await modify(project,"project/settings.gbsres",(settings)=>{
+    settings.colorMode="mono";
+    settings.sgbEnabled=false;
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+src="assets/source.zip"
+assert StudioProject(src).report(limit=1)["target"]=="compatible"
+p=StudioProject(src,target="dmg")
+assert p.report()["target"]=="dmg",p.report()
+blocked=StudioProject(src,target="dmg",overrides={"settings":{"colorMode":"color"}}).report()
+assert not blocked["ready"] and "for a color project" in str(blocked["unsupported"]),blocked
+g=p.game()
+g.state(color=9)
+g.native("color=HR_CGB;",phase="init")
+g.check("start","-:70",color=0,overflow=0)
+g.build()`,
+    await archive(project),
+  );
+  const rom = await readFile(build.rom.path);
+  assert.equal(rom[0x143], 0);
+  assert.equal(rom[0x146], 0);
 });

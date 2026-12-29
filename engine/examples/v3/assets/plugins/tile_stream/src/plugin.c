@@ -19,7 +19,7 @@ uint8_t hr_load_tiles(const hr_data_t *data, uint32_t offset, uint8_t first, uin
                       uint8_t flags) BANKED {
     uint16_t bytes = (uint16_t)count << 4;
     uint16_t start = (uint16_t)offset & (PAGE_SIZE - 1);
-    if ((flags & HR_TILE_BANK1 && _cpu != CGB_TYPE) || !count || (uint16_t)first + count > 256 ||
+    if ((flags & HR_TILE_BANK1 && !HR_CGB) || !count || (uint16_t)first + count > 256 ||
         (start & 15) || offset >= data->size || bytes > data->size - offset)
         return hr_reject_upload();
     /* Test the last slot directly. SDCC in GBDK 4.6 can lose a temporary
@@ -30,7 +30,7 @@ uint8_t hr_load_tiles(const hr_data_t *data, uint32_t offset, uint8_t first, uin
     }
 
     uint8_t vram = VBK_REG;
-    if (_cpu == CGB_TYPE) VBK_REG = (flags & HR_TILE_BANK1) ? 1 : 0;
+    if (HR_CGB) VBK_REG = (flags & HR_TILE_BANK1) ? 1 : 0;
     const hr_page_t *page = &data->pages[offset >> HR_PAGE_BITS];
     while (count) {
         uint16_t available = (PAGE_SIZE - start) >> 4;
@@ -41,6 +41,6 @@ uint8_t hr_load_tiles(const hr_data_t *data, uint32_t offset, uint8_t first, uin
         first += take;
         count -= take;
     }
-    if (_cpu == CGB_TYPE) VBK_REG = vram;
+    if (HR_CGB) VBK_REG = vram;
     return 1;
 }

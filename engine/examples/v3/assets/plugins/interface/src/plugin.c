@@ -25,7 +25,7 @@ uint8_t hr_notice_fresh;
 
 void HR(init)(void) BANKED {
     LCDC_REG |= LCDCF_WIN9C00;
-    if (_cpu == CGB_TYPE) {
+    if (HR_CGB) {
         VBK_REG = VBK_ATTRIBUTES;
         fill_win_rect(0, 0, 20, HR_UI_ROWS, HR_UI_PALETTE | 0x80);
         VBK_REG = VBK_TILES;

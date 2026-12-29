@@ -16,7 +16,7 @@ from ..world.layout import Layout
 from ..world.machinery import Machine
 from ..world.room import Room
 from ..world.terrain import PROPERTIES
-from .contract import BUTTONS, LIMITS, PHASES
+from .contract import BUTTONS, LIMITS, PHASES, SPEC
 
 # These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
 GUIDES = {
@@ -56,7 +56,7 @@ GUIDES = {
         'r=g.world.layout(20,18).stamp(2,4,["@..k"])\ng.room("pier",r)\ng.player(at="@")\ng.pickup("key",at="k")\ng.check("get","right:16",key=1)',
     ),
     "api:device": (
-        "Detect Color, Advance and Super Game Boy. Compatible builds support SGB colors, borders and 2–4 pads.",
+        "Choose gbc, compatible or dmg. Detect Color and Advance. Compatible and DMG support SGB colors, borders and 2–4 pads.",
         "g.sgb.detect g.sgb.pad g.sgb.style g.sgb.area g.sgb.region g.sgb.recolor g.sgb.border",
         'g=Game(target="compatible",color=0)\ng.sgb.style("sea","ffffff 55aaff 113366 000000")\ng.on("HR_CGB","color=1")\ng.check("boot","-:8",color=1,hr_sgb=0)',
     ),
@@ -187,7 +187,7 @@ def call(game, name):
 
 def options(name):
     if name == "api:game":
-        return dict(phases=PHASES, limits=LIMITS, target=["gbc", "compatible"], sprite_height=[8, 16])
+        return dict(phases=PHASES, limits=LIMITS, target=list(SPEC["targets"]), sprite_height=[8, 16])
     if name == "interface":
         return dict(
             speed="Frames per nonblank tile. 0 instant. A/B reveal unless B cancels.",

@@ -232,7 +232,7 @@ export function registerBuildTools(server, context) {
           outputPath: boundedPath
             .optional()
             .describe(
-              "Optional .gb or .gbc output, relative to the selected project for project builds (a .gbc for a C game, build/game.gbc by default) or to the authorized workspace for a single C file.",
+              "Optional .gb or .gbc output, relative to the selected project for project builds (build/game.gb for monochrome and build/game.gbc for color by default) or to the authorized workspace for a single C file.",
             ),
           colorMode: z
             .enum(["dmg", "gbc", "gbc-only"])

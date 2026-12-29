@@ -26,7 +26,7 @@ uint8_t hr_transfer(uint8_t first, uint8_t count, const uint8_t *tiles, uint8_t 
     job->data = tiles;
     job->bank = CURRENT_BANK;
     job->target = !!sprites;
-    if (_cpu == CGB_TYPE && (VBK_REG & 1)) job->target |= 2;
+    if (HR_CGB && (VBK_REG & 1)) job->target |= 2;
     ++uploads;
     if (uploads > upload_peak) upload_peak = uploads;
     return 1;
@@ -41,7 +41,7 @@ void hr_upload(void) {
         uint8_t n = HR_UPLOAD_TILES - uploaded;
         if (n > job->count) n = job->count;
         SWITCH_ROM(job->bank);
-        if (_cpu == CGB_TYPE) VBK_REG = job->target >> 1;
+        if (HR_CGB) VBK_REG = job->target >> 1;
         if (job->target & 1)
             set_sprite_data(job->first, n, job->data);
         else
@@ -57,6 +57,6 @@ void hr_upload(void) {
             --uploads;
         }
     }
-    if (_cpu == CGB_TYPE) VBK_REG = vram;
+    if (HR_CGB) VBK_REG = vram;
     if (uploads && upload_wait != 65535u) ++upload_wait;
 }

@@ -27,26 +27,26 @@ static uint8_t screen_dot(uint16_t i) {
     }
     uint8_t *cell = map + (uint16_t)y * 32u + x;
     uint8_t bank = 0, attributes = 0;
-    if (_cpu == CGB_TYPE) {
+    if (HR_CGB) {
         bank = VBK_REG & 1;
         VBK_REG = VBK_ATTRIBUTES;
         attributes = get_vram_byte(cell);
         VBK_REG = VBK_TILES;
     }
     uint8_t tile = get_vram_byte(cell);
-    if (_cpu == CGB_TYPE) VBK_REG = (attributes & 8) ? 1 : 0;
+    if (HR_CGB) VBK_REG = (attributes & 8) ? 1 : 0;
     uint8_t *pattern = (uint8_t *)(tile < 128 ? 0x9000u : 0x8000u) + (uint16_t)tile * 16u;
     uint8_t offset = i & 15;
     if (attributes & 0x40) offset ^= 14;
     uint8_t data = get_vram_byte(pattern + offset);
-    if (_cpu == CGB_TYPE) VBK_REG = bank;
+    if (HR_CGB) VBK_REG = bank;
     return attributes & 0x20 ? mirror(data) : data;
 }
 
 /* Hold the published frame while the physical port owns its slow clock.
    B cancels on an edge, so opening a print from B is safe. */
 static void print_frame(void) {
-    uint8_t fast = _cpu == CGB_TYPE && (KEY1_REG & KEY1F_DBLSPEED);
+    uint8_t fast = HR_CGB && (KEY1_REG & KEY1F_DBLSPEED);
     uint8_t old = joypad();
     if (fast) cpu_slow();
     while (print_state == PRINT_BUSY) {

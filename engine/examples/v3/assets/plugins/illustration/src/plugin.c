@@ -15,7 +15,7 @@ static void next_band(void) NONBANKED {
 }
 
 void hr_picture(uint8_t id, uint16_t duration) BANKED {
-    if (_cpu != CGB_TYPE || picture || id >= HR_PICTURES) return;
+    if (!HR_CGB || picture || id >= HR_PICTURES) return;
     uint8_t lcd = LCDC_REG, enables = IE_REG, status = STAT_REG, compare = LYC_REG;
     uint8_t left = SCX_REG, top = SCY_REG;
     picture = id + 1;

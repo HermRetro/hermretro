@@ -83,6 +83,18 @@ test("a variable of the running build is placed in work RAM, high RAM or cartrid
   }
 });
 
+test("the running ROM selects matching monochrome or color symbols across target changes", async (t) => {
+  const { project, root } = await built(t);
+  const mono = "d".repeat(64);
+  const folder = path.join(root, "build/game.gb.debug");
+  await mkdir(folder);
+  await writeFile(path.join(folder, "build.json"), JSON.stringify({ romSha256: mono }));
+  await writeFile(path.join(folder, "game.noi"), "DEF _frames 0xC234\n");
+  assert.equal((await cSymbolLocation(project, mono, "frames", 1)).address, "0xc234");
+  assert.equal((await cSymbolLocation(project, ROM, "frames", 1)).address, "0xc0b1");
+  await refusal(cSymbolLocation(project, "b".repeat(64), "frames", 1), "SYMBOLS_DO_NOT_MATCH");
+});
+
 test("a read by name is refused with why: another ROM, stale or missing symbols, a missing, banked or ROM symbol", async (t) => {
   const { project } = await built(t);
   await refusal(cSymbolLocation(project, undefined, "frames", 2), "EMULATOR_NOT_RUNNING", /emulator_run/);

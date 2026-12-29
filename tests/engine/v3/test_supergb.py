@@ -4,6 +4,19 @@ from .fixture import PortableGame
 
 
 class SuperGameBoy(PortableGame):
+    def test_monochrome_can_use_sgb_but_never_color_only_packages(self):
+        info = self.convert("""g=Game(target="dmg")
+g.sgb.detect()
+g.build()""")
+        self.assertEqual(info["profile"]["target"], "dmg")
+        self.assertIs(info["profile"]["sgb"], True)
+        for code, reason in [
+            ("g.use('infrared')", "does not support dmg"),
+            ("g.flash()", "does not support dmg"),
+            ("g.background('tower',g.canvas(),slots=2)", "background palette groups"),
+        ]:
+            self.convert(f'g=Game(target="dmg");{code};g.build()', fails=reason)
+
     def test_controller_count_is_opt_in_and_gbvm_uses_zero_based_ids(self):
         self.convert("""g=Game()
 assert g.sgb.pad(1,"pressed")=="pressed" and not g.sgb.enabled

@@ -52,8 +52,8 @@ class SuperGameBoy:
 
     def detect(self):
         """Enable the SGB header and boot probe. The returned condition works in g.on."""
-        if self.game.target != "compatible":
-            raise ValueError("SGB needs Game(target='compatible') so monochrome systems can boot")
+        if self.game.target == "gbc":
+            raise ValueError("SGB needs target='compatible' or 'dmg' so monochrome systems can boot")
         self.enabled = True
         return "hr_sgb"
 

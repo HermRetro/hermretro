@@ -11,6 +11,10 @@ Keep the original `_version` and `_release`. V3 recognizes the older 4.1.0 relea
 4.2.0 releases 1–9 formats. Source searches and overrides use the original values.
 For old projects, check sprite bounds and text speeds after conversion.
 
+Color and mixed projects select `gbc` and `compatible`. Mono defaults to `compatible` for color hardware.
+For a single-speed mono cartridge use `StudioProject("assets/source.zip",target="dmg")`.
+Check the reported `target`, then verify the busiest scene at that speed.
+
 ```python
 from hermretro import StudioProject
 p=StudioProject("assets/source.zip")

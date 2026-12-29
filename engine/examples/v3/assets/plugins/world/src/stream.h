@@ -63,7 +63,7 @@ static void strip(uint16_t x, uint16_t y, uint8_t column) {
 #endif
     }
 #ifdef HR_MAP_COLORS
-    if (_cpu == CGB_TYPE) {
+    if (HR_CGB) {
         VBK_REG = VBK_ATTRIBUTES;
         write_strip(left, top, column, colors);
         VBK_REG = VBK_TILES;

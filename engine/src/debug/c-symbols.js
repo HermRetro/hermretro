@@ -5,7 +5,7 @@ import { resolveProjectPath } from "../project/project-files.js";
 import { variablePath } from "./c-variable.js";
 
 export const C_SYMBOL_MAX_BYTES = 256;
-const DEBUG_FOLDER = "build/game.gbc.debug";
+const DEBUG_FOLDERS = ["build/game.gbc.debug", "build/game.gb.debug"];
 const REGIONS = [
   { region: "sram", name: "cartridge RAM", start: 0xa000, end: 0xbfff },
   { region: "wram", name: "work RAM", start: 0xc000, end: 0xdfff },
@@ -20,12 +20,12 @@ function refused(code, message, resourcePath) {
 }
 const hex = (address) => `0x${address.toString(16).padStart(4, "0")}`;
 
-async function debugFile(root, name) {
-  const file = await resolveProjectPath(root, `${DEBUG_FOLDER}/${name}`, { mustExist: true }).catch((error) => {
+async function debugFile(root, folder, name) {
+  const file = await resolveProjectPath(root, `${folder}/${name}`, { mustExist: true }).catch((error) => {
     if (error?.code === "RESOURCE_NOT_FOUND") {
       throw refused(
         "SYMBOLS_UNAVAILABLE",
-        `The selected game has no ${DEBUG_FOLDER}/${name}: build it with rom_build, run build/game.gbc, then read again.`,
+        `The selected game has no ${folder}/${name}. Run rom_build and start the resulting ROM.`,
       );
     }
     throw error;
@@ -83,24 +83,38 @@ async function checkedSymbols(project, runningRomSha256) {
     );
   }
   if (runningRomSha256 === undefined) {
-    throw refused("EMULATOR_NOT_RUNNING", "No ROM is running: emulator_run the game's build/game.gbc first.");
-  }
-  let metadata;
-  try {
-    metadata = JSON.parse(await debugFile(project.projectRoot, "build.json"));
-  } catch (error) {
-    if (error instanceof SyntaxError) metadata = undefined;
-    else throw error;
-  }
-  const built = metadata?.romSha256;
-  if (built !== runningRomSha256) {
     throw refused(
-      "SYMBOLS_DO_NOT_MATCH",
-      `The running ROM (${runningRomSha256.slice(0, 12)}) is not the build the selected game's symbols describe (${String(built).slice(0, 12)}): build with rom_build, run build/game.gbc, then read again.`,
+      "EMULATOR_NOT_RUNNING",
+      "No ROM is running. Use emulator_run with the default .gb or .gbc build first.",
     );
   }
-  const symbols = noiVariables(await debugFile(project.projectRoot, "game.noi"));
-  return { symbols, ...(editableRuntime(metadata.runtime) && { types: metadata.types, banks: metadata.wramBanks }) };
+  // After a target change both outputs can exist. Read the table from
+  // the folder whose build record names the running bytes, regardless of age.
+  let missing;
+  const digests = [];
+  for (const folder of DEBUG_FOLDERS) {
+    let metadata;
+    try {
+      metadata = JSON.parse(await debugFile(project.projectRoot, folder, "build.json"));
+    } catch (error) {
+      if (error?.code === "SYMBOLS_UNAVAILABLE") {
+        missing ??= error;
+        continue;
+      }
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    if (metadata?.romSha256 !== runningRomSha256) {
+      digests.push(String(metadata?.romSha256).slice(0, 12));
+      continue;
+    }
+    const symbols = noiVariables(await debugFile(project.projectRoot, folder, "game.noi"));
+    return { symbols, ...(editableRuntime(metadata.runtime) && { types: metadata.types, banks: metadata.wramBanks }) };
+  }
+  if (!digests.length) throw missing;
+  throw refused(
+    "SYMBOLS_DO_NOT_MATCH",
+    `The running ROM (${runningRomSha256.slice(0, 12)}) is not the build the selected game's symbols describe (${digests.join(", ")}): build with rom_build and start the resulting ROM.`,
+  );
 }
 
 // Only known GBDK routines in fixed ROM. Aliases at the same address count once.

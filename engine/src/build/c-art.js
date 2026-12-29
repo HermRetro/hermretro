@@ -5,6 +5,7 @@ import { isObject } from "../shared/values.js";
 import { generatedUnit, nativeUnits } from "./c-units.js";
 import { readRegularBytes } from "./build-paths.js";
 import { C_SOURCE_LIMITS } from "./c-sources.js";
+import { V3_COLOR_MODES } from "./c-game-settings.js";
 
 const INDEX = "src/baked/index.json";
 const ART = "assets/art/";
@@ -92,13 +93,13 @@ export async function checkArtwork(staging, files, settings = {}) {
   if (composed) {
     if (index.version !== 3 || !expected.has("assets/plugins.lock.json") || !isObject(index.profile)) stale(INDEX);
     const { target } = index.profile;
-    if (!["gbc", "compatible"].includes(target)) stale(INDEX);
+    if (typeof target !== "string" || !Object.hasOwn(V3_COLOR_MODES, target)) stale(INDEX);
     if (
       index.profile.sgb !== undefined &&
-      (typeof index.profile.sgb !== "boolean" || (index.profile.sgb && target !== "compatible"))
+      (typeof index.profile.sgb !== "boolean" || (index.profile.sgb && target === "gbc"))
     )
       stale(INDEX);
-    if (settings.colorMode !== "auto" && settings.colorMode !== (target === "gbc" ? "gbc-only" : "gbc")) {
+    if (settings.colorMode !== "auto" && settings.colorMode !== V3_COLOR_MODES[target]) {
       throw new GameStudioProjectError(
         "INVALID_C_SETTINGS",
         "The cartridge colorMode conflicts with the V3 target. Omit colorMode in gbdk.json to follow Game(target=...).",

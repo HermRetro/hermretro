@@ -14,10 +14,23 @@ from .values import Variables
 RESOURCES = {"scene": "room", "actor": "actor", "trigger": "actor", "variable": "field", "font": "font"}
 
 
+def cartridge(catalog, requested):
+    mode = catalog.options.get("colorMode", "mono")
+    if mode not in ("mono", "mixed", "color"):
+        raise ValueError(f"Unsupported project color mode {mode!r}")
+    targets = {"mono": ("compatible", "dmg"), "mixed": ("compatible",), "color": ("gbc",)}[mode]
+    choice = targets[0] if requested is None else requested
+    if choice not in targets:
+        raise ValueError(f"Use target {' or '.join(targets)} for a {mode} project")
+    if mode == "mono" and choice == "compatible":
+        catalog.diag.note("Monochrome source uses a dual-mode cartridge. Pass target='dmg' for single-speed mono.")
+    return choice
+
+
 class StudioProject:
     """Preflight one source snapshot. A blocked project cannot replace a working game."""
 
-    def __init__(self, source, *, overrides=None, extensions=None, repairs=(), ports=None):
+    def __init__(self, source, *, target=None, overrides=None, extensions=None, repairs=(), ports=None):
         self._catalog = None
         self._game = None
         self._diag = Diagnostics()
@@ -31,15 +44,13 @@ class StudioProject:
             catalog.apply(deepcopy(overrides))
             catalog.revision.normalize(catalog)
             catalog.select_start()
-            mode = catalog.options.get("colorMode", "mono")
-            if mode not in ("mono", "mixed", "color"):
-                raise ValueError(f"Unsupported project color mode {mode!r}")
+            target = cartridge(catalog, target)
             sheets = catalog.by_type["sprite"].values()
             size = catalog.options.get("spriteMode", "8x16")
             height = 16 if sheets and all((sheet.get("spriteMode") or size) == "8x16" for sheet in sheets) else 8
-            game = Game(catalog.title, target="gbc" if mode == "color" else "compatible", sprite_height=height)
+            game = Game(catalog.title, target=target, sprite_height=height)
             if catalog.options.get("sgbEnabled"):
-                if game.target == "compatible":
+                if game.target != "gbc":
                     game.sgb.detect()
                     frame = catalog.files.get("assets/sgb/border.png")
                     if frame is not None:
@@ -81,6 +92,7 @@ class StudioProject:
             summary = self._diag.summary(limit)
             return dict(
                 ready=self._game is not None,
+                target=self._game.target if self._game else None,
                 suggestions=self._diag.suggestions(limit),
                 repairs=deepcopy(self._diag.repairs),
                 budget=deepcopy(self._budget),
@@ -91,6 +103,7 @@ class StudioProject:
         return deepcopy(
             dict(
                 ready=self._game is not None,
+                target=self._game.target if self._game else None,
                 version=c.version if c else None,
                 start=c.options.get("startSceneId") if c else None,
                 counts=dict(c.counts) if c else {},

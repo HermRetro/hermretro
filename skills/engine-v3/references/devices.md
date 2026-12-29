@@ -1,6 +1,8 @@
 # Color models and Super Game Boy
 
-Use `HR_CGB` for color hardware and `HR_GBA` for a Game Boy Advance running the cartridge. Both are true on Advance. Use `Game(target="compatible")` for monochrome support. Let each scene work in grayscale.
+* `Game()` builds Color-only. `Game(target="compatible")` runs in color or grayscale. Both write `build/game.gbc`.
+* `Game(target="dmg")` writes a monochrome `build/game.gb`. Check `late` during the busiest scene at single speed.
+* `HR_CGB` means color registers are enabled. `HR_GBA` also requires Advance hardware. Both are false in monochrome mode.
 
 ```python
 from hermretro import Game
@@ -17,7 +19,7 @@ g.check("tap","a:4 -:12",lit=1,system=2)
 g.build()
 ```
 
-* SGB features beyond pad 1 enable detection. Use `g.sgb.detect()` alone for the condition `hr_sgb`. Other models skip SGB transfers. The ordinary playtest runs in Color mode.
+* SGB features beyond pad 1 enable detection. Use `g.sgb.detect()` alone for the condition `hr_sgb`. Other models skip SGB transfers. Playtests boot according to the header.
 * Read a second SGB controller with `g.on(g.sgb.pad(2,"pressed")+" & J_A","++hits")`.
   Use `held`, `pressed` or `released`. Pad 1 reads ordinary input. Requesting pad 2, 3 or 4
   enables a two- or four-player adapter on a compatible build. Check `hr_pad_count` for the

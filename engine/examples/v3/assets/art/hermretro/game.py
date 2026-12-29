@@ -10,7 +10,7 @@ from .actors.state_events import Motion
 from .audio.authoring import Audio
 from .compat import gbvm
 from .compiler.compose import convert
-from .compiler.contract import PHASES, ident, number
+from .compiler.contract import PHASES, SPEC, ident, number
 from .compiler.data import register_lookup, register_table
 from .compiler.flow import Flow
 from .events.authoring import Events
@@ -59,8 +59,8 @@ from .world.puzzle import Puzzle
 
 class Game(Checks, Gameplay):
     def __init__(self, title="", *, target="gbc", seed=1, sprite_height=8, **state):
-        if target not in ("gbc", "compatible") or sprite_height not in (8, 16):
-            raise ValueError("Use target='gbc' or 'compatible' and sprite_height=8 or 16")
+        if target not in SPEC["targets"] or sprite_height not in (8, 16):
+            raise ValueError("Use target='gbc', 'compatible' or 'dmg' and sprite_height=8 or 16")
         if not isinstance(title, str) or len(title) > 256:
             raise ValueError("Use a title of at most 256 characters")
         self.title = title

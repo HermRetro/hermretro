@@ -62,7 +62,7 @@ static void hr_copy_plane(const uint8_t *page) {{
     if (index == 255) return 0;
     const uint8_t *page = hr_screen_pages + (uint16_t)index * {2 * ROWS};
 #ifdef HR_MAP_COLORS
-    if (_cpu == CGB_TYPE) {{
+    if (HR_CGB) {{
         VBK_REG = VBK_ATTRIBUTES;
         hr_copy_plane(page + {ROWS});
         VBK_REG = VBK_TILES;

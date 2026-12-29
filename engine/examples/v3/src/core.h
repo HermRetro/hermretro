@@ -5,8 +5,8 @@
 #include <stdint.h>
 #include "coordinates.h"
 
-/* A Game Boy Advance reports the color CPU as well. */
-#define HR_CGB (_cpu == CGB_TYPE)
+/* Color registers require a color CPU and a cartridge that enables them. */
+#define HR_CGB (_cpu == CGB_TYPE && (*(const uint8_t *)0x0143 & 0x80u))
 #define HR_GBA (HR_CGB && _is_GBA == GBA_DETECTED)
 
 /* The native interface uses screen pixels and GBDK button bits. */

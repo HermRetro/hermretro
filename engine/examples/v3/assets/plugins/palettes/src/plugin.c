@@ -4,7 +4,7 @@ static uint8_t hr_color_rows[16][8];
 static volatile uint8_t hr_dirty_rows[2], shades, update_mono;
 
 void HR(set)(uint8_t first, uint8_t count, const uint16_t *values) NONBANKED {
-    if (_cpu != CGB_TYPE || !count || first >= 16 || count > 8 - (first & 7)) return;
+    if (!HR_CGB || !count || first >= 16 || count > 8 - (first & 7)) return;
     uint8_t group = first >> 3;
     uint8_t mask = (uint8_t)(((1u << count) - 1) << (first & 7));
     if (!(LCDC_REG & LCDCF_ON)) {

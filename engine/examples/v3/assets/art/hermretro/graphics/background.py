@@ -82,7 +82,7 @@ def background(
     rules = {symbol(mark): mask(flags) for mark, flags in (materials or {}).items()}
     art = game.art
     available = (7 if local else 8 - len(art.bg)) if game.target == "gbc" else 1
-    exact_limit = 1 if game.target == "compatible" else slots
+    exact_limit = slots if game.target == "gbc" else 1
     if slots is None:
         slots = max(1, available)
     number(slots, 1, 8 if game.target == "gbc" else 1, "background palette groups")

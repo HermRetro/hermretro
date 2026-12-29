@@ -1701,7 +1701,7 @@
             "maxLength": 4096
           },
           "outputPath": {
-            "description": "Optional .gb or .gbc output, relative to the selected project for project builds (a .gbc for a C game, build/game.gbc by default) or to the authorized workspace for a single C file.",
+            "description": "Optional .gb or .gbc output, relative to the selected project for project builds (build/game.gb for monochrome and build/game.gbc for color by default) or to the authorized workspace for a single C file.",
             "type": "string",
             "minLength": 1,
             "maxLength": 4096

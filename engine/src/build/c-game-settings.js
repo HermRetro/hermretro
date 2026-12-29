@@ -4,6 +4,12 @@ import { GameStudioProjectError } from "../project/project-error.js";
 import { isObject } from "../shared/values.js";
 
 export const C_COLOR_MODES = ["gbc-only", "gbc"];
+export const V3_COLOR_MODES = { gbc: "gbc-only", compatible: "gbc", dmg: "dmg" };
+const CARTRIDGE_COLORS = {
+  "gbc-only": { flag: 0xc0, args: ["-Wm-yC"] },
+  gbc: { flag: 0x80, args: ["-Wm-yc"] },
+  dmg: { flag: 0, args: [] },
+};
 export const C_SAVE_KIB = [0, 8, 32, 128];
 const RAM_BANK_FLAGS = { 8: "-Wm-ya1", 32: "-Wm-ya4", 128: "-Wm-ya16" };
 const RAM_SIZE_CODES = { 0: 0x00, 8: 0x02, 32: 0x03, 128: 0x04 };
@@ -82,7 +88,7 @@ export function readCGameSettings(bytes, runtimeVersion) {
     colorMode:
       runtimeVersion === 3 && descriptor.colorMode === undefined
         ? "auto"
-        : setting(descriptor, "colorMode", C_COLOR_MODES, "gbc-only"),
+        : setting(descriptor, "colorMode", converter === 3 ? Object.values(V3_COLOR_MODES) : C_COLOR_MODES, "gbc-only"),
     saveKiB: setting(descriptor, "saveKiB", C_SAVE_KIB, 0),
     title: headerTitle(descriptor.name),
     ...(runtime ? { runtimeVersion, wramBanks: banks } : {}),
@@ -95,15 +101,14 @@ export function settingsForTarget(settings, target, sgb = false) {
   if (settings.runtimeVersion !== 3) return settings;
   return {
     ...settings,
-    ...(settings.colorMode === "auto" && { colorMode: target === "compatible" ? "gbc" : "gbc-only" }),
-    ...(sgb && target === "compatible" && { sgb: true }),
+    ...(settings.colorMode === "auto" && { colorMode: V3_COLOR_MODES[target ?? "gbc"] }),
+    ...(sgb && (target === "compatible" || target === "dmg") && { sgb: true }),
   };
 }
 
 /** The same one-step lcc invocation for an independent C probe and for its retained game. */
 export function standaloneArguments(source, rom, colorMode) {
-  const colorFlags = colorMode === "gbc-only" ? ["-Wm-yC"] : colorMode === "gbc" ? ["-Wm-yc"] : [];
-  return [...colorFlags, "-o", rom, source];
+  return [...CARTRIDGE_COLORS[colorMode ?? "dmg"].args, "-o", rom, source];
 }
 
 export function compileArguments(source, object, standalone, listing = false) {
@@ -146,7 +151,7 @@ export function linkArguments(settings, objects, rom) {
     "-Wl-w",
     "-Wl-j",
     "-Wm-yS",
-    settings.colorMode === "gbc" ? "-Wm-yc" : "-Wm-yC",
+    ...CARTRIDGE_COLORS[settings.colorMode].args,
     ...(settings.sgb ? ["-Wm-ys"] : []),
     "-Wm-yoA",
     ...(settings.saveKiB === 0 ? ["-Wm-yt0x19"] : ["-Wm-yt0x1B", RAM_BANK_FLAGS[settings.saveKiB]]),
@@ -159,14 +164,14 @@ export function linkArguments(settings, objects, rom) {
 
 /** The header bytes a build with these settings must write. */
 export function expectedCartridge(settings) {
+  const colorFlag = CARTRIDGE_COLORS[settings.colorMode].flag;
   if (settings.standaloneSource) {
-    const colorFlag = settings.colorMode === "dmg" ? 0 : settings.colorMode === "gbc" ? 0x80 : 0xc0;
     return { cartridgeType: 0, ramSizeCode: 0, colorFlag };
   }
   return {
     cartridgeType: settings.saveKiB === 0 ? 0x19 : 0x1b,
     ramSizeCode: RAM_SIZE_CODES[settings.saveKiB],
     ...(settings.sgb && { sgb: true }),
-    colorFlag: settings.colorMode === "gbc" ? 0x80 : 0xc0,
+    colorFlag,
   };
 }

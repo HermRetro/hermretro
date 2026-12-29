@@ -26,7 +26,7 @@ static uint8_t frame;
 static void paint(uint8_t level) {
     if (level == previous) return;
     previous = level;
-    if (_cpu != CGB_TYPE) {
+    if (!HR_CGB) {
         static const uint8_t shades[] = {0xff, 0xff, 0xfe, 0xfe, 0xf9, 0xf9, 0xf9, 0xe4, 0xe4};
         hrp_palettes_mono(shades[level]);
         return;
