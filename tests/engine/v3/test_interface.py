@@ -4,6 +4,27 @@ from .fixture import PortableGame
 
 
 class Screens(PortableGame):
+    def test_font_sheets_trim_columns_and_prefer_longest_mapping(self):
+        self.convert("""from hermretro.interface.text import Typesetter
+g=Game()
+g.ui.font("round",[".33.....1111...."]*8,first=65,default=True,mapping={"ab":65,"a":[65,66]})
+ui=g.ui
+ui.face=ui.faces["round"]
+font=Typesetter(ui)
+assert font.width("ababab")==1
+assert font.width("aa")==2
+assert font.render("ab")==font.render("A")
+assert font.render("a")==font.render("AB")
+g.hud("ab")
+g.build()""")
+        for args, reason in [
+            ('["00"]*8', "8x8"),
+            ('["33333333"]*8, mapping={"a":[-1]}', "font code"),
+            ('["33333333"]*8, table={"a":9}', "tile reference"),
+            ('["33333333"]*8, first=256', "first font code"),
+        ]:
+            self.convert(f'g=Game()\ng.ui.font("broken",{args})\ng.build()', fails=reason)
+
     def test_overlay_shares_the_raster_interrupt_and_refuses_a_second_owner(self):
         code = 'g=Game(); g.hud("HUD"); g.ui.overlay(x=8,y=4,cutoff=10); '
         plain = self.convert(code + "g.build()")

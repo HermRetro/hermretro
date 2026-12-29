@@ -3,12 +3,14 @@
 from math import ceil
 
 from ...compiler.contract import number
+from . import fonts
 from .catalog import symbol
 from .maps import colors, image, indices
 from .values import literal
 
 COMMANDS = {
     "EVENT_TEXT",
+    "EVENT_SET_FONT",
     "EVENT_MENU",
     "EVENT_CHOICE",
     "EVENT_SET_DIALOGUE_FRAME",
@@ -42,6 +44,7 @@ class Dialogue:
         if self.initialized:
             return
         self.ui.style(palette=colors(self.catalog, self.catalog.scenes()[0], 7))
+        fonts.initialize(self.catalog, self.ui)
         source = self.catalog.files.get("assets/ui/frame.png")
         border = bitmap(self.catalog, "ui", "frame", 24, source) if source is not None else None
         self.ui.frame("gs_default", border)
@@ -142,6 +145,8 @@ class Dialogue:
             self.ui.can_dismiss = True
             return [("do", "hr_close_dialogue()")]
         self.setup()
+        if cmd == "EVENT_SET_FONT":
+            return [("do", fonts.register(self.catalog, self.ui, args.get("fontId")))]
         if cmd == "EVENT_SET_DIALOGUE_FRAME":
             return [("do", self.frame(args.get("tilesetId")))]
         if cmd == "EVENT_TEXT":

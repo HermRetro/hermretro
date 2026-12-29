@@ -24,6 +24,7 @@ class Typesetter:
         self.art = ui.game.art
         self.glyphs = {**HUD, **EXTRA, **ui.glyphs}
         self.proportional = ui.proportional
+        self.face = ui.face
         self.strings = {}
         self.digits = None
         self.clocks = False
@@ -39,7 +40,23 @@ class Typesetter:
             8 - len(rows)
         )
 
+    def piece(self, char):
+        if self.face and char not in self.ui.glyphs and char in self.face.glyphs:
+            return self.face.glyphs[char]
+        glyph = self.glyph(char)
+        if not self.proportional:
+            return [[0, *row, 0, 0] for row in glyph]
+        columns = [i for i in range(5) if any(row[i] for row in glyph)]
+        left, right = (min(columns), max(columns) + 1) if columns else (0, 2)
+        return [[*row[left:right], 0] for row in glyph]
+
+    def characters(self, text):
+        return self.face.encode(text) if self.face else text
+
     def letter(self, char):
+        if self.face:
+            char = next(self.characters(char))
+            return self.tile(block(self.piece(char), 0, 0))
         return self.tile([[0, *line, 0, 0] for line in self.glyph(char)])
 
     def columns(self, field, spec, conversion):
@@ -59,11 +76,8 @@ class Typesetter:
     def width(self, text):
         size = 0
         for literal, field, width, conversion in Formatter().parse(text):
-            if self.proportional:
-                pixels = 0
-                for char in literal:
-                    cols = [i for i in range(5) if any(row[i] for row in self.glyph(char))]
-                    pixels += max(cols) - min(cols) + 2 if cols else 3
+            if self.proportional or self.face:
+                pixels = sum(len(self.piece(char)[0]) for char in self.characters(literal))
                 size += (pixels + 7) // 8
             else:
                 size += len(literal)
@@ -72,16 +86,12 @@ class Typesetter:
         return size
 
     def render(self, text):
-        if not self.proportional:
+        if not self.proportional and not self.face:
             return [self.letter(c) for c in text]
-        # Pack narrow glyphs against each other. Keep at least a one-pixel gutter.
         pixels = [[] for _ in range(8)]
-        for char in text:
-            glyph = self.glyph(char)
-            columns = [i for i in range(5) if any(row[i] for row in glyph)]
-            left, right = (min(columns), max(columns) + 1) if columns else (0, 2)
-            for dst, src in zip(pixels, glyph, strict=True):
-                dst.extend([*src[left:right], 0])
+        for char in self.characters(text):
+            for dst, src in zip(pixels, self.piece(char), strict=True):
+                dst.extend(src)
         return [self.tile(block(pixels, x, 0)) for x in range(0, len(pixels[0]), 8)]
 
     def layout(self, text):

@@ -67,7 +67,8 @@ def _record(files, seen, name, size, read):
     if any(part.startswith(".") or part == "__MACOSX" for part in PurePosixPath(name).parts):
         return 0
     suffix = PurePosixPath(name).suffix.lower()
-    if suffix not in DATA:
+    font_info = suffix == ".json" and name.startswith("assets/fonts/")
+    if suffix not in DATA and not font_info:
         # Keep the names of executable extensions for preflight, never their contents.
         files[name] = None
         return 0

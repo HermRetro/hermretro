@@ -22,9 +22,10 @@ KINDS = (
     "avatar",
     "emote",
     "tileset",
+    "font",
 )
 SINGLES = ("variables", "settings", "engineFieldValues", "metadata", "notes")
-ART = ("font", "music", "tilesetColor")
+ART = ("music", "tilesetColor")
 
 
 def string(value, label, *, empty=False):

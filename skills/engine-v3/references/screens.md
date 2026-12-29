@@ -94,3 +94,21 @@ For scripted fades use `g.transition(automatic=False)`. In a task use
 `("until","hr_screen_fade(HR_FADE_WHITE,1)"), ("until","!HR_FADING")`.
 Choose `HR_FADE_BLACK` for black and `HR_FADE_CLEAR` to reveal, including after a room swap.
 Speeds 0–6 wait 1–64 ticks per step. Use 255 for an immediate change.
+
+## Switch fonts
+
+```python
+from hermretro import Game
+g=Game()
+bold=g.ui.font("bold",["33333333"]*8,first=65)
+g.hud("A")
+g.controls(a=bold,b="hr_set_font(FONT_base)")
+g.test("ink","-:8").expect(hr_font=0).then("a:4 -:8",hr_font=1).prove("a",field="hr_font").then("b:4 -:8",hr_font=0).same_as()
+g.build()
+```
+
+Give `g.ui.font` rows or a PNG of 8×8 cells. Start at character 32 unless `first=` selects another byte.
+Use 0–3 for ink. Dots or the green and magenta edge markers in a Studio sheet trim unused columns.
+Use `mapping={"★":65}` to give a cell another key. A key can map to several codes.
+Mark the first sheet `default=True` to replace the built-in face. Missing characters fall back
+to available built-in glyphs. Select fonts and locales between messages.

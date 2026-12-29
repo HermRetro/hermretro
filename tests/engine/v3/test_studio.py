@@ -27,6 +27,36 @@ class StudioProjects(PortableGame):
         path.write_text(json.dumps(row))
         return row
 
+    def test_font_switches_use_png_sidecars_and_report_unknown_references(self):
+        self.change(SCENE, script=[dict(command="EVENT_SET_FONT", args=dict(fontId="missing"))])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=str(p.report()["unsupported"])
+assert "missing" in bad,bad
+Game().build()"""
+        )
+        path = self.root / "assets/fonts"
+        shutil.copyfile(path / "mono.png", path / "wide.png")
+        self.change("assets/fonts/wide.png.gbsres", _resourceType="font", id="wide")
+        self.change("assets/fonts/wide.json", mapping={"spark": [65, 66]})
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_SET_FONT", args=dict(fontId="wide")),
+                dict(command="EVENT_TEXT", args=dict(text="spark")),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+g=p.game()
+assert len(g.ui.faces)==2
+assert "".join(list(g.ui.faces.values())[1].encode("spark"))=="AB"
+g.build()"""
+        )
+
     def test_sgb_area_and_partial_palette_writes_keep_their_event_arguments(self):
         self.change("project/settings.gbsres", sgbEnabled=True, colorMode="mixed")
         self.change(

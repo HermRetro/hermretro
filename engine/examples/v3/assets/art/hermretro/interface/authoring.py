@@ -2,6 +2,7 @@
 
 from ..compiler.contract import ident, number
 from ..graphics.pixels import pixels
+from . import typefaces
 from .boxes import Box
 from .dialogue import Message
 from .layout import emit_interface
@@ -18,6 +19,8 @@ class Interface:
         self.shortcuts = {}
         self.diagrams = {}
         self.glyphs = {}
+        self.faces = {"base": None}
+        self.face = None
         self.translations = {}
         self.locales = {}
         self.frames = {}
@@ -75,6 +78,10 @@ class Interface:
             raise ValueError("Use a portrait at most 128 pixels wide and tall")
         self.portraits[name] = rows
         return name
+
+    def font(self, name, source, *, first=32, mapping=None, table=None, default=False):
+        """Register an 8px font sheet and return its run-time selection action."""
+        return typefaces.add(self, name, source, first, mapping, table, default)
 
     def glyph(self, char, rows):
         if len(char) != 1 or len(rows) not in (7, 8):

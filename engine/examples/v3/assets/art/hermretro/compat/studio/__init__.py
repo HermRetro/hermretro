@@ -60,9 +60,7 @@ class StudioProject:
                 else:
                     self._diag.note("SGB functions are inactive on color-only cartridges.")
             variables = Variables(catalog, game)
-            self._diag.note(
-                "V3 uses its own physics, interaction distances, camera, font, frame timing and scene cuts."
-            )
+            self._diag.note("V3 uses its own physics, interaction distances, camera, frame timing and scene cuts.")
             self._diag.note("Editor metadata and unused resources stay in the source project.")
             Scenes(catalog, game, variables, bindings(extensions)).convert()
             variables.finish()

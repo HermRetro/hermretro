@@ -2,6 +2,7 @@
 
 from copy import copy
 from dataclasses import dataclass
+from itertools import product
 
 from ..compiler.contract import number
 from ..compiler.emit import array, module
@@ -15,6 +16,7 @@ from .widgets import widgets
 @dataclass
 class Language:
     name: str
+    face: str
     renderer: str
     rows: int
     fonts: list[Typesetter]
@@ -25,8 +27,11 @@ def _layouts(ui, out):
     """Each locale has its own banked text and layout. Actions are shared by message ID."""
     options = {"base": {}, **ui.locales}
     number(len(options), 1, 16, "languages")
-    for i, (locale, translations) in enumerate(options.items()):
+    number(len(ui.faces), 1, 16, "font sheets")
+    variants = product(options.items(), ui.faces.items())
+    for i, ((locale, translations), (face, alphabet)) in enumerate(variants):
         view = copy(ui)
+        view.face = alphabet
         view.translations = {**ui.translations, **translations}
         render = []
         font = Typesetter(view)
@@ -43,9 +48,10 @@ def _layouts(ui, out):
                 fonts.append(page)
                 render.append(f"case MSG_{key}: hr_page_{name}(); return;")
         except ValueError as exc:
-            raise ValueError(f"{locale} {area}: {exc}") from exc
+            label = locale if face == "base" else f"{locale} font {face}"
+            raise ValueError(f"{label} {area}: {exc}") from exc
         display = "\n        ".join(render)
-        renderer = f"hr_layout_{i}" if ui.locales else "hr_layout"
+        renderer = f"hr_layout_{i}" if ui.locales or len(ui.faces) > 1 else "hr_layout"
         code = (
             font.tables()
             + f"""
@@ -58,31 +64,65 @@ void {renderer}(void) BANKED {{
 }}
 """
         )
-        yield Language(locale, renderer, rows, fonts, code)
+        yield Language(locale, face, renderer, rows, fonts, code)
+
+
+def _selector(out, plan, keys, symbol, prefix, action):
+    plan.charge("interface", "wram", 1)
+    out.remember(1, symbol)
+    for index, key in enumerate(keys):
+        out.header += f"\n#define {prefix}_{key} {index}"
+    out.header += f"\nextern uint8_t {symbol};\nuint8_t {action}(uint8_t value) BANKED;\n"
+    return f"""
+uint8_t {symbol};
+uint8_t {action}(uint8_t value) BANKED {{
+    if (dialogue || value >= {len(keys)}) return 0;
+    {symbol} = value;
+    return 1;
+}}
+"""
 
 
 def _language_switch(layouts, out, plan):
+    locales = list(dict.fromkeys(layout.name for layout in layouts))
+    faces = list(dict.fromkeys(layout.face for layout in layouts))
+    code = ""
+    if len(locales) > 1:
+        code += _selector(out, plan, locales, "hr_locale", "LANG", "hr_language")
+    if faces != ["base"]:
+        code += _selector(out, plan, faces, "hr_font", "FONT", "hr_set_font")
     if len(layouts) == 1:
-        return layouts[0].code
-    plan.charge("interface", "wram", 1)
-    out.remember(1, "hr_locale")
+        return code + layouts[0].code
+    selector = "hr_locale" if len(locales) > 1 else "hr_font"
+    if len(faces) > 1 and len(locales) > 1:
+        selector = f"hr_locale * {len(faces)} + hr_font"
     cases = []
     for i, language in enumerate(layouts):
-        out.header += f"\n#define LANG_{language.name} {i}\nvoid {language.renderer}(void) BANKED;"
+        out.header += f"\nvoid {language.renderer}(void) BANKED;"
         out.files[f"game_text_{i}.c"] = module(language.code)
         cases.append(f"case {i}: {language.renderer}(); break;")
-    out.header += "\nextern uint8_t hr_locale;\nuint8_t hr_language(uint8_t locale) BANKED;\n"
-    return f"""
-uint8_t hr_locale;
-uint8_t hr_language(uint8_t locale) BANKED {{
-    if (dialogue || locale >= {len(layouts)}) return 0;
-    hr_locale = locale;
-    return 1;
-}}
+    return (
+        code
+        + f"""
 void hr_layout(void) BANKED {{
-    switch (hr_locale) {{ {chr(10).join(cases)} }}
+    switch ({selector}) {{ {chr(10).join(cases)} }}
 }}
 """
+    )
+
+
+def _digits(layouts, ui, out, plan):
+    tables = {}
+    for layout in layouts:
+        for font in layout.fonts:
+            if font.digits:
+                tables[layout.face] = font.digits
+    if len({tuple(row) for row in tables.values()}) <= 1:
+        out.header += "\nextern const uint8_t hr_digits[];\n"
+        return array("hr_digits", next(iter(tables.values()), [0] * 12))
+    plan.charge("interface", "rom", 12 * (len(ui.faces) - 1))
+    out.header += "\nextern const uint8_t hr_digit_table[];\n#define hr_digits (hr_digit_table + 12u*hr_font)\n"
+    return array("hr_digit_table", [tile for face in ui.faces for tile in tables.get(face, [0] * 12)])
 
 
 def emit_interface(ui, out, plan):
@@ -105,7 +145,7 @@ def emit_interface(ui, out, plan):
     display = _language_switch(layouts, out, plan)
     rows = max(layout.rows for layout in layouts)
     fonts = [font for layout in layouts for font in layout.fonts]
-    digits = next((font.digits for font in fonts if font.digits), None)
+    digits = _digits(layouts, ui, out, plan)
     clocks = any(font.clocks for font in fonts)
     for i, (name, message) in enumerate(ui.messages.items(), 1):
         header.append(f"#define MSG_{name} {i}")
@@ -154,7 +194,6 @@ static uint16_t duration(uint8_t id) {{
 #define HR_MESSAGES {len(ui.messages)}
 #define HR_UI_ROWS {rows}
 #define HR_UI_PALETTE {palette}
-extern const uint8_t hr_digits[];
 extern uint8_t hr_panel[20 * HR_UI_ROWS], hr_rows, hr_layout_rows;
 extern uint8_t dialogue, dialogue_page, choice, hr_pages, hr_options, hr_speed, hr_columns, hr_cancel;
 void hr_number(uint16_t offset, int16_t value, uint8_t width) BANKED;
@@ -167,7 +206,7 @@ void hr_present_panel(void) BANKED;
 void hr_response(uint8_t message, uint8_t selection) BANKED;
 """
     )
-    out.files["game_digits.c"] = '#include "art.h"\n' + array("hr_digits", digits or [0] * 12)
+    out.files["game_digits.c"] = '#include "art.h"\n' + digits
     select = "\n    ".join(choose)
     out.callbacks.append(f"""
 void hr_response(uint8_t message, uint8_t selection) BANKED {{
