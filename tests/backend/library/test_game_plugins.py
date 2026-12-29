@@ -277,6 +277,9 @@ class PluginTools(ComponentCase):
         ):
             with self.subTest(query=query):
                 self.assertEqual(next(iter(self.call("search", query=query)["matches"])), "api:maps")
+        for query in ("resize collision box", "crouch"):
+            with self.subTest(query=query):
+                self.assertEqual(next(iter(self.call("search", query=query)["matches"])), "bodies")
         query = "mechanical arm on a large tiled body"
         self.assertEqual(next(iter(self.call("search", query=query)["matches"])), "machine")
 

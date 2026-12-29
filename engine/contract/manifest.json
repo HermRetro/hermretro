@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1229,
  "symlink_count": 0,
- "total_bytes": 41084982,
+ "total_bytes": 41084999,
  "suffix_counts": {
   ".js": 479,
   ".py": 235,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "14fb42e460238dbcf33a4422786a7bff69ca14993bf41f2204c261f1bd869fd2",
+ "aggregate_sha256": "4102000fb73b52b8455fb48e802875be7335fcb63679759e17b4dae699627da7",
  "entries": [
   {
    "path": "LICENSE",
@@ -2278,9 +2278,9 @@
   {
    "path": "examples/v3/assets/plugins/bodies/plugin.json",
    "type": "file",
-   "size": 643,
+   "size": 638,
    "mode": "0o644",
-   "sha256": "87207605649f00880f75dfc6a2096fb367423c00c91517d45d43a96bfe0ffef5"
+   "sha256": "88390d8118146aab14326cbe648240a69d2d7246f707b8b10a90d0c2b6df87a7"
   },
   {
    "path": "examples/v3/assets/plugins/bodies/src/plugin.c",
@@ -2558,9 +2558,9 @@
   {
    "path": "examples/v3/assets/plugins/machine/plugin.json",
    "type": "file",
-   "size": 708,
+   "size": 730,
    "mode": "0o644",
-   "sha256": "dac3202df6b4e71689f6b7e369ad822992e0bcc73ea77c2c1b0722e7d8f67bae"
+   "sha256": "9a87fd7f1dec8167d745ff8efe3fb45cd81a55907994cb0cc364204b7f4714d3"
   },
   {
    "path": "examples/v3/assets/plugins/machine/src/plugin.c",
@@ -3281,7 +3281,7 @@
    "type": "file",
    "size": 91115,
    "mode": "0o644",
-   "sha256": "b0b7a5939ef8358171c76adfb961bc933031d0453c39b1553b5876a853f40567"
+   "sha256": "cf0297ed4f7560d9d547fa60fd4f74bc2ba2e435a20db152e57bc8c2061197ad"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
