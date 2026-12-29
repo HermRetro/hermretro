@@ -566,7 +566,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "567db2924266aa7621475be57aa3e0ea920f22f27845b925bf9812cffb956ad9",
+    "assets/art/hermretro/compiler/reference.py": "a38311c39a84d046de3784529662f9ce964579a6c8928bd6f294a1a3e04ae879",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/events/__init__.py": "c89b55bf5e5a33bd3d13e53d51f446941eed3a5cd108896f37dbe0f70f4065bd",
@@ -916,8 +916,8 @@
       "calls": [
         "g.animated_tile(name,frames,colors='default',*,speed=8,when='1')",
         "g.terrain(mark,pixels,material='',colors='default',*,variants=None,name=None)",
-        "actor.animation(name,frames,*,speed=6,loop=True,events=None,then=None,boxes=None,sockets=None,when=None)",
-        "actor.layer(sprite, *, offset=(0, 0), socket=None, when='1')",
+        "actor.animation",
+        "actor.layer",
         "g.playback(name,*,clip=None,frame=None,speed=None,loop=None,room=None)"
       ]
     },
@@ -1129,9 +1129,9 @@
         "g.crate(name='crate',**options)",
         "g.platform(name,*,vertical=False,**options)",
         "g.resize(name, width, height, *, offset=(0, 0), room=None, clear=True)",
-        "actor.hitboxes(*boxes)",
-        "actor.fit_hitbox(*,inset=0)",
-        "g.terrain(mark,pixels,material='',colors='default',*,variants=None,name=None)"
+        "actor.hitboxes",
+        "actor.fit_hitbox",
+        "g.terrain"
       ],
       "material": [
         "solid",
@@ -1226,18 +1226,18 @@
         "g.checkpoint(name,**options)",
         "g.trigger(name,action,*,once=False,button=None,reach=0,facing=False,priority=0,consume=None,edge='stay',when=None,**options)",
         "g.npc(name,text,*,speaker='',choices=None,schedule=None,reactions=None,button='a',reach=0,facing=False,priority=0,consume=None,when=None,**options)",
-        "g.platform(name,*,vertical=False,**options)",
-        "g.crate(name='crate',**options)",
-        "actor.hitboxes(*boxes)",
-        "actor.fit_hitbox(*,inset=0)",
+        "g.platform",
+        "g.crate",
+        "actor.hitboxes",
+        "actor.fit_hitbox",
         "actor.recovery(frames=36,*,knockback=None)"
       ]
     },
     "drift": {
       "calls": [
-        "g.use(plugin,**settings)",
-        "g.sprite(name,pixels,colors='default',*,behind=False,dmg=0)",
-        "g.draw(pose,x,y,flip=0,*,when='1')"
+        "g.use",
+        "g.sprite",
+        "g.draw"
       ]
     },
     "encounters": {
@@ -1264,8 +1264,8 @@
         "g.boss(name,*,health=12,**options)",
         "actor.react(behavior,*,health=None,near=None,seen=None,alerted=None,when=None)",
         "actor.path(points)",
-        "actor.attack(style='melee',**options)",
-        "actor.drop(field,amount=1)"
+        "actor.attack",
+        "actor.drop"
       ],
       "keywords": [
         "api:g.enemy",
@@ -1285,7 +1285,7 @@
     },
     "infrared": {
       "calls": [
-        "g.use(plugin,**settings)"
+        "g.use"
       ]
     },
     "interface": {
@@ -1317,7 +1317,7 @@
         "g.inventory.recipe(product,ingredients,*,count=1)",
         "g.inventory.wallet(field='gold',*,initial=0)",
         "g.inventory.menu(name='bag',*,action='use',items=None,button='select',columns=1,title='',stay=False,marker='*')",
-        "g.pickup(name,*,field=None,amount=1,effect='',**options)"
+        "g.pickup"
       ]
     },
     "lighting": {
@@ -1330,7 +1330,7 @@
     },
     "link": {
       "calls": [
-        "g.use(plugin,**settings)"
+        "g.use"
       ]
     },
     "machine": {
@@ -1346,13 +1346,13 @@
       "calls": [
         "g.market.stall(name,item,*,stock=0,capacity=99,price=None,scarcity=0,spread=0)",
         "g.market.producer(name,outputs,*,inputs=None,every=0)",
-        "g.inventory.wallet(field='gold',*,initial=0)"
+        "g.inventory.wallet"
       ]
     },
     "materials": {
       "calls": [
         "g.simulate(*,room=None,area=None,pause=2,empty='.',**marks)",
-        "g.terrain(mark,pixels,material='',colors='default',*,variants=None,name=None)"
+        "g.terrain"
       ]
     },
     "motion": {
@@ -1416,7 +1416,7 @@
         }
       },
       "calls": [
-        "g.player(name='player',*,controller='topdown',**options)",
+        "g.player",
         "actor.movement(**values)",
         "actor.ability(name,**values)"
       ],
@@ -1592,7 +1592,7 @@
     "numbers": {
       "calls": [
         "g.lookup(name,index,fields,rows)",
-        "g.use(plugin,**settings)"
+        "g.use"
       ]
     },
     "overlay": {
@@ -1603,7 +1603,7 @@
     },
     "palettes": {
       "calls": [
-        "g.palette(name,colors)"
+        "g.palette"
       ]
     },
     "particles": {
@@ -1614,8 +1614,8 @@
     },
     "pause": {
       "calls": [
-        "g.pause(button='start',*,step='none',music=True)",
-        "g.freeze(system,*,when,phases=None)"
+        "g.pause",
+        "g.freeze"
       ]
     },
     "pointer": {
@@ -1648,14 +1648,14 @@
     "push_history": {
       "calls": [
         "g.puzzle.undo(*,steps=16,button='b',fields=())",
-        "g.player(name='player',*,controller='topdown',**options)",
-        "actor.ability(name,**values)",
-        "g.crate(name='crate',**options)"
+        "g.player",
+        "actor.ability",
+        "g.crate"
       ]
     },
     "puzzle": {
       "calls": [
-        "g.puzzle.undo(*,steps=16,button='b',fields=())",
+        "g.puzzle.undo",
         "g.puzzle.plate(name,*,at,room=None,roles='player crate',minimum=1,**timing)",
         "g.puzzle.switch(name,*,at,room=None,button='a',reach=8)",
         "g.puzzle.connect(name,*signals,how='all',**timing)",
@@ -1688,7 +1688,7 @@
         "g.save.menu(name='files',*,action='restore',button=None,title='',labels=None,confirm=True)",
         "g.save.migrate(version,*,rename=None,after='')",
         "g.save.blob(name,size)",
-        "g.reboot(name,inputs,*,expect,after='-:12',corrupt=None,boot=120,unchanged=False)"
+        "g.reboot"
       ]
     },
     "scoring": {
@@ -1698,15 +1698,15 @@
     },
     "sequence": {
       "calls": [
-        "g.sequence(name,*steps,**options)",
+        "g.sequence",
         "g.sequences.add(name,steps,*,skip='start',finish='',cancel='')",
-        "g.on(when,action,*,phase='events',edge=None)"
+        "g.on"
       ]
     },
     "shooter": {
       "calls": [
         "g.shooter(name='player',*,direction='right',scroll=1,every=1,movement='free',walls='stop',damage=1,aim='forward',fire=True,**options)",
-        "actor.attack(style='melee',**options)",
+        "actor.attack",
         "g.wave(name,actor,*,every=60,live=1,count=0,when='1',**placement)"
       ]
     },
@@ -1726,7 +1726,7 @@
     },
     "tile_stream": {
       "calls": [
-        "g.data(name,values,*,check_tiles=None,tile_height=8)",
+        "g.data",
         "g.upload(table,first,count=1,*,offset=0,sprites=False,immediate=False,bank=0)",
         "g.upload_map(table,x,y,width,height,*,offset=0,window=False,attributes=False)"
       ]
@@ -1753,7 +1753,7 @@
         "g.town.clock(*,hour=6,ticks=1800)",
         "g.town.relationship(field,*,initial=0,minimum=0,maximum=100)",
         "g.town.schedule(actor,positions)",
-        "g.npc(name,text,*,speaker='',choices=None,schedule=None,reactions=None,button='a',reach=0,facing=False,priority=0,consume=None,when=None,**options)"
+        "g.npc"
       ]
     },
     "transition": {
@@ -1775,10 +1775,10 @@
     },
     "waves": {
       "calls": [
-        "g.prefab(name,**options)",
-        "actor.configure(**defaults)",
-        "g.wave(name,actor,*,every=60,live=1,count=0,when='1',**placement)",
-        "g.pool(extra)"
+        "g.prefab",
+        "actor.configure",
+        "g.wave",
+        "g.pool"
       ]
     },
     "weather": {
@@ -1789,12 +1789,12 @@
     "world": {
       "calls": [
         "g.room(name,rows=None,*,controller=None,ending=False)",
-        "g.terrain(mark,pixels,material='',colors='default',*,variants=None,name=None)",
+        "g.terrain",
         "g.world.reference(mark)",
         "room.positions(mark)",
-        "room.spawn(actor,**values)",
+        "room.spawn",
         "room.point(value)",
-        "room.buffer(name,count,kind='u8')"
+        "room.buffer"
       ],
       "material": [
         "solid",

@@ -332,6 +332,33 @@ class PluginTools(ComponentCase):
                     self.assertIn("local.wind", matches)
                     self.assertNotIn("enum", json.dumps(matches))
 
+    def test_scripted_shots_do_not_hide_weapons_or_generic_actor_queries(self):
+        for query, first in [
+            ("piercing bullet", "projectiles"),
+            ("launch projectile from a slot", "projectiles"),
+            ("aim at a moving target", "projectiles"),
+            ("block a projectile", "combat"),
+            ("trigger volumes", "actors"),
+        ]:
+            with self.subTest(query=query):
+                self.assertEqual(next(iter(self.call("search", query=query)["matches"])), first)
+
+    def test_shared_signatures_expand_in_order_from_the_current_project_only(self):
+        index = self.one / "src/baked/index.json"
+        index.parent.mkdir(parents=True, exist_ok=True)
+        manual = {
+            "motion": {"calls": ["g.player(name='pilot')"]},
+            "bodies": {"calls": ["g.resize(width)", "g.player"]},
+            "actors": {"calls": ["g.missing"]},
+            "camera": {"calls": ["g.player"] * 70},
+        }
+        index.write_text(json.dumps(dict(version=3, manual=manual)))
+        bodies = self.call("inspect", name="bodies")
+        self.assertEqual(bodies["guide"]["calls"], ["g.resize(width)", "g.player(name='pilot')"])
+        self.assertNotIn("guide", self.call("inspect", name="actors"))
+        self.assertNotIn("guide", self.call("inspect", name="camera"))
+        self.assertEqual(json.loads(index.read_text())["manual"], manual)
+
     def test_discovery_uses_the_project_api_without_loading_game_code_or_private_assets(self):
         root = self.one
         shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)

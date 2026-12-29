@@ -41,7 +41,13 @@ assert "damage" in g.describe("api:actor.attack")["keywords"]
 assert "at" not in g.describe("api:actor.configure")["keywords"]
 g.build()""")
         keys = result["callOptions"]
-        calls = {s.split("(")[0]: s for topic in result["manual"].values() for s in topic["calls"]}
+        entries = [s for topic in result["manual"].values() for s in topic["calls"]]
+        declarations = [s for s in entries if "(" in s]
+        calls = {s.split("(")[0]: s for s in declarations}
+        self.assertEqual(len(calls), len(declarations))
+        self.assertGreater(len(entries), len(declarations))
+        for entry in entries:
+            self.assertIn(entry.partition("(")[0], calls)
         for method, names in keys.items():
             with self.subTest(method=method):
                 self.assertIn("**", calls[method])

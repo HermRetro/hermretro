@@ -60,12 +60,24 @@ class Guidance:
         costs = profile.get("systems") if isinstance(profile, dict) else None
         self.costs = costs if self.project and isinstance(costs, dict) else {}
 
-    def topic(self, name):
+    def _entry(self, name):
         info = _small(self.manual.get(name))
         calls = info.get("calls")
         if not (isinstance(calls, list) and calls and all(isinstance(s, str) for s in calls)):
             return {}
         return info
+
+    def topic(self, name):
+        info = self._entry(name)
+        calls = info.get("calls", [])
+        if all("(" in call for call in calls):
+            return info
+        # Newer indexes share declarations across topics. Resolve only
+        # complete declarations from this index, never chains or imports.
+        if len(calls) > 64:
+            return {}
+        expanded = [call if "(" in call else self.signatures.get("api:" + call) for call in calls]
+        return _small({**info, "calls": expanded}) if all(expanded) else {}
 
     def event(self, query):
         """Answer exact Studio event IDs from this game's last conversion only."""
@@ -111,7 +123,7 @@ class Guidance:
         """Index the exported calls once per request, including those from an older conversion."""
         signatures = {}
         for key in self.manual:
-            for signature in self.topic(key).get("calls", []):
+            for signature in self._entry(key).get("calls", []):
                 name, opening, _ = signature.partition("(")
                 if opening and name:
                     signatures.setdefault("api:" + name, signature)

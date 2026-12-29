@@ -262,6 +262,15 @@ def reference(game):
     from ..compat.studio.support import groups
 
     topics = {name: topic(game, name) for name in (*GUIDES, *CALLS)}
+    # A method can belong to many guides. Keep one complete declaration in
+    # the portable index. Readers expand bare names on demand for each topic.
+    seen = set()
+    for info in topics.values():
+        for i, signature_text in enumerate(info["calls"]):
+            method = signature_text.partition("(")[0]
+            if method in seen:
+                info["calls"][i] = method
+            seen.add(method)
     return dict(manual=topics, callOptions=call_options(), studioEvents=list(groups()))
 
 

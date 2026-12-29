@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1236,
  "symlink_count": 0,
- "total_bytes": 41117260,
+ "total_bytes": 41116241,
  "suffix_counts": {
   ".js": 479,
   ".py": 238,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "ef0eacf0b8b58e45453abbb85f550980c3d2baa357c760db5320db1ae15926b8",
+ "aggregate_sha256": "abcf7225bf710fc3a7cb76dea9bc1b91f6276e02a7a6ba8770d924a5c2973952",
  "entries": [
   {
    "path": "LICENSE",
@@ -1361,9 +1361,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
    "type": "file",
-   "size": 14289,
+   "size": 14707,
    "mode": "0o644",
-   "sha256": "567db2924266aa7621475be57aa3e0ea920f22f27845b925bf9812cffb956ad9"
+   "sha256": "a38311c39a84d046de3784529662f9ce964579a6c8928bd6f294a1a3e04ae879"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
@@ -3328,9 +3328,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 92364,
+   "size": 90927,
    "mode": "0o644",
-   "sha256": "d60aaa76a8f2cdc5a5f86b6c62d0a4281e7c07f83956a5cd99fca6e9b2c5158f"
+   "sha256": "51017e89f34ab4112fa2cc3240bd35bf36a33a07669f944b855237b9706cd91b"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
