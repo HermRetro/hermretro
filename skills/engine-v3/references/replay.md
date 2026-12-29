@@ -32,11 +32,13 @@ g.build()
 
 * `prove` repeats the route from boot through this step, removing just this step's chosen button.
   One expected field must change. Use `field=` to require a particular resolved field.
-  The repeat counts against the frame budget. Use video frames, without `sync=True`.
+  The repeat counts against the frame budget. With `sync=True` both runs stop at the same logic tick.
+  Allow the display a few ticks to catch up. Audio comparisons need a video-frame route.
 * `region=(x,y,width,height)` requires at least `minimum` changed pixels at the step's end.
   Choose a tight area and include time for drawing. `audio=True` requires a changing stereo signal
   during the step and a different mix from the control. A soundtrack change also counts.
-* `same_as(0)` rechecks step zero's fields and pixels. Restrict `region`, mask moving decoration
+* `same_as(0)` rechecks step zero's fields and pixels. Use `fields=False` to assert different values
+  while comparing only the picture. Restrict `region`, mask moving decoration
   with `ignore=[(x,y,w,h)]` or set a pixel `tolerance`. A failed comparison shows both frames.
 * A delivery recording rechecks frame numbers and the measured pixels and audio on the passing ROM.
 

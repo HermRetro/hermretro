@@ -28,8 +28,8 @@ def unmasked(region, ignore):
 class Proofs:
     def _attach(self, proof):
         step = len(self.steps) - 1
-        if self.sync:
-            raise ValueError(f"{self.name}: compare video frames without sync=True")
+        if self.sync and proof.get("audio"):
+            raise ValueError(f"{self.name}: compare audio on a video-frame route without sync=True")
         if step < 0 or self.pending is not None or step in self.proofs:
             raise ValueError(f"{self.name}: attach one comparison immediately after an expectation")
         self.proofs[step] = proof
@@ -53,9 +53,11 @@ class Proofs:
             proof["audio"] = True
         return self._attach(proof)
 
-    def same_as(self, step=0, *, region=SCREEN, ignore=(), tolerance=0):
+    def same_as(self, step=0, *, region=SCREEN, ignore=(), tolerance=0, fields=True):
         """Reassert the earlier fields and match its displayed pixels, excluding optional decoration."""
         source = number(step, 0, len(self.steps) - 2, "earlier step")
+        if type(fields) is not bool:
+            raise ValueError("Use fields=False to compare pixels while asserting different values")
         region = box(region)
         if not isinstance(ignore, (list, tuple)) or len(ignore) > 8:
             raise ValueError("Mask up to eight screen regions")
@@ -64,7 +66,10 @@ class Proofs:
         if not visible:
             raise ValueError("The comparison must include unmasked pixels")
         number(tolerance, 0, visible - 1, "allowed pixel differences")
-        return self._attach(dict(sameAs=source, region=region, ignore=masks, tolerance=tolerance))
+        proof = dict(sameAs=source, region=region, ignore=masks, tolerance=tolerance)
+        if not fields:
+            proof["pixelsOnly"] = True
+        return self._attach(proof)
 
     def apply_proofs(self, steps):
         for index, proof in self.proofs.items():
@@ -75,7 +80,7 @@ class Proofs:
                     raise ValueError(f"{self.name}: step {index} does not press {key}")
                 if "field" in proof and proof["field"] not in item["expect"]:
                     raise ValueError(f"{self.name}: compare a field asserted in step {index}")
-            else:
+            elif not proof.get("pixelsOnly"):
                 previous = steps[proof["sameAs"]]["expect"]
                 for name, value in previous.items():
                     if item["expect"].setdefault(name, value) != value:

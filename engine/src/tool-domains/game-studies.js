@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { EMULATOR_BUTTONS } from "../emulator/emulator-limits.js";
 import { runSynchronized } from "./synchronized-steps.js";
+import { proofFrames, proofSchema } from "./game-proofs.js";
 import { screenSteps } from "./check-screens.js";
 import { milestoneFrames, runMilestones } from "./game-milestones.js";
 import { inputProbe } from "./play-feedback.js";
@@ -56,7 +57,7 @@ export const studySchema = z.discriminatedUnion("probe", [
       probe: z.literal("sync"),
       screen: z.union([z.boolean(), screenSteps.min(1)]).optional(),
       steps: z
-        .array(z.object({ inputs: recipe, expect }).strict())
+        .array(z.object({ inputs: recipe, expect, proof: proofSchema.optional() }).strict())
         .min(1)
         .max(8),
     })
@@ -146,7 +147,11 @@ function options(spec) {
 // No emulator work begins until the entire game's frame budget is known.
 export function studyFrames(spec, frames, checkController) {
   if (spec.probe === "milestones") return milestoneFrames(spec, frames);
-  if (spec.probe === "sync") return spec.steps.reduce((sum, step) => sum + frames(step.inputs), 0);
+  if (spec.probe === "sync") {
+    if (spec.steps.some((step) => step.proof?.audio))
+      throw new Error("Compare audio on a video-frame route without sync=True.");
+    return proofFrames("synchronized check", spec.steps, frames);
+  }
   if (spec.probe === "response") {
     if (spec.hold > spec.within) throw new Error("within must cover hold");
     const n = spec.offsets;

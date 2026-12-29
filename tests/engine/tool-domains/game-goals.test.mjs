@@ -31,6 +31,22 @@ test("paired comparisons revalidate whole routes including the omitted-button pa
   ]) assert.throws(()=>run([enter,{...tap,proof}]));
 });
 
+test("tick comparisons charge the omitted-button prefix and require explicit pixel-only mode", () => {
+  const opening = {inputs:"-:6",expect:{lamp:0}};
+  const tap = {inputs:"a+b:2 -:4",expect:{lamp:1},proof:{without:"a",region:[0,0,8,8],minimum:1}};
+  const run = (proof,max=30)=>gameGoals({check:{probe:"sync",steps:[
+    opening,tap,{inputs:"-:6",expect:{lamp:1},proof},
+  ]}},new Map(),32,max,3);
+  const pixels = {sameAs:0,pixelsOnly:true};
+  assert.equal(run(pixels).size,1);
+  assert.throws(()=>run(pixels,29),/29 frames/);
+  assert.throws(()=>run({sameAs:0}),/reassert/);
+  assert.throws(()=>run({sameAs:2,pixelsOnly:true}),/earlier/);
+  assert.throws(()=>run({...pixels,pixelsOnly:1}));
+  tap.proof.audio=true;
+  assert.throws(()=>run(pixels),/audio/);
+});
+
 test("generated checks are bounded inputs, never memory writes, presets or verdicts", () => {
   const goals = read({ smoke: fixed, door: search });
   assert.deepEqual(goals.get("door"), { ...search, screen: false });

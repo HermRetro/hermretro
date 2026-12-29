@@ -197,7 +197,7 @@ class Scenario(Proofs):
             dict(inputs=inputs, expect=resolve(game, values, f"{self.name} step {i}"))
             for i, (inputs, values) in enumerate(self.steps, 1)
         ]
+        self.apply_proofs(steps)
         if self.sync:
             return dict(probe="sync", steps=steps, **({"screen": self.screen} if self.screen else {}))
-        self.apply_proofs(steps)
         return dict(steps=steps, screen=self.screen)

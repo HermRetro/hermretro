@@ -23,8 +23,10 @@ def prepare(worker, params):
     if not isinstance(steps, list) or not 1 <= len(steps) <= 8:
         raise RequestValidationError("Supply one to eight synchronized steps")
     screens = params.get("screens", [])
-    if not isinstance(screens, list) or len(screens) > 2:
-        raise RequestValidationError("Choose up to two tick screenshots")
+    # A comparison can use a picture from each step. The public route
+    # independently limits returned screenshots to two.
+    if not isinstance(screens, list) or len(screens) > len(steps):
+        raise RequestValidationError("Choose at most one screenshot per tick step")
     for index in screens:
         bounded_integer(index, "screen step", 0, len(steps) - 1)
     if len(set(screens)) != len(screens):

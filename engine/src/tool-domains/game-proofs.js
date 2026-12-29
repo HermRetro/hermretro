@@ -26,6 +26,7 @@ export const proofSchema = z.union([
   z
     .object({
       sameAs: z.number().int().min(0).max(6),
+      pixelsOnly: z.literal(true).optional(),
       region: box.default([0, 0, 160, 144]),
       ignore: z.array(box).max(8).default([]),
       tolerance: count.default(0),
@@ -58,7 +59,7 @@ export function proofFrames(name, steps, frames) {
       if (proof.sameAs >= index || proof.tolerance >= [...positions(proof)].length)
         throw new Error(label + " needs an earlier step and enough unmasked pixels.");
       const before = steps[proof.sameAs].expect;
-      if (!Object.entries(before).every(([k, v]) => Object.hasOwn(expect, k) && expect[k] === v))
+      if (!proof.pixelsOnly && !Object.entries(before).every(([k, v]) => Object.hasOwn(expect, k) && expect[k] === v))
         throw new Error(label + " must reassert the earlier fields.");
     }
   }
@@ -91,6 +92,10 @@ function compareAudio(step, other, summary) {
     return "The same audio played without the button. Check the effect trigger and mixer.";
 }
 
+export function omitButton(inputs, omit) {
+  return inputs.map((item) => ({ ...item, buttons: item.buttons.filter((key) => key !== omit) }));
+}
+
 async function alternate(steps, index, boot, signal) {
   const { service, symbols } = await boot();
   const omit = steps[index].proof.without;
@@ -98,8 +103,7 @@ async function alternate(steps, index, boot, signal) {
   for (let n = 0; n <= index; ++n) {
     const { inputs, proof } = steps[n];
     const run = expandInputs({ inputs });
-    if (n === index)
-      run.inputs = run.inputs.map((item) => ({ ...item, buttons: item.buttons.filter((key) => key !== omit) }));
+    if (n === index) run.inputs = omitButton(run.inputs, omit);
     result = await service.playStep(run, signal, undefined, proof?.audio ? { audioProof: true } : undefined);
   }
   const { variables } = await symbols.read(service, Object.keys(steps[index].expect));
@@ -109,7 +113,9 @@ async function alternate(steps, index, boot, signal) {
 function compareStep(proof, step, sample, other, receipt, summary) {
   const omit = proof.without;
   if (omit) {
-    if (other.sample.frame !== step.frame) throw new Error("Control replay ended on a different frame.");
+    const clock = step.ticks === undefined ? "frame" : "ticks";
+    if (other.sample[clock] !== step[clock])
+      throw new Error("Control replay ended at a different " + (clock === "ticks" ? "game tick." : "frame."));
     const expected = step.observed.variables;
     const changed = expected.find(
       ({ name, value }) =>
@@ -119,7 +125,10 @@ function compareStep(proof, step, sample, other, receipt, summary) {
     if (!changed) return "The same expectation passed without " + omit + ". Check a field changed by this input.";
     summary.field = variable;
     summary.without = omit;
-  } else summary.sameAs = proof.sameAs;
+  } else {
+    summary.sameAs = proof.sameAs;
+    if (proof.pixelsOnly) summary.pixelsOnly = true;
+  }
   if (proof.region) {
     const actual = pixels(sample, proof),
       before = pixels(other.sample, proof);
@@ -152,9 +161,13 @@ export class ProofRun {
   }
 
   async prepare(boot, signal) {
+    return this.controlsFrom((i) => alternate(this.steps, i, boot, signal));
+  }
+
+  async controlsFrom(run) {
     for (const [i, { proof }] of this.steps.entries()) {
       if (proof?.audio) this.audioSteps.add(i);
-      if (proof?.without) this.controls.set(i, await alternate(this.steps, i, boot, signal));
+      if (proof?.without) this.controls.set(i, await run(i));
     }
   }
 
@@ -167,6 +180,7 @@ export class ProofRun {
       const other = this.controls.get(i) ?? { sample: samples[proof.sameAs] };
       const summary = { step: i, frame: step.frame },
         receipt = { index: i, frame: step.frame };
+      if (step.ticks !== undefined) summary.ticks = step.ticks;
       const problem = compareStep(proof, step, samples[i], other, receipt, summary);
       comparisons.push(summary);
       if (problem) return { comparisons, problem, step, reference: other.sample };

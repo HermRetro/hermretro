@@ -4,6 +4,18 @@ from .fixture import PortableGame
 
 
 class Proofs(PortableGame):
+    def test_tick_proofs_keep_their_fields_and_allow_explicit_pixel_only_comparisons(self):
+        result = self.convert("""g=Game(lit=0,page=0)
+g.test("route","-:2",sync=True).expect(lit=0,page=1).then("a:5",lit=1).prove("a").then(
+    "b:6",lit=0,page=2).same_as(fields=False)
+g.build()""")
+        route = result["checks"]["route"]
+        self.assertEqual(route["probe"], "sync")
+        self.assertEqual(route["steps"][1]["proof"], {"without": "a"})
+        reset = route["steps"][2]
+        self.assertEqual(reset["expect"], {"lit": 0, "page": 2})
+        self.assertIs(reset["proof"]["pixelsOnly"], True)
+
     def test_restart_reuses_the_opening_fields_and_honors_exclusions(self):
         result = self.convert("""g=Game(life=3,bag=0)
 g.test("retry","-:1").expect(life=3,bag=0).then("a:3",bag=1).prove("a",region=(1,1,5,5)).then(
@@ -27,7 +39,8 @@ g.build()""")
             ('s.then("-:4",lit=0).same_as()', "differs"),
             ('s.then("-:4",lit=1).same_as(ignore=[(0,0,160,144)])', "unmasked"),
             ('s.then("-:4",lit=1).same_as(region=(4,5,4,5),tolerance=20)', "differences"),
-            ('g.test("tick","a:4",sync=True).expect(lit=1).prove("a")', "sync"),
+            ('s.then("-:4",lit=1).same_as(fields=0)', "fields=False"),
+            ('g.test("tick","a:4",sync=True).expect(lit=1).prove("a",audio=True)', "sync"),
         ]:
             with self.subTest(expr=expr):
                 self.convert(f"g=Game(lit=0)\n{base}\n{expr}\ng.build()", fails=hint)
@@ -37,3 +50,5 @@ g.build()""")
 s=g.test("tap","-:3600").expect(lit=0).then("a:3600",lit=1).prove("a")"""
         self.convert(base + "\ng.build()")
         self.convert(base + '\ns.then("-:1",lit=1)\ng.build()', fails="14401 frames")
+        tick = base.replace('"-:3600"', '"-:3600",sync=True')
+        self.convert(tick + '\ns.then("-:1",lit=1)\ng.build()', fails="14401 frames")

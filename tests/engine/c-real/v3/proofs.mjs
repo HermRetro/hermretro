@@ -14,6 +14,39 @@ g.controls(a="lit=1;"+click, b="lit=0")
 `;
 
 test(
+  "tick comparisons omit one key, compare displayed pixels and return only selected screenshots",
+  { skip },
+  async (t) => {
+    const { build } = await compose(
+      t,
+      lamp +
+        `
+g.state(extra=0)
+g.on("pressed & J_RIGHT","++extra")
+g.test("lamp","-:6",sync=True,screen=[0,2]).expect(lit=0,extra=0).then(
+    "right+a:2 -:8",lit=1,extra=1).prove("a",field="lit",region=(32,56,8,8),minimum=64).then(
+    "b:2 -:6",lit=0,extra=1).same_as(0,fields=False).then(
+    "-:7",lit=0).same_as(2)
+g.build()`,
+    );
+    const row = build.routeChecks.results[0];
+    assert.deepEqual(
+      row.comparisons.map(({ ticks, pixels }) => [ticks, pixels]),
+      [
+        [16, 64],
+        [24, 0],
+        [31, 0],
+      ],
+    );
+    assert.equal(row.comparisons[1].pixelsOnly, true);
+    assert.deepEqual(
+      row.screens.map(({ step }) => step),
+      [0, 2],
+    );
+  },
+);
+
+test(
   "bare C proof recipes recheck the same ROM and reject a revised expectation before recording",
   { skip },
   async (t) => {
@@ -103,13 +136,16 @@ g.test("hidden","a:5 -:8").expect(lit=1).prove("a",region=(24,56,8,8))
 g.test("silent","a:6 -:6").expect(lit=1).then("b:3 -:24",lit=0).prove("b",audio=True)
 g.test("dirty","-:8").expect(overflow=0).then("a:6 -:7",overflow=0).same_as()
 g.test("mask","-:8").expect(overflow=0).then("a:6 -:7",overflow=0).same_as(ignore=[(32,56,8,8)])
+g.test("stale","-:8",sync=True).expect(lit=0).then("a:5 -:7",lit=1).same_as(fields=False)
+g.test("coincidence","a+b:2 -:10",sync=True).expect(lit=1).prove("b",field="lit")
+g.test("wrong_area","a:3 -:10",sync=True).expect(lit=1).prove("a",region=(24,56,8,8))
 g.build()`,
     );
     await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: root });
     const response = await attempt("rom_build");
     const build = response.structuredContent;
     assert.equal(build.verification, "failed", JSON.stringify(build.routeChecks));
-    const { idle, hidden, silent, dirty, mask } = Object.fromEntries(
+    const { idle, hidden, silent, dirty, mask, stale, coincidence, wrong_area } = Object.fromEntries(
       build.routeChecks.results.map((row) => [row.name, row]),
     );
     assert.match(idle.problem, /without b/);
@@ -117,7 +153,11 @@ g.build()`,
     assert.match(silent.problem, /audio samples/);
     assert.match(dirty.problem, /64 pixels/);
     assert.equal(mask.status, "passed");
-    for (const row of [idle, hidden, silent, dirty]) {
+    assert.match(stale.problem, /64 pixels/);
+    assert.match(coincidence.problem, /without b/);
+    assert.equal(coincidence.status, "failed");
+    assert.match(wrong_area.problem, /0 pixels/);
+    for (const row of [idle, hidden, silent, dirty, stale, wrong_area]) {
       assert.equal(row.status, "failed");
       assert.equal(row.screens.length, 2);
       assert.ok(row.screens[0].control);
