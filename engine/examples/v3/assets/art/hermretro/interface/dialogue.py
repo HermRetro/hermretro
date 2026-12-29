@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from ..compiler.contract import number
 from ..compiler.emit import module
 from ..graphics.pixels import block
+from . import cues
 from .boxes import Box
 from .text import Typesetter
 
@@ -36,8 +37,8 @@ def wrap(text, limit, font):
         line = ""
         for word in paragraph.split():
             trial = line + " " + word if line else word
-            if font.width(trial) > limit:
-                if not line or font.width(word) > limit:
+            if cues.width(font, trial) > limit:
+                if not line or cues.width(font, word) > limit:
                     raise ValueError(f"{word!r} is wider than {limit} dialogue columns. Add a space.")
                 lines.append(line)
                 line = word
@@ -106,12 +107,13 @@ def emit_message(ui, message, out, name):
         final = i == len(pages) - 1
         row = start + int(bool(speaker))
         draw = []
+        stops = cues.Cues(message.modal)
         for line in lines:
             if not line:
                 if len(lines) > 1:
                     row += 1
                 continue
-            draw.append(font.line(line, row, indent=margin, columns=width))
+            draw.append(font.line(line, row, indent=margin, columns=width, cues=stops))
             row += 1
         row = max(row, start + face_rows)
         if final and message.name in ui.diagrams:
@@ -135,6 +137,9 @@ def emit_message(ui, message, out, name):
             row += min(4, len(choices)) if box.layout == "columns" else (len(choices) + columns - 1) // columns
         height = number(max(box.rows, max(edge + 1, row) + edge), 1, 18, "dialogue height")
         max_rows = max(max_rows, height)
+        if stops.code:
+            font.cues = True
+            draw.extend(stops.code)
         body = "\n            ".join(draw)
         cases.append(f"""case {i}:
             hr_layout_rows={height}; hr_options={len(choices) if final else 0};

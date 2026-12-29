@@ -33,6 +33,11 @@ g.on("gems && (pressed & J_B)",talk)
 Pass one string or a list of pages. Choices map labels to C actions. Set `button="b"` for direct binding. Test `dialogue=0` for closed.
 
 Set `speed=0` to show the full page or set the frames per nonblank tile.
+Inside a line use `"GO!W:30f!NOW!K:a!OK"` to pause for 30 ticks, then wait for a fresh A press.
+`!K:a+b!` accepts either button in modal dialogue. `!W:1s!` waits 60 ticks.
+`!S0!` is instant. `!S1!` through `!S7!` take 1, 2, 4, 8, 16, 32 or 64 ticks per tile.
+`!T:rate!` reads a field at runtime. Values 0–6 select speeds 1–7 and 7 selects instant.
+Each cue starts a new tile. Use up to 32 per page.
 A or B reveals the rest of a page. B cancels first if enabled.
 Use a sprite as `portrait="ivy"` or pass `portrait=g.ui.portrait("ivy",pixels)`
 for window art without sprite costs. Both use the `g.ui.style` palette. Use `g.ui.translate({"Yes":"Si"})` for

@@ -4,6 +4,22 @@ from .studio_fixture import IMPORT, SCENE, StudioFixture
 
 
 class StudioScripts(StudioFixture):
+    def test_inline_waits_buttons_and_tempo_are_lowered_only_in_dialogue(self):
+        text = r"!S2!A%t$01$B\006\060\012C!W:8f!D"
+        self.change(SCENE, script=[dict(command="EVENT_TEXT", args=dict(text=text))])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+p.game().build()"""
+        )
+        page = next(self.index.parent.glob("game_page_*.c")).read_text()
+        for term in ["HR_TEXT_RATE, 2", "HR_TEXT_TEMPO, gs_", "HR_TEXT_INPUT, J_A|J_B", "HR_TEXT_DELAY, 8"]:
+            self.assertIn(term, page)
+        for command, code in [("EVENT_TEXT_DRAW", text), ("EVENT_TEXT", r"\006\000"), ("EVENT_TEXT", "!S9!bad")]:
+            self.change(SCENE, script=[dict(command=command, args=dict(text=code))])
+            self.convert(IMPORT + 'StudioProject("source").game()', fails=".script[0]")
+
     def test_field_preflight_identifies_unknown_and_build_only_keys_in_the_script(self):
         self.change(
             SCENE,

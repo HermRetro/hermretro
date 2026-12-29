@@ -9,6 +9,7 @@ from ..compiler.emit import array, module
 from . import stamps
 from .boxes import compile_boxes
 from .characters import compile_characters
+from .cues import compile_cues
 from .dialogue import emit_message, response
 from .frames import compile_frames
 from .pacing import compile_pacing
@@ -157,6 +158,8 @@ def emit_interface(ui, out, plan):
     fonts = [font for layout in layouts for font in layout.fonts]
     digits = _digits(layouts, ui, out, plan)
     compile_characters(ui, layouts, out, plan)
+    if any(font.cues for font in fonts):
+        compile_cues(out, plan)
     clocks = any(font.clocks for font in fonts)
     if any(font.decimals for font in fonts):
         header.extend(

@@ -11,6 +11,9 @@ uint16_t hr_ui_shown;
 #ifdef HR_PACING
 #include "pacing.h"
 #endif
+#ifdef HR_TEXT_CUES
+#include "cues.h"
+#endif
 #ifdef HR_NOTICES
 #include "game_notices.h"
 uint16_t message_left;
@@ -28,6 +31,9 @@ void HR(init)(void) BANKED {
 
 static void rewind_text(void) {
     hr_ui_shown = 1;
+#ifdef HR_TEXT_CUES
+    clear_cues();
+#endif
 #ifdef HR_VOICES
     hr_heard = 0;
 #endif
@@ -64,6 +70,9 @@ void hr_show(uint8_t message) BANKED {
 }
 
 void HR(leave)(void) BANKED {
+#ifdef HR_TEXT_CUES
+    clear_cues();
+#endif
 #ifdef HR_SLIDES
     hr_slide_phase = hr_slide_offset = 0;
 #endif
@@ -113,6 +122,9 @@ static void tick_notice(void) {
         return;
     }
     if (message_left != 65535u) --message_left;
+#ifdef HR_TEXT_CUES
+    if (tick_cue(0)) return;
+#endif
     if (!hr_ui_complete && ++hr_ui_timer >= hr_speed) {
         hr_ui_timer = 0;
         ++hr_ui_shown;
@@ -172,6 +184,9 @@ void HR(input)(void) BANKED {
 #endif
     uint8_t buttons = pressed;
     hr_consume(0xff);
+#ifdef HR_TEXT_CUES
+    if (tick_cue(buttons)) return;
+#endif
     if ((buttons & J_B) && hr_cancel) {
         close_page(255);
         return;
@@ -216,6 +231,9 @@ void hr_reveal(void) BANKED {
     }
 #endif
     hr_ui_complete = 1;
+#ifdef HR_TEXT_CUES
+    if (hr_text_wait || hr_text_button) hr_ui_complete = 0;
+#endif
     if (!hr_speed || hr_ui_shown >= 360) return;
     uint16_t left = hr_ui_shown;
     for (uint16_t i = 0; i < 20u * hr_layout_rows; ++i) {

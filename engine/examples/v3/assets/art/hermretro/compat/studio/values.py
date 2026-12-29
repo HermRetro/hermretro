@@ -3,6 +3,7 @@
 import re
 
 from ...compiler.contract import BUTTONS, number
+from . import text_controls
 from .arithmetic import BINARY, COMPARE, UNARY, binary, signed, unary
 from .catalog import items, string, symbol
 from .expressions import Expression
@@ -250,7 +251,7 @@ class Variables:
             value = int(command == "EVENT_SET_TRUE")
         return f"{field}={value}"
 
-    def text(self, raw, site):
+    def text(self, raw, site, *, dialogue=False):
         if not isinstance(raw, str) or len(raw) > 4096 or any(c in raw for c in "{}"):
             raise ValueError("Use plain dialogue text up to 4096 characters")
 
@@ -258,9 +259,11 @@ class Variables:
             spec, key, code = match.groups()
             if code:
                 key, spec = code, "%c"
-            if spec in ("%f", "%t"):
+            if spec == "%f" or spec == "%t" and not dialogue:
                 raise ValueError(f"Port dialogue control codes explicitly: {spec}")
             field = self.field(str(int(key)) if key.isdecimal() else key, site)
+            if spec == "%t":
+                return f"!T:{field}!"
             width = "c" if spec == "%c" else "d"
             if spec and spec.startswith("%D") and spec[-1] != "0":
                 width = "0" + spec[-1]
@@ -268,6 +271,4 @@ class Variables:
 
         variable = r"([0-9]{1,3}|[LTV][0-9])"
         text = re.sub(rf"(%D[0-9]|%[dfct])?\${variable}\$|#{variable}#", insert, raw)
-        if re.search(r"\$[^ ]+\$|![A-Z][^!]*!|\\[0-9]{3}", text):
-            raise ValueError("Port dialogue control codes explicitly")
-        return text
+        return text_controls.check(text_controls.controls(text) if dialogue else text, dialogue)

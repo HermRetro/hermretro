@@ -88,7 +88,7 @@ class Dialogue:
         pages = raw if isinstance(raw, list) else [raw]
         if not 1 <= len(pages) <= 64:
             raise ValueError("Use 1 to 64 text pages")
-        pages = [self.values.text(page, site) for page in pages]
+        pages = [self.values.text(page, site, dialogue=True) for page in pages]
         close = args.get("closeWhen", "key")
         if close not in ("key", "text", "notModal"):
             raise ValueError("Choose key, text or notModal for closeWhen")

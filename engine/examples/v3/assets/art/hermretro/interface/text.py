@@ -31,6 +31,7 @@ class Typesetter:
         self.clocks = False
         self.decimals = False
         self.codes = False
+        self.cues = False
 
     def tile(self, pixels):
         return self.art.allocate(planar(pixels))
@@ -129,10 +130,11 @@ class Typesetter:
                 self.digits = [self.letter(c) for c in "0123456789-#"]
         return tiles, dynamic
 
-    def line(self, text, row, *, align="left", indent=0, columns=20):
+    def line(self, text, row, *, align="left", indent=0, columns=20, cues=None):
         if align not in ("left", "center", "right"):
             raise ValueError("Choose left, center or right alignment")
-        tiles, dynamic = self.layout(text)
+        offset = number(row, 0, 17, "line") * 20 + indent
+        tiles, dynamic = cues.layout(self, text, offset) if cues else self.layout(text)
         space = columns - len(tiles)
         if space < 0:
             font = "proportional" if self.proportional else "fixed"
@@ -143,7 +145,6 @@ class Typesetter:
                 + (f", field widths {fields}" if fields else "")
                 + ")."
             )
-        offset = number(row, 0, 17, "line") * 20 + indent
         key = None
         if tiles and any(tiles):
             key = self.strings.setdefault(tuple(tiles), f"line_{len(self.strings)}")

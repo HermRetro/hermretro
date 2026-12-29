@@ -72,6 +72,8 @@ V3 rounds movement to sixteenths of a pixel and caps dashes at 32 pixels per upd
 Compile-time feature switches belong in the project. For new games use [movement settings](movement.md#change-movement-during-play).
 Actor moves use the V3 collision box. Check diagonal corners, pushing, fractional speeds and camera bounds in play.
 For [text and menus](screens.md#dialogue-options) check avatar, wrapping, confirmation and B.
+Dialogue accepts speed changes, variable tempo, timed waits and octal input stops. Studio input stops
+are skipped at instant speed. Test with fast-forward and again with fresh button presses.
 A list opens on the right. Dialogue menus fill four rows before moving right.
 Palette events keep independent slots for backgrounds, sprites, the UI and emotes. Test two equal starting slots, then restore the scene defaults. SGB palette and area events need an SGB-enabled source for receiver output.
 For [window and fade](screens.md) events check the resting position, the cutoff and the reveal after a room change.

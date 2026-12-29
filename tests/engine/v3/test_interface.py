@@ -4,6 +4,24 @@ from .fixture import PortableGame
 
 
 class Screens(PortableGame):
+    def test_inline_pacing_is_optional_bounded_and_keeps_dynamic_field_positions(self):
+        header = self.index.parent / "game_runtime.h"
+        self.convert('g=Game();g.dialogue("bar","Ready!");g.build()')
+        self.assertNotIn("HR_TEXT_CUES", header.read_text())
+        self.convert('g=Game(n=-308);g.dialogue("bar","!S0!A{n:d}!W:1s!B!K:a+b!C");g.build()')
+        self.assertIn("#define HR_TEXT_CUES 1", header.read_text())
+        page = (self.index.parent / "game_page_bar.c").read_text()
+        self.assertIn("hr_decimal_width(n)-1, HR_TEXT_DELAY, 60", page)
+        self.assertIn("HR_TEXT_KEY, J_A|J_B", page)
+        for args, reason in [
+            ('"!K:no!"', "Unknown text button"),
+            ('"!W:1200s!"', "text wait"),
+            ('"!K:a!",modal=False', "modal dialogue"),
+            ('"!T:typo!"', "game field"),
+            ('"!S2!"*33', "text cue index"),
+        ]:
+            self.convert('g=Game();g.dialogue("bar",' + args + ');g.build()', fails=reason)
+
     def test_character_slots_allocate_the_selected_alphabet_only(self):
         source = 'g=Game(initial=65); g.hud("{initial:c}"); '
         sparse = self.convert(source + 'g.ui.charset("BACB"); g.build()')

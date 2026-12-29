@@ -32,6 +32,85 @@ async function artwork(project, type, id, size, ink) {
   });
 }
 
+test("text cues consume one press, respect waits and clear on later pages", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(tempo=3,score=-304,finished=0)
+g.dialogue("radio",["!S0!A{score:d}!W:20f!B!K:b!C!T:tempo!END","NEXT"],button="a",on_close="finished=1")
+g.test("stops","a:4 -:4",sync=True).expect(dialogue="radio",hr_ui_shown=5,hr_text_step=1,hr_text_button=0).then(
+    "a:5 -:20",hr_text_button=32,hr_ui_shown=6,hr_text_step=2
+).then("a:6 -:8",hr_text_button=32,finished=0).then("b:4 -:5",hr_speed=8,hr_text_step=4,dialogue_page=0).then(
+    "-:34 a:4 -:16",hr_text_step=0,dialogue_page=1,hr_ui_complete=1
+).then("a:4 -:6",dialogue=0,finished=1,overflow=0)
+g.build()`,
+  );
+});
+
+test(
+  "timed notices keep input live and instant dialogue distinguishes required and skippable stops",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(hits=0,done=0)
+note=g.dialogue("note","!S0!HI!W:20f!GO",modal=False,duration=52)
+g.dialogue("talk","!S0!AB!I:a!C!K:a+b!D",button="start",on_close="++done")
+g.controls(right="++hits",a=note,phase="input")
+g.test("live","a:2 -:3 right:1",sync=True).expect(dialogue="note",hr_locks=0,hits=1,hr_ui_shown=2,hr_text_step=1).then(
+    "-:24",hr_ui_complete=1,hr_text_step=2,hr_text_wait=0,dialogue="note"
+).then("-:36",dialogue=0,hr_text_step=0,hits=1,overflow=0)
+g.test("hold","start:3 -:4",sync=True).expect(dialogue="talk",hr_ui_shown=3,hr_text_step=2,hr_text_button=48).then(
+    "b:15",dialogue="talk",done=0,hr_text_button=0,hr_ui_complete=1
+).then("-:5 a:3 -:5",dialogue=0,done=1,overflow=0)
+g.build()`,
+    );
+  },
+);
+
+test("a Studio dialogue stops on input, resumes at a new rate and pauses inside the line", { skip }, async (t) => {
+  const project = await starter(t);
+  await modify(project, "project/variables.gbsres", (row) => {
+    row.variables = [{ id: "0", name: "ready", symbol: "var_ready" }];
+  });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.script = [
+      {
+        id: "prompt",
+        command: "EVENT_TEXT",
+        args: { text: "!S2!AB\\006\\020!S3!C!W:24f!D", showFrame: false, textX: 1, textY: 1 },
+      },
+      { id: "finish", command: "EVENT_SET_TRUE", args: { variable: "0" } },
+    ];
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+ready=p.name("variable","0")
+g.test("input","-:45",sync=True).expect(hr_text_button=16,**{ready:0}).then(
+    "a:4 -:10",hr_ui_shown=3,hr_text_button=0
+).then("-:50",hr_ui_complete=1,**{ready:0}).then("a:4 -:40",dialogue=0,overflow=0,**{ready:1})
+g.build()`,
+    await archive(project),
+  );
+  const { rom, defs } = await nativeBuild(project);
+  await promisify(execFile)(
+    paths.emulatorPython,
+    [
+      "-B",
+      fileURLToPath(new URL("./studio_cues.py", import.meta.url)),
+      rom,
+      String(defs.get("_script_memory")),
+      build.rom.path,
+    ],
+    { timeout: 30000 },
+  );
+});
+
 test("V3 timed text ignores early input and narrow menus clamp their preferred row", { skip }, async (t) => {
   await compose(
     t,
