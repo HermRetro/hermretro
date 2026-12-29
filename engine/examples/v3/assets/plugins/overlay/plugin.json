@@ -11,7 +11,7 @@
   "requires": ["interface"],
   "order": -109,
   "exports": "api.h",
-  "cost": {"wram": 12},
+  "cost": {"wram": 13},
   "settings": {
     "x": {"type": "integer", "minimum": 0, "maximum": 160, "default": 0},
     "y": {"type": "integer", "minimum": 0, "maximum": 144, "default": 0},

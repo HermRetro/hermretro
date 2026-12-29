@@ -120,9 +120,16 @@ class Game(Checks, Gameplay):
     def room(self, name, rows=None, **options):
         return self.world.add(name, rows, **options)
 
-    def transition(self, *, fade=8, hold=4, reveal=None, retries=False):
-        """Fade room changes and optionally retries and restarts, in displayed frames."""
-        return self.use("transition", fade=fade, hold=hold, reveal=fade if reveal is None else reveal, retries=retries)
+    def transition(self, *, fade=8, hold=4, reveal=None, retries=False, automatic=True):
+        """Fade on room changes, or let scripts control the screen with hr_screen_fade."""
+        return self.use(
+            "transition",
+            fade=fade,
+            hold=hold,
+            reveal=fade if reveal is None else reveal,
+            retries=retries,
+            automatic=automatic,
+        )
 
     def simulate(self, **options):
         return self.materials.add(**options)

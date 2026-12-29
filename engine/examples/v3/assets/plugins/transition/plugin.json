@@ -2,7 +2,7 @@
   "id": "transition",
   "api": 1,
   "version": "1.0.0",
-  "description": "Fade to black, change rooms and restore palettes.",
+  "description": "Fade between rooms or script black and white fades over live palettes.",
   "example": "g.room(\"town\"); g.room(\"pier\"); g.transition(fade=8, hold=3); g.on(\"pressed & J_A\", \"hr_go(ROOM_pier,-1,-1)\")",
   "keywords": [
     "scene",
@@ -10,6 +10,7 @@
     "room",
     "fade",
     "black",
+    "white",
     "door",
     "change",
     "reveal",
@@ -35,6 +36,10 @@
     "g.check(\"demo\",\"a:4 -:72\", stage=1, transition_phase=0)"
   ],
   "settings": {
+    "automatic": {
+      "type": "boolean",
+      "default": true
+    },
     "fade": {
       "type": "integer",
       "default": 8,

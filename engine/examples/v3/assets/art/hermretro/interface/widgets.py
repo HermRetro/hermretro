@@ -17,6 +17,17 @@ class Label:
 
 
 @dataclass(frozen=True)
+class Panel:
+    shade: int
+    row: int
+    when: str
+
+    def draw(self, font):
+        tile = font.tile([[self.shade] * 8 for _ in range(8)])
+        return f"memset(hr_panel,{tile},{20 * (self.row + 1)});"
+
+
+@dataclass(frozen=True)
 class Meter:
     field: str
     maximum: int
@@ -41,7 +52,5 @@ def widgets(rows, font):
     for widget in rows:
         count = number(widget.row, 0, 17, "HUD row") + 1
         draw = widget.draw(font)
-        lines.append(
-            f"if ({widget.when}) {{ if (hr_layout_rows < {count}) hr_layout_rows = {count}; {draw} }}"
-        )
+        lines.append(f"if ({widget.when}) {{ if (hr_layout_rows < {count}) hr_layout_rows = {count}; {draw} }}")
     return "\n    ".join(lines)

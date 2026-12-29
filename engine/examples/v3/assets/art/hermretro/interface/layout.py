@@ -45,7 +45,9 @@ def _layouts(ui, out):
             raise ValueError(f"{locale} {area}: {exc}") from exc
         display = "\n        ".join(render)
         renderer = f"hr_layout_{i}" if ui.locales else "hr_layout"
-        code = font.tables() + f"""
+        code = (
+            font.tables()
+            + f"""
 void {renderer}(void) BANKED {{
     switch (dialogue) {{
         {display}
@@ -54,6 +56,7 @@ void {renderer}(void) BANKED {{
     {hud}
 }}
 """
+        )
         yield Language(locale, renderer, rows, fonts, code)
 
 
@@ -135,7 +138,7 @@ static uint16_t duration(uint8_t id) {{
         owner = plan.claims.setdefault("lcd.stat", "overlay")
         if owner not in ("overlay", "raster"):
             raise ValueError(f"overlay and {owner} both need lcd.stat. Use an ordinary bottom HUD.")
-        out.remember(9, "hr_overlay_state")
+        out.remember(10, "hr_overlay_state")
     # Publish before even a gated or replaced input hook can delay the window.
     out.before["input"] = "hr_present_panel();"
     plan.charge("interface", "wram", 40 * rows + 20)

@@ -44,7 +44,7 @@ void hr_overlay_cutoff(uint8_t line) BANKED {
 void hr_overlay(uint8_t x, uint8_t y) BANKED {
     hr_overlay_state.x = x > 160 ? 160 : x;
     hr_overlay_state.y = y > 144 ? 144 : y;
-    hr_overlay_state.duration = 0;
+    hr_overlay_state.rate = hr_overlay_state.duration = 0;
 }
 
 void hr_overlay_slide(uint8_t x, uint8_t y, uint8_t frames) BANKED {
@@ -58,7 +58,40 @@ void hr_overlay_slide(uint8_t x, uint8_t y, uint8_t frames) BANKED {
     p->to_x = x > 160 ? 160 : x;
     p->to_y = y > 144 ? 144 : y;
     p->frame = 0;
+    p->rate = 0;
     p->duration = frames;
+}
+
+/* Speeds 0 and 1 move two and one pixels per tick. Each higher speed
+   number doubles the interval, up to 64 ticks. Reserve rate zero for idle. */
+void hr_overlay_move(uint8_t x, uint8_t y, uint8_t speed) BANKED {
+    hr_overlay_t *p = &hr_overlay_state;
+    if (speed > 7) {
+        hr_overlay(x, y);
+        return;
+    }
+    p->to_x = x > 160 ? 160 : x;
+    p->to_y = y > 144 ? 144 : y;
+    p->duration = p->frame = 0;
+    p->rate = (p->x == p->to_x && p->y == p->to_y) ? 0 : speed + 1;
+}
+
+static uint8_t approach(uint8_t from, uint8_t to, uint8_t amount) {
+    if (from < to && to - from > amount) return from + amount;
+    if (from > to && from - to > amount) return from - amount;
+    return to;
+}
+
+static void travel(hr_overlay_t *p) {
+    if (p->frame) {
+        --p->frame;
+        return;
+    }
+    uint8_t amount = p->rate == 1 ? 2 : 1;
+    p->x = approach(p->x, p->to_x, amount);
+    p->y = approach(p->y, p->to_y, amount);
+    if (p->x == p->to_x && p->y == p->to_y) p->rate = 0;
+    else if (p->rate > 2) p->frame = (1u << (p->rate - 2)) - 1;
 }
 
 static uint8_t position(uint8_t from, uint8_t to, uint8_t step, uint8_t duration) {
@@ -75,11 +108,14 @@ void hr_overlay_layout(void) BANKED {
         hr_window_top = 144 - high;
         hr_window_bottom = 144;
     } else {
-        if (p->duration && !paused && !(hr_locks & HR_LOCK_REWIND)) {
-            ++p->frame;
-            p->x = position(p->from_x, p->to_x, p->frame, p->duration);
-            p->y = position(p->from_y, p->to_y, p->frame, p->duration);
-            if (p->frame >= p->duration) p->duration = 0;
+        if (!paused && !(hr_locks & HR_LOCK_REWIND)) {
+            if (p->rate) travel(p);
+            else if (p->duration) {
+                ++p->frame;
+                p->x = position(p->from_x, p->to_x, p->frame, p->duration);
+                p->y = position(p->from_y, p->to_y, p->frame, p->duration);
+                if (p->frame >= p->duration) p->duration = 0;
+            }
         }
         hr_window_left = p->x;
         hr_window_top = p->y;

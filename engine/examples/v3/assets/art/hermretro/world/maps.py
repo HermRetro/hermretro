@@ -346,7 +346,16 @@ class World:
         out.header += "\n" + "\n".join(header)
         out.manages_entry = True
         out.after["init"] = "hr_enter();"
-        out.after["events"] = "hr_change_room();" if "transition" in plan.packages else "hr_transition();"
+        transition = plan.packages.get("transition")
+        out.after["events"] = "hr_transition();"
+        if transition:
+            if transition.values["automatic"]:
+                out.after["events"] = "hr_change_room();"
+            elif transition.values["retries"]:
+                raise ValueError("Automatic retry fades need automatic room transitions")
+            else:
+                plan.charge("transition", "wram", 4)
+                out.remember(5, "hr_fade")
         out.files["game_terrain.c"] = '#include "art.h"\n' + (
             "const hr_area_t hr_rooms[] = {\n"
             + ",\n".join("    {" + ", ".join(map(str, row)) + "}" for row in tables)

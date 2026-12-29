@@ -27,6 +27,27 @@ class StudioProjects(PortableGame):
         path.write_text(json.dumps(row))
         return row
 
+    def test_invalid_motion_and_effects_identify_each_source_node_before_build(self):
+        events = [
+            ("ACTOR_MOVE_TO", {"actorId": "player", "moveType": "wavy"}),
+            ("ACTOR_MOVE_RELATIVE", {"actorId": "player", "lockDirection": ["z"]}),
+            ("CAMERA_SET_LOCK", {"axis": ["w"]}),
+            ("CAMERA_PROPERTY_SET", {"property": "camera_offset_z"}),
+            ("OVERLAY_MOVE_TO", {"speed": 9}),
+            ("OVERLAY_SHOW", {"color": "blue"}),
+            ("OVERLAY_SET_SCANLINE_CUTOFF", {"units": "meters"}),
+            ("FADE_OUT", {"speed": -1}),
+        ]
+        self.change(SCENE, script=[dict(command="EVENT_" + key, args=args) for key, args in events])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=p.report()["unsupported"]
+assert [row["at"].split(".script")[-1] for row in bad]==[f"[{i}]" for i in range(8)],bad
+p.game()""",
+            fails="GB Studio import blocked",
+        )
+
     def test_sound_events_resolve_local_files_and_only_compile_each_variant_once(self):
         for name, data in (("splash.sav", hammer()), ("gate.vgm", vgm(TRIGGER + bytes([0x62, 0x66])))):
             self.change(f"assets/sounds/{name}.gbsres", _resourceType="sound", id=name, name=name)

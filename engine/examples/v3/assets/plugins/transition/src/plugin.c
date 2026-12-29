@@ -1,7 +1,7 @@
 /* Room swaps happen once, under a black frame. Keep the latest commanded
    palettes so day/night changes and flashes can resume after the reveal. */
 static uint16_t inks[16 * 4];
-static uint8_t sizes[2], frame, previous;
+static uint8_t sizes[2], previous;
 uint8_t transition_phase, transition_light = 8;
 
 /* The caller may point into its own ROM bank. Preserve it while copying. */
@@ -10,11 +10,18 @@ void HR(palette)(uint8_t first, uint8_t count, const uint16_t *values) NONBANKED
     uint8_t group = first >> 3, end = (first & 7) + count;
     if (sizes[group] < end) sizes[group] = end;
     memcpy(inks + 4 * first, values, 8 * count);
+#if hrp_transition_automatic
     if (!transition_phase)
+#else
+    if (!hr_fade.level)
+#endif
         hrp_palettes_set(first, count, values);
     else
         previous = 255;
 }
+
+#if hrp_transition_automatic
+static uint8_t frame;
 
 static void paint(uint8_t level) {
     if (level == previous) return;
@@ -102,3 +109,6 @@ void HR(render)(void) BANKED {
         transition_light = (uint16_t)(frame + 1) * 8 / HR(reveal);
     paint(transition_light);
 }
+#else
+#include "fades.h"
+#endif

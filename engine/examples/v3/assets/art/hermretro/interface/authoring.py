@@ -3,7 +3,7 @@
 from ..compiler.contract import ident, number
 from .dialogue import Message
 from .layout import emit_interface
-from .widgets import Label, Meter
+from .widgets import Label, Meter, Panel
 
 
 class Interface:
@@ -72,6 +72,12 @@ class Interface:
     def overlay(self, *, x=0, y=0, cutoff=144, messages=False):
         """Position and clip the hardware window in screen pixels. Keep dialogues at the bottom by default."""
         self.game.use("overlay", x=x, y=y, cutoff=cutoff, messages=messages)
+        return self
+
+    def fill(self, shade=0, *, rows=18, when="1"):
+        """Fill the first rows of the hardware window before drawing subsequent widgets."""
+        self.game.use("interface")
+        self.labels.append(Panel(number(shade, 0, 3, "window shade"), number(rows, 1, 18, "rows") - 1, when))
         return self
 
     def meter(self, field, maximum, *, row=0, x=0, width=8, full="|", empty=".", when="1"):

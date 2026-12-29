@@ -75,6 +75,14 @@ explicitly with `hr_close_dialogue()`. Either runs `on_close`. Replacement or le
 Add `g.ui.overlay(x=8,y=0,cutoff=16)` to move the HUD. Coordinates are screen pixels.
 It extends to the right edge and stops before the cutoff or after the last row, whichever comes first.
 Use `hr_overlay(x,y)`, `hr_overlay_slide(x,y,frames)` and `hr_overlay_cutoff(line)` in actions.
+For a solid panel use `g.ui.fill(2, rows=4)` before the labels. For constant speed use
+`hr_overlay_move(x,y,speed)` and wait on `!HR_OVERLAY_MOVING`. Speed 0 moves two pixels per
+tick, 1 moves one, 2–7 double the interval at each step.
 Cutoff 0 hides it, 144 restores all rows. Dialogues use the bottom unless `messages=True`.
 Scrolling bands share the same interrupt. A separate LCD interrupt owner requires a standard HUD.
 Check `hr_window_left`, `hr_window_top`, `hr_window_bottom` and an image. Hidden top is 144.
+
+For scripted fades use `g.transition(automatic=False)`. In a task use
+`("until","hr_screen_fade(HR_FADE_WHITE,1)"), ("until","!HR_FADING")`.
+Choose `HR_FADE_BLACK` for black and `HR_FADE_CLEAR` to reveal, including after a room swap.
+Speeds 0–6 wait 1–64 ticks per step. Use 255 for an immediate change.
