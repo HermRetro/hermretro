@@ -2,12 +2,12 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1223,
+ "file_count": 1224,
  "symlink_count": 0,
- "total_bytes": 41056871,
+ "total_bytes": 41060873,
  "suffix_counts": {
   ".js": 479,
-  ".py": 229,
+  ".py": 230,
   ".c": 140,
   ".h": 116,
   ".json": 104,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "2da2ca09c979e25093f72b18a95c36746ae37a0e4940b2b3ee4486582587622d",
+ "aggregate_sha256": "dd26601ab924a44f0faa1380c4a3688002abd59fda51933c32d33c8fe0d8f142",
  "entries": [
   {
    "path": "LICENSE",
@@ -1025,9 +1025,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/__init__.py",
    "type": "file",
-   "size": 5758,
+   "size": 6121,
    "mode": "0o644",
-   "sha256": "6da56a62c883c14f9e3e242276841fdb987dbed02d3da66e9aa8d62fe90144ff"
+   "sha256": "afb77c5f9c0aa2f424d3874bc18d0348082e1c8d65a7ffe1c45fa206a8462f06"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/actor_events.py",
@@ -1053,9 +1053,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/catalog.py",
    "type": "file",
-   "size": 7611,
+   "size": 7828,
    "mode": "0o644",
-   "sha256": "a1adf585c2a8f952f9d96401bc37a0ddf3f6421a757e5c3a0febecf5b653d197"
+   "sha256": "c3b230619c170c19caa1f05bb270943549d760ba3c7edb4b5490922eb070d1f9"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/dialogue.py",
@@ -1140,6 +1140,13 @@
    "size": 3242,
    "mode": "0o644",
    "sha256": "5db951f555968dec7abe338f2eef6c85df65dd08bf8506cd0793f64940e906d5"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/source_events.py",
+   "type": "file",
+   "size": 3295,
+   "mode": "0o644",
+   "sha256": "250ee4f84f81b1c01fdb7b0c2287eb3287116c51c57ccac074ca978678c52279"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/sprites.py",
@@ -3237,9 +3244,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 90076,
+   "size": 90203,
    "mode": "0o644",
-   "sha256": "d1cd1b4b0257cef9993fbd87d397e89cccee6be9e47fe2e4bc3644ea14e8dbd3"
+   "sha256": "9a6b227ef3a910ae3f1f81d927037d2f70f68713435ed56bd60c696381270140"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

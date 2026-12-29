@@ -107,6 +107,14 @@ class StudioProject:
             )
         )
 
+    def events(self, command, *, source=None, **where):
+        """Find source event IDs and paths by command, owner and exact argument values."""
+        from .source_events import find
+
+        if self._catalog is None:
+            raise ValueError("Read the project report before looking up events")
+        return find(self._catalog, command, source, where)
+
     def name(self, kind, identifier):
         """Look up the stable V3 symbol for a source resource ID."""
         if self._catalog is None:

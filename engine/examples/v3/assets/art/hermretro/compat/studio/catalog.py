@@ -154,24 +154,31 @@ class Catalog:
 
     def apply(self, changes):
         """Replace named fields on the in-memory copy, preserving resource identity."""
+        from .source_events import patch_events
+
         if changes is None:
             return
         if not isinstance(changes, dict) or len(changes) > 512:
             raise ValueError("Use a map of at most 512 resource overrides")
+        events = {}
         for target, patch in changes.items():
             kind, sep, uid = string(target, "override target").partition(":")
-            if not sep and kind in self.singles:
-                row = self.singles[kind]
-            else:
-                row = self.get(kind, uid)
             if (
                 not isinstance(patch, dict)
                 or not patch
                 or any(not isinstance(k, str) or k.startswith("_") or k == "id" for k in patch)
             ):
                 raise ValueError(f"{target}: override data fields only, keeping the original ID and type")
+            if kind == "event":
+                events[string(uid, "event id")] = patch
+                continue
+            if not sep and kind in self.singles:
+                row = self.singles[kind]
+            else:
+                row = self.get(kind, uid)
             row.update(patch)
             self.diag.note(f"Overrode {target} fields: {', '.join(sorted(patch))}.")
+        patch_events(self, events)
 
     def name(self, kind, identifier):
         if not isinstance(identifier, str) or (kind, identifier) not in self.names:

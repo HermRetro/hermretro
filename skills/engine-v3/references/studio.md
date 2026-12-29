@@ -26,6 +26,9 @@ movement, save/load and text on the ROM. A ready report verifies conversion only
 * Find IDs with `p.ids("scene")`. Use `p.name("variable","0")` in checks. Each `p.game()` is a fresh copy.
   After conversion search by source ID with `chromatic_component_list {"inventory":{"folder":"game","query":"scene:ID"}}`.
 * Correct a placement in memory with `overrides={"settings":{"startY":12},"actor:ID":{"x":4}}`.
+* Find a specific branch with `p.events("IF_VALUE",source="actor:ID",variable="1")`.
+  Check its source and path, then pass `overrides={"event:EVENT_ID":{"operator":"!="}}` to change one
+  existing argument. The ID must be unique. Test both outcomes and keep the unmodified import as a control.
 * For malformed sources enable only the repairs you checked. Pass `repairs=("branches","comparators","stationary")`
   to route `truePath` and `falsePath`, read a missing `EVENT_IF_VALUE` comparator from `value`,
   or disable movement on a fully solid map. See `report["repairs"]` for each count and first location.

@@ -95,6 +95,39 @@ p.game()""",
             fails="GB Studio import blocked",
         )
 
+    def test_address_one_nested_event_and_guard_the_original_source(self):
+        node = dict(id="sign", command="EVENT_IF_VALUE", args=dict(variable="1", operator="==", comparator=0))
+        wrapper = dict(command="EVENT_IF_FALSE", args={"variable": "0"}, children={"true": [node]})
+        row = self.change(SCENE, script=[wrapper])
+        before = (self.root / SCENE).read_bytes()
+        self.convert(
+            IMPORT
+            + f"""p=StudioProject("source")
+owner="scene:{row["id"]}"
+assert p.events("if_value",source=owner,variable="1")==[dict(id="sign",source=owner,path="script[0].children.true[0]")]
+assert not p.events("EVENT_IF_VALUE",variable="2")
+assert not p.events("IF_VALUE",source="actor:unknown")
+for patch,problem in [
+    ({{"event:missing":{{"operator":"!="}}}},"Missing event reference"),
+    ({{"event:sign":{{"op":"!="}}}},"existing arguments"),
+    ({{"event:sign":{{"operator":"invalid"}}}},"comparison operator"),
+]:
+    report=StudioProject("source",overrides=patch).report()
+    assert not report["ready"] and problem in str(report["unsupported"]),report
+patched=StudioProject("source",overrides={{"event:sign":{{"operator":"!="}}}})
+assert patched.events("IF_VALUE",operator="!=") and p.events("IF_VALUE",operator="==")
+assert any("event:sign" in s for s in patched.report()["changes"])
+patched.game().build()"""
+        )
+        self.assertEqual((self.root / SCENE).read_bytes(), before)
+        self.change(SCENE, script=[wrapper, node])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source",overrides={"event:sign":{"operator":"!="}})
+assert "Duplicate event ID" in str(p.report()["unsupported"])
+Game().build()"""
+        )
+
     def test_explicit_repairs_are_counted_in_memory_and_refuse_ambiguous_branches(self):
         right = dict(command="EVENT_SET_TRUE", args={"variable": "1"})
         wrong = dict(command="EVENT_SET_FALSE", args={"variable": "1"})
