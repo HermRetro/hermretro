@@ -64,9 +64,9 @@ void hr_show(uint8_t message) BANKED {
 #ifdef HR_PANEL_BLANK
     remember_panel();
 #endif
-    dialogue = message;
-    dialogue_page = 0;
     rewind_text();
+    dialogue_page = 0;
+    dialogue = message;
 #ifdef HR_SLIDES
     open_slide(message);
 #endif
@@ -88,6 +88,7 @@ static void reset_dialogue(void) {
 #ifdef HR_USE_tasks
     dialogue_task = 0;
 #endif
+    hr_ui_complete = 0;
     hr_locks &= ~HR_LOCK_UI;
     dialogue = 0;
 }
@@ -228,8 +229,8 @@ void HR(input)(void) BANKED {
 #ifdef HR_PANEL_BLANK
             remember_panel();
 #endif
-            ++dialogue_page;
             rewind_text();
+            ++dialogue_page;
 #ifdef HR_STUDIO_RATE
             turn_studio_page();
 #endif
@@ -252,11 +253,16 @@ void hr_reveal(void) BANKED {
         }
     }
 #endif
-    hr_ui_complete = 1;
+    /* A frame watch may sample during layout. Publish completion only
+       after checking the last glyph, never while counting the first. */
+    uint8_t complete = 1;
 #ifdef HR_TEXT_CUES
-    if (hr_text_wait || hr_text_button) hr_ui_complete = 0;
+    if (hr_text_wait || hr_text_button) complete = 0;
 #endif
-    if (!hr_speed || hr_ui_shown >= 360) return;
+    if (!hr_speed || hr_ui_shown >= 360) {
+        hr_ui_complete = complete;
+        return;
+    }
     uint16_t left = hr_ui_shown;
     for (uint16_t i = 0; i < 20u * hr_layout_rows; ++i) {
         if (!hr_panel[i]) continue;
@@ -264,9 +270,10 @@ void hr_reveal(void) BANKED {
             --left;
         else {
             hr_panel[i] = 0;
-            hr_ui_complete = 0;
+            complete = 0;
         }
     }
+    hr_ui_complete = complete;
 #ifdef HR_VOICES
     if (!left && hr_heard != hr_ui_shown && !(hr_locks & HR_LOCK_REWIND)) {
         hr_heard = hr_ui_shown;

@@ -65,6 +65,9 @@ Missing explicit references still block import.
   Dialogue menus fill four rows per column. `!F:id!` selects a font. Check `%f$01$` with
   `list(g.ui.faces).index(p.name("font",id))`. Test speed changes, variable tempo and timed waits.
   Octal input stops are skipped at instant speed. Try fresh presses and fast-forward.
+  For variable text lengths, wait for each page with [a bounded step](timing.md#stop-at-a-change)
+  such as `r.then("-:4 a:3 -:240").until(dialogue_page=1,hr_ui_complete=1)`.
+  Page numbering starts at zero. Include the dialogue ID when one page leads to another message.
 * Check [window and fade](screens.md) position, cutoff and reveal. Startup runs behind the
   cover until the first visible event. Allow the default reveal to finish before testing input
   (try `-:20`). Scene switch and return use `fadeSpeed` 0 for instant travel. A destination

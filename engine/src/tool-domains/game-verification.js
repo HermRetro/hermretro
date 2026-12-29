@@ -20,7 +20,8 @@ async function record({ emulator, routePlayer, selectedProject }, { romPath, ...
   const checks = await cChecks(project, digest);
   for (const step of route) {
     if (step.expect) checks.validate(step.expect);
-    if (step.until) checks.variable(step.until.variable);
+    if (step.until?.variables) checks.validate(step.until);
+    else if (step.until) checks.variable(step.until.variable);
   }
   const opened = await emulator.run(romPath, { restart: true, recording: {} }, "rom", signal);
   const { recordingPath, sessionId, branchId } = opened.recording;

@@ -11,6 +11,7 @@ from .interactions import compile_interactions
 from .movement import tuning
 from .origins import compile_origins
 from .prefabs import AI, CONTROLS, ROLES, defines
+from .reactions import reserve_reactions
 from .records import ALWAYS_AWAKE, PINNED, SURFACES
 from .rules import compile_rules
 from .slots import named_slots
@@ -58,10 +59,7 @@ def compile_actors(actors, out, plan):
         actors.waves.compile(out, plan, actors.capacity)
         stride += 1
     modes = modes_for(actors)
-    reactive = any(actor.reactions for actor in actors.types.values())
-    if reactive:
-        plan.charge("encounters", "wram", actors.capacity)
-        stride += 1
+    stride += reserve_reactions(actors, out, plan)
     hears_targets = bool(modes & {"investigate", "guard", "ambush"})
     if hears_targets:
         # Hearing is independent of the current path or reaction target.
@@ -86,7 +84,6 @@ def compile_actors(actors, out, plan):
         f"#define HR_PLACEMENTS {count}",
         *(f"#define HR_HAS_{ROLES[i].upper()} 1" for i in sorted(roles)),
         *(f"#define HR_AI_{name.upper()} 1" for name in AI if name in modes),
-        *(["#define HR_REACTIONS 1"] if reactive else []),
         *(["#define HR_HEARING 1"] if hears_targets else []),
         *(f"#define KIND_{name} {i}" for i, name in enumerate(actors.types)),
         (Path(__file__).with_name("actors.h")).read_text(),

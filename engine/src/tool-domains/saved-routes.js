@@ -133,7 +133,13 @@ async function fresh(service, project, digest, signal) {
   return { service, symbols: await cChecks(project, boot.romSha256) };
 }
 
-async function check({ service, symbols }, { steps: route, quick, screens, inspect, debug, proof }, signal, runtime) {
+async function check(
+  { service, symbols },
+  { steps: route, quick, screens, inspect, debug, proof },
+  signal,
+  runtime,
+  boot,
+) {
   const images = runtime?.images;
   if (quick) {
     const probe = inputProbe(symbols, quick);
@@ -179,7 +185,23 @@ async function check({ service, symbols }, { steps: route, quick, screens, inspe
     runtime,
   );
   const last = watchResult.route.steps.at(-1);
+  if (debug) {
+    try {
+      warning.debug = await debugView(service, symbols, images, observation.samples[last.index], debug);
+    } catch (error) {
+      // An unavailable optional view must not hide the original failure.
+      if (signal?.aborted || watchResult.route.status === "completed") throw error;
+      warning.debug = problem(error);
+    }
+  }
+  const reached = watchResult.route.steps
+    .filter(({ index, stopped }) => route[index].until?.variables && stopped)
+    .map(({ index: step, frame, startFrame }) => ({ step, frame, frames: frame - startFrame }));
+  if (reached.length) warning.reached = reached;
   if (proof) {
+    // Booting a control replaces this emulator session. Capture any live
+    // diagnostics first, then replay only the inputs that actually ran.
+    await proof.prepare(boot, signal, reached, last.problem ? last.index : last.index + 1);
     const comparison = proof.compare(watchResult.route.steps, observation.samples);
     warning.comparisons = comparison.comparisons;
     if (comparison.problem) {
@@ -190,15 +212,6 @@ async function check({ service, symbols }, { steps: route, quick, screens, inspe
           { step: step.index, ...picture(images, observation.samples[step.index]) },
         ];
       return { ...warning, status: "failed", step: step.index, frame: step.frame, observed: step.observed, problem };
-    }
-  }
-  if (debug) {
-    try {
-      warning.debug = await debugView(service, symbols, images, observation.samples[last.index], debug);
-    } catch (error) {
-      // An unavailable optional view must not hide the original failure.
-      if (signal?.aborted || watchResult.route.status === "completed") throw error;
-      warning.debug = problem(error);
     }
   }
   if (images) {
@@ -289,8 +302,7 @@ async function runChecks(service, project, digest, signal, routes, quick, report
     return copy;
   };
   const play = async (options) => {
-    await options.proof?.prepare(boot, signal);
-    return check(await boot(), options, signal, runtime);
+    return check(await boot(), options, signal, runtime, boot);
   };
   const run = async (action) => {
     if (signal?.aborted) throw new Error("Route checks cancelled.");

@@ -2,18 +2,32 @@
 
 ```python
 from hermretro import Game
-g=Game()
+g=Game(alarms=0)
 g.player(at=(16,56))
 watch=g.enemy("watch",at=(72,56),behavior="patrol",distance=16)
+watch.react("guard",seen=True,after=6,linger=24,enter="++alarms")
 watch.react("investigate",alerted=True)
-g.controls(b="hr_noise(72,24,96)")
+g.controls(a="hero.x=72; hero.y=40",b="hr_noise(72,24,96)",phase="input")
+g.test("sight","a:5",sync=True).expect(alarms=0).then(
+    "-:3",alarms=1,actors={"watch":{"behavior":"guard"}})
 g.test("lure","b:1 -:45",sync=True).expect(
     actors={"watch":{"behavior":"investigate","x":72,"y":24}}
 ).then("-:100",actors={"watch":{"behavior":"patrol","y":56}})
 g.build()
 ```
 
-Use pixels or a marker tile, optionally `room=`. Distant actors sleep. First matching reaction wins, otherwise the starting behavior resumes. Combine conditions with `watch.react("flee",near=12,seen=True)`.
+Use pixels or a marker tile, optionally `room=`. Combine conditions with `watch.react("flee",near=12,seen=True)`.
+
+* The first ready reaction wins. The example guard needs six consecutive sightings, then stays
+  on guard for 24 more updates after losing sight. Set `after` to 1–255 (default 1) and `linger`
+  to 0–255 (default 0). Each instance counts awake updates. A fresh match restores the full linger time.
+* A rule waiting for enough matches lets later rules run. Once it wins, it resets later rules.
+  With no winner the starting behavior resumes. The behavior still uses its own range and target.
+* Use `enter` and `leave` for one action each time the selected rule changes, even between rules
+  with the same behavior. The old rule leaves before the new one enters, before movement.
+  Use `other` for the instance in actions and `a` in a `when` condition. To start a [script](tasks.md)
+  once, pass the action returned by `g.task(...,start=False)` as `enter`. Removal and room changes
+  discard the rule without a leave action.
 
 For a unique placement use `ref=g.actor_ref("watch",room="yard")` then `g.on("stage==ROOM_yard",f"{ref}.hidden=1")`. Guard by room because another scene reuses the slot.
 

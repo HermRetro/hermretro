@@ -36,6 +36,13 @@ off,on=["1"*8]*8,["2"*8]*8`,
   images: [
     yard,
     `from PIL import Image
+from pathlib import Path
+import json
+Image.new("RGBA",(24,8),"white").save("assets/bird.png")
+frames=[dict(frame=dict(x=i*8,y=0,w=8,h=8),duration=ms) for i,ms in enumerate((200,100,50))]
+tags=[{"name":"Idle","from":0,"to":0},{"name":"Run","from":1,"to":2}]
+Path("assets/bird.json").write_text(json.dumps(dict(frames=frames,meta=dict(frameTags=tags))))`,
+    `from PIL import Image
 Image.new("RGB",(160,144),"#ad5511").save("assets/harbor.png")`,
   ],
   machines: [`g.room("floor",["."*20]*18)`],
@@ -54,7 +61,7 @@ g.player(at=(8,24))
 g.checkpoint("dock",at=(32,24))`, "g.state(gold=1)"],
   score: [cues],
   screens: ["g.state(hints=1,sound=0)", "g.state(gems=2)"],
-  sound: ["g.player(at=(8,24))"],
+  sound: ["g.player(at=(8,24))", ""],
   strategy: ["", ""],
   streaming: ["", ""],
   terrain: [""],

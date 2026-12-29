@@ -7,7 +7,7 @@ import { checkScreens, screenSteps } from "./check-screens.js";
 import { currentCheck } from "../build/c-art.js";
 import { MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
-import { expandInputs } from "./input-sequence.js";
+import { expandInputs, playedSteps } from "./input-sequence.js";
 import { runStudy, selector, studyFrames, studySchema } from "./game-studies.js";
 import { planTrials } from "./trial-plan.js";
 import { proofFrames, proofSchema, ProofRun } from "./game-proofs.js";
@@ -93,7 +93,7 @@ const coverage = z
 const fixedCheck = z
   .object({
     steps: z
-      .array(step.extend({ expect: fileVariables, proof: proofSchema.optional() }))
+      .array(step.extend({ expect: fileVariables, until: z.literal(true).optional(), proof: proofSchema.optional() }))
       .min(1)
       .max(8),
     screen: z.union([z.boolean(), screenSteps.min(1)]).default(false),
@@ -150,6 +150,10 @@ export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
     if (Array.isArray(spec.screen)) checkScreens(name, spec.steps, spec.screen);
     if (spec.probe) total += studyFrames(spec, frames, checkController);
     else if (spec.steps) {
+      for (const [index, step] of spec.steps.entries()) {
+        if (step.until && Object.keys(step.expect).length > 4)
+          throw new Error(name + " step " + index + ": use up to four fields with until.");
+      }
       total += proofFrames(name, spec.steps, frames);
     } else {
       if (spec.inputs) frames(spec.inputs);
@@ -219,8 +223,13 @@ export async function runGoal(name, spec, history, play, boot, runtime) {
       screens: Array.isArray(screen) ? screen : screen ? [steps.length - 1] : [],
     });
     if (result.status === "passed") {
-      history.remember(name, steps, signature, proof?.receipts);
-      if (runtime.detail === "full") result.steps = steps;
+      const played = playedSteps(steps, result.reached);
+      const receipts = proof?.receipts ?? [];
+      for (const { step, frame } of result.reached ?? []) {
+        if (!receipts.some(({ index }) => index === step)) receipts.push({ index: step, frame });
+      }
+      history.remember(name, played, signature, receipts);
+      if (runtime.detail === "full") result.steps = played;
       if (failed) result.repaired = failed.problem;
     } else {
       result.expected = steps[result.step]?.expect?.variables;
@@ -230,7 +239,11 @@ export async function runGoal(name, spec, history, play, boot, runtime) {
   }
   if (spec.steps)
     return replay(
-      spec.steps.map(({ inputs, expect }) => ({ inputs, expect: { variables: expect } })),
+      spec.steps.map(({ inputs, expect, until }) => ({
+        inputs,
+        expect: { variables: expect },
+        ...(until && { until: { variables: expect } }),
+      })),
       "fixed",
     );
   const attempt = (inputs, source) => {

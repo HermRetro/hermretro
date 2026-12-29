@@ -30,6 +30,27 @@ Only indices you read in Python become poses. Use `poses[2]`, `poses[-1]` or a
 slice like `poses[6:9]`. Repeated reads reuse the same pose. Native code can
 use `POSE_run_2` after the recipe reads `poses[2]`.
 
+## Aseprite animation
+
+Export one PNG and its JSON array or hash under `assets/`. Keep hash entries in export order.
+Packed and trimmed frames retain their offsets on the original canvas. Turn off rotation.
+
+```python
+atlas = g.art.aseprite("bird", "assets/bird.json", colors="000000 346483 79ccad ffe7aa")
+p = g.player(at=(24,64), sprite=atlas[0])
+p.animation("idle", **atlas.clip("Idle"))
+g.state(steps=0)
+p.animation("run", **atlas.clip("Run"), events={1:"++steps"})
+```
+
+Read `atlas.tags` for exact names. `clip()` uses the entire timeline. Each call returns
+`frames` and `speed` in playback order. Events use zero-based positions in that order.
+Reverse and ping-pong tags reuse poses. The [animation](animation.md) controls repeats.
+Use `loop=False` to play once or `then="idle"` to switch clips. Durations round to 60 ticks per second,
+at least one tick per pose. Keep each hold within 4250 ms and each expanded clip within 64 frames.
+Only accessed poses are packed. Pass `image="assets/bird.png"` if the PNG is elsewhere.
+For an in-memory export pass the dictionary as `source` and a Pillow image as `image`.
+
 ## Layered sprites
 
 Use `g.art.metasprite("cape",(12,8),[dict(x=4,pixels=badge,colors="gold"),dict(pixels=cloth,colors="sky")])`.

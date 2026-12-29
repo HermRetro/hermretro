@@ -14,7 +14,16 @@ def _duty(word):
     return int(word[1:])
 
 
-def _vary(base, words):
+def _checked(segments):
+    if sum(step["n"] for step in segments) > 3600:
+        raise SongError("Effects last up to 3600 frames")
+    for step in segments:
+        if not all(-128 <= step[key] <= 256 for key in ("a", "b")):
+            raise SongError("Effect pitch outside the supported octave range")
+    return segments
+
+
+def vary(base, words):
     segments = [dict(step) for step in base]
     for word in words:
         if word.startswith("d"):
@@ -40,7 +49,7 @@ def _vary(base, words):
                     step["b"] += offset
         else:
             raise SongError(f"'{word}': vary pitch with +2 or -3, length with *0.8, volume with v-2 or duty with d12")
-    return segments
+    return _checked(segments)
 
 
 def _pitch(word):
@@ -108,20 +117,16 @@ def effect(effects, text):
         raise SongError("Use an effect priority from !0 to !255")
     if words[0] in effects:
         channel, base, rank = effects[words[0]]
-        segments = _vary(base, words[1:])
+        segments = vary(base, words[1:])
     else:
-        segments = list(_steps(body))
+        segments = _checked(list(_steps(body)))
         channel = "n" if segments[0]["noise"] else "p2"
         rank = 1
     if parts:
         channel = parts[0]
     if ranks:
         rank = int(ranks[0])
-    if sum(step["n"] for step in segments) > 3600:
-        raise SongError("Effects last up to 3600 frames")
     for step in segments:
-        if not all(-128 <= step[key] <= 256 for key in ("a", "b")):
-            raise SongError("Effect pitch outside the supported octave range")
         if not step.get("rest") and not step["noise"] and channel == "n":
             raise SongError("The noise channel takes a number instead of a note")
     effects[name] = (channel, segments, rank)

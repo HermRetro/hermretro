@@ -2,7 +2,7 @@
   "id": "audio",
   "api": 1,
   "version": "1.0.0",
-  "description": "Adaptive music, layered sound effects, sample and FX Hammer or VGM import, beat cues.",
+  "description": "Adaptive music, layered effects and variations, priority diagnostics, samples, FX Hammer and VGM, beat cues.",
   "example": "g.on(\"pressed & J_A\",g.sfx(\"click\",\"12>4 5 v8-1\"))",
   "keywords": [
     "sound",
@@ -14,6 +14,9 @@
     "tracker",
     "routine",
     "layer",
+    "variation",
+    "priority",
+    "diagnostics",
     "footsteps",
     "ambience",
     "sfx",

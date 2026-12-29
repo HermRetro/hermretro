@@ -28,6 +28,12 @@ typedef struct {
 #ifdef HR_REACTIONS
     uint8_t base_ai;
 #endif
+#ifdef HR_REACTION_TIMERS
+    uint8_t reaction;
+#if HR_REACTION_TIMERS
+    uint8_t reaction_ticks[HR_REACTION_TIMERS];
+#endif
+#endif
 #ifdef HR_HEARING
     int16_t heard_x, heard_y;
     uint8_t heard;

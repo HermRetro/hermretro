@@ -11,8 +11,10 @@ function hint(name, sync) {
   if (/^actors\[\d+\]\.(?:x|y|vx|vy)$/.test(name))
     return "Check the collision box, input locks and actor ownership before changing the expected position.";
   if (/^hr_tasks\[/.test(name)) return "Check which task owns the actor, input, camera or dialogue at this step.";
-  if (name === "dialogue" || name === "choice")
-    return "Check reveal time and release the button before the next press.";
+  if (["dialogue", "choice", "dialogue_page", "hr_ui_complete"].includes(name))
+    return sync
+      ? "Check reveal time and release the button before the next press."
+      : "Wait for the right page with .until(dialogue_page=0,hr_ui_complete=1). Release before the next press.";
   if (name === "overflow" || name === "dropped") return "Check runtime budgets and sprite pressure on this frame.";
   return sync
     ? "Compare game ticks with updates. Pauses and locks can stop simulation."
@@ -30,6 +32,9 @@ export function failureContext(route, rows, index, name, sync = false) {
   }
   const input = route[index]?.inputs;
   if (typeof input === "string") result.input = input.length <= 128 ? input : "…" + input.slice(-124);
-  if (name) result.hint = hint(name, sync);
+  if (route[index]?.until?.variables)
+    result.hint =
+      "Use .expect for an existing state. With .until the fields must newly match together within the input.";
+  else if (name) result.hint = hint(name, sync);
   return result;
 }

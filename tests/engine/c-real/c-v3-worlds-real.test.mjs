@@ -1,5 +1,6 @@
 import "./v3/materials.mjs";
 import "./v3/map-layers.mjs";
+import "./v3/maze.mjs";
 import "./v3/puzzle.mjs";
 import "./v3/tactics.mjs";
 import "./v3/racing.mjs";

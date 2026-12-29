@@ -22,23 +22,37 @@ class Group:
     rank: int
     origin: str
     stereo: bool = False
+    layers: dict | None = None
+
+    def vary(self, words, priority):
+        if self.layers is None:
+            raise SongError("Vary an authored effect. Imported register streams have no editable steps.")
+        layers = {part: effects.vary(steps, words) for part, steps in self.layers.items()}
+        return _compose(layers, self.rank if priority is None else priority)
+
+
+def _compose(layers, rank):
+    parts = {}
+    frames = 0
+    for part, steps in layers.items():
+        block, end = effects.render(part, steps)
+        parts[part] = block
+        frames = max(frames, end)
+    return Group(parts, frames, rank, "layers", layers=layers)
 
 
 def layered(patterns, rank):
     number(rank, 0, 255, "priority")
     if not patterns or any(part not in PARTS for part in patterns):
         raise SongError("Use one to four effect layers keyed by p1, p2, w or n")
-    parts = {}
-    frames = 0
+    layers = {}
     for part, text in patterns.items():
         if not isinstance(text, str):
             raise SongError(f"{part}: give a sound effect pattern")
         table = {}
         effects.effect(table, f"layer {part} = {text}")
-        block, end = effects.render(part, table["layer"][1])
-        parts[part] = block
-        frames = max(frames, end)
-    return Group(parts, frames, rank, "layers")
+        layers[part] = table["layer"][1]
+    return _compose(layers, rank)
 
 
 class Frames:

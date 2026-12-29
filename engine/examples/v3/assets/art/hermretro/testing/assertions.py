@@ -177,6 +177,7 @@ class Scenario(Proofs):
         self.screen = screen
         self.steps = []
         self.proofs = {}
+        self.transitions = set()
         self.pending = inputs
 
     def expect(self, **values):
@@ -184,6 +185,14 @@ class Scenario(Proofs):
             raise ValueError(f"{self.name}: follow each input with one expectation, up to eight steps")
         self.steps.append((self.pending, values))
         self.pending = None
+        return self
+
+    def until(self, **values):
+        """End this input on the first video frame where all the requested fields become true."""
+        if self.sync:
+            raise ValueError(f"{self.name}: use .until on a video-frame route without sync=True")
+        self.expect(**values)
+        self.transitions.add(len(self.steps) - 1)
         return self
 
     def then(self, inputs, **values):
@@ -202,6 +211,11 @@ class Scenario(Proofs):
             for i, (inputs, values) in enumerate(self.steps, 1)
         ]
         self.apply_proofs(steps)
+        for index in sorted(self.transitions):
+            step = steps[index]
+            if len(step["expect"]) > 4:
+                raise ValueError(f"{self.name} step {index + 1}: use up to four resolved fields with .until")
+            step["until"] = True
         if self.sync:
             return dict(probe="sync", steps=steps, **({"screen": self.screen} if self.screen else {}))
         return dict(steps=steps, screen=self.screen)

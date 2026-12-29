@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 
 from ..compiler.contract import ident, number
+from ..timeline.controls import code
 from .clips import MOTIONS, clip
 from .reactions import Reaction
 from .rules import add_rule
@@ -174,10 +175,19 @@ class Actor:
         self.game.use("contact")
         return self
 
-    def react(self, behavior, *, health=None, near=None, seen=None, alerted=None, when=None):
-        """Select the first matching response, otherwise use this instance's normal behavior."""
+    def react(
+        self, behavior, *, health=None, near=None, seen=None, alerted=None, when=None,
+        after=1, linger=0, enter=None, leave=None,
+    ):
+        """Choose the first ready rule. Count consecutive matches and linger in awake updates."""
         index(AI, behavior, "reaction")
-        self.reactions.append(Reaction(behavior, health, near, seen, alerted, when))
+        number(after, 1, 255, f"{self.name} reaction after")
+        number(linger, 0, 255, f"{self.name} reaction linger")
+        if enter is not None:
+            enter = code(enter, f"{self.name} reaction enter")
+        if leave is not None:
+            leave = code(leave, f"{self.name} reaction leave")
+        self.reactions.append(Reaction(behavior, health, near, seen, alerted, when, after, linger, enter, leave))
         self.game.use("encounters")
         return self
 

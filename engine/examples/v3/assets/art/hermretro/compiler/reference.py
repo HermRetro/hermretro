@@ -42,17 +42,17 @@ GUIDES = {
     ),
     "api:checks": (
         "Input replay, rooms, saves, actors and timing.",
-        "g.check g.test scenario.expect scenario.then scenario.prove scenario.same_as g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.milestones g.reboot g.covers g.debug",
+        "g.check g.test scenario.expect scenario.until scenario.then scenario.prove scenario.same_as g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.milestones g.reboot g.covers g.debug",
         'g.player(at=(8,8))\ng.test("walk","right:4",sync=True).expect(hero={"x":16}).then("-:1 left:4",hero={"x":8})',
     ),
     "api:art": (
-        "Pixel art, text, sprite sheets, priority layers, backgrounds and tile stamps.",
-        "g.palette g.recolor g.background g.canvas canvas.rect canvas.stamp canvas.pixel canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.metasprite g.art.sheet g.art.swap encode_tiles decode_tiles encode_palette preview_tiles",
+        "Pixel art, text, Aseprite, sprite sheets, priority layers, backgrounds and tile stamps.",
+        "g.palette g.recolor g.background g.canvas canvas.rect canvas.stamp canvas.pixel canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.metasprite g.art.sheet g.art.aseprite atlas.clip g.art.swap encode_tiles decode_tiles encode_palette preview_tiles",
         'g.sprite("dot","..11.. .1221. ..11..")\ng.draw("dot",72,64)\ng.check("lit","-:8",peak=1,screen=True)',
     ),
     "api:maps": (
-        "Room layouts, dungeons, paths and terrain. Layer foreground tiles, collision and markers. Import Tiled or LDtk.",
-        "g.world.layout layout.rect layout.stamp layout.scatter layout.road g.world.dungeon g.world.biome g.world.connected g.world.import_rooms g.world.load room.layer room.material room.path room.inputs room.reachable room.buffer",
+        "Room layouts, mazes, dungeons, paths and terrain. Layer foreground tiles, collision and markers. Import Tiled or LDtk.",
+        "g.world.layout layout.rect layout.stamp layout.scatter layout.road g.world.dungeon g.world.maze g.world.biome g.world.connected g.world.import_rooms g.world.load room.layer room.material room.path room.inputs room.reachable room.buffer",
         'r=g.world.layout(20,18).stamp(2,4,["@..k"])\ng.room("pier",r)\ng.player(at="@")\ng.pickup("key",at="k")\ng.check("get","right:16",key=1)',
     ),
     "api:device": (
@@ -72,7 +72,7 @@ CALLS = {
     "actors": "g.actor g.actor_ref g.prefab actor.configure g.spawn g.pool room.spawn actor.on actor.collisions actor.animation actor.layer actor.pose actor.origin actor.hitboxes actor.fit_hitbox",
     "tile_stream": "g.data g.upload g.upload_map g.replace_tile",
     "animation": "g.animated_tile g.terrain actor.animation actor.layer g.playback",
-    "audio": "g.sfx g.audio.sample g.audio.load_effect g.audio.active g.audio.stop g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve g.audio.tracker g.audio.halt g.audio.on_routine",
+    "audio": "g.sfx g.audio.sample g.audio.load_effect g.audio.active g.audio.diagnostics g.audio.stop g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve g.audio.tracker g.audio.halt g.audio.on_routine",
     "battle": "g.battle.hero g.battle.ability g.battle.foe",
     "bodies": "g.player g.crate g.platform g.resize actor.hitboxes actor.fit_hitbox g.terrain",
     "camera": "g.camera.follow g.camera.anchor g.camera.bounds g.camera.limit g.camera.window g.camera.reset_bounds",
@@ -150,12 +150,14 @@ FORWARD = {
 
 def call(game, name):
     from ..compat.studio import StudioProject
+    from ..graphics.aseprite import Aseprite
 
     objects = dict(
         StudioProject=StudioProject,
         g=game,
         Game=type(game),
         actor=Actor,
+        atlas=Aseprite,
         canvas=Canvas,
         room=Room,
         layout=Layout,
@@ -200,7 +202,7 @@ def options(name):
 
         from ..actors.tuning import DIALS
 
-        return dict(tuning=list(DIALS), states=STATES, events="state + Start/End (jumpStart, jumpEnd) or dashReady")
+        return dict(tuning=sorted(DIALS), states=STATES, events="state + Start/End (jumpStart, jumpEnd) or dashReady")
     if name == "motion":
         return dict(
             controller=CONTROLS,
@@ -281,8 +283,19 @@ def reference(game):
     topics = {name: topic(game, name) for name in (*GUIDES, *CALLS)}
     # A method can belong to many guides. Keep one complete declaration in
     # the portable index. Readers expand bare names on demand for each topic.
+    # Store each movement key once, alongside its minimum, maximum and
+    # default. Leave g.describe()'s live options and the shared constants alone.
+    motion = topics["motion"]
+    defaults = motion["defaults"].copy()
+    for key, bounds in motion["ranges"].items():
+        bounds.append(defaults.pop(key))
+    motion["defaults"] = defaults
     seen = set()
-    choices = {}
+    keywords = call_options()
+    choices = {
+        ("options", tuple(keywords["g.actor"])): "call:g.actor",
+        ("tuning", tuple(keywords["g.motion.tune"])): "call:g.motion.tune",
+    }
     for name, info in topics.items():
         for i, signature_text in enumerate(info["calls"]):
             method = signature_text.partition("(")[0]
@@ -300,7 +313,7 @@ def reference(game):
             if owner != name:
                 del info[field]
                 info.setdefault("shared", {})[field] = owner
-    return dict(manual=topics, callOptions=call_options(), studioEvents=list(groups()))
+    return dict(manual=topics, callOptions=keywords, studioEvents=list(groups()))
 
 
 def describe(game, name):

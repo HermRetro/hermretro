@@ -57,6 +57,23 @@ def _search_terms(topic):
     return " ".join(words)
 
 
+def _movement_ranges(info):
+    """Read both the original two-value bounds and packed [min, max, default] rows."""
+    ranges, defaults = info.get("ranges"), info.get("defaults")
+    if not isinstance(ranges, dict) or not isinstance(defaults, dict):
+        return info
+    bounds, values = {}, defaults.copy()
+    for name, row in ranges.items():
+        if not isinstance(row, list) or len(row) not in (2, 3) or any(type(n) is not int for n in row):
+            return {}
+        if len(row) == 3:
+            if name in values:
+                return {}
+            values[name] = row[2]
+        bounds[name] = row[:2]
+    return _small({**info, "ranges": bounds, "defaults": values})
+
+
 class Guidance:
     def __init__(self, project, template):
         data = _read(project) if project else {}
@@ -80,6 +97,8 @@ class Guidance:
 
     def topic(self, name):
         info = self._entry(name)
+        if name == "motion":
+            info = _movement_ranges(info)
         calls = info.get("calls", [])
         if not info.get("shared") and all("(" in call for call in calls):
             return info
@@ -97,7 +116,10 @@ class Guidance:
         for key, owner in shared.items():
             if key in result or not isinstance(owner, str):
                 return {}
-            choices = self._entry(owner).get(key)
+            if owner.startswith("call:"):
+                choices = self.call_options.get(owner.removeprefix("call:"))
+            else:
+                choices = self._entry(owner).get(key)
             if not isinstance(choices, list) or not all(isinstance(value, str) for value in choices):
                 return {}
             result[key] = choices

@@ -37,6 +37,7 @@ class Audio:
         self.warn = []
         self.report = {}
         self.steps = False
+        self.trace_conflicts = False
 
     def score(self, text):
         self.game.use("audio")
@@ -96,13 +97,33 @@ class Audio:
     def active(self, name=None):
         return f"sfx_active({self._target(name)})"
 
-    def vary(self, base, name, *, pitch=0, length=1.0, volume=0):
+    def diagnostics(self):
+        """Keep the latest blocked and interrupted effects for ROM checks."""
+        self.game.use("audio")
+        self.trace_conflicts = True
+        return self
+
+    def vary(self, base, name, *, pitch=0, length=1.0, volume=0, priority=None, scope=None):
+        """Adjust every authored layer, inheriting priority and room lifetime by default."""
+        ident(base)
+        ident(name)
         number(pitch, -48, 48, "pitch")
         number(volume, -15, 15, "volume")
-        if not 0 < length <= 16:
+        if type(length) not in (int, float) or not 0 < length <= 16:
             raise SongError("Vary duration by a factor between 0 and 16")
-        self.score(f"sfx {ident(name)} = {ident(base)} {pitch:+d} *{length} v{volume:+d}")
-        return self.effect(name)
+        if priority is not None:
+            number(priority, 0, 255, "priority")
+        if scope is None:
+            scope = "room" if base in self.scoped else "game"
+        if base in self.clips:
+            raise SongError("Vary an authored effect. Samples have no editable steps.")
+        changes = f"{pitch:+d} *{length} v{volume:+d}"
+        if base in self.groups:
+            group = self.groups[base].vary(changes.split(), priority)
+            return self.register_effect(name, group, scope=scope)
+        rank = "" if priority is None else f"!{priority}"
+        self.score(f"sfx {name} {rank} = {base} {changes}")
+        return self.effect(name, scope=scope)
 
     def sample(self, name, source, *, priority=1, scope="game"):
         if ident(name) in self.clips:
@@ -215,6 +236,9 @@ class Audio:
     def compile(self, out, plan):
         if "audio" not in plan.packages:
             return
+        if self.trace_conflicts:
+            plan.charge("audio", "wram", 6)
+            out.header += "\n#define HR_SOUND_DIAGNOSTICS 1\n"
         if self.steps:
             if not self.game.actors.player:
                 raise SongError("Footsteps need a player")

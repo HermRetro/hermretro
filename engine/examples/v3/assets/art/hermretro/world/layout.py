@@ -3,6 +3,7 @@
 from random import Random
 
 from ..compiler.contract import number
+from .paths import DIRECTIONS
 
 
 def symbol(value):
@@ -95,4 +96,51 @@ def dungeon(width, height, *, seed, rooms=6, wall="#", floor=".", entrance="@", 
     marks = [(entrance, centers[0]), (exit_mark, centers[-1]), *zip(extras, centers[1:-1], strict=False)]
     for mark, (x, y) in marks:
         result.grid[y][x] = symbol(mark)
+    return result
+
+
+def maze(width, height, *, seed, via, wall, floor, entrance, exit_mark):
+    """Carve a tree of one-tile passages. The deepest cell ends the only route through the markers."""
+    number(width, 5, 4095, "maze width")
+    number(height, 5, 4095, "maze height")
+    # Each cell after the first also opens one passage tile. Keep the whole maze searchable.
+    cells = ((width - 1) // 2) * ((height - 1) // 2)
+    number(cells, 4, 32768, "maze cells")
+    if not isinstance(via, str):
+        raise ValueError("Give via as a string of maze markers in travel order")
+    marks = symbol(entrance) + via + symbol(exit_mark)
+    if len(set(marks) | {symbol(wall), symbol(floor)}) != len(marks) + 2:
+        raise ValueError("Use distinct maze wall, floor, entrance, exit and via symbols")
+    result = Layout(width, height, wall, seed=number(seed, 1, 65535, "maze seed"))
+    start = farthest = (1, 1)
+    result.grid[1][1] = floor
+    parents = {}
+    stack = [start]
+    depth = 1
+    while stack:
+        x, y = stack[-1]
+        options = []
+        for dx, dy, _ in DIRECTIONS:
+            a, b = x + 2 * dx, y + 2 * dy
+            if 0 < a < width - 1 and 0 < b < height - 1 and result.grid[b][a] == wall:
+                options.append((a, b))
+        if not options:
+            stack.pop()
+            continue
+        a, b = result.rng.choice(options)
+        result.grid[b][a] = result.grid[(y + b) // 2][(x + a) // 2] = floor
+        parents[a, b] = (x, y)
+        stack.append((a, b))
+        if len(stack) > depth:
+            depth, farthest = len(stack), (a, b)
+
+    path = [farthest]
+    while path[-1] != start:
+        path.append(parents[path[-1]])
+    path.reverse()
+    if len(marks) > len(path):
+        raise ValueError(f"This maze fits {len(path) - 2} via markers. Enlarge it or use fewer markers.")
+    for i, mark in enumerate(marks):
+        x, y = path[i * (len(path) - 1) // (len(marks) - 1)]
+        result.grid[y][x] = mark
     return result

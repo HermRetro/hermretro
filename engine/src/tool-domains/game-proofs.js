@@ -4,7 +4,7 @@ import { sha256Hex } from "../shared/bytes.js";
 import { PNG } from "pngjs";
 import { z } from "zod";
 import { EMULATOR_BUTTONS } from "../emulator/emulator-limits.js";
-import { expandInputs } from "./input-sequence.js";
+import { expandInputs, playedSteps } from "./input-sequence.js";
 
 const pixel = z.number().int().min(0).max(160);
 const box = z.tuple([pixel, pixel, pixel.min(1), pixel.min(1)]).refine(([x, y, w, h]) => x + w <= 160 && y + h <= 144);
@@ -103,7 +103,11 @@ async function alternate(steps, index, boot, signal) {
   for (let n = 0; n <= index; ++n) {
     const { inputs, proof } = steps[n];
     const run = expandInputs({ inputs });
-    if (n === index) run.inputs = omitButton(run.inputs, omit);
+    if (n === index) {
+      if (!run.inputs.some(({ buttons }) => buttons.includes(omit)))
+        throw new Error(`Step ${index} stopped before pressing ${omit}. Move the press before the transition.`);
+      run.inputs = omitButton(run.inputs, omit);
+    }
     result = await service.playStep(run, signal, undefined, proof?.audio ? { audioProof: true } : undefined);
   }
   const { variables } = await symbols.read(service, Object.keys(steps[index].expect));
@@ -156,17 +160,18 @@ export class ProofRun {
   constructor(steps) {
     this.steps = steps;
     this.controls = new Map();
-    this.audioSteps = new Set();
+    this.audioSteps = new Set(steps.flatMap(({ proof }, i) => (proof?.audio ? [i] : [])));
     this.receipts = [];
   }
 
-  async prepare(boot, signal) {
-    return this.controlsFrom((i) => alternate(this.steps, i, boot, signal));
+  async prepare(boot, signal, reached, completed) {
+    const steps = playedSteps(this.steps, reached);
+    return this.controlsFrom((i) => alternate(steps, i, boot, signal), completed);
   }
 
-  async controlsFrom(run) {
+  async controlsFrom(run, completed = this.steps.length) {
     for (const [i, { proof }] of this.steps.entries()) {
-      if (proof?.audio) this.audioSteps.add(i);
+      if (i >= completed) break;
       if (proof?.without) this.controls.set(i, await run(i));
     }
   }

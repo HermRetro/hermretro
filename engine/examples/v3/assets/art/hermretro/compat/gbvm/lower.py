@@ -30,11 +30,17 @@ class Frame:
         self.saves = SaveAccess()
         self.constants = constants
         self.depth = 0
+        self.protected = ()
         self.maximum = 0
         self.wait = False
         self.numbers = False
         self.players = 1
         self.used = set()
+
+    def word(self, cmd, index):
+        if index in self.protected:
+            raise cmd.error("cannot access a call's return word")
+        return f"hr_regs->s{index}"
 
     def ref(self, cmd, name, base=None):
         base = self.depth if base is None else base
@@ -44,7 +50,7 @@ class Frame:
             index = base + number(cmd, name, {}, -16, -1)
             if not 0 <= index < base:
                 raise cmd.error(f"stack reference {name} exceeds depth {base}")
-            return f"hr_regs->s{index}"
+            return self.word(cmd, index)
         key = self.variables.get(name, name)
         if key not in self.fields or not NAME.fullmatch(key):
             raise cmd.error(f"map {name} to a declared game field with variables=")
@@ -68,12 +74,12 @@ class Frame:
             offset += self.depth
         if not 0 <= offset < self.depth:
             raise cmd.error(f"thread local {source} exceeds depth {self.depth}")
-        return f"hr_regs->s{offset}"
+        return self.word(cmd, offset)
 
     def top(self, cmd):
         if not self.depth:
             raise cmd.error("stack underflow")
-        return f"hr_regs->s{self.depth - 1}"
+        return self.word(cmd, self.depth - 1)
 
     def pop(self, cmd):
         slot = self.top(cmd)
@@ -84,7 +90,22 @@ class Frame:
         n = number(cmd, count, self.constants, 0, 255)
         if n > self.depth:
             raise cmd.error(f"cannot pop {n} at depth {self.depth}")
+        if self.protected and self.depth - n <= self.protected[-1]:
+            raise cmd.error("cannot pop a call's return word")
         self.depth -= n
+
+    def resume(self, cmd):
+        if not self.protected:
+            raise cmd.error("return outside a subroutine")
+        slot = self.protected[-1]
+        if self.depth != slot + 1:
+            raise cmd.error("pop temporary values before returning")
+        self.protected = self.protected[:-1]
+        value = self.pop(cmd)
+        if cmd.op == "VM_RET_N":
+            self.drop(cmd, cmd.args[0])
+        # A future VM_RESERVE may reuse this word as data.
+        return f"hr_regs->pc = {value};\n{value} = 0;\nbreak;"
 
     def statement(self, cmd):
         args = cmd.args
@@ -186,6 +207,12 @@ def lower(cmd, frame, index, labels):
             return Block(cmd.op, "return 1;", [])
         case "VM_JUMP":
             return Block(cmd.op, "", [edge(target(cmd.args[0]))])
+        case "VM_CALL":
+            dest = target(cmd.args[0])
+            slot = frame.push(cmd)
+            return Block(cmd.op, f"{slot} = {after};", [edge(dest)])
+        case "VM_RET" | "VM_RET_N":
+            return Block(cmd.op, frame.resume(cmd), [])
         case "VM_RATE_LIMIT_CONST":
             ticks, slot, name = cmd.args
             interval = number(cmd, ticks, frame.constants, 0, 65535)
@@ -230,29 +257,75 @@ def lower(cmd, frame, index, labels):
             return Block(cmd.op, code, [edge(after)])
 
 
+class Graph:
+    """Compile each instruction once. A call visits the callee before its continuation."""
+
+    def __init__(self, instructions, labels, frame):
+        self.instructions = instructions
+        self.labels = labels
+        self.frame = frame
+        self.blocks = {}
+        self.routines = {}
+
+    def visit(self, start=0, protected=(), caller=None):
+        if start == len(self.instructions):
+            raise caller.error("empty subroutine")
+        if start in self.routines:
+            layout, result = self.routines[start]
+            if result is None:
+                raise caller.error("recursive calls are unsupported")
+            if protected != layout:
+                raise caller.error("call the same subroutine with the same stack layout")
+            return result
+
+        # The top return word fixes the entry depth. Each callee must give
+        # back the same stack height on every returning path.
+        self.routines[start] = protected, None
+        result = None
+        depth = {start: protected[-1] + 1 if protected else 0}
+        pending = deque([start])
+        while pending:
+            index = pending.popleft()
+            cmd = self.instructions[index]
+            if index in self.blocks:
+                raise cmd.error("branch crosses a subroutine boundary")
+            self.frame.depth = depth[index]
+            self.frame.protected = protected
+            block = self.blocks[index] = lower(cmd, self.frame, index, self.labels)
+            edges = block.successors
+            if cmd.op == "VM_CALL":
+                dest, height = edges[0]
+                resumed = self.visit(dest, (*protected, height - 1), cmd)
+                edges = [(index + 1, resumed)]
+            elif cmd.op in ("VM_RET", "VM_RET_N"):
+                if result is not None and result != self.frame.depth:
+                    raise cmd.error("use the same argument count on every return")
+                result = self.frame.depth
+            for dest, height in edges:
+                if dest == len(self.instructions):
+                    if protected:
+                        raise cmd.error("subroutine falls off the end of the script")
+                    continue
+                if dest not in depth:
+                    depth[dest] = height
+                    pending.append(dest)
+                elif depth[dest] != height:
+                    line = self.instructions[dest].line
+                    raise cmd.error(f"stack depth at line {line} differs: {height} vs {depth[dest]}")
+        if protected and result is None:
+            raise caller.error("subroutine has no reachable return")
+        self.routines[start] = protected, result
+        return result
+
+
 def translate(name, source, fields, variables, constants):
     instructions, labels = parse(source, constants)
     frame = Frame(name, fields, variables, constants)
-    blocks = {}
-    depth = {0: 0}
-    pending = deque([0])
-    while pending:
-        index = pending.popleft()
-        cmd = instructions[index]
-        frame.depth = depth[index]
-        block = lower(cmd, frame, index, labels)
-        blocks[index] = block
-        for dest, height in block.successors:
-            if dest == len(instructions):
-                continue
-            if dest not in depth:
-                depth[dest] = height
-                pending.append(dest)
-            elif depth[dest] != height:
-                raise cmd.error(f"stack depth at line {instructions[dest].line} differs: {height} vs {depth[dest]}")
+    graph = Graph(instructions, labels, frame)
+    graph.visit()
     for index, cmd in enumerate(instructions):
-        if index not in blocks and cmd.op != "VM_STOP":
+        if index not in graph.blocks and cmd.op != "VM_STOP":
             raise cmd.error("unreachable instruction")
     if frame.maximum + int(frame.wait) > 15:
         raise ValueError("GBVM frame waits need one of 15 stack slots")
-    return frame, instructions, blocks
+    return frame, instructions, graph.blocks

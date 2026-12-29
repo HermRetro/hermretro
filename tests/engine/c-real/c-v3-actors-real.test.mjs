@@ -1,4 +1,5 @@
 import "./v3/reactions.mjs";
+import "./v3/alertness.mjs";
 import "./v3/interactions.mjs";
 import "./v3/camera.mjs";
 import "./v3/shooter.mjs";

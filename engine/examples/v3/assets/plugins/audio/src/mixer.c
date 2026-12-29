@@ -7,6 +7,10 @@
 static const sound_t *owners[4];
 volatile uint8_t music_mask, sound_mask, band_paused;
 uint8_t sound_cuts, sound_drops, last_sound;
+#ifdef HR_SOUND_DIAGNOSTICS
+uint8_t sound_dropped, sound_blocker, sound_drop_mask;
+uint8_t sound_cut, sound_replacement, sound_cut_mask;
+#endif
 
 void hr_quiet(uint8_t channel) NONBANKED {
     switch (channel) {
@@ -121,6 +125,11 @@ uint8_t sfx_play(const sound_t *effect) NONBANKED {
             uint8_t c = part[i].channel;
             if (c > 3 || (band_voices[c].wait && owners[c]->rank > effect->rank)) {
                 if (sound_drops != 255) ++sound_drops;
+#ifdef HR_SOUND_DIAGNOSTICS
+                sound_dropped = effect->id;
+                sound_blocker = c > 3 ? 0 : owners[c]->id;
+                sound_drop_mask = c > 3 ? 0 : 1u << c;
+#endif
                 ready = 0;
                 break;
             }
@@ -128,7 +137,14 @@ uint8_t sfx_play(const sound_t *effect) NONBANKED {
         /* Check all channels before releasing any. A rejected request is inert. */
         for (uint8_t i = 0; ready && i < effect->parts; i++) {
             uint8_t c = part[i].channel;
-            if (band_voices[c].wait) release_effect(owners[c], 1);
+            if (!band_voices[c].wait) continue;
+#ifdef HR_SOUND_DIAGNOSTICS
+            /* The last displaced owner can lose voices outside the requested mask. */
+            sound_cut = owners[c]->id;
+            sound_replacement = effect->id;
+            sound_cut_mask = sfx_active(owners[c]);
+#endif
+            release_effect(owners[c], 1);
         }
         for (uint8_t i = 0; ready && i < effect->parts; i++) {
             uint8_t c = part[i].channel;

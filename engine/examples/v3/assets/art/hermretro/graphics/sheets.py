@@ -5,12 +5,12 @@ from PIL import Image
 from ..compiler.contract import number
 
 
-class Sheet:
-    def __init__(self, art, name, source, width, height, colors):
+class SpriteFrames:
+    """Grid and packed sheets share one snapshot and cache poses in first-use order."""
+
+    def __init__(self, art, name, source, colors):
         self.art = art
         self.name = name
-        self.width = number(width, 1, 64, "frame width")
-        self.height = number(height if height is not None else art.height, 1, 64, "frame height")
         self.colors = art.colors(colors)
         self.loaded = {}
         if isinstance(source, Image.Image):
@@ -18,14 +18,10 @@ class Sheet:
         else:
             with Image.open(source) as image:
                 self.image = self._snapshot(image)
-        self.columns = self.image.width // self.width
-        self.total = self.columns * (self.image.height // self.height)
 
     def _snapshot(self, image):
         if not 0 < image.width <= 4096 or not 0 < image.height <= 4096:
             raise ValueError(f"{self.name}: use a sprite sheet up to 4096 pixels per side")
-        if image.width % self.width or image.height % self.height:
-            raise ValueError(f"{self.name}: frame size {self.width}x{self.height} does not divide the sheet")
         return image.copy()
 
     def __len__(self):
@@ -46,10 +42,24 @@ class Sheet:
         if index not in self.loaded:
             if len(self.loaded) == 255:
                 raise ValueError(f"{self.name}: select at most 255 sheet frames")
-            x, y = index % self.columns * self.width, index // self.columns * self.height
-            piece = self.image.crop((x, y, x + self.width, y + self.height))
-            self.loaded[index] = self.art.sprite(f"{self.name}_{index}", piece, self.colors)
+            self.loaded[index] = self._pose(index, f"{self.name}_{index}")
         return self.loaded[index]
+
+
+class Sheet(SpriteFrames):
+    def __init__(self, art, name, source, width, height, colors):
+        self.width = number(width, 1, 64, "frame width")
+        self.height = number(height if height is not None else art.height, 1, 64, "frame height")
+        super().__init__(art, name, source, colors)
+        if self.image.width % self.width or self.image.height % self.height:
+            raise ValueError(f"{name}: frame size {self.width}x{self.height} does not divide the sheet")
+        self.columns = self.image.width // self.width
+        self.total = self.columns * (self.image.height // self.height)
+
+    def _pose(self, index, name):
+        x, y = index % self.columns * self.width, index // self.columns * self.height
+        piece = self.image.crop((x, y, x + self.width, y + self.height))
+        return self.art.sprite(name, piece, self.colors)
 
     def select(self, frames):
         if frames is None:

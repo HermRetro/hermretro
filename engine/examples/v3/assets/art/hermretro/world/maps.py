@@ -10,7 +10,7 @@ from .buffers import RoomBuffers
 from .importers import read_world
 from .inspect import Review
 from .layers import Painter
-from .layout import Layout, dungeon, symbol
+from .layout import Layout, dungeon, maze, symbol
 from .map_files import load_layers
 from .regions import direct, emit_clearance, open_rows, pack, regions
 from .room import Room
@@ -74,6 +74,12 @@ class World:
 
     def dungeon(self, name, width=40, height=28, *, seed=None, **options):
         return self.add(name, dungeon(width, height, seed=self.game.seed if seed is None else seed, **options))
+
+    def maze(self, name, width=20, height=18, *, seed=None, via="", wall="#", floor=".", entrance="@", exit_mark="D"):
+        """Place via markers in order on the only path from entrance to exit."""
+        seed = self.game.seed if seed is None else seed
+        rows = maze(width, height, seed=seed, via=via, wall=wall, floor=floor, entrance=entrance, exit_mark=exit_mark)
+        return self.add(name, rows)
 
     def connected(self, mark, pattern, material="", colors="default", *, edge=3):
         connected(self, mark, pattern, material, colors, edge=edge)

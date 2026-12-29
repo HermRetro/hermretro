@@ -6,6 +6,7 @@ from PIL import Image
 
 from ..compiler.contract import ident, number
 from ..compiler.emit import Output, array, module
+from .aseprite import Aseprite
 from .cache import FitCache
 from . import metasprites
 from .pixels import COLORS, palette, pixels, planar, word
@@ -109,6 +110,10 @@ class Art:
             raise ValueError("Use lazy=True to index a sheet on demand or frames=[...] for a fixed list")
         sheet = Sheet(self, name, source, width, height, colors)
         return sheet if lazy else sheet.select(frames)
+
+    def aseprite(self, name, source, *, image=None, colors="default"):
+        """Import an Aseprite JSON export. Read poses by index or pass **atlas.clip(tag) to actor.animation."""
+        return Aseprite(self, name, source, image, colors)
 
     def swap(self, name, pose, colors):
         """Reuse sprite tiles with another object palette."""

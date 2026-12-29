@@ -132,6 +132,10 @@ export async function playRoute(emulator, route, signal, probes, { perStep = fal
       });
       step.observed = { scene: state.scene?.name, variables: state.variables };
       if (expect && !step.unmet) step.problem = mismatch(expect, state, sceneId, names);
+      if (step.unmet?.variables) {
+        const reason = mismatch(expect, state, sceneId, names) ?? "The fields already matched at the start.";
+        step.problem = `No new match in ${frame - startFrame} frames. ${reason}`;
+      }
       if (step.unmet || step.problem) {
         step.problem ??= "Condition not reached within the frame budget.";
         return combined(last, steps, samples, span, state);

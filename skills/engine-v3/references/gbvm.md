@@ -7,13 +7,17 @@ from hermretro import Game
 g=Game(score=0)
 g.gbvm("reward", """
 VM_INPUT_WAIT 16
+VM_PUSH_CONST BONUS
+VM_CALL award
+VM_STOP
+award:
 VM_RPN
     .R_REF VAR_SCORE
-    .R_INT16 BONUS
+    .R_REF .ARG1
     .R_OPERATOR .ADD
     .R_REF_SET VAR_SCORE
     .R_STOP
-VM_STOP
+VM_RET_N 1
 """, variables={"VAR_SCORE":"score"}, constants={"BONUS":12})
 g.test("collect","-:8").expect(score=0).then("a:4 -:8",score=12,tasks={"reward":"done"})
 g.build()
@@ -24,6 +28,8 @@ g.build()
 Map names or numeric slots to declared fields. A field name works directly. Labels use `name:` or `1$:`. Supply event text without assembler headers.
 
 * Use VM_SET, VM_SET_CONST, VM_PUSH_CONST, VM_PUSH_VALUE, VM_POP, VM_RESERVE, VM_IF, VM_IF_CONST, VM_JUMP, VM_LOOP, VM_STOP, VM_IDLE, VM_INPUT_WAIT, VM_INPUT_GET (`.JOY0`–`.JOY3`, extra [SGB pads](devices.md) need `target="compatible"`), or VM_INVOKE for b_wait_frames, _wait_frames.
+* `VM_CALL award` jumps to a label in the same script. At entry, `.ARG0` is a protected return word and `.ARG1` is the last argument pushed. Pop any temporary values before `VM_RET`. Use `VM_RET_N 1` to also drop one argument. Both resume after the call.
+* Calls can nest and wait. Each uses one of the 15 stack slots. Keep the same stack layout at every call to a given routine and drop the same number of arguments on all its returns. Each routine needs a reachable return. Keep branches inside the routine. Recursion, far calls and native calls are unsupported.
 * VM_LOCK holds other tasks and player movement through waits. VM_UNLOCK releases one level. Exit, failure and cancellation release all levels. Keep a way out of any locked loop.
 * `VM_SWITCH v, 2, 0` reads two `.dw value, label` rows and pops zero slots. First match jumps, otherwise execution continues after the rows. `VM_GET_TLOCAL v, 0` reads the bottom live slot, `-1` reads the top.
 * `VM_RATE_LIMIT_CONST 20, due, skip` jumps to `skip` while the 16-bit deadline is ahead of `ticks`, otherwise sets it 20 ticks ahead. Keep intervals under 32768.

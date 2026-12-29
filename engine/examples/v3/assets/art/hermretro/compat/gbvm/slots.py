@@ -63,7 +63,10 @@ class Slots:
         self.indirect = True
         frame.used.update(self.globals.values())
         assignment = f"*hr_slot = {value};" if write else f"{value} = *hr_slot;"
-        return f"hr_slot = hr_vm_slot({index}, {base});\nif (!hr_slot) goto hr_bad_slot;\n{assignment}"
+        # As with direct operands, references in an RPN block use its entry depth.
+        blocked = " || ".join(f"{index} == {slot - base}" for slot in frame.protected)
+        guard = f"if ({blocked}) goto hr_bad_slot;\n" if blocked else ""
+        return f"{guard}hr_slot = hr_vm_slot({index}, {base});\nif (!hr_slot) goto hr_bad_slot;\n{assignment}"
 
     def resolver(self, name, maximum):
         """Address only declared globals or locals below the instruction's entry stack pointer."""
