@@ -509,7 +509,11 @@
           "expect": {
             "hrp_drift_x": 0
           },
-          "inputs": "left:54"
+          "inputs": "left:54",
+          "proof": {
+            "field": "hrp_drift_x",
+            "without": "left"
+          }
         }
       ]
     }
@@ -802,7 +806,7 @@
     "assets/art/hermretro/world/signals.py": "eac98acbe0e9348ed05b16b631e209de8f8af2b10d1ac463db376f97193be1a7",
     "assets/art/hermretro/world/terrain.py": "1c24c5c1ff67b3712d9ab6f11f4059c2d3839bfa737d74135388e4f25d02bf5c",
     "assets/art/hermretro/world/tiles.py": "401c9d0baa9a261167005cc617e0b4d5f27eda01bf001787537ed67015e3bccd",
-    "assets/art/make.py": "be8f41ff84b5a36dea95ffc49a8505bf664ba575433cde54a2643a7f62e94125",
+    "assets/art/make.py": "915637467ad52b0cc58120f207d2f65f3fd2281840099343e1af8638a681b97c",
     "assets/plugins.lock.json": "e7d50205ab354534749d319da2fa3fbb5caf81e0966ba0a899e052e90f603131",
     "assets/plugins/actors/plugin.json": "6a27d2052f69a2f661fbf798a6c00268c87fdc8cf2a1e3048193d829056e7213",
     "assets/plugins/actors/src/animation.h": "b25d5ec6083f88b426dda01e1bc63396166f655a9291f0b26fc6411807efbe00",
@@ -2051,7 +2055,7 @@
         ]
       }
     },
-    "revision": "99d4ff54588e15c3"
+    "revision": "6234748d583898f3"
   },
   "spritePoses": {
     "81005a997edb3cff3c5a3c185a181800": "moth"

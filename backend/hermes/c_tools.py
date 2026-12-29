@@ -40,7 +40,19 @@ def composed_schema(name, advertised, policy):
         )
         return result
     if action not in descriptions:
-        return runtime_schema(name, advertised, policy)
+        result = runtime_schema(name, advertised, policy)
+        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+        if name == "chromatic_project_create" and "foundation" in fields:
+            fields["foundation"]["description"] = (
+                "runtime (default): edit assets/art/make.py, including C via g.helper and g.native. "
+                "bare: own the GBDK loop in src/main.c."
+            )
+        elif name == "chromatic_emulator_run" and "verify" in fields:
+            fields["verify"]["description"] = (
+                "With romPath alone, record a named game check or file route ending in expect.variables from boot. "
+                "Returns finishRun on success."
+            )
+        return result
     result = deepcopy(advertised)
     result["description"] = descriptions[action]
     params = result.get("parameters", result.get("input_schema", {}))

@@ -70,7 +70,7 @@ void main(void) {
 });
 
 test("V3 runtime compiles and reuses the unchanged core", { skip }, async (t) => {
-  const { call } = await cStudio(t, "Wind", meta);
+  const { call, write } = await cStudio(t, "Wind", meta);
   const result = await call("rom_build");
   assert.ok(result.rom, JSON.stringify(result.diagnostics));
   assert.equal(result.routeChecks.results[0].status, "passed", JSON.stringify(result.routeChecks));
@@ -78,6 +78,17 @@ test("V3 runtime compiles and reuses the unchanged core", { skip }, async (t) =>
   assert.equal(next.rom.sha256, result.rom.sha256);
   assert.equal(next.incremental.compiled, 0);
   assert.ok(next.incremental.reused >= 2);
+
+  // Bypassing hr_run leaves drift_x at zero, the old check's target.
+  await write("src/main.c", `#include <gb/gb.h>
+volatile uint8_t alive;
+void main(void) { alive = 73; for (;;) vsync(); }`);
+  await write("play-routes.json", JSON.stringify({ alive: [["-:8", { alive: 73 }]] }));
+  const custom = await call("rom_build");
+  assert.equal(custom.success, true);
+  assert.equal(custom.verification, "failed");
+  const checks = Object.fromEntries(custom.routeChecks.results.map((row) => [row.name, row.status]));
+  assert.deepEqual(checks, { left_edge: "failed", alive: "passed" }, JSON.stringify(custom.routeChecks));
 });
 
 test("V3 compact bare checks inspect, replay and invalidate with the file", { skip }, async (t) => {

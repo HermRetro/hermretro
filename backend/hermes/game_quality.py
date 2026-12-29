@@ -212,7 +212,7 @@ def observe(state, tool, args, data, *, response=None):
                     'Edit src/main.c. Check your C globals in play-routes.json, e.g. {"idle":[["-:60",{"ready":1}]]}.'
                 )
             return (
-                "In assets/art/make.py use `from hermretro import Game`. "
+                "Keep hr_run(). In assets/art/make.py use `from hermretro import Game` and g.helper for custom C. "
                 'Add g.check before g.build(). Run chromatic_rom_build {"convert":true}.'
             )
         if chosen.game_checks:

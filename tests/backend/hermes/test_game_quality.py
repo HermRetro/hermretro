@@ -53,7 +53,14 @@ class GameQuality(unittest.TestCase):
                 )
                 notice = created["notice"]
                 self.assertNotIn("studio.Game", notice)
-                for tip in ("from hermretro import Game", "g.check", "g.build()", "assets/art/make.py"):
+                for tip in (
+                    "hr_run()",
+                    "g.helper",
+                    "from hermretro import Game",
+                    "g.check",
+                    "g.build()",
+                    "assets/art/make.py",
+                ):
                     self.assertEqual(tip in notice, foundation == "runtime", notice)
                 for tip in ("src/main.c", "play-routes.json", '["-:60",{"ready":1}]'):
                     self.assertEqual(tip in notice, foundation == "bare", notice)

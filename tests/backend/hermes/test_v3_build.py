@@ -124,6 +124,25 @@ class ConvertAndBuild(unittest.TestCase):
             for example in ('mode "web"', 'mode "pocket"', 'chromatic_rom_build {"pocket":true}'):
                 self.assertEqual(example in text, bool(extra), (engine, example))
 
+    def test_v3_project_and_recording_hints_match_the_runtime_without_changing_v2(self):
+        chosen = scope.current("owner")
+        for tool, key, markers in (
+            ("project_create", "foundation", ("runtime", "bare", "assets/art/make.py", "src/main.c", "g.helper")),
+            ("emulator_run", "verify", ("game check", "finishRun")),
+        ):
+            schema = contracts.hermes_schema(next(item for item in contracts.agent_tools() if item["name"] == tool))
+            original = schema["parameters"]["properties"][key]["description"]
+            for engine in (engines.HERMRETRO_V3, engines.HERMRETRO_V2):
+                view = catalog._schema(schema["name"], schema, replace(chosen, engine=engine))
+                hint = view["parameters"]["properties"][key]["description"]
+                if engine == engines.HERMRETRO_V3:
+                    self.assertNotIn("V2", hint)
+                    for phrase in markers:
+                        self.assertIn(phrase, hint)
+                else:
+                    self.assertEqual(hint, original)
+            self.assertEqual(schema["parameters"]["properties"][key]["description"], original)
+
     def test_only_parent_v3_can_discover_and_request_conversion(self):
         self.game("other", engines.HERMRETRO_V2)
         chosen = scope.current("owner")
