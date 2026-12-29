@@ -122,6 +122,9 @@ void HR(animate)(void) BANKED {
 #include "game_appearances.h"
 #endif
 #include "pose_draw.h"
+#ifdef HR_DRAW_ORIGINS
+#include "game_origins.h"
+#endif
 
 void HR(render)(void) BANKED {
     uint8_t i;
@@ -132,6 +135,12 @@ void HR(render)(void) BANKED {
         if ((a->windup & 2) && !a->clip) continue;
 #endif
         int16_t x = a->x - camera_x, y = a->y - camera_y;
+#ifdef HR_DRAW_ORIGINS
+        if (a->kind < sizeof(hr_origins) / sizeof(hr_origins[0])) {
+            x += hr_origins[a->kind][0];
+            y += hr_origins[a->kind][1];
+        }
+#endif
 #ifndef HR_SINGLE_POSES
         if ((uint16_t)(x + 128) >= 288u || (uint16_t)(y + 128) >= 272u) continue;
 #endif

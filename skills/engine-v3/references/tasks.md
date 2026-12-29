@@ -28,3 +28,8 @@ Use [sequence steps](scenes.md) except parallel. Add `("join","patrol")` to wait
 Use `("track",)` to release the camera. Pause holds ownership. A dialogue suspends gameplay.
 A cutscene can borrow the camera, and cancels if its actor is already walking for a task.
 Read `camera_task`, `dialogue_task` and `input_task` (consumed this update). Zero means unowned.
+
+With `g.save.enable()`, add `("save","bridge",0,[("do","++written")],[("do","++loaded")])` to a
+task without locals. Reusing the slot with `hr_restore(0)` runs the load branch and continues
+after the bookmark. Keep the label stable across edits. Other room tasks start fresh.
+Use saved fields for progress. A failed write fails the task and keeps the old record.

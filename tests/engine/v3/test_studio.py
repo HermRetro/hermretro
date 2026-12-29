@@ -1,0 +1,194 @@
+"""Import distributed projects through only the API shipped with an exported game."""
+
+import json
+import shutil
+import stat
+import zipfile
+
+from .fixture import TEMPLATE, PortableGame
+
+IMPORT = 'from hermretro import StudioProject\n'
+SCENE = "project/scenes/start/scene.gbsres"
+
+
+class StudioProjects(PortableGame):
+    def setUp(self):
+        super().setUp()
+        self.root = self.game / "source"
+        shutil.copytree(TEMPLATE.parent / "starter", self.root)
+        self.zip = self.game / "assets/source.zip"
+
+    def change(self, relative, **fields):
+        path = self.root / relative
+        path.parent.mkdir(exist_ok=True, parents=True)
+        row = json.loads(path.read_text()) if path.exists() else {}
+        row.update(fields)
+        path.write_text(json.dumps(row))
+        return row
+
+    def pack(self, *, extra=None):
+        with zipfile.ZipFile(self.zip, "w", zipfile.ZIP_DEFLATED) as archive:
+            for path in sorted(self.root.rglob("*")):
+                if path.is_file():
+                    archive.write(path, "Voyage/" + path.relative_to(self.root).as_posix())
+            for name, data in (extra or {}).items():
+                archive.writestr(name, data)
+
+    def test_folder_and_zip_return_equivalent_independent_games(self):
+        self.pack()
+        info = self.convert(
+            IMPORT
+            + """import json
+p=StudioProject("assets/source.zip")
+r=p.report()
+assert r["ready"] and r["counts"]["scene"]==1 and r["budget"]["wram"]>0, r
+assert json.loads(json.dumps(r))==r
+assert r==StudioProject("source").report()==StudioProject("source/project.gbsproj").report()
+uid=r["start"]
+assert p.ids("scene")=={uid:"Start"}
+r["counts"].clear()
+assert p.report()["counts"]["scene"]==1
+p.game().state(detached=1)
+g=p.game()
+assert "detached" not in g.fields
+assert g.world.rooms[0].name==p.name("scene",uid)
+g.build()"""
+        )
+        self.assertIn("assets/source.zip", info["inputs"])
+
+    def test_overrides_fix_a_solid_spawn_in_memory_without_rewriting_the_source(self):
+        self.change(SCENE, collisions=[0] * 189 + [15] + [0] * 170)
+        self.pack()
+        before = self.zip.read_bytes()
+        self.convert(
+            IMPORT
+            + """p=StudioProject("assets/source.zip")
+assert "overlaps a wall" in p.report()["unsupported"][0]["reason"],p.report()
+fixed=StudioProject("assets/source.zip",overrides={"settings":{"startY":6}})
+assert fixed.report()["ready"],fixed.report()
+assert p.ids("scene")==fixed.ids("scene")
+assert not p.report()["ready"]
+bad=StudioProject("assets/source.zip",overrides={"scene:"+p.report()["start"]:{"id":"renamed"}})
+assert "original ID" in bad.report()["unsupported"][0]["reason"]
+fixed.game().build()"""
+        )
+        self.assertEqual(before, self.zip.read_bytes())
+
+    def test_traversal_links_and_damaged_input_are_never_extracted_or_published(self):
+        self.convert('g=Game(prior=2)\ng.build()')
+        prior = self.index.read_bytes()
+        link = zipfile.ZipInfo("Voyage/assets/leak.png")
+        link.create_system = 3
+        link.external_attr = (stat.S_IFLNK | 0o777) << 16
+        for name, reason in [
+            ("../../escape.gbsres", "Invalid archive path"),
+            ("\\escape.gbsres", "Invalid archive path"),
+            ("bad/../", "Invalid archive path"),
+            ("Voyage/PROJECT.GBSPROJ", "duplicate archive path"),
+            ("second.gbsproj", "exactly one"),
+            (link, "Linked"),
+        ]:
+            with self.subTest(name):
+                self.pack(extra={name: "invalid"})
+                self.convert(IMPORT + 'StudioProject("assets/source.zip").game().build()', fails=reason)
+                self.assertEqual(prior, self.index.read_bytes())
+        self.zip.write_bytes(b"truncated")
+        self.convert(IMPORT + 'StudioProject("assets/source.zip").game()', fails="Cannot open GB Studio archive")
+        self.assertFalse((self.game / "escape.gbsres").exists())
+
+    def test_links_duplicate_keys_nonfinite_numbers_and_bad_resource_shapes_are_diagnosed(self):
+        link = self.root / "assets/linked.png"
+        link.symlink_to(self.root / "project.gbsproj")
+        self.convert(IMPORT + 'StudioProject("source").game()', fails="linked or invalid")
+        for data, reason in [
+            ('{"name":1,"name":2}', "Duplicate JSON key"),
+            ('{"x":NaN}', "Invalid number"),
+            ('{"x":1e999}', "Invalid number"),
+            ('[]', "JSON object"),
+            ('{"_resourceType":"scene","id":false}', "scene id"),
+        ]:
+            with self.subTest(data):
+                self.pack(extra={"Voyage/project/extra.gbsres": data})
+                self.convert(IMPORT + 'StudioProject("assets/source.zip").game()', fails=reason)
+
+    def test_rejects_malformed_geometry_unbound_destinations_and_code_like_values(self):
+        for fields, reason in [
+            (dict(collisions="00169+"), "Invalid tile run"),
+            (dict(collisions="00!"), "Expected 360 cells"),
+            (dict(collisions="05168+"), "Unsupported collision"),
+            (dict(type=[]), "Unsupported scene type"),
+            (dict(backgroundId="missing"), "Missing background"),
+            (dict(script=[dict(command="EVENT_SET_VALUE", args=dict(variable="0", value="0; code()"))]), "integer"),
+            (dict(script=[dict(command="EVENT_SWITCH_SCENE", args=dict(sceneId="lost"))]), "Missing scene"),
+            (
+                dict(script=[dict(command="EVENT_IF_VALUE", args=dict(variable="1", operator="!=0);bad("))]),
+                "comparison operator",
+            ),
+            (dict(script=[dict(command="EVENT_IF", args=dict(condition=True, truePath=[{}]))]), "truePath"),
+            (dict(script=[dict(command="EVENT_GBVM_SCRIPT", args=dict(script="VM_FAKE"))]), "VM_FAKE"),
+        ]:
+            with self.subTest(fields):
+                self.convert(
+                    IMPORT
+                    + f"""p=StudioProject("source")
+uid=p.report()["start"]
+p=StudioProject("source",overrides={{"scene:"+uid:{fields!r}}})
+p.game()""",
+                    fails=reason,
+                )
+
+    def test_reports_all_unsupported_nodes_and_never_runs_a_plugin(self):
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_SECRET_WIND", args={}),
+                dict(
+                    command="EVENT_IF_TRUE",
+                    args={"variable": "0"},
+                    children={"false": [dict(command="EVENT_SECRET_RAIN", args={})]},
+                ),
+                dict(command="EVENT_UNUSED", args={"__comment": True}),
+            ],
+        )
+        self.pack(
+            extra={
+                "Voyage/plugins/wind/events/activate.js": "throw new Error('must not run')",
+                "Voyage/plugins/wind/engine/src/alter.c": "#error never compile imported code",
+            }
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("assets/source.zip")
+r=p.report()
+assert len(r["extensions"])==2 and not r["ready"]
+assert len(r["unsupported"])==3,r
+assert "engine/src" in r["unsupported"][0]["at"]
+assert "WIND" in r["unsupported"][1]["reason"]
+assert r["unsupported"][2]["at"].endswith(".script[1].false[0]")
+assert "EVENT_UNUSED" not in r["commands"]
+p.game()""",
+            fails="GB Studio import blocked",
+        )
+
+    def test_recursive_calls_fail_with_a_script_path_and_disabled_branches_are_inert(self):
+        call = dict(command="EVENT_CALL_CUSTOM_EVENT", args={"customEventId": "loop"})
+        self.change("project/scripts/repeat.gbsres", _resourceType="script", id="loop", script=[call])
+        self.change(SCENE, script=[call])
+        self.convert(IMPORT + 'StudioProject("source").game()', fails="Recursive custom script")
+        self.change(
+            SCENE,
+            script=[
+                dict(
+                    command="EVENT_IF_VALUE",
+                    args={"variable": "0", "operator": "==", "value": 77, "__disableElse": True},
+                    children={"true": [dict(command="EVENT_SET_TRUE", args={"variable": "1"})], "false": [call]},
+                )
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+assert any("comparator" in label for label in p.report()["changes"])
+p.game().build()"""
+        )

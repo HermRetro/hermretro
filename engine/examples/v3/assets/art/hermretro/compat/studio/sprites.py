@@ -1,0 +1,148 @@
+"""Flatten indexed metasprites and preserve the anchor relative to each gameplay body."""
+
+from dataclasses import dataclass
+
+from ...compiler.contract import number
+from .catalog import items, symbol
+from .maps import colors, image
+
+DIRECTIONS = ("right", "left", "up", "down")
+STATES = {
+    "fixed",
+    "fixed_movement",
+    "multi",
+    "multi_movement",
+    "horizontal",
+    "horizontal_movement",
+    "platform_player",
+    "cursor",
+}
+
+
+def shade(r, g, b, a):
+    if a < 200 or (g > 249 and r < 180 and b < 20) or (b >= 200 and g < 20):
+        return 0
+    return 1 if g >= 205 else 2 if g >= 130 else 3
+
+
+def direction(value):
+    if value not in DIRECTIONS:
+        raise ValueError(f"Invalid facing direction {value!r}")
+    return value
+
+
+@dataclass
+class Body:
+    pose: str
+    width: int
+    height: int
+    left: int = 0
+    top: int = 0
+    offset: tuple = (0, 0)
+
+    def placement(self, x, y):
+        return dict(sprite=self.pose, width=self.width, height=self.height, at=(x + self.left, y + self.top))
+
+
+class Sprites:
+    def __init__(self, catalog, game):
+        self.catalog = catalog
+        self.game = game
+        self.packed = {}
+        self.frames = {}
+
+    def blank(self):
+        if "gsBlank" not in self.game.art.poses:
+            self.game.sprite("gsBlank", ["........"] * 8)
+        return Body("gsBlank", 8, 8)
+
+    def _frame(self, scene, sheet, picture, frame, mirror):
+        stamp = scene["id"], sheet["id"], id(frame), mirror
+        if stamp in self.frames:
+            return self.frames[stamp]
+        if len(self.frames) >= 4096:
+            raise ValueError("Use at most 4096 active animation frames")
+        w = number(sheet.get("canvasWidth"), 8, 64, "sprite canvas width")
+        h = number(sheet.get("canvasHeight"), 8, 64, "sprite canvas height")
+        mode = sheet.get("spriteMode") or self.catalog.options.get("spriteMode", "8x16")
+        if mode not in ("8x8", "8x16"):
+            raise ValueError("Unknown sprite tile size")
+        step = 8 if mode == "8x8" else 16
+        pixels = [[0] * w for _ in range(h)]
+        palettes = set()
+        for tile in items(frame.get("tiles"), "metasprite tiles", limit=40):
+            x = number(tile.get("x"), 0, w - 8, "sprite x")
+            y = h - step - number(tile.get("y"), 0, h - step, "sprite y")
+            sx = number(tile.get("sliceX"), 0, picture.width - 8, "slice x")
+            sy = number(tile.get("sliceY"), 0, picture.height - step, "slice y")
+            if tile.get("priority") or tile.get("objPalette", "OBP0") != "OBP0":
+                raise ValueError("Sprite priority and alternate monochrome palettes require a manual port")
+            palettes.add(number(tile.get("paletteIndex", 0), 0, 7, "sprite palette"))
+            for j in range(step):
+                for i in range(8):
+                    src = (sx + (7 - i if tile.get("flipX") else i), sy + (step - 1 - j if tile.get("flipY") else j))
+                    ink = shade(*picture.getpixel(src))
+                    if ink:
+                        pixels[y + j][x + i] = ink
+        if len(palettes) > 1:
+            raise ValueError("Split sprites with multiple palettes into attached layers")
+        palette = colors(self.catalog, scene, next(iter(palettes), 0), sprite=True)
+        if mirror:
+            pixels = [row[::-1] for row in pixels]
+        key = tuple(bytes(row) for row in pixels), palette
+        if key not in self.packed:
+            pose = symbol("pose", repr(key), sheet.get("name"))
+            self.game.sprite(pose, pixels, palette)
+            self.packed[key] = pose
+        self.frames[stamp] = self.packed[key]
+        return self.frames[stamp]
+
+    def load(self, scene, uid, facing, *, player=False):
+        facing = direction(facing)
+        if not uid:
+            self.catalog.diag.note("Actors without a sprite are transparent and keep an 8x8 interaction body.")
+            return self.blank(), {}
+        sheet = self.catalog.get("sprite", uid)
+        states = items(sheet.get("states"), "sprite states", limit=64)
+        if not states:
+            raise ValueError(f"{uid}: missing default animation state")
+        if len(states) > 1:
+            self.catalog.diag.note("Only the default sprite state is imported. State-changing events need a port.")
+        state = states[0]
+        kind = state.get("animationType")
+        if not isinstance(kind, str) or kind not in STATES:
+            raise ValueError(f"{uid}: unknown animation type {kind}")
+        animations = items(state.get("animations"), "sprite animations", limit=8)
+        picture = image(self.catalog, "sprite", uid)
+        clips = {}
+
+        def frames(index, mirror=False):
+            if index >= len(animations):
+                return []
+            frames = items(animations[index].get("frames"), "frames", limit=64)
+            return [self._frame(scene, sheet, picture, frame, mirror) for frame in frames if frame.get("tiles")]
+
+        for d in DIRECTIONS if player else (facing,):
+            fixed = kind in ("fixed", "fixed_movement", "cursor")
+            horizontal = kind in ("horizontal", "horizontal_movement", "platform_player")
+            mirror = bool(not fixed and d == "left" and state.get("flipLeft"))
+            index = 0 if fixed or mirror or horizontal and d in ("up", "down") else DIRECTIONS.index(d)
+            idle = frames(index, mirror)
+            if not idle:
+                idle = frames(0)
+            if not idle:
+                raise ValueError(f"{uid}: default sprite frame has no tiles")
+            clips.setdefault("idle", {})[d] = idle
+            if player and (kind.endswith("_movement") or kind == "platform_player"):
+                clips.setdefault("run", {})[d] = frames(index + 4, mirror) or idle
+        if player and kind == "platform_player":
+            for group, index in (("jump", 2), ("fall", 3), ("climb", 6)):
+                if poses := frames(index):
+                    clips[group] = poses
+        w = number(sheet.get("boundsWidth", 16), 1, 128, "bounds width")
+        h = number(sheet.get("boundsHeight", 16), 1, 128, "bounds height")
+        x = number(sheet.get("boundsX", 0), -128, 127, "bounds x")
+        y = number(sheet.get("boundsY", 0), -128, 127, "bounds y")
+        dx = -x - number(sheet.get("canvasOriginX", 0), -128, 127, "origin x")
+        dy = 8 - sheet["canvasHeight"] - y - number(sheet.get("canvasOriginY", 0), -128, 127, "origin y")
+        return Body(clips["idle"][facing][0], w, h, x, y, (dx, dy)), clips

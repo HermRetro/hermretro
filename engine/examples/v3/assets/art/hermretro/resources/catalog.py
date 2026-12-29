@@ -118,6 +118,9 @@ def catalog(prepared):
     scripts(graph, prepared.plan)
     checks(graph, prepared.checks)
     entries = graph.finish()
+    for key, source in prepared.game.studio_ids.items():
+        if key in entries:
+            entries[key]["studioId"] = source
     files = {
         name: sha256(code.encode() if isinstance(code, str) else code).hexdigest()
         for name, code in prepared.files.items()

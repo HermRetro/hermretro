@@ -26,6 +26,21 @@ class ResourceIndex(ComponentCase):
         self.assertEqual(actual["mentionedBy"], ["phase:render"])
         self.assertNotIn("RuntimeError", json.dumps(actual))
 
+    def test_imported_scene_can_be_found_by_source_id_without_reopening_the_archive(self):
+        source = paths.PLUGIN_ROOT / "engine/examples/starter"
+        uid = json.loads((source / "project/scenes/start/scene.gbsres").read_text())["id"]
+        shutil.make_archive(str(self.one / "assets/source"), "zip", source)
+        self.make.write_text("""from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+p.game().build()""")
+        result = self.convert()
+        self.assertTrue(result.get("ok"), result)
+        self.make.write_text("raise RuntimeError('no execution')")
+        names = self.lookup(uid)["resources"]
+        self.assertEqual(len(names), 1)
+        self.assertTrue(names[0].startswith("room:gs_start_"))
+        self.assertEqual(self.lookup(names[0])["studioId"], "scene:" + uid)
+
     def test_converted_room_and_assets_keep_structured_edges_separate_from_native_code(self):
         self.make.write_text("""from hermretro import Game
 g=Game(cash=2)

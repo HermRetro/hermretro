@@ -8,6 +8,10 @@ class TaskCompilation(PortableGame):
         for declaration, reason in [
             ("g.task('door')", "at least one step"),
             ("g.task('bell',('wait',0))", "duration"),
+            ("g.task('a',('save','gate',0,[],[]))", "g.save.enable"),
+            ("g.save.enable(slots=1); g.task('a',('save','gate',1,[],[]))", "save slot"),
+            ("g.save.enable(); g.task('a',('save','gate',0,[],[]),local={'n':1})", "task locals"),
+            ("g.save.enable(); g.task('a',('save','key',0,[],[]),('save','key',1,[],[]))", "unique save label"),
             ("g.task('bell',('press','none'))", "bad task step"),
             ("g.task('bell',('do',3))", "bad task step"),
             ("g.task('bell',('if','',[],[]))", "bad task step"),

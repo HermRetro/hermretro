@@ -39,7 +39,7 @@ class Program:
                         raise ValueError(f"{self.name}: define dialogue {name} before using say")
                     after = self.say(name, after)
                 case _:
-                    after = self.action(step, after)
+                    after = self.action(step, after, depth)
         return after
 
 
@@ -57,7 +57,7 @@ class Script(Program):
             raise ValueError(f"{self.name}: give nonmodal dialogue {name} a duration before using it in a sequence")
         return self.case(f"if (scene_frame==1) {{ hr_show(MSG_{name}); return step; }} return {after};")
 
-    def action(self, step, after):
+    def action(self, step, after, depth):
         match step:
             case ("track",) if "camera" in self.game.requested:
                 return self.case(f"hr_track(); return {after};")

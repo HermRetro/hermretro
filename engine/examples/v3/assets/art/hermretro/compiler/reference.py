@@ -20,8 +20,13 @@ from .contract import BUTTONS, LIMITS, PHASES
 
 # These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
 GUIDES = {
+    "api:studio": (
+        "Import a GB Studio .gbsproj zip. Preflight scenes, sprites, scripts and plugins.",
+        "StudioProject StudioProject.report StudioProject.ids StudioProject.name StudioProject.game",
+        'from hermretro import StudioProject\np=StudioProject("assets/source.zip")\nassert p.report()["ready"],p.report()\ng=p.game()\ng.check("boot","-:8",overflow=0)',
+    ),
     "api:events": (
-        "Reusable custom events and scripts with typed parameters, field references, nested calls and plugin actions.",
+        "Reusable scripts, custom events, typed parameters, field references, nested calls and plugin actions.",
         "g.event g.call",
         'g.state(gold=0)\ng.event("award",("add","$to","$n"),params={"to":"field","n":"i16"})\ng.controls(a=g.call("award",to="gold",n=3))\ng.check("pay","a:4",gold=3)',
     ),
@@ -51,7 +56,7 @@ GUIDES = {
         'g=Game(target="compatible",color=0)\ng.sgb.style("sea","ffffff 55aaff 113366 000000")\ng.on("HR_CGB","color=1")\ng.check("boot","-:8",color=1,hr_sgb=0)',
     ),
     "api:gbvm": (
-        "Translate GB Studio script events with stack, integer, input and wait operations to V3 tasks.",
+        "Translate GBVM scripts with stack, integer, input and wait operations to tasks.",
         "g.gbvm",
         'g.state(score=0)\ng.gbvm("award","VM_SET_CONST VAR_REWARD, 7",variables={"VAR_REWARD":"score"})\ng.check("gift","-:5",score=7)',
     ),
@@ -59,7 +64,7 @@ GUIDES = {
 
 
 CALLS = {
-    "actors": "g.actor g.prefab actor.configure g.spawn g.pool room.spawn actor.on actor.collisions actor.animation actor.layer actor.pose actor.hitboxes actor.fit_hitbox",
+    "actors": "g.actor g.prefab actor.configure g.spawn g.pool room.spawn actor.on actor.collisions actor.animation actor.layer actor.pose actor.origin actor.hitboxes actor.fit_hitbox",
     "tile_stream": "g.data g.upload g.upload_map",
     "animation": "g.animated_tile g.terrain actor.animation actor.layer",
     "audio": "g.sfx g.audio.sample g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve",
@@ -136,7 +141,10 @@ FORWARD = {
 
 
 def call(game, name):
+    from ..compat.studio import StudioProject
+
     objects = dict(
+        StudioProject=StudioProject,
         g=game,
         Game=type(game),
         actor=Actor,

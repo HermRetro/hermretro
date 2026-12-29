@@ -1,0 +1,31 @@
+# Import a GB Studio 4.x project
+
+Keep one `.gbsproj`, `project/`, `assets/` and any `plugins/` together in `assets/source.zip`.
+Include only project data you intend to share with the game. The portable converter also accepts
+a folder or its project file. Start with a separate V3 game.
+
+```python
+from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+report=p.report()
+if not report["ready"]:
+    raise ValueError(report["unsupported"][:3])
+g=p.game()
+g.check("move","right:3 -:24",hero={"x":80},overflow=0)
+g.build()
+```
+
+The movement check assumes the blank starter at tile (9,9). Adapt it to the game.
+Read `report["changes"]` for behavior differences. Check imported branches, collision boxes,
+movement, save/load and text on the ROM. A ready report verifies conversion only.
+
+* Find IDs with `p.ids("scene")`. Use `p.name("variable","0")` in checks. Each `p.game()` is a fresh copy.
+  After conversion search by source ID with `chromatic_component_list {"inventory":{"folder":"game","query":"scene:ID"}}`.
+* Correct a placement in memory with `overrides={"settings":{"startY":12},"actor:ID":{"x":4}}`.
+* For a custom event supply `extensions={"EVENT_BUY":("local.shop:trade",{"cost":"price","cash":"field:wallet"})}`
+  to the constructor. Install the [V3 action](events.md) first. Values use numbers, or
+  `field:`, `scene:` and `actor:` for source IDs.
+
+The importer reads indexed backgrounds, collision planes, sprites, placements, prefabs and a
+subset of event scripts, including [GBVM](gbvm.md). Unsupported active scripts or native
+engine extensions block conversion with a source location. Imported JavaScript and native code never run.

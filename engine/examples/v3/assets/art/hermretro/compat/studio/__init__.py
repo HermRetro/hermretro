@@ -1,0 +1,109 @@
+"""Opt-in, data-only migration of distributed GB Studio 4.x resources."""
+
+from copy import deepcopy
+
+from ...game import Game
+from .catalog import Catalog, Diagnostics, string
+from .files import read_project
+from .scenes import Scenes
+from .values import Variables
+
+RESOURCES = {"scene": "room", "actor": "actor", "trigger": "actor", "variable": "field"}
+
+
+def bindings(mapping):
+    if mapping is None:
+        return {}
+    if not isinstance(mapping, dict):
+        raise ValueError("Map GB Studio commands to (plugin:event, parameters)")
+    for cmd, entry in mapping.items():
+        string(cmd, "event command")
+        if not isinstance(entry, (tuple, list)) or len(entry) != 2 or not isinstance(entry[1], dict):
+            raise ValueError(f"{cmd}: expected (plugin:event, parameters)")
+        event, params = entry
+        if ":" not in string(event, "plugin event"):
+            raise ValueError(f"{cmd}: name a V3 plugin:event")
+        for key, value in params.items():
+            string(key, "plugin argument")
+            string(value, "source argument")
+    return mapping
+
+
+class StudioProject:
+    """Preflight one source snapshot. A blocked project cannot replace a working game."""
+
+    def __init__(self, source, *, overrides=None, extensions=None):
+        self._catalog = None
+        self._game = None
+        self._diag = Diagnostics()
+        self._budget = None
+        try:
+            catalog = Catalog(*read_project(source), self._diag)
+            self._catalog = catalog
+            catalog.apply(deepcopy(overrides))
+            mode = catalog.options.get("colorMode", "mono")
+            if mode not in ("mono", "mixed", "color"):
+                raise ValueError(f"Unsupported project color mode {mode!r}")
+            game = Game(catalog.title, target="gbc" if mode == "color" else "compatible")
+            variables = Variables(catalog, game)
+            self._diag.note(
+                "V3 uses its own physics, interaction distances, camera, font, frame timing and scene cuts."
+            )
+            self._diag.note("Engine tuning, editor metadata and unused resources stay in the source project.")
+            Scenes(catalog, game, variables, bindings(extensions)).convert()
+            if not self._diag.blockers:
+                game.studio_ids = {
+                    f"{RESOURCES[kind]}:{name}": f"{kind}:{uid}"
+                    for (kind, uid), name in catalog.names.items()
+                    if kind in RESOURCES
+                }
+                info = game.inspect()
+                self._budget = info["profile"]["estimates"]
+                self._game = game
+        except (OSError, ValueError) as exc:
+            self._diag.block("project", exc)
+        finally:
+            if self._catalog:
+                self._catalog.pictures.clear()
+                self._catalog.files.clear()
+
+    def report(self):
+        """Return JSON-ready diagnostics without writing files or compiling a ROM."""
+        c = self._catalog
+        return deepcopy(
+            dict(
+                ready=self._game is not None,
+                version=c.version if c else None,
+                start=c.options.get("startSceneId") if c else None,
+                counts=dict(c.counts) if c else {},
+                commands=dict(self._diag.commands),
+                extensions=c.extensions if c else [],
+                unsupported=self._diag.blockers,
+                changes=self._diag.changes,
+                budget=self._budget,
+            )
+        )
+
+    def name(self, kind, identifier):
+        """Look up the stable V3 symbol for a source resource ID."""
+        if self._catalog is None:
+            raise ValueError("Read the project report before looking up names")
+        if string(kind, "resource type") not in RESOURCES:
+            raise ValueError("Look up a scene, actor, trigger or variable. Use ids() for source assets.")
+        return self._catalog.name(kind, identifier)
+
+    def ids(self, kind):
+        """Return source IDs and display names for overrides."""
+        if self._catalog is None:
+            raise ValueError("Read the project report before looking up IDs")
+        entries = self._catalog.by_type.get(string(kind, "resource type"), {})
+        return {uid: row.get("name", "") for uid, row in entries.items()}
+
+    def game(self):
+        """Return an independently editable V3 game after all checks pass."""
+        if self._game is None:
+            first = self._diag.blockers[0]
+            raise ValueError(
+                f"GB Studio import blocked at {first['at']}: {first['reason']}. See report()['unsupported']."
+            )
+        return deepcopy(self._game)

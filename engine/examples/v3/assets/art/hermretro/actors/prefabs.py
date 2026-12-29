@@ -7,7 +7,9 @@ from .clips import clip
 from .reactions import Reaction
 from .rules import add_rule
 
-RETUNABLE = frozenset(["sprite", "behavior", "width", "height", "health", "damage", "speed", "distance", "delay", "direction"])
+RETUNABLE = frozenset(
+    ["sprite", "behavior", "width", "height", "health", "damage", "speed", "distance", "delay", "direction"]
+)
 ROLES = ("actor", "player", "enemy", "pickup", "door", "checkpoint", "platform", "crate", "trigger", "npc")
 AI = (
     "still",
@@ -70,6 +72,12 @@ class Actor:
     inset: int | None = None
     layers: list = field(default_factory=list)
     appearances: list = field(default_factory=list)
+    draw_offset: tuple = (0, 0)
+
+    def origin(self, x, y):
+        """Offset the artwork and its attachments from the collision body in pixels."""
+        self.draw_offset = number(x, -128, 127, "artwork x"), number(y, -128, 127, "artwork y")
+        return self
 
     def pose(self, sprite, *, when):
         """Override only the visible pose. Keep the clip and contacts running."""
@@ -124,6 +132,7 @@ class Actor:
 
     def collisions(self, *, world=True, actors=True):
         """Evaluate both switches before any actor moves, independently of visibility."""
+
         def flag(value):
             if isinstance(value, bool):
                 return str(int(value))
@@ -163,9 +172,7 @@ class Actor:
     def configure(self, **defaults):
         """Retune all current and future placements except their explicit overrides."""
         if unknown := defaults.keys() - RETUNABLE:
-            raise ValueError(
-                f"Choose placement, controller and role when spawning. Cannot retune {sorted(unknown)}"
-            )
+            raise ValueError(f"Choose placement, controller and role when spawning. Cannot retune {sorted(unknown)}")
         if "behavior" in defaults:
             index(AI, defaults["behavior"], "behavior")
             if defaults["behavior"] != "still":
@@ -181,9 +188,7 @@ class Actor:
         self.layers.append((ident(sprite), offset, socket, when))
         return self
 
-    def animation(
-        self, name, frames, *, speed=6, loop=True, events=None, then=None, boxes=None, sockets=None
-    ):
+    def animation(self, name, frames, *, speed=6, loop=True, events=None, then=None, boxes=None, sockets=None):
         variants = frames if isinstance(frames, dict) else {None: frames}
         if not variants:
             raise ValueError(f"{name} needs at least one direction")

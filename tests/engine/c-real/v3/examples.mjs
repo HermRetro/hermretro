@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 import { guides } from "./guides.mjs";
+import { archive, starter } from "./native-project.mjs";
 
 // Run only the repository's shipped examples in this test. Inspection in the
 // studio is data-only, even if an installed package supplies a recipe.
@@ -23,7 +24,8 @@ for (const id of Object.keys(manual).filter((name) => !name.startsWith("api:")))
 for (const [name, guide] of Object.entries(manual).filter(([id]) => id.startsWith("api:"))) {
   test(`V3 guide ${name} has a working compact example`, { skip }, async (t) => {
     assert.ok(guide.example);
-    await compose(t, ["from hermretro import Game", "g=Game()", guide.example, "g.build()"].join("\n"));
+    const files = name === "api:studio" ? await archive(await starter(t)) : {};
+    await compose(t, ["from hermretro import Game", "g=Game()", guide.example, "g.build()"].join("\n"), files);
   });
 }
 
@@ -35,6 +37,7 @@ function example(guide, language, number = 1) {
 
 // Each complete Python game runs as written. Two pages need companion source files.
 const helpers = {
+  "references/studio.md": async (_, t) => archive(await starter(t)),
   "references/native.md": (text) => ({ "assets/art/logic/board.c": example(text, "c") }),
   "references/plugins.md": (text) => ({
     "assets/plugins/local.pulse/plugin.json": example(text, "json"),
@@ -47,7 +50,7 @@ for (const { file, text, games } of guides) {
   for (const [index, game] of games.entries()) {
     const label = games.length === 1 ? file : `${file} #${index + 1}`;
     test(`V3 guide ${label} starts a playable game from just the documented files`, { skip }, async (t) => {
-      await compose(t, game, helpers[file]?.(text));
+      await compose(t, game, await helpers[file]?.(text, t));
     });
   }
 }

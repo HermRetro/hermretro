@@ -1,0 +1,192 @@
+"""Bind world geometry, the shared player and interactive scene placements."""
+
+from ...compiler.contract import number
+from .catalog import items, string, symbol
+from .maps import Backgrounds, CONTROLLERS
+from .scripts import Scripts
+from .sprites import Sprites, direction
+from .values import coordinate, literal
+
+
+def overridden(nodes, changes, depth=0):
+    if depth > 18:
+        raise ValueError("Prefab event nesting exceeds 18")
+    result = []
+    for event in items(nodes, "prefab events"):
+        key = string(event.get("id"), "prefab event id")
+        patch = changes.get(key, {})
+        if not isinstance(patch, dict) or not isinstance(patch.get("args", {}), dict):
+            raise ValueError(f"Expected arguments for prefab event {key}")
+        children = event.get("children", {})
+        args = event.get("args", {})
+        if not isinstance(children, dict) or not isinstance(args, dict):
+            raise ValueError(f"Malformed prefab event {key}")
+        result.append(
+            {
+                **event,
+                "args": {**args, **patch.get("args", {})},
+                "children": {k: overridden(v, changes, depth + 1) for k, v in children.items()},
+            }
+        )
+    return result
+
+
+def placement(catalog, kind, row):
+    uid = row.get("prefabId")
+    if not uid:
+        return row
+    prefab = catalog.get(kind + "Prefab", uid)
+    changes = row.get("prefabScriptOverrides", {})
+    if not isinstance(changes, dict):
+        raise ValueError("Expected a map of prefab event overrides")
+    result = {**row, **prefab, "id": row["id"], "_resourceType": kind}
+    for k, v in prefab.items():
+        if k.lower().endswith("script"):
+            result[k] = overridden(v, changes)
+    return result
+
+
+def check_scripts(row, allowed):
+    unknown = [k for k, v in row.items() if k.lower().endswith("script") and v and k not in allowed]
+    if unknown:
+        raise ValueError(f"Port additional scripts {unknown}")
+
+
+def animation_speed(value):
+    return min(255, 1 + number(value, 0, 255, "animation speed"))
+
+
+class Scenes:
+    def __init__(self, catalog, game, variables, extensions):
+        self.catalog = catalog
+        self.diag = catalog.diag
+        self.game = game
+        self.backgrounds = Backgrounds(catalog, game)
+        self.sprites = Sprites(catalog, game)
+        self.scripts = Scripts(catalog, game, variables, extensions)
+        self.player = None
+        self.clips = {}
+        self.origin = None
+
+    def convert(self):
+        scenes = self.catalog.scenes()
+        for i, scene in enumerate(scenes):
+            path = self.catalog.paths["scene", scene["id"]]
+            try:
+                room = self.backgrounds.room(scene)
+                self.hero(scene, room, i == 0)
+            except ValueError as exc:
+                self.diag.block(path, exc)
+        # Destinations can refer to any scene, including those later in the project.
+        for scene in scenes:
+            uid = scene["id"]
+            path = self.catalog.paths["scene", uid]
+            try:
+                check_scripts(scene, {"script"})
+                self.scripts.task(uid, path + ".script", scene.get("script", []), start=True)
+            except ValueError as exc:
+                self.diag.block(path, exc)
+            for kind, row in self.catalog.children[uid]:
+                path = self.catalog.paths[kind, row["id"]]
+                try:
+                    row = placement(self.catalog, kind, row)
+                    if kind == "actor":
+                        self.actor(scene, path, row)
+                    else:
+                        self.trigger(scene, path, row)
+                except ValueError as exc:
+                    self.diag.block(path, exc)
+
+    def hero(self, scene, room, first):
+        uid = scene["id"]
+        style = scene["type"]
+        options = self.catalog.options
+        defaults = options.get("defaultPlayerSprites", {})
+        if not isinstance(defaults, dict):
+            raise ValueError("Expected player sprites by scene type")
+        sprite = scene.get("playerSpriteSheetId") or defaults.get(style)
+        facing = direction(options.get("startDirection", "down"))
+        if style == "LOGO":
+            sprite = None
+        body, clips = self.sprites.load(scene, sprite, facing, player=True)
+        controller = CONTROLLERS[style]
+        floor = self.backgrounds.floors[uid]
+        self.scripts.players[uid] = (sprite, body, floor)
+        if first:
+            speed = literal(options.get("startMoveSpeed", 1), fraction=True)
+            if speed != int(speed):
+                self.diag.note("Fractional player speed rounds to whole pixels per update.")
+            speed = number(max(1, int(speed + 0.5)), 1, 12, "movement speed")
+            position = body.placement(coordinate(options.get("startX", 0)), coordinate(options.get("startY", 0)))
+            if not floor.clear(body, *position["at"]):
+                raise ValueError(
+                    f"Player at {position['at']} overlaps a wall or boundary. Override settings.startX and startY in tiles or fix the collision box."
+                )
+            self.player = self.game.player(
+                room=room,
+                controller=controller,
+                speed=speed,
+                direction=-1 if facing == "left" else 1,
+                restart=False,
+                **position,
+            ).origin(*body.offset)
+            self.game.native(f"if (!ticks) facing=J_{facing.upper()};", phase="enter")
+            self.origin = body.offset
+            self.clips = clips
+            for group, frames in clips.items():
+                self.player.animation(group, frames, speed=animation_speed(options.get("startAnimSpeed", 15)))
+        elif self.player:
+            if clips != self.clips or self.origin != body.offset:
+                raise ValueError("Use a common player sprite and palette across rooms or port per-room appearances")
+            self.game.spawn(self.player, room=room, controller=controller, **floor.spawn(body))
+        if self.player and style == "PLATFORM":
+            self.player.ability("climb")
+        if style == "SHMUP":
+            self.game.use("shooter")
+            self.diag.note("Shooters start with V3 scrolling defaults. Port projectile events separately.")
+        if style == "POINTNCLICK":
+            self.game.use("pointer")
+
+    def actor(self, scene, path, row):
+        check_scripts(row, {"script", "startScript", "updateScript"})
+        if any(row.get(key) for key in ("collisionGroup", "collisionExtraFlags", "isPinned", "persistent", "frame")):
+            raise ValueError("Port collision groups, pinned or persistent actors and explicit initial frames")
+        uid = scene["id"]
+        room = self.catalog.name("scene", uid)
+        name = self.catalog.name("actor", row["id"])
+        units = row.get("coordinateType", "tiles")
+        x = coordinate(row.get("x"), units)
+        y = coordinate(row.get("y"), units)
+        face = direction(row.get("direction", "down"))
+        body, clips = self.sprites.load(scene, row.get("spriteSheetId"), face)
+        options = body.placement(x, y)
+        self.scripts.task(uid, path + ".startScript", row.get("startScript", []), start=True)
+        self.scripts.task(uid, path + ".updateScript", row.get("updateScript", []), start=True, loop=True)
+        action = self.scripts.task(uid, path + ".script", row.get("script", []))
+        if action and scene["type"] != "POINTNCLICK":
+            actor = self.game.trigger(name, action, room=room, button="a", reach=8, facing=True, **options)
+        else:
+            actor = self.game.actor(name, room=room, **options)
+            if action:
+                self.game.hotspot(name, action, actor=name, room=room)
+        actor.origin(*body.offset)
+        if clips and row.get("animate"):
+            actor.animation("idle", clips["idle"][face], speed=animation_speed(row.get("animSpeed", 15)))
+
+    def trigger(self, scene, path, row):
+        check_scripts(row, {"script", "leaveScript"})
+        uid = scene["id"]
+        room = self.catalog.name("scene", uid)
+        at = (coordinate(row.get("x")), coordinate(row.get("y")))
+        width = coordinate(row.get("width", 1))
+        height = coordinate(row.get("height", 1))
+        for key, edge in (("script", "enter"), ("leaveScript", "leave")):
+            action = self.scripts.task(uid, path + "." + key, row.get(key, []))
+            if not action:
+                continue
+            name = self.catalog.name("trigger", row["id"])
+            if edge == "leave":
+                name = symbol("exit", row["id"], "exit")
+            self.game.trigger(
+                name, action, room=room, at=at, width=width, height=height, sprite=self.sprites.blank().pose, edge=edge
+            )

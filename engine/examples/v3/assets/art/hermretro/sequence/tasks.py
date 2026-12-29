@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ..compiler.contract import ident, number
 from ..compiler.emit import module
+from .bookmarks import Bookmarks
 from .task_steps import TaskProgram
 
 
@@ -52,10 +53,11 @@ class Tasks:
         rooms = {r.name for r in self.game.world.rooms}
         calls, rows, ids, variables = [], [], [], []
         walks = pans = False
+        bookmarks = Bookmarks(self.game)
         for index, (name, task) in enumerate(self.items.items(), 1):
             if task.room is not None and task.room not in rooms:
                 raise ValueError(f"{name}: unknown task room {task.room}")
-            script = TaskProgram(self.game, name)
+            script = TaskProgram(self.game, name, bookmarks)
             first = script.block(task.steps)
             walks |= script.walks
             pans |= script.pans
@@ -77,6 +79,7 @@ class Tasks:
             else:
                 out.files[f"game_task_{name}.c"] = module(code)
 
+        bookmarks.compile()
         # Each slot has a frame, step and state. Motion adds two coordinates
         # and a target. The runnable mask is transient and never rewound.
         size = count * (9 if walks or pans else 4)

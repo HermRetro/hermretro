@@ -1,6 +1,6 @@
 # Choose by task
 
-[Resource references and bulk edits](resources.md)
+[Resource references and bulk edits](resources.md) · [Import a GB Studio project](studio.md)
 
 For a signature and available keywords use `chromatic_component_inspect {"name":"api:g.player"}`. Batch signatures with `{"names":["api:g.controls","api:g.enemy"]}`. For a worked example choose one page. Offline use `g.describe("motion")`.
 

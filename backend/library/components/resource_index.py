@@ -14,6 +14,7 @@ NAME = re.compile(
 )
 LABEL = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,38}")
 VALUE = re.compile(r"[A-Za-z0-9_.-]{1,40}")
+STUDIO = re.compile(r"(?:scene|actor|trigger|variable):[A-Za-z0-9_.-]{1,64}")
 RECIPE = "assets/art/make.py"
 FIELDS = (
     "material",
@@ -65,8 +66,15 @@ def _numbers(values, count):
     )
 
 
+def _studio_id(row):
+    key = row.get("studioId")
+    return key if isinstance(key, str) and STUDIO.fullmatch(key) else ""
+
+
 def _details(row):
     details = {k: row[k] for k in FIELDS if type(row.get(k)) is int and -32768 <= row[k] <= 1 << 24}
+    if studio := _studio_id(row):
+        details["studioId"] = studio
     for k in ("size", "destination"):
         if _numbers(row.get(k), 2):
             details[k] = row[k]
@@ -140,7 +148,10 @@ def lookup(root, *, query="", references=False, offset=0, revision=None, folder=
         result["recipeChanged"] = True
     key = query.strip()
     if key not in items:
-        found = sorted(name for name in items if key.casefold() in name.casefold())
+        needle = key.casefold()
+        found = sorted(
+            name for name, row in items.items() if needle in name.casefold() or needle in _studio_id(row).casefold()
+        )
         result["resources"] = _page(found, offset, result)
         return result
     row = items[key]

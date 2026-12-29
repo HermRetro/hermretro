@@ -1,0 +1,187 @@
+"""Resolve references and lower the numeric subset without passing source text to C."""
+
+import re
+
+from ...compiler.contract import BUTTONS, number
+from .catalog import items, string
+
+COMPARE = {"eq": "==", "ne": "!=", "gt": ">", "lt": "<", "gte": ">=", "lte": "<="}
+MATH = {"add": "+", "sub": "-", "mul": "*", "bAND": "&", "bOR": "|", "bXOR": "^"}
+LOGIC = {"and": "&&", "or": "||"}
+
+
+def literal(value, *, fraction=False):
+    if isinstance(value, dict) and value.get("type") == "number":
+        value = value.get("value")
+    if isinstance(value, str) and re.fullmatch(r"-?[0-9]{1,5}(?:\.[0-9]{1,6})?", value):
+        value = float(value) if "." in value else int(value)
+    if fraction and type(value) in (int, float) and 0 <= value <= 65535:
+        return value
+    return number(value, -32768, 32767, "literal")
+
+
+def coordinate(value, units="tiles"):
+    if units not in ("tiles", "pixels"):
+        raise ValueError(f"Unsupported coordinate units {units!r}")
+    return literal(value) * (8 if units == "tiles" else 1)
+
+
+def mask(value):
+    return "(" + " | ".join("J_" + b.upper() for b in buttons(value)) + ")"
+
+
+def buttons(value):
+    data = [value] if isinstance(value, str) else value
+    if not isinstance(data, list) or not data or not all(isinstance(b, str) and b.lower() in BUTTONS for b in data):
+        raise ValueError("Use Game Boy button names")
+    return list(dict.fromkeys(b.lower() for b in data))
+
+
+def expression(op, left, right):
+    if op in COMPARE:
+        return f"({left} {COMPARE[op]} {right})"
+    if op in LOGIC:
+        return f"({left} {LOGIC[op]} {right})"
+    if op in MATH:
+        return f"((int16_t)((uint16_t)({left}) {MATH[op]} (uint16_t)({right})))"
+    raise ValueError(f"Unsupported numeric operation {op!r}")
+
+
+class Variables:
+    def __init__(self, catalog, game):
+        self.catalog = catalog
+        self.game = game
+        self.refs = {}
+        self.constants = {}
+        group = catalog.singles.get("variables", {})
+        for row in items(group.get("variables", []), "variables", limit=512):
+            self.declare(row)
+        for row in items(group.get("constants", []), "constants"):
+            identifier = string(row.get("id"), "constant id")
+            if identifier in self.constants:
+                raise ValueError(f"Duplicate constant {identifier}")
+            self.constants[identifier] = literal(row.get("value"))
+
+    def declare(self, row):
+        uid = string(row.get("id"), "variable id")
+        self.catalog.add("variable", row, "project/variables.gbsres")
+        name = self.catalog.name("variable", uid)
+        self.game.state(**{name: 0})
+        for label in (uid, row.get("symbol")):
+            if label:
+                label = string(label, "variable symbol")
+                if self.refs.setdefault(label, name) != name:
+                    raise ValueError(f"Ambiguous variable {label}")
+
+    def field(self, raw, bindings):
+        if isinstance(raw, dict) and raw.get("type") == "variable":
+            raw = raw.get("value")
+        if type(raw) is int:
+            raw = str(raw)
+        key = string(raw, "variable reference")
+        if key in bindings:
+            return bindings[key]
+        if key not in self.refs and re.fullmatch(r"0|[1-9][0-9]{0,2}", key) and int(key) < 512:
+            self.declare({"id": key, "name": f"v{key}"})
+        if key not in self.refs:
+            raise ValueError(f"Unknown variable {key!r}")
+        return self.refs[key]
+
+    def value(self, raw, bindings, depth=0):
+        if depth > 12:
+            raise ValueError("Expression nesting exceeds 12")
+        if type(raw) is bool:
+            return str(int(raw))
+        if not isinstance(raw, dict) or raw.get("type") == "number":
+            return str(literal(raw))
+        kind = string(raw.get("type"), "expression type")
+        if kind == "variable":
+            return self.field(raw, bindings)
+        if kind in ("true", "false"):
+            return str(int(kind == "true"))
+        if kind == "constant":
+            key = string(raw.get("value"), "constant reference")
+            if key in self.constants:
+                return str(self.constants[key])
+            raise ValueError(f"Unknown constant {key!r}")
+        if kind == "not":
+            return f"(!{self.value(raw.get('value'), bindings, depth + 1)})"
+        if kind in MATH or kind in COMPARE or kind in LOGIC:
+            return expression(
+                kind,
+                self.value(raw.get("valueA"), bindings, depth + 1),
+                self.value(raw.get("valueB"), bindings, depth + 1),
+            )
+        raise ValueError(f"Unsupported expression type {kind!r}")
+
+    def math(self, args, bindings):
+        field = self.field(args.get("vectorX"), bindings)
+        if args.get("clamp"):
+            raise ValueError("Clamped math needs an explicit V3 rule")
+        source = args.get("other", "val")
+        if source == "var":
+            amount = self.field(args.get("vectorY"), bindings)
+        elif source in ("true", "false"):
+            amount = str(int(source == "true"))
+        elif source in ("val", "value"):
+            amount = self.value(args.get("value", 0), bindings)
+        else:
+            raise ValueError(f"Unsupported math operand {source!r}")
+        op = string(args.get("operation") or "set", "operation")
+        if op != "set" and amount != "0":
+            amount = expression(op, field, amount)
+        elif op != "set":
+            amount = field
+        return f"{field}={amount}"
+
+    def predicate(self, command, args, bindings, where):
+        if command == "EVENT_IF":
+            return self.value(args.get("condition"), bindings)
+        if command == "EVENT_IF_INPUT":
+            return "held & " + mask(args.get("input"))
+        if command == "EVENT_IF_COLOR_SUPPORTED":
+            return "_cpu==CGB_TYPE"
+        if command == "EVENT_IF_CURRENT_SCENE_IS":
+            return "stage==ROOM_" + self.catalog.name("scene", args.get("sceneId"))
+        if command == "EVENT_IF_VALUE_COMPARE":
+            left = self.field(args.get("vectorX"), bindings)
+            right = self.field(args.get("vectorY"), bindings)
+        else:
+            left = self.field(args.get("variable"), bindings)
+            if command == "EVENT_IF_TRUE":
+                return left
+            if command == "EVENT_IF_FALSE":
+                return "!" + left
+            if "value" in args and "comparator" not in args:
+                self.catalog.diag.note(
+                    f"{where}: EVENT_IF_VALUE uses comparator. GB Studio 4.3 ignores value and compares with zero."
+                )
+            right = self.value(args.get("comparator", 0), bindings)
+        operation = args.get("operator")
+        if operation not in COMPARE.values():
+            raise ValueError(f"Use a comparison operator, got {operation!r}")
+        return f"({left} {operation} {right})"
+
+    def assignment(self, command, args, bindings):
+        if command == "EVENT_VARIABLE_MATH":
+            return self.math(args, bindings)
+        field = self.field(args.get("variable"), bindings)
+        if command == "EVENT_SET_VALUE":
+            value = self.value(args.get("value"), bindings)
+        elif command in ("EVENT_INC_VALUE", "EVENT_DEC_VALUE"):
+            value = expression("add" if command == "EVENT_INC_VALUE" else "sub", field, "1")
+        else:
+            value = int(command == "EVENT_SET_TRUE")
+        return f"{field}={value}"
+
+    def text(self, raw, bindings):
+        if not isinstance(raw, str) or len(raw) > 4096 or any(c in raw for c in "{}"):
+            raise ValueError("Use plain dialogue text up to 4096 characters")
+        text = re.sub(
+            r"\$([0-9]{1,3}|V\d+)\$",
+            lambda m: "{" + self.field(str(int(m[1])) if m[1].isdecimal() else m[1], bindings) + "}",
+            raw,
+        )
+        if re.search(r"\$[^ ]+\$|![A-Z][^!]*!|\\[0-9]{3}", text):
+            raise ValueError("Port dialogue control codes explicitly")
+        return text

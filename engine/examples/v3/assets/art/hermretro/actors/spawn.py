@@ -16,6 +16,12 @@ from .rules import compile_rules
 def compile_actors(actors, out, plan):
     if not actors.spawns:
         return
+    offsets = [actor.draw_offset for actor in actors.types.values()]
+    if any(pair != (0, 0) for pair in offsets):
+        rows = ", ".join(f"{{{x}, {y}}}" for x, y in offsets)
+        out.files["game_origins.h"] = "static const int8_t hr_origins[][2] = { " + rows + " };\n"
+        out.header += "\n#define HR_DRAW_ORIGINS 1\n"
+        plan.charge("actors", "rom", 2 * len(offsets))
     count = sum(map(len, actors.records))
     number(count, 1, 4096, "placed actors")
     flags = (count + 7) // 8
@@ -54,10 +60,7 @@ def compile_actors(actors, out, plan):
         defines("CONTROL", CONTROLS),
         f"#define HR_CAPACITY {actors.capacity}",
         f"#define HR_PLACEMENTS {count}",
-        *(
-            f"#define HR_HAS_{ROLES[i].upper()} 1"
-            for i in sorted({e.role for scene in actors.records for e in scene})
-        ),
+        *(f"#define HR_HAS_{ROLES[i].upper()} 1" for i in sorted({e.role for scene in actors.records for e in scene})),
         *(f"#define HR_AI_{name.upper()} 1" for name in AI if name in modes),
         *(["#define HR_REACTIONS 1"] if reactive else []),
         *(["#define HR_HEARING 1"] if hears_targets else []),
@@ -106,9 +109,7 @@ def _placements(actors, out, header, waves):
             banks.append([])
         banks[-1].append((r, records))
     initial = " ".join(
-        f"case KIND_{a.name}: a->clip=CLIP_{a.name}_idle; break;"
-        for a in actors.types.values()
-        if "idle" in a.clips
+        f"case KIND_{a.name}: a->clip=CLIP_{a.name}_idle; break;" for a in actors.types.values() if "idle" in a.clips
     )
     start_clip = ""
     if initial:
@@ -155,9 +156,7 @@ static const hr_spawn_t hr_spawns[] = {{
     return hr_place_rows(hr_spawns + start, base, count, group);
 }}
 """)
-    launch = (
-        "uint8_t hr_launch(uint8_t group) BANKED { return group && hr_place_group(group); }" if waves else ""
-    )
+    launch = "uint8_t hr_launch(uint8_t group) BANKED { return group && hr_place_group(group); }" if waves else ""
     out.files["game_spawn.c"] = module(f"""
 static uint8_t hr_place_group(uint8_t group) {{
     {" ".join(calls)}
@@ -186,7 +185,9 @@ def _contact(actors, out):
         if not actors.player:
             raise ValueError("A blocking door requires a player")
         helpers += Path(__file__).with_name("doors.h").read_text()
-    out.actions(actors.game, "game_contacts.c",
+    out.actions(
+        actors.game,
+        "game_contacts.c",
         helpers
         + """
 void hr_touch(hr_actor_t *other) BANKED {{
@@ -195,5 +196,5 @@ void hr_touch(hr_actor_t *other) BANKED {{
         default: break;
     }}
 }}
-""".format("\n        ".join(lines))
+""".format("\n        ".join(lines)),
     )

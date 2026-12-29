@@ -102,6 +102,7 @@ class Game(Checks, Gameplay):
         self.tactics = Tactics(self)
         self.camera = Camera(self)
         self.fields = {}
+        self.studio_ids = {}
         self.tables = {}
         self.state_sets = {}
         self.bindings = []

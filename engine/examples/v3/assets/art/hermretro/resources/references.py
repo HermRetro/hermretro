@@ -72,6 +72,9 @@ def steps(graph, owner, actions):
                 graph.link(owner, "dialogue", text)
             case ("join", other):
                 graph.link(owner, "task", other)
+            case ("save", _, _, saved, loaded):
+                steps(graph, owner, saved)
+                steps(graph, owner, loaded)
             case ("if", condition, yes, no):
                 graph.native(owner, condition)
                 steps(graph, owner, yes)

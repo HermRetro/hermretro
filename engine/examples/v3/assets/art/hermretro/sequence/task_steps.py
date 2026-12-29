@@ -8,8 +8,9 @@ class TaskProgram(Program):
     # 254 and 255 are the finish and cancellation entry points.
     limit = 253
 
-    def __init__(self, game, name):
+    def __init__(self, game, name, bookmarks):
         super().__init__(game, name)
+        self.bookmarks = bookmarks
         self.handle = "TASK_" + name
         self.clock = f"hr_tasks[{self.handle}-1].frame"
         self.signature = f"uint8_t hr_run_{name}(uint8_t step) BANKED"
@@ -22,9 +23,13 @@ class TaskProgram(Program):
             f"return dialogue_task=={self.handle} ? step : {after};"
         )
 
-    def action(self, step, after):
+    def action(self, step, after, depth):
         handle = self.handle
         match step:
+            case ("save", str(label), slot, saved, loaded):
+                on_save = self.block(saved, after, depth + 1)
+                on_load = self.block(loaded, after, depth + 1) or self.case("return 0;")
+                return self.case(self.bookmarks.store(self.name, label, slot, on_save, on_load))
             case ("press", str(button)) if button in BUTTONS:
                 key = "J_" + button.upper()
                 return self.case(
@@ -47,7 +52,7 @@ class TaskProgram(Program):
                 method = f"hr_task_walk({handle},KIND_{name}"
             case _:
                 raise ValueError(
-                    f"{self.name}: bad task step {step!r}. Use wait, press, do, if, until, join, walk, pan, track or say."
+                    f"{self.name}: bad task step {step!r}. Use wait, press, do, if, until, join, walk, pan, track, save or say."
                 )
         number(x, 0, 32767, "destination x")
         number(y, 0, 32767, "destination y")
