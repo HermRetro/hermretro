@@ -61,7 +61,7 @@ assert p.report()["ready"],p.report()
 g=p.game()
 assert len(keys)==74
 g.native("if(held & J_RIGHT) "+p.name("variable","1")+"+=hero.x-hero.old_x;",phase="after_collision")
-g.test("pace","-:96 right:4",sync=True).expect(**{p.name("variable","1"):12})
+g.test("pace","-:96 right:4",sync=True).expect(**{p.name("variable","1"):6})
 g.build()`,
       await archive(project),
     );
@@ -119,7 +119,7 @@ test(
         FEAT_ADVENTURE_DASH: 1,
         INPUT_ADVENTURE_DASH: "DASH_INPUT_B",
         adv_dash_mask: 8,
-        adv_dash_dist: 384,
+        adv_dash_dist: 768,
         adv_dash_frames: 1,
       };
       for (const [id, value] of Object.entries(settings)) row.engineFieldValues.push({ id, value });
@@ -132,8 +132,10 @@ assert p.report()["ready"],p.report()
 g=p.game()
 g.state(touches=0)
 g.trigger("npc","++touches",at=(96,72))
-g.test("pass","-:30 b:1",sync=True).expect(hero={"x":96},touches=0,dashing=0).then(
+g.test("pass","-:30 b:1",sync=True).expect(hero={"x":72}).then("-:1",hero={"x":96},touches=0,dashing=0).then(
     "-:12",**{p.name("variable","0"):1,"touches":12})
+g.native("if (pressed & J_SELECT) gs_adv_dash_dist=384; ",phase="input")
+g.test("blocked","-:30 select:1 b:1 -:5",sync=True).expect(hero={"x":72},touches=0,dashing=0)
 g.build()`,
       await archive(project),
     );

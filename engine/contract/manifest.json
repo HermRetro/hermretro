@@ -2,14 +2,14 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1289,
+ "file_count": 1293,
  "symlink_count": 0,
- "total_bytes": 41356176,
+ "total_bytes": 41368838,
  "suffix_counts": {
   ".js": 480,
   ".py": 275,
   ".c": 145,
-  ".h": 128,
+  ".h": 132,
   ".json": 106,
   ".gbsres": 29,
   ".md": 24,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "f59889cf7ca67d22394fab36ffbabedd6ed47168b285fd72da96a2fa6daf8145",
+ "aggregate_sha256": "df6f76d18791532950c72336e9cded33a33f21c46449ccb1816cef06e3041063",
  "entries": [
   {
    "path": "LICENSE",
@@ -927,9 +927,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/tuning.py",
    "type": "file",
-   "size": 6136,
+   "size": 6103,
    "mode": "0o644",
-   "sha256": "93978ae3017e6495ba302afbaa58c71346dfc6e56c85ffda4b1d3ac6269a967d"
+   "sha256": "2e513680f231f681e166c56c70c7626e6b62c8a3b2b9e7d5d884dbdbb9354600"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/waves.py",
@@ -1179,9 +1179,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/controller_options.py",
    "type": "file",
-   "size": 7317,
+   "size": 8843,
    "mode": "0o644",
-   "sha256": "8d6f3204df1462a586b20017d375c53445d9dd5db7dcab9050973b606bc5b8d3"
+   "sha256": "9b87524c3d6309908e7ca2214510d0c82ee0c57e52008938e719c8c745e79d90"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/dialogue.py",
@@ -1200,9 +1200,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/engine_fields.py",
    "type": "file",
-   "size": 6207,
+   "size": 6217,
    "mode": "0o644",
-   "sha256": "90195304281c864e0b0059856e954a2e6b8f3cacb23cff6e7e5df28f5f75fe78"
+   "sha256": "06836842c876db840bf5a3352036a84b739fdd3362cae17a126a2cf7c0417b04"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/expressions.py",
@@ -1221,9 +1221,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/field_table.py",
    "type": "file",
-   "size": 4249,
+   "size": 4255,
    "mode": "0o644",
-   "sha256": "302cd43ba8c42ad1d7fcd3ddf73a07a930b34a9ca1a33554a16a3ddd47fd5875"
+   "sha256": "a1bbe734e9db7e4c040cbc24a507075a866286751314070737278a7286042893"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/files.py",
@@ -1335,7 +1335,7 @@
    "type": "file",
    "size": 3955,
    "mode": "0o644",
-   "sha256": "36af6c45568f0959cac990ddaa4a529bdad5b44002b5605d8bfdd083ff8c7957"
+   "sha256": "13295d56b23253dae46199dc660f4cebb59fe2b8f78ec5181ccecbccc10a17b8"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/repairs.py",
@@ -2586,9 +2586,9 @@
   {
    "path": "examples/v3/assets/plugins/bodies/src/plugin.c",
    "type": "file",
-   "size": 10716,
+   "size": 11219,
    "mode": "0o644",
-   "sha256": "582002563e99bb663c471734a8901ec13d9be2ed9ebba5c46de39bcd2dcfcca1"
+   "sha256": "24e77e4a0778d17e0518aa6b001fd659698be10f448d1874f87833b23c462ecc"
   },
   {
    "path": "examples/v3/assets/plugins/cable/plugin.json",
@@ -2957,9 +2957,9 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/controls.h",
    "type": "file",
-   "size": 591,
+   "size": 850,
    "mode": "0o644",
-   "sha256": "3ef4b51e0a9d159761571069b128f89668ba49f9820175212e203248df1adece"
+   "sha256": "55d3c2d43b0bbfea4c38d18c63d47686208d5909b27aa3d4aed81886c8b30a56"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/grid.h",
@@ -2978,9 +2978,9 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/handling.h",
    "type": "file",
-   "size": 5518,
+   "size": 6029,
    "mode": "0o644",
-   "sha256": "e55a4a2c527bb8520425282e0668abef015274f9cff4afcdc48b06a4ac270684"
+   "sha256": "17108cd4bd6ec649eb59dd99233b07a015dd35870a5899e0292901109baf723e"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/objects.c",
@@ -2992,16 +2992,16 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/platform.c",
    "type": "file",
-   "size": 7117,
+   "size": 7901,
    "mode": "0o644",
-   "sha256": "03c4a2b06fc11815908d344844a87c9329e2bdde59e3b7ad48b010d184053770"
+   "sha256": "960ed504d35e7f96f3387cb576fc4faaede09a3e6e26c74c08a4a3e3471443ff"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/plugin.c",
    "type": "file",
-   "size": 8157,
+   "size": 8588,
    "mode": "0o644",
-   "sha256": "90a8d195aa2f63f96a3967eac12c09de823a6e713283c8fb6ecfac6d7e006ae4"
+   "sha256": "58201a0dee50beaa4bc7cf7cd7f30022bd9fc39ae49ac41cd724345a4925d001"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/poses.h",
@@ -3013,9 +3013,9 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/states.h",
    "type": "file",
-   "size": 4236,
+   "size": 4348,
    "mode": "0o644",
-   "sha256": "abe8623c0c7b081895d598db857ebf14b2e2aa99a5b4754f5779592181030ad9"
+   "sha256": "ec5238d49f66a8835ac3930859afe41a66d6316270ef642ea6b4c35b065880a1"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/steering.c",
@@ -3023,6 +3023,34 @@
    "size": 2523,
    "mode": "0o644",
    "sha256": "40046457c79bee769a8097f868e0c1ec1ea2820743f74ce92a4a120823434858"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/studio_dash.h",
+   "type": "file",
+   "size": 1524,
+   "mode": "0o644",
+   "sha256": "9463eb5e2e70bd871c25413835c573d3e74b47b03ed588cc77f1ebbfecd68bf7"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/studio_jump.h",
+   "type": "file",
+   "size": 2109,
+   "mode": "0o644",
+   "sha256": "55dd3ae0351102f01ad64d826b782e258ec17314b5a19b9e39260824709cc937"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/studio_step.h",
+   "type": "file",
+   "size": 1345,
+   "mode": "0o644",
+   "sha256": "25a7e94930d9d105861d28355dab9af2d2d7b2addb527ea798202463cc168367"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/studio_walk.h",
+   "type": "file",
+   "size": 3115,
+   "mode": "0o644",
+   "sha256": "dd238ebe61d7f7e41a99e8a483d63e16b29f1856b59b6b271822073abd7edb84"
   },
   {
    "path": "examples/v3/assets/plugins/numbers/plugin.json",
@@ -3685,9 +3713,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 99801,
+   "size": 100261,
    "mode": "0o644",
-   "sha256": "a7e689cc2d67abd2f1dba9e6bd3b87cfe1c2f7f4da6149a1ffbbc267b4eb88c8"
+   "sha256": "f2cb1b14550088e42628e5f9ec26447cb14bed5bfc7cbee08e5ad840dbec76c9"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

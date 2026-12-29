@@ -44,7 +44,7 @@ class Tuning:
         self.uses_rates = False
 
     def rate(self, word):
-        """Convert an unsigned magnitude stored in a signed 1/2048 pixel field."""
+        """Project a nonnegative Studio velocity onto the V3 movement grid."""
         self.uses_rates = True
         return f"hr_motion_rate({word})"
 
@@ -108,7 +108,7 @@ class Tuning:
                 # inside a conditional with another live 16-bit operand.
                 signature = "int16_t hr_motion_rate(int16_t word) NONBANKED"
                 out.header += signature + ";\n"
-                rows.append(signature + " { return word < 0 ? 0 : (int16_t)(((uint16_t)word + 64u) >> 7); }")
+                rows.append(signature + " { return word < 0 ? 0 : word >> 8; }")
             out.files["game_tuning.c"] = module("\n".join(rows))
         base_jump = values["JUMP"]
         base_extra = values["EXTRA_IMPULSE"]

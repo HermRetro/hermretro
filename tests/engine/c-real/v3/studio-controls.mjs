@@ -2,6 +2,9 @@ import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 import { archive, compareInputs, modify, starter } from "./native-project.mjs";
 
+const samplePosition = `g.state(samplex=0,sampley=0)
+g.native("samplex=hero.x*32+hero.xs*2+gs_half_x;sampley=hero.y*32+hero.ys*2+gs_half_y;",phase="after_collision")`;
+
 async function controller(t, style, values, setup) {
   const project = await starter(t);
   await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
@@ -25,11 +28,10 @@ test("adventure defaults match Studio without allocating writable rate fields", 
     t,
     `from hermretro import StudioProject
 g=StudioProject("assets/source.zip").game()
-assert not g.motion.tuning.values
-g.state(samplevx=0,samplevy=0)
-g.native("samplevx=hero.vx;samplevy=hero.vy;",phase="after_collision")
-g.test("pace","-:20 right:1",sync=True).expect(hero={"vx":8}).then(
-    "right:7",hero={"vx":32}).then("-:1",hero={"vx":24}).then("-:3",hero={"vx":0})
+assert set(g.motion.tuning.values)=={"gs_adv_vel_x","gs_adv_vel_y","gs_half_x","gs_half_y"}
+${samplePosition}
+g.test("pace","-:20 right:1",sync=True).expect(hero={"vx":4}).then(
+    "right:7",hero={"vx":16}).then("-:1",hero={"vx":12}).then("-:3",hero={"vx":0})
 g.build()`,
     await archive(project),
   );
@@ -42,14 +44,32 @@ test("adventure running uses the remapped button and the previous update's run s
     t,
     `from hermretro import StudioProject
 g=StudioProject("assets/source.zip").game()
-g.state(samplevx=0,samplevy=0)
-g.native("samplevx=hero.vx;samplevy=hero.vy;",phase="after_collision")
-g.test("pace","-:20 right+a:1",sync=True).expect(hero={"vx":8}).then(
-    "right+a:10",hero={"vx":48}).then("right:1",hero={"vx":48}).then("right:1",hero={"vx":32})
+${samplePosition}
+g.test("pace","-:20 right+a:1",sync=True).expect(hero={"vx":4}).then(
+    "right+a:10",hero={"vx":24}).then("right:1",hero={"vx":24}).then("right:1",hero={"vx":16})
 g.build()`,
     await archive(project),
   );
   await compareInputs(project, build, "adventure-run");
+});
+
+test("adventure keeps fractional turn and brake rates across direction changes", { skip }, async (t) => {
+  const project = await controller(t, "ADVENTURE", {
+    adv_walk_vel: 5031,
+    adv_walk_acc: 715,
+    adv_dec: 519,
+    adv_turn_acc: 1207,
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+${samplePosition}
+g.test("turn","-:20 right:4",sync=True).expect(hero={"vx":11})
+g.build()`,
+    await archive(project),
+  );
+  await compareInputs(project, build, "adventure-odd");
 });
 
 for (const [movement, facing] of [
@@ -58,7 +78,7 @@ for (const [movement, facing] of [
   [8, "HORIZONTAL"],
 ]) {
   test(`adventure ${movement}-way motion with ${facing} facing remembers the chosen axis`, { skip }, async (t) => {
-    const files = await source(t, "ADVENTURE", {
+    const project = await controller(t, "ADVENTURE", {
       INPUT_ADVENTURE_MOVE_TYPE: `MOVE_TYPE_${movement}_WAY`,
       INPUT_ADVENTURE_DIRECTION_TYPE: `DIRECTION_TYPE_${facing}`,
       adv_walk_vel: 4096,
@@ -66,24 +86,115 @@ for (const [movement, facing] of [
       adv_turn_acc: 4096,
       adv_dec: 4096,
     });
-    await compose(
+    const { build } = await compose(
       t,
       `from hermretro import StudioProject
 g=StudioProject("assets/source.zip").game()
-g.test("turn","-:20 right:2",sync=True).expect(hero={"vx":32,"vy":0},facing=1).then(
-    "right+up:3",hero={"vx":${movement === 4 ? 0 : 24},"vy":${movement === 4 ? -32 : -24}},facing=${movement === 4 ? 4 : 1}).then(
-    "up:3",hero={"vx":0,"vy":-32},facing=${facing === "HORIZONTAL" ? 1 : 4}).then(
-    "right+up:3",hero={"vx":${movement === 4 ? 32 : 24},"vy":${movement === 4 ? 0 : -24}},facing=${movement === 4 || facing === "HORIZONTAL" ? 1 : 4})
+${samplePosition}
+g.test("turn","-:20 right:2",sync=True).expect(hero={"vx":16,"vy":0},facing=1).then(
+    "right+up:3",hero={"vx":0,"vy":-16},facing=${movement === 4 ? 4 : 1}).then(
+    "up:3",hero={"vx":0,"vy":-16},facing=${facing === "HORIZONTAL" ? 1 : 4}).then(
+    "right+up:3",hero={"vx":16,"vy":0},facing=${movement === 4 || facing === "HORIZONTAL" ? 1 : 4})
 g.build()`,
-      files,
+      await archive(project),
     );
+    if (movement === 8 && facing === "4_WAY") await compareInputs(project, build, "adventure-fast");
+  });
+}
+
+test(
+  "platform defaults preserve acceleration below one velocity step and travel after release",
+  { skip },
+  async (t) => {
+    const project = await controller(t, "PLATFORM", {}, (scene) => {
+      scene.script = [
+        { id: "stage", command: "EVENT_ENGINE_FIELD_STORE", args: { engineFieldKey: "plat_run_stage", value: "0" } },
+      ];
+    });
+    await modify(project, "project/variables.gbsres", (row) => {
+      row.variables = [{ id: "0", name: "current", symbol: "var_current" }];
+    });
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+${samplePosition}
+g.test("coast","-:24 right:16 -:8",sync=True).expect(hero={"x":80})
+g.build()`,
+      await archive(project),
+    );
+    await compareInputs(project, build, "platform-default");
+  },
+);
+
+test("the platform jump arc agrees through a held jump, a tap and landing", { skip }, async (t) => {
+  const project = await controller(t, "PLATFORM", {});
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+${samplePosition}
+g.test("land","-:20 a:12 -:39",sync=True).expect(grounded=1,hero={"y":64})
+g.build()`,
+    await archive(project),
+  );
+  await compareInputs(project, build, "platform-jump");
+});
+
+test("a running jump integrates partial gravity and holds the launch boost", { skip }, async (t) => {
+  const project = await controller(t, "PLATFORM", {
+    plat_run_boost: 2048,
+    plat_jump_vel: 9811,
+    plat_jump_hold_vel: 631,
+    plat_jump_hold_frames: 3,
+    plat_hold_grav: 612,
+    plat_grav: 1273,
+    plat_max_fall_vel: 7830,
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+${samplePosition}
+g.test("boost","-:20 right:9 right+a:6",sync=True).expect(grounded=0).then("-:44",grounded=1)
+g.build()`,
+    await archive(project),
+  );
+  await compareInputs(project, build, "boost-jump");
+});
+
+for (const [style, prefix] of [
+  ["ADVENTURE", "adv"],
+  ["PLATFORM", "plat"],
+]) {
+  test(`a fractional ${style} dash preserves travel in both directions and respects cooldown`, { skip }, async (t) => {
+    const project = await controller(t, style, {
+      ["FEAT_" + style + "_DASH"]: 1,
+      ["INPUT_" + style + "_DASH"]: "DASH_INPUT_B",
+      ["FEAT_" + style + "_RUN"]: 0,
+      [prefix + "_dash_frames"]: 5,
+      [prefix + "_dash_dist"]: 585,
+    });
+    await modify(project, "project/settings.gbsres", (row) => {
+      row.startDirection = "right";
+    });
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+${samplePosition}
+g.test("step","-:20 b:1 -:10",sync=True).expect(overflow=0,hero={"x":90})
+g.build()`,
+      await archive(project),
+    );
+    await compareInputs(project, build, style.toLowerCase() + "-dash");
   });
 }
 
 for (const [style, first, third] of [
-  ["DEFAULT", 16, 48],
-  ["SMOOTH", 8, 24],
-  ["INSTANT", 64, 64],
+  ["DEFAULT", 8, 24],
+  ["SMOOTH", 4, 12],
+  ["INSTANT", 32, 32],
 ]) {
   test(`platform running uses the ${style} acceleration curve`, { skip }, async (t) => {
     const project = await controller(
@@ -112,12 +223,11 @@ for (const [style, first, third] of [
       t,
       `from hermretro import StudioProject
 g=StudioProject("assets/source.zip").game()
-g.state(samplevx=0)
-g.native("samplevx=hero.vx;",phase="after_collision")
+${samplePosition}
 g.test("sprint","-:20 right+b:1",sync=True).expect(grounded=1,hero={"vx":0}).then(
     "right+b:1",hero={"vx":${first}}).then(
-    "right+b:2",hero={"vx":${third}}).then("right+b:5",hero={"vx":64}).then(
-    "left+b:1",hero={"vx":0}).then("left+b:1",hero={"vx":-${first}}).then("left+b:7",hero={"vx":-64})
+    "right+b:2",hero={"vx":${third}}).then("right+b:5",hero={"vx":32}).then(
+    "left+b:1",hero={"vx":0}).then("left+b:1",hero={"vx":-${first}}).then("left+b:7",hero={"vx":-32})
 g.build()`,
       await archive(project),
     );
@@ -177,7 +287,7 @@ g.native("climb=!!(abilities & ABILITY_CLIMB);",phase="after_collision")
 g.controls(select="hero.y=32;hero.vy=0;grounded=0;hr_motion_next=HR_MOTION_BLANK")
 g.motion.on("dashStart","++starts")
 g.test("gravity","-:20 select:1",sync=True).expect(climb=0).then(
-    "right+b:2",climb=0,starts=1,dashing=2,hero={"vy":8,"vx":64})
+    "right+b:3",climb=0,starts=1,dashing=2,hero={"vy":2,"vx":32})
 g.build()`,
       files,
     );
@@ -243,11 +353,11 @@ for (const jump of [false, true]) {
         `from hermretro import StudioProject
 g=StudioProject("assets/source.zip").game()
 g.controls(select="hero.y=36;hero.vy=0;on_ladder=1;grounded=0")
-g.test("detach","-:20 up:4",sync=True).expect(on_ladder=1,hero={"vy":-16}).then(
-    "right:1",on_ladder=1,hero={"vx":${jump ? 2 : 0}}).then(
-    "b:1",on_ladder=${Number(!jump)},hero={"vy":${jump ? -36 : 0}})
-g.test("down","-:20 up:4 down+b:1",sync=True).expect(on_ladder=0,hero={"vy":${jump ? -36 : 16}})
-g.test("top","-:20 select:1 up:1",sync=True).expect(on_ladder=0,hero={"vy":${jump ? -36 : 4}})
+g.test("detach","-:20 up:4",sync=True).expect(on_ladder=1,hero={"vy":-8}).then(
+    "right:1",on_ladder=1,hero={"vx":${jump ? 1 : 0}}).then(
+    "b:1",on_ladder=${Number(!jump)},hero={"vy":${jump ? -18 : 0}})
+g.test("down","-:20 up:4 down+b:1",sync=True).expect(on_ladder=0,hero={"vy":${jump ? -18 : 16}})
+g.test("top","-:20 select:1 up:1",sync=True).expect(on_ladder=0,hero={"vy":${jump ? -18 : 2}})
 g.build()`,
         files,
       );

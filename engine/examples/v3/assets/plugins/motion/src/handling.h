@@ -114,10 +114,19 @@ static uint8_t can_dash(void) {
     return 1;
 }
 
+#include "studio_dash.h"
+
 static void begin_dash(void) {
     dashing = HR_DASH_TIME;
+#ifdef HR_STUDIO_DASH
+    if (!studio_dash()) {
+        dashing = 0;
+        return;
+    }
+#else
     hr_controls.wait_dash = HR_DASH_WAIT;
     hr_controls.dash_dir = facing;
+#endif
 #if defined(HR_MODE_PLATFORMER) || defined(HR_MODE_CLIMB)
     HR(reset_jump)();
 #endif
@@ -143,20 +152,36 @@ static uint8_t dash(uint8_t button) {
         return 0;
     }
 #endif
+#ifdef HR_STUDIO_DASH
+    if (gs_dash_pending) {
+        begin_dash();
+    } else if (button && !hr_controls.wait_dash && !dashing && (abilities & ABILITY_DASH) && can_dash()) {
+        gs_dash_pending = facing;
+    }
+#else
     if (button && !hr_controls.wait_dash && !dashing && (abilities & ABILITY_DASH) && can_dash()) begin_dash();
+#endif
     if (!dashing) return 0;
 #if HR_DASH_SAMPLE
     hr_controls.dash_frame = 1;
 #endif
     --dashing;
+#ifdef HR_STUDIO_DASH
+    int16_t speed = gs_dash_stride >> 1;
+#else
     int16_t speed = HR_DASH;
 #ifdef HR_LIVE_DASH
     if (speed > 512) speed = 512;
 #endif
+#endif
     hero.vx = hr_controls.dash_dir == J_LEFT ? -speed : (hr_controls.dash_dir == J_RIGHT ? speed : 0);
 #if HR_HAS_DASH_GRAVITY
     if (hero.vx && HR_DASH_GRAVITY) {
+#ifdef HR_STUDIO_PLATFORM_DASH
+        hero.vy = HR_GRAVITY;
+#else
         hero.vy = approach(hero.vy, inverted ? -HR_TERMINAL : HR_TERMINAL, HR_GRAVITY);
+#endif
         return 1;
     }
 #endif

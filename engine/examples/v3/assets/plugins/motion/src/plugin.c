@@ -19,6 +19,18 @@ void HR(enter)(void) BANKED {
     reset_states();
 #endif
     memset(&hr_controls, 0, sizeof(hr_controls));
+#ifdef HR_STUDIO_MOTION
+    gs_half_x = gs_half_y = 0;
+#endif
+#ifdef HR_STUDIO_DASH
+    gs_dash_pending = gs_dash_stride = 0;
+#endif
+#ifdef HR_STUDIO_PLATFORM
+    gs_plat_vel_x = gs_plat_vel_y = 0;
+#endif
+#ifdef HR_STUDIO_ADVENTURE
+    gs_adv_vel_x = gs_adv_vel_y = 0;
+#endif
     carrying = thrown = 255;
     facing = hero.dir < 0 ? J_LEFT : J_RIGHT;
     inverted = HR_INVERTED;
@@ -44,6 +56,8 @@ void HR(enter)(void) BANKED {
 #endif
 
 #include "poses.h"
+#include "studio_walk.h"
+#include "studio_step.h"
 
 static void steer(uint8_t mode, int8_t x, int8_t y, uint16_t terrain, uint16_t under) {
     in_water = !!(terrain & MAT_WATER);
@@ -59,16 +73,22 @@ static void steer(uint8_t mode, int8_t x, int8_t y, uint16_t terrain, uint16_t u
         return;
     }
 #endif
+#ifdef HR_STUDIO_ADVENTURE
+    if (mode == CONTROL_TOPDOWN) {
+        adventure_walk(x, y);
+        return;
+    }
+#endif
+#ifdef HR_STUDIO_PLATFORM
+    if (mode == CONTROL_PLATFORMER) {
+        platform_walk(x);
+        HR(platform)(y, terrain, under);
+        return;
+    }
+#endif
     int16_t speed = HR_SPEED;
 #if HR_HAS_RUN_TOP
     if (hr_controls.running) speed = HR_RUN_TOP;
-#endif
-#ifdef HR_STUDIO_ADVENTURE_RUN
-    if (mode == CONTROL_TOPDOWN) {
-        /* Releasing run lowers the limit before per-axis deceleration. */
-        hero.vx = hero.vx > speed ? speed : (hero.vx < -speed ? -speed : hero.vx);
-        hero.vy = hero.vy > speed ? speed : (hero.vy < -speed ? -speed : hero.vy);
-    }
 #endif
     int16_t accel = HR_ACCEL;
     uint8_t air = (mode == CONTROL_PLATFORMER || mode == CONTROL_CLIMB) && !grounded;
@@ -226,8 +246,17 @@ void HR(before_movement)(void) BANKED {
 #endif
         if (!dash_step) free_move(mode, x, y);
         hr_controls.on_platform = 0;
+#ifdef HR_STUDIO_MOTION
+        studio_move(mode, dash_step);
+#else
         hr_move(&hero);
-        if (dash_step && !dashing) hero.vx = hero.vy = hero.xs = hero.ys = 0;
+#endif
+        if (dash_step && !dashing) {
+            hero.vx = hero.vy = 0;
+#ifndef HR_STUDIO_DASH
+            hero.xs = hero.ys = 0;
+#endif
+        }
         if (mode != CONTROL_PLATFORMER && mode != CONTROL_CLIMB && hero.y > world_height - hero.h) {
             hero.y = world_height - hero.h;
             hero.vy = hero.ys = 0;

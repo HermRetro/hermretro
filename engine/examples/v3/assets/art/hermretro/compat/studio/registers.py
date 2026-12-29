@@ -31,8 +31,8 @@ def velocity(game, key, axis, value):
     if value is None:
         # Preserve low bits through set/store, then report live changes once
         # the controller or a collision has replaced the velocity.
-        return f"(({word}>>7)=={target} ? {word} : (int16_t)((uint16_t){target}<<7))"
-    return f"{word}=(int16_t)({value}); {target}=({word}>>7)"
+        return f"(({word}>>8)=={target} ? {word} : (int16_t)((uint16_t){target}<<8))"
+    return f"{word}=(int16_t)({value}); {target}=({word}>>8)"
 
 
 def counter(wall, value):

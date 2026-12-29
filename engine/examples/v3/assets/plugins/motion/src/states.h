@@ -27,6 +27,12 @@ void hr_bounce(int16_t power) BANKED {
 #define HR_PLATFORM_MODE (mode == CONTROL_PLATFORMER || mode == CONTROL_CLIMB)
 
 static void start_state(uint8_t mode, uint8_t next) {
+#ifdef HR_STUDIO_DASH
+    gs_dash_pending = 0;
+#endif
+#ifdef HR_STUDIO_PLATFORM
+    gs_jump_pending = 0;
+#endif
     int16_t impulse = hr_motion_impulse;
     hr_motion_next = 255;
     hr_motion_impulse = hr_motion_stun = dashing = 0;

@@ -1,7 +1,11 @@
 #include "controls.h"
 #if defined(HR_MODE_PLATFORMER) || defined(HR_MODE_CLIMB)
+#include "studio_jump.h"
 
 void HR(reset_jump)(void) BANKED {
+#ifdef HR_STUDIO_PLATFORM
+    gs_jump_pending = 0;
+#endif
     hr_controls.hold_left = 0;
     hr_controls.grace = hr_controls.buffer = hr_controls.rising = hr_controls.kick = hanging = sliding = 0;
 }
@@ -100,6 +104,12 @@ static uint8_t launch(uint8_t wall, int8_t sign) {
     hr_controls.buffer = hr_controls.grace = grounded = on_ladder = 0;
     hr_controls.rising = 0;
     hr_controls.hold_left = HR_JUMP_HOLD;
+#ifdef HR_STUDIO_PLATFORM
+    if (hr_mode[stage] == CONTROL_PLATFORMER) {
+        studio_launch();
+        return 1;
+    }
+#endif
     int16_t power = HR_JUMP;
 #if HR_HAS_EXTRA_IMPULSE
     if (extra) power = HR_EXTRA_IMPULSE;
@@ -144,6 +154,12 @@ static void fall(int8_t sign) {
     if (!HR_FLOAT_ENABLED) hr_controls.floating = 0;
 #endif
     if (hr_controls.floating) terminal = HR_FLOAT_SPEED;
+#ifdef HR_STUDIO_PLATFORM
+    if (hr_mode[stage] == CONTROL_PLATFORMER) {
+        studio_fall();
+        return;
+    }
+#endif
 #if HR_HAS_JUMP_HOLD
     if (hr_controls.hold_left && (held & HR_JUMP_BUTTON) && hero.vy * sign < 0) {
         --hr_controls.hold_left;
@@ -194,6 +210,20 @@ void HR(platform)(int8_t y, uint16_t terrain, uint16_t under) BANKED {
 #endif
     }
     if (ladder(y, terrain, sign)) return;
+#ifdef HR_STUDIO_PLATFORM
+    if (hr_mode[stage] == CONTROL_PLATFORMER) {
+#ifdef HR_PLAT_RUN_BOOST
+        if (!gs_jump_pending && hr_controls.buffer) studio_charge_jump();
+#endif
+        if (gs_jump_pending) {
+            gs_jump_pending = 0;
+            hr_controls.grace = hr_controls.buffer = 1;
+        } else if (grounded && hr_controls.buffer) {
+            gs_jump_pending = 1;
+            hr_controls.buffer = 0;
+        }
+    }
+#endif
     if (grounded && (under & MAT_BOUNCE)) {
         hero.vy = -(HR_JUMP + (HR_JUMP >> 1)) * sign;
         grounded = hr_controls.grace = 0;

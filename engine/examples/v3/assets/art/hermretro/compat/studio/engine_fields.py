@@ -83,8 +83,8 @@ class EngineFields:
             prefix, _, field = key.partition("_")
             mode = MODES[prefix]
             if field in VELOCITY:
-                # Nearest sixteenth. Static code and reads keep the full signed
-                # word. The controller clamps negative magnitudes to zero.
+                # The ordinary V3 dials expose the movement component. The
+                # imported controller also keeps the full acceleration word.
                 self.live.override(VELOCITY[field], self.live.rate(name), mode)
             elif field in DIRECT:
                 if field == "coyote_frames" and not self.configured["FEAT_PLATFORM_COYOTE_TIME"]:
@@ -113,7 +113,7 @@ class EngineFields:
             if dash & self.needed:
                 self.needed.update(dash)
                 distance = f"gs_{prefix}_dash_dist"
-                speed = f"({distance}<0 ? 0 : {distance}/HR_DASH_TIME)"
+                speed = f"({distance}<0 ? 0 : ({distance}/HR_DASH_TIME)>>1)"
                 self.live.override("DASH", speed, MODES[prefix])
         for key in sorted(self.needed):
             name = "gs_" + key
@@ -127,5 +127,5 @@ class EngineFields:
         self.live.expressions["STUDIO_FADE"] = "gs_fade_style" if "fade_style" in self.needed else 0
         if any(key.startswith(("adv_", "plat_")) for key in self.needed):
             self.catalog.diag.note(
-                "Scripts keep Studio units. Platform and adventure rates round to sixteenths of a pixel."
+                "Platform and adventure keep Studio rates and subpixels. Test contact with the V3 collision box."
             )

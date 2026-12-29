@@ -297,6 +297,14 @@ void hr_move(hr_actor_t *a) BANKED {
     a->xs = vx & 15;
     a->ys = vy & 15;
     a->hits = hr_slide(a, vx >> 4, vy >> 4);
+#if defined(HR_STUDIO_MOTION) && !defined(OPEN_FLOOR)
+    /* A fractional step right or down can touch a tile before the next
+       whole-pixel sweep. Left and up already round toward the edge. */
+    if (a == &hero && (hr_mode[stage] == CONTROL_PLATFORMER || hr_mode[stage] == CONTROL_TOPDOWN)) {
+        if (a->vx > 0 && (a->xs || gs_half_x) && wall(a, a->x + a->w)) a->hits |= HR_RIGHT;
+        if (a->vy > 0 && (a->ys || gs_half_y) && floor_at(a, a->y + a->h, 1)) a->hits |= HR_FLOOR;
+    }
+#endif
 #ifdef HR_LIVE_CAMERA_BLOCK
     if (a == &hero && HR_CAMERA_BLOCK) {
         if ((HR_CAMERA_BLOCK & 1) && a->x < camera_x) {

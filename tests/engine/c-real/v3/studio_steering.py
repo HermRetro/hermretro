@@ -13,7 +13,17 @@ def signed(game, address):
 
 
 def trace(game, mode, entry, pad, read):
-    if mode == "adventure":
+    if mode == "boost-jump":
+        route = [("right", 9), ("right a", 6), ("", 44)]
+    elif mode == "platform-jump":
+        route = [("a", 12), ("", 39), ("right a", 2), ("right", 18), ("", 8)]
+    elif mode.endswith("-dash"):
+        route = [("b", 1), ("", 6), ("b", 1), ("", 4), ("left", 5), ("", 5), ("b", 1), ("", 9)]
+    elif mode == "adventure-fast":
+        route = [("right", 2), ("right up", 3), ("up", 3), ("right up", 3)]
+    elif mode == "platform-default":
+        route = [("right", 16), ("", 13), ("left", 16), ("right", 5), ("", 6)]
+    elif mode in ("adventure", "adventure-odd"):
         route = [("right", 6), ("right up", 5), ("up", 5), ("", 5), ("left", 6), ("", 5)]
     elif mode == "adventure-run":
         route = [("right a", 12), ("right", 3), ("", 5), ("up b", 6), ("", 3)]
@@ -46,32 +56,46 @@ def trace(game, mode, entry, pad, read):
     return samples[:count]
 
 
-style, original, imported, a, b, entry_point, buttons = sys.argv[1:]
+style, original, imported, x, y, *registers, entry_point, buttons = sys.argv[1:]
 adventure = style.startswith("adventure")
-x, other = int(a), int(b)
+x, y = int(x), int(y)
+if registers:
+    vx, other = map(int, registers)
 
 
 def source_state():
     if style == "shooter":
-        return signed(native, x), signed(native, other)
-    return signed(native, x) >> 7, signed(native, other) >> 7 if adventure else native.memory[other]
+        return signed(native, x), signed(native, y)
+    # Compare unscaled controller words and actual travel independently.
+    # The sprite origin can differ by a fixed offset between the engines.
+    position = (signed(native, x) - start_x, signed(native, y) - start_y)
+    if not registers:
+        return position
+    return (*position, signed(native, vx), signed(native, other) if adventure else native.memory[other])
 
 
 def converted_state():
     if style == "shooter":
         return signed(game, symbols["samplex"]), signed(game, symbols["sampley"])
-    second = signed(game, symbols["samplevy"]) if adventure else game.memory[symbols["gs_plat_run_stage"]]
-    return signed(game, symbols["samplevx"]), second
+    position = (signed(game, symbols["samplex"]) - start_x, signed(game, symbols["sampley"]) - start_y)
+    if not registers:
+        return position
+    second = signed(game, symbols["gs_adv_vel_y"]) if adventure else game.memory[symbols["gs_plat_run_stage"]]
+    return (*position, signed(game, symbols["gs_adv_vel_x" if adventure else "gs_plat_vel_x"]), second)
 
 
 native = PyBoy(original, window="null", sound_emulated=False)
 try:
     native.set_emulation_speed(0)
     native.tick(210, False)
+    start_x, start_y = signed(native, x), signed(native, y)
     expected = trace(native, style, int(entry_point), int(buttons), source_state)
 finally:
     native.stop(save=False)
 
 with boot(imported) as (game, symbols):
+    if style != "shooter":
+        start_x, start_y = signed(game, symbols["samplex"]), signed(game, symbols["sampley"])
     observed = trace(game, style, symbols["hr_frame"], symbols["held"], converted_state)
-assert expected == observed, (style, expected, observed)
+for tick, (before, after) in enumerate(zip(expected, observed, strict=True), 1):
+    assert before == after, (style, tick, before, after)

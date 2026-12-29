@@ -9,6 +9,41 @@ ABILITIES = {
 ROLES = {"PLATFORM": "plat", "ADVENTURE": "adv"}
 
 
+def steering(fields, style):
+    """Accumulate velocity in Studio words. Keep untouched settings out of RAM."""
+    prefix = ROLES[style]
+    fields.live.expressions["STUDIO_MOTION"] = 1
+    fields.live.expressions["STUDIO_" + style] = 1
+    fields.live.register(f"gs_{prefix}_vel_x", 0)
+    fields.live.register(f"gs_{prefix}_vel_y", 0)
+    for axis in ("x", "y"):
+        fields.live.register(f"gs_half_{axis}", 0, "uint8_t")
+    keys = ["walk_vel", "walk_acc", "turn_acc", "dec", "run_vel", "run_acc"]
+    if style == "PLATFORM":
+        fields.live.register("gs_jump_pending", 0, "uint8_t")
+        if "plat_run_boost" in fields.needed:
+            fields.live.register("gs_jump_force", 0)
+            keys.append("run_boost")
+        keys.extend(
+            (
+                "min_vel",
+                "air_dec",
+                "grav",
+                "max_fall_vel",
+                "jump_vel",
+                "jump_hold_vel",
+                "hold_grav",
+                "jump_reduction",
+                "wall_slide_vel",
+                "float_vel",
+            )
+        )
+    for key in keys:
+        name = f"{prefix}_{key}"
+        value = f"(gs_{name}<0 ? 0 : gs_{name})" if name in fields.needed else SETTINGS[name]
+        fields.live.expressions[name.upper()] = value
+
+
 def defaults(fields, style):
     # Studio uses its engine rates even when the project omits the whole
     # settings file. Keep untouched defaults in ROM, never in the save state.
@@ -37,7 +72,7 @@ def defaults(fields, style):
             continue
         value = SETTINGS[name]
         if key in VELOCITY:
-            fields.live.override(VELOCITY[key], (value + 64) // 128, MODES[prefix])
+            fields.live.override(VELOCITY[key], value >> 8, MODES[prefix])
         else:
             fields.live.override(DIRECT[key], value, MODES[prefix])
 
@@ -63,6 +98,10 @@ def interact(options, style):
 
 def dash(fields, style, mode, prefix):
     options = fields.configured
+    fields.live.expressions["STUDIO_DASH"] = 1
+    fields.live.expressions["STUDIO_" + style + "_DASH"] = 1
+    fields.live.register("gs_dash_pending", 0, "uint8_t")
+    fields.live.register("gs_dash_stride", 0)
     key = f"INPUT_{style}_DASH"
     binding = options[key]
     if binding == "DASH_INPUT_DOUBLE_TAP":
@@ -173,6 +212,7 @@ def configure(fields):
             platform(fields, player)
         else:
             adventure(fields, player)
+        steering(fields, style)
         mask = "|".join(known)
         bits = "|".join(active) or "0"
         game.native(f"if(hr_mode[stage]==CONTROL_{mode}) abilities=(abilities & ~({mask})) | ({bits});", phase="enter")

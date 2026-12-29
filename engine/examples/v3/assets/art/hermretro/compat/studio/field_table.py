@@ -1,7 +1,7 @@
 """Writable GB Studio 4.3.2 settings in script units. Compilation flags are separate."""
 
-# A Studio velocity is 1/2048 pixel per frame. Movement uses sixteenths.
-# Keep the original word for script reads, including unaligned values.
+# Studio positions use 32 subpixels per pixel. A velocity contributes twice
+# its signed high byte in subpixels, i.e. the high byte in V3 sixteenths.
 VELOCITY = {
     "walk_vel": "SPEED",
     "walk_acc": "ACCEL",

@@ -60,12 +60,11 @@ export async function compareInputs(project, build, mode) {
     return value;
   }
   // In Studio 4.3.2 the player is actors[0]. Its flags byte precedes pos.x and pos.y.
-  const position = mode === "shooter";
-  const addresses = position
-    ? [ram("_actors") + 1, ram("_actors") + 3]
-    : mode.startsWith("adventure")
-      ? [ram("_adv_vel_x"), ram("_adv_vel_y")]
-      : [ram("_plat_vel_x"), ram("_plat_run_stage")];
+  const addresses = [ram("_actors") + 1, ram("_actors") + 3];
+  if (mode !== "shooter" && !mode.endsWith("-jump") && !mode.endsWith("-dash")) {
+    if (mode.startsWith("adventure")) addresses.push(ram("_adv_vel_x"), ram("_adv_vel_y"));
+    else addresses.push(ram("_plat_vel_x"), ram("_plat_run_stage"));
+  }
   const probe = fileURLToPath(new URL("./studio_steering.py", import.meta.url));
   const entry = defs.get("_input_update");
   assert.ok(entry > 0 && entry < 0x4000);

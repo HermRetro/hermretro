@@ -29,7 +29,8 @@ decision points, including a failed attempt, a return trip and a save reload.
 * Check the interaction button in each scene. Platform regions can repeat on a fresh press.
   Shooters can fire triggers on camera entry. Test the opposite edge too.
 * Check diagonal corners, pushing and camera bounds with the V3 body. Engine fields use Studio
-  units. Motion rounds to 1/16 pixel (shooters use 1/32). Dashes cap at 32 pixels per update.
+  units. Platform and adventure keep signed rates and 1/32-pixel positions. Dashes cap at
+  32 pixels per update. Check the landing when the mask allows crossing walls.
   Set compile-time features in the project. [Controller callbacks](movement.md#movement-callbacks)
   follow V3 state changes. Test before and after detach.
 * [Projectiles](combat.md#scripted-shots) use positive-up offsets. Check groups on staggered hits.
