@@ -53,6 +53,7 @@ class Guidance:
         if not self.project:
             data = _read(template)
         self.manual = data.get("manual", {})
+        self.studio_events = data.get("studioEvents")
         options = data.get("callOptions")
         self.call_options = options if isinstance(options, dict) else {}
         profile = data.get("profile")
@@ -65,6 +66,30 @@ class Guidance:
         if not (isinstance(calls, list) and calls and all(isinstance(s, str) for s in calls)):
             return {}
         return info
+
+    def event(self, query):
+        """Answer exact Studio event IDs from this game's last conversion only."""
+        command = query.casefold().removeprefix("studio:").upper()
+        if not re.fullmatch("EVENT_[A-Z0-9_]{1,96}", command) or not isinstance(self.studio_events, list):
+            return None
+        for raw in self.studio_events[:128]:
+            row = _small(raw)
+            commands = row.get("commands")
+            if not isinstance(commands, list) or command not in commands:
+                continue
+            route = row.get("route")
+            verify = row.get("verify")
+            target = row.get("inspect")
+            if (
+                route in ("import", "port")
+                and isinstance(verify, str)
+                and 0 < len(verify) <= 200
+                and isinstance(target, str)
+                and (target in self.manual or target in self.signatures)
+                and re.fullmatch(r"(?:api:)?[a-zA-Z0-9_.]{1,80}", target)
+            ):
+                return dict(command=command, route=route, inspect=target, verify=verify)
+        return None
 
     def summaries(self):
         for key in GUIDES:
@@ -148,6 +173,10 @@ class Guidance:
         return info
 
     def inspect(self, name, *, short):
+        if name.startswith("studio:"):
+            if info := self.event(name):
+                return {"source": self.source, "guide": info}
+            raise ValueError("No such event in this game's Studio index. Check the ID or inspect api:studio.")
         info = self.topic(name)
         if not info:
             if name not in self.signatures:

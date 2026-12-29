@@ -258,7 +258,7 @@ class Packages:
     def describe(self, spec, *, short=False):
         if isinstance(spec, str) and spec.startswith("recipe:"):
             return recipes.describe(spec, self.guidance)
-        if isinstance(spec, str) and spec.startswith("api:"):
+        if isinstance(spec, str) and spec.startswith(("api:", "studio:")):
             return self.guidance.inspect(spec, short=short)
         return self.guidance.detail(self.inspect(spec), short=short)
 

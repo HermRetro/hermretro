@@ -22,7 +22,7 @@ from .contract import BUTTONS, LIMITS, PHASES
 GUIDES = {
     "api:studio": (
         "Import a GB Studio .gbsproj zip. Preflight scenes, sprites, scripts and plugins.",
-        "StudioProject StudioProject.report StudioProject.ids StudioProject.name StudioProject.game",
+        "StudioProject StudioProject.report StudioProject.support StudioProject.ids StudioProject.name StudioProject.game",
         'from hermretro import StudioProject\np=StudioProject("assets/source.zip")\nassert p.report()["ready"],p.report()\ng=p.game()\ng.check("boot","-:8",overflow=0)',
     ),
     "api:events": (
@@ -88,7 +88,7 @@ CALLS = {
     "materials": "g.simulate g.terrain",
     "motion": "g.player actor.movement actor.ability",
     "numbers": "g.use",
-    "palettes": "g.palette g.lighting.tint g.transition",
+    "palettes": "g.palette",
     "particles": "g.burst g.trail",
     "pause": "g.pause g.freeze",
     "printer": "g.printer.image",
@@ -97,7 +97,7 @@ CALLS = {
     "puzzle": "g.puzzle.undo g.puzzle.plate g.puzzle.switch g.puzzle.connect g.puzzle.signal g.puzzle.gate",
     "race": "g.race.track g.race.course g.race.driver g.race.rival",
     "raster": "g.band",
-    "overlay": "g.ui.overlay",
+    "overlay": "g.ui.overlay g.ui.fill",
     "pointer": "g.pointer g.hotspot",
     "shooter": "g.shooter actor.attack g.wave",
     "rewind": "g.rewind g.history.include",
@@ -110,10 +110,10 @@ CALLS = {
     "sequence": "g.sequence g.sequences.add g.on",
     "tactics": "g.tactics.board g.tactics.path g.tactics.reach",
     "town": "g.town.clock g.town.relationship g.town.schedule g.npc",
-    "travel": "g.travel.add g.travel.map g.travel.menu g.door",
+    "travel": "g.travel.add g.travel.map g.travel.menu",
     "waves": "g.prefab actor.configure g.wave g.pool",
     "weather": "g.weather",
-    "world": "g.room g.terrain g.world.reference room.positions room.spawn room.point room.buffer g.door",
+    "world": "g.room g.terrain g.world.reference room.positions room.spawn room.point room.buffer",
 }
 
 # Public shortcuts forward keyword options unchanged. Show the underlying
@@ -252,16 +252,21 @@ def call_options():
 
 
 def reference(game):
+    from ..compat.studio.support import groups
+
     topics = {name: topic(game, name) for name in (*GUIDES, *CALLS)}
-    return dict(manual=topics, callOptions=call_options())
+    return dict(manual=topics, callOptions=call_options(), studioEvents=list(groups()))
 
 
 def describe(game, name):
+    from ..compat.studio.support import support
     from ..testing.plugin_routes import ROUTES
     from .package import load
 
     if name in GUIDES:
         return topic(game, name)
+    if name.startswith("studio:"):
+        return support(name[7:])
     if name.startswith("api:"):
         method = name[4:]
         if any(method in methods(key) for key in (*GUIDES, *CALLS)):

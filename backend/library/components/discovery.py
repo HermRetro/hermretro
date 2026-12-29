@@ -109,6 +109,15 @@ def _results(catalog, brief, query="", offset=0, namesOnly=False):
     if type(namesOnly) is not bool:
         raise ValueError("namesOnly must be true or false.")
     query = query.strip().casefold()
+    if isinstance(catalog, Packages) and (event := catalog.guidance.event(query)):
+        key = "studio:" + event["command"]
+        if namesOnly:
+            return {"names": [] if offset else [key]}
+        if offset:
+            return {"matches": {}}
+        next_step = "api:studio" if event["route"] == "import" else "api:events"
+        label = "Check arguments with p.report()" if event["route"] == "import" else "Port this event"
+        return {"matches": {key: label + ". " + event["verify"]}, "inspect": [key, event["inspect"], next_step]}
     suggestions = catalog.suggestions(query or brief) if isinstance(catalog, Packages) else ()
     matches = ranked(catalog, query, brief, suggestions) if query or brief else catalog.summaries()
     size = 6 if query or brief else 16

@@ -518,7 +518,7 @@
     "assets/art/hermretro/compat/gbvm/assembly.py": "8f3292648e57d3c8a4d9048a28565b3f35031345f0fe4821b58fd29e613b45f4",
     "assets/art/hermretro/compat/gbvm/expression.py": "9e119e1c0b3aaae6e12945e65f03415de2bbd7ab7998ba830fb464338fe18ad0",
     "assets/art/hermretro/compat/gbvm/lower.py": "d50ba9220793ad3d607233253bc662d9050ed896da1c890b341446788a5add40",
-    "assets/art/hermretro/compat/studio/__init__.py": "07c52e260ce818e08623c1c3af4880e445be25b0b3a939c70356e2109aa50ddb",
+    "assets/art/hermretro/compat/studio/__init__.py": "c73d4ae77bf6f4880945bec03f03c41c44ef9d2f7cb655b87737c4c0a0f7344b",
     "assets/art/hermretro/compat/studio/actor_events.py": "f8544f6c78347ef7278f90b60d80493332e884d92598e3b6fc7ad553b439c392",
     "assets/art/hermretro/compat/studio/arithmetic.py": "2446f7150db16c76df7336fb6cfbb93537d7ad76a3e2913bdcdb9a38d47c4a5b",
     "assets/art/hermretro/compat/studio/camera.py": "a35ba8e87f476d97e7e23c85e9a701ac6bca235c56e179602fc2862bf03809a4",
@@ -533,6 +533,7 @@
     "assets/art/hermretro/compat/studio/scripts.py": "4fb26e4f37215cf0c84507888d24f8f50ace4282409470c6b2fc5d8380d00672",
     "assets/art/hermretro/compat/studio/sound.py": "33d16f98eead05871667eead006ebe8183928d759e865a4a5cbef784036875bc",
     "assets/art/hermretro/compat/studio/sprites.py": "4797b4dc6c58f5a2e5378152d6804101242c8cb921f2b84d5b591b0d4fe490e3",
+    "assets/art/hermretro/compat/studio/support.py": "6e60907a0be0aaff084f24faa352523c264f93b817970c0266b94f8b356b65bc",
     "assets/art/hermretro/compat/studio/targets.py": "5feddc68b347f020349375913d124eb14c39911199fbbc26d55b8edd736f1bf7",
     "assets/art/hermretro/compat/studio/values.py": "22451923b5ce8207844e8e75447c4cc3211305d3bb73bcbbf5e260552a377d6f",
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
@@ -553,7 +554,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "1112dccbc126519b882bc395a9f0079110fb33a0b2aa2f12d1842a33b20036fa",
+    "assets/art/hermretro/compiler/reference.py": "604f3fb3f51f920073370ef6e02ca76b670dd6fa94ab38f8479167dfa26c3865",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/events/__init__.py": "c89b55bf5e5a33bd3d13e53d51f446941eed3a5cd108896f37dbe0f70f4065bd",
@@ -795,7 +796,7 @@
     "assets/plugins/tile_stream/src/api.h": "6862d15f19790df0114699fc8d6688177a7f1d41a279bd6adc7afbae99ecb7c8",
     "assets/plugins/tile_stream/src/map.c": "94bbacc9153c6e02b19714931eaaaeae194ab1e6cc6c41263f6ec7bf13ecd82c",
     "assets/plugins/tile_stream/src/plugin.c": "f0bcdeab2fa1b66ce39ed7419a9dd53b73fdd82a669aad7f7d4853ca85200047",
-    "assets/plugins/timers/plugin.json": "3da8a702f9fc72f1f8a46fc52986d1601dd681a2b12f3463cae12e356ad3b93f",
+    "assets/plugins/timers/plugin.json": "3f33a5cb84d2f9b1808556ef1a758b84e1b6db0e9e0a6eef48c067e995d6eb80",
     "assets/plugins/timers/src/plugin.c": "1a61fb8c01fece6075eaedcadc3ecadd1fa1cdbd1a0d054534795871f7353d51",
     "assets/plugins/town/plugin.json": "c8c5d93b27519f41ac9d5b7a35fccff55a3be282ff74cd0a08263462967282e2",
     "assets/plugins/town/src/plugin.c": "4dcba6c2491269e8a5eabc9fd714790226e1345eade15a4a8c16b0af91cd9764",
@@ -1063,6 +1064,7 @@
       "calls": [
         "StudioProject(source, *, overrides=None, extensions=None)",
         "StudioProject.report()",
+        "StudioProject.support(command)",
         "StudioProject.ids(kind)",
         "StudioProject.name(kind, identifier)",
         "StudioProject.game()"
@@ -1566,14 +1568,13 @@
     },
     "overlay": {
       "calls": [
-        "g.ui.overlay(*, x=0, y=0, cutoff=144, messages=False)"
+        "g.ui.overlay(*, x=0, y=0, cutoff=144, messages=False)",
+        "g.ui.fill(shade=0, *, rows=18, when='1')"
       ]
     },
     "palettes": {
       "calls": [
-        "g.palette(name, colors)",
-        "g.lighting.tint(name, color, *, strength=8, scope='both')",
-        "g.transition(*, fade=8, hold=4, reveal=None, retries=False, automatic=True)"
+        "g.palette(name, colors)"
       ]
     },
     "particles": {
@@ -1727,8 +1728,7 @@
       "calls": [
         "g.travel.add(room, *, at=(-1, -1), label=None, known=False)",
         "g.travel.map(name, rows, rooms, *, title='', button=None, here='@', unknown='.')",
-        "g.travel.menu(name='atlas', *, button='select', **options)",
-        "g.door(name, *, to=None, requires=None, when=None, destination=(-1, -1), push=False, pop_all=False, open_sprite=None, block=False, **options)"
+        "g.travel.menu(name='atlas', *, button='select', **options)"
       ]
     },
     "undo": {
@@ -1757,8 +1757,7 @@
         "room.positions(mark)",
         "room.spawn(actor, **values)",
         "room.point(value)",
-        "room.buffer(name, count, kind='u8')",
-        "g.door(name, *, to=None, requires=None, when=None, destination=(-1, -1), push=False, pop_all=False, open_sprite=None, block=False, **options)"
+        "room.buffer(name, count, kind='u8')"
       ],
       "material": [
         "solid",
@@ -1856,5 +1855,360 @@
   "spritePoses": {
     "81005a997edb3cff3c5a3c185a181800": "moth"
   },
+  "studioEvents": [
+    {
+      "commands": [
+        "EVENT_ACTOR_MOVE_CANCEL",
+        "EVENT_ACTOR_MOVE_RELATIVE",
+        "EVENT_ACTOR_MOVE_TO",
+        "EVENT_ACTOR_MOVE_TO_VALUE",
+        "EVENT_ACTOR_PUSH"
+      ],
+      "inspect": "tasks",
+      "route": "import",
+      "verify": "Check body position, direction and collisions after the move."
+    },
+    {
+      "commands": [
+        "EVENT_ACTOR_ACTIVATE",
+        "EVENT_ACTOR_COLLISIONS_DISABLE",
+        "EVENT_ACTOR_COLLISIONS_ENABLE",
+        "EVENT_ACTOR_DEACTIVATE",
+        "EVENT_ACTOR_GET_DIRECTION",
+        "EVENT_ACTOR_GET_POSITION",
+        "EVENT_ACTOR_HIDE",
+        "EVENT_ACTOR_SET_DIRECTION",
+        "EVENT_ACTOR_SET_MOVEMENT_SPEED",
+        "EVENT_ACTOR_SET_POSITION",
+        "EVENT_ACTOR_SET_POSITION_RELATIVE",
+        "EVENT_ACTOR_SHOW",
+        "EVENT_ACTOR_START_UPDATE",
+        "EVENT_ACTOR_STOP_UPDATE",
+        "EVENT_IF_ACTOR_AT_POSITION",
+        "EVENT_IF_ACTOR_DIRECTION",
+        "EVENT_IF_ACTOR_DISTANCE_FROM_ACTOR",
+        "EVENT_IF_ACTOR_RELATIVE_TO_ACTOR"
+      ],
+      "inspect": "actors",
+      "route": "import",
+      "verify": "Check actor state and position by source ID, including the collision box offset."
+    },
+    {
+      "commands": [
+        "EVENT_PLAYER_SET_SPRITE"
+      ],
+      "inspect": "animation",
+      "route": "import",
+      "verify": "Check all directions and the original collision box."
+    },
+    {
+      "commands": [
+        "EVENT_CAMERA_LOCK",
+        "EVENT_CAMERA_MOVE_TO",
+        "EVENT_CAMERA_PROPERTY_SET",
+        "EVENT_CAMERA_SET_BOUNDS",
+        "EVENT_CAMERA_SET_LOCK",
+        "EVENT_CAMERA_SET_POSITION",
+        "EVENT_CAMERA_SHAKE"
+      ],
+      "inspect": "camera",
+      "route": "import",
+      "verify": "Check camera_x and camera_y after both forward and reverse movement."
+    },
+    {
+      "commands": [
+        "EVENT_FADE_IN",
+        "EVENT_FADE_OUT"
+      ],
+      "inspect": "transition",
+      "route": "import",
+      "verify": "Check the covered screen and the restored palette."
+    },
+    {
+      "commands": [
+        "EVENT_OVERLAY_HIDE",
+        "EVENT_OVERLAY_MOVE_TO",
+        "EVENT_OVERLAY_SET_SCANLINE_CUTOFF",
+        "EVENT_OVERLAY_SHOW"
+      ],
+      "inspect": "overlay",
+      "route": "import",
+      "verify": "Check hr_window_left, hr_window_top and hr_window_bottom in pixels."
+    },
+    {
+      "commands": [
+        "EVENT_ADD_FLAGS",
+        "EVENT_CLEAR_FLAGS",
+        "EVENT_DEC_VALUE",
+        "EVENT_IF",
+        "EVENT_IF_COLOR_SUPPORTED",
+        "EVENT_IF_CURRENT_SCENE_IS",
+        "EVENT_IF_FALSE",
+        "EVENT_IF_FLAGS_COMPARE",
+        "EVENT_IF_INPUT",
+        "EVENT_IF_TRUE",
+        "EVENT_IF_VALUE",
+        "EVENT_IF_VALUE_COMPARE",
+        "EVENT_INC_VALUE",
+        "EVENT_SET_FALSE",
+        "EVENT_SET_FLAGS",
+        "EVENT_SET_TRUE",
+        "EVENT_SET_VALUE",
+        "EVENT_VARIABLE_MATH"
+      ],
+      "inspect": "numbers",
+      "route": "import",
+      "verify": "Check the destination field with p.name('variable',id) on both branches."
+    },
+    {
+      "commands": [
+        "EVENT_CLEAR_DATA",
+        "EVENT_IF_SAVED_DATA",
+        "EVENT_LOAD_DATA",
+        "EVENT_PEEK_DATA",
+        "EVENT_SAVE_DATA"
+      ],
+      "inspect": "save",
+      "route": "import",
+      "verify": "Reboot with just the battery. Check the slot, fields and resume path."
+    },
+    {
+      "commands": [
+        "EVENT_SCENE_POP_ALL_STATE",
+        "EVENT_SCENE_POP_STATE",
+        "EVENT_SCENE_RESET_STATE",
+        "EVENT_SWITCH_SCENE"
+      ],
+      "inspect": "world",
+      "route": "import",
+      "verify": "Check destination room, arrival and return."
+    },
+    {
+      "commands": [
+        "EVENT_AWAIT_INPUT",
+        "EVENT_COMMENT",
+        "EVENT_GROUP",
+        "EVENT_IDLE",
+        "EVENT_LOOP",
+        "EVENT_LOOP_FOR",
+        "EVENT_LOOP_WHILE",
+        "EVENT_STOP",
+        "EVENT_SWITCH",
+        "EVENT_WAIT"
+      ],
+      "inspect": "tasks",
+      "route": "import",
+      "verify": "Check the next step after each wait, loop or branch."
+    },
+    {
+      "commands": [
+        "EVENT_REMOVE_INPUT_SCRIPT",
+        "EVENT_SET_INPUT_SCRIPT",
+        "EVENT_SET_TIMER_SCRIPT",
+        "EVENT_TIMER_DISABLE",
+        "EVENT_TIMER_RESTART"
+      ],
+      "inspect": "api:g.listen",
+      "route": "import",
+      "verify": "Check repeat input, cancellation and room entry."
+    },
+    {
+      "commands": [
+        "EVENT_CALL_CUSTOM_EVENT"
+      ],
+      "inspect": "api:events",
+      "route": "import",
+      "verify": "Check caller variables and actor parameters."
+    },
+    {
+      "commands": [
+        "EVENT_GBVM_SCRIPT"
+      ],
+      "inspect": "api:gbvm",
+      "route": "import",
+      "verify": "Preflight supported opcodes and test the final variables."
+    },
+    {
+      "commands": [
+        "EVENT_TEXT"
+      ],
+      "inspect": "interface",
+      "route": "import",
+      "verify": "Check the rendered text and closing button."
+    },
+    {
+      "commands": [
+        "EVENT_SOUND_PLAY_EFFECT"
+      ],
+      "inspect": "audio",
+      "route": "import",
+      "verify": "Check effect ownership, routing and audible response."
+    },
+    {
+      "commands": [
+        "EVENT_ACTOR_SET_COLLISION_BOX"
+      ],
+      "inspect": "bodies",
+      "route": "port",
+      "verify": "Check the resized box at a wall and a doorway."
+    },
+    {
+      "commands": [
+        "EVENT_ACTOR_EFFECTS",
+        "EVENT_ACTOR_EMOTE",
+        "EVENT_ACTOR_SET_ANIMATION_SPEED",
+        "EVENT_ACTOR_SET_FRAME",
+        "EVENT_ACTOR_SET_SPRITE",
+        "EVENT_ACTOR_SET_STATE",
+        "EVENT_HIDE_SPRITES",
+        "EVENT_SHOW_SPRITES"
+      ],
+      "inspect": "animation",
+      "route": "port",
+      "verify": "Check the visible frame, facing and sprite pressure."
+    },
+    {
+      "commands": [
+        "EVENT_MUSIC_PLAY",
+        "EVENT_MUSIC_STOP",
+        "EVENT_MUTE_CHANNEL",
+        "EVENT_SET_MUSIC_ROUTINE",
+        "EVENT_TEXT_SET_SOUND_EFFECT"
+      ],
+      "inspect": "audio",
+      "route": "port",
+      "verify": "Check channel routing and playback across room changes."
+    },
+    {
+      "commands": [
+        "EVENT_PALETTE_SET_BACKGROUND",
+        "EVENT_PALETTE_SET_EMOTE",
+        "EVENT_PALETTE_SET_SPRITE",
+        "EVENT_PALETTE_SET_UI"
+      ],
+      "inspect": "palettes",
+      "route": "port",
+      "verify": "Inspect the selected palette on the final ROM."
+    },
+    {
+      "commands": [
+        "EVENT_IF_DEVICE_GBA",
+        "EVENT_IF_DEVICE_SGB",
+        "EVENT_PALETTE_SET_SGB",
+        "EVENT_SET_SGB_COLOR_AREA"
+      ],
+      "inspect": "api:device",
+      "route": "port",
+      "verify": "Check the hardware branch and fallback on a second model."
+    },
+    {
+      "commands": [
+        "EVENT_ADVENTURE_STATE_SET",
+        "EVENT_PLATFORMER_STATE_SET",
+        "EVENT_PLAYER_BOUNCE",
+        "EVENT_REMOVE_ADVENTURE_CALLBACK_SCRIPT",
+        "EVENT_REMOVE_PLATFORMER_CALLBACK_SCRIPT",
+        "EVENT_SET_ADVENTURE_CALLBACK_SCRIPT",
+        "EVENT_SET_PLATFORMER_CALLBACK_SCRIPT"
+      ],
+      "inspect": "motion",
+      "route": "port",
+      "verify": "Check the controller change during play and after reentry."
+    },
+    {
+      "commands": [
+        "EVENT_DATA_TABLE",
+        "EVENT_RESET_VARIABLES",
+        "EVENT_RNG_SEED",
+        "EVENT_VARIABLE_MATH_EVALUATE"
+      ],
+      "inspect": "numbers",
+      "route": "port",
+      "verify": "Check signed results and variable order."
+    },
+    {
+      "commands": [
+        "EVENT_ENGINE_FIELD_SET",
+        "EVENT_ENGINE_FIELD_STORE"
+      ],
+      "inspect": "api:game",
+      "route": "port",
+      "verify": "Map the setting to the matching V3 system."
+    },
+    {
+      "commands": [
+        "EVENT_LINK_CLOSE",
+        "EVENT_LINK_HOST",
+        "EVENT_LINK_JOIN",
+        "EVENT_LINK_TRANSFER"
+      ],
+      "inspect": "link",
+      "route": "port",
+      "verify": "Test both endpoints and disconnection."
+    },
+    {
+      "commands": [
+        "EVENT_PRINT"
+      ],
+      "inspect": "printer",
+      "route": "port",
+      "verify": "Check printed pixels, busy state and error recovery."
+    },
+    {
+      "commands": [
+        "EVENT_CHOICE",
+        "EVENT_DIALOGUE_CLOSE_NONMODAL",
+        "EVENT_MENU",
+        "EVENT_SET_DIALOGUE_FRAME",
+        "EVENT_SET_FONT",
+        "EVENT_TEXT_DRAW",
+        "EVENT_TEXT_SET_ANIMATION_SPEED"
+      ],
+      "inspect": "interface",
+      "route": "port",
+      "verify": "Check rendered labels, user input and the result field."
+    },
+    {
+      "commands": [
+        "EVENT_RATE_LIMIT",
+        "EVENT_SCENE_UPDATE_PAUSE",
+        "EVENT_SCENE_UPDATE_RESUME",
+        "EVENT_SCRIPT_LOCK",
+        "EVENT_SCRIPT_UNLOCK",
+        "EVENT_THREAD_START",
+        "EVENT_THREAD_STOP"
+      ],
+      "inspect": "tasks",
+      "route": "port",
+      "verify": "Check task ownership and cleanup on room exit."
+    },
+    {
+      "commands": [
+        "EVENT_LAUNCH_PROJECTILE",
+        "EVENT_LAUNCH_PROJECTILE_SLOT",
+        "EVENT_LOAD_PROJECTILE_SLOT"
+      ],
+      "inspect": "combat",
+      "route": "port",
+      "verify": "Check firing direction, lifetime, hit and destruction."
+    },
+    {
+      "commands": [
+        "EVENT_REPLACE_TILE_XY",
+        "EVENT_REPLACE_TILE_XY_SEQUENCE"
+      ],
+      "inspect": "tile_stream",
+      "route": "port",
+      "verify": "Verify tile indices, screen pixels and collision behavior."
+    },
+    {
+      "commands": [
+        "EVENT_SCENE_PUSH_STATE"
+      ],
+      "inspect": "world",
+      "route": "port",
+      "verify": "Return through two rooms and check the player position."
+    }
+  ],
   "version": 3
 }

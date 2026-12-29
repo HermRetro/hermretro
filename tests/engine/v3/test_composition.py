@@ -7,7 +7,7 @@ class Composition(PortableGame):
     def test_rebake_committed_example_and_remove_all_plugins(self):
         info = json.loads(self.index.read_text())
         rebuilt = self.convert()
-        for field in ("game", "inputs", "outputs", "checks", "manual", "callOptions"):
+        for field in ("game", "inputs", "outputs", "checks", "manual", "callOptions", "studioEvents"):
             self.assertEqual(info[field], rebuilt[field])
         self.assertEqual(rebuilt["game"]["plugins"], ["drift"])
         result = self.convert("Game().build()")

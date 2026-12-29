@@ -1,5 +1,9 @@
 # Import a GB Studio 4.x project
 
+Look up one event before reading the project with `chromatic_component_list {"query":"EVENT_CAMERA_MOVE_TO"}`
+or `StudioProject.support("EVENT_CAMERA_MOVE_TO")`. An import route has a translator. Preflight the
+actual arguments. For a port, inspect the suggested component or bind a custom event.
+
 Keep one `.gbsproj`, `project/`, `assets/` and any `plugins/` together in `assets/source.zip`.
 Include only project data you intend to share with the game. The portable converter also accepts
 a folder or its project file. Start with a separate V3 game.

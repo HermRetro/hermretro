@@ -2,7 +2,7 @@
   "id": "timers",
   "api": 1,
   "version": "1.0.0",
-  "description": "Delay or repeat actions and tween values with easing.",
+  "description": "Delay or repeat actions and tween numbers with easing.",
   "example": "g.state(rings=0)\ng.timer(\"bell\",20,\"++rings\")\ng.tween(\"height\",0,48,24,curve=\"smooth\")",
   "keywords": [
     "timer",
@@ -16,6 +16,7 @@
     "action",
     "repeat",
     "tween",
+    "values",
     "ease",
     "yoyo",
     "motion",

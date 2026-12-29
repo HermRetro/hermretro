@@ -67,6 +67,13 @@ class StudioProject:
                 self._catalog.pictures.clear()
                 self._catalog.files.clear()
 
+    @staticmethod
+    def support(command):
+        """Look up a translator and a play check without opening a project."""
+        from .support import support
+
+        return support(command)
+
     def report(self):
         """Return JSON-ready diagnostics without writing files or compiling a ROM."""
         c = self._catalog
