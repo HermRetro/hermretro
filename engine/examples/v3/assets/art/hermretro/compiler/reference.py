@@ -20,6 +20,11 @@ from .contract import BUTTONS, LIMITS, PHASES
 
 # These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
 GUIDES = {
+    "api:events": (
+        "Reusable custom events and scripts with typed parameters, field references, nested calls and plugin actions.",
+        "g.event g.call",
+        'g.state(gold=0)\ng.event("award",("add","$to","$n"),params={"to":"field","n":"i16"})\ng.controls(a=g.call("award",to="gold",n=3))\ng.check("pay","a:4",gold=3)',
+    ),
     "api:game": (
         "Start a game, name states, bind controls, run native C, bank data, inspect costs and references, bulk edit assets and build.",
         "Game g.state g.states states.is_ states.set states.value g.controls g.use g.on g.native g.helper g.data g.pause g.freeze g.replace g.describe g.validate g.inspect g.review g.revise g.build",

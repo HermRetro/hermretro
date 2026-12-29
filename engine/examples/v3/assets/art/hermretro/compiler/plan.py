@@ -59,7 +59,14 @@ class Plan:
     def _validate(self):
         symbols = {}
         for name, package in self.packages.items():
-            for label in ("", *package.hooks, *package.values, *package.state, *package.meta.get("data", {})):
+            for label in (
+                "",
+                *package.hooks,
+                *package.values,
+                *package.state,
+                *package.events,
+                *package.meta.get("data", {}),
+            ):
                 symbol = package.prefix + label
                 if other := symbols.get(symbol):
                     raise ValueError(f"{other} and {name}: plugin C namespace collision at {symbol}")

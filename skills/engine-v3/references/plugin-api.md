@@ -75,6 +75,24 @@ original tag in the new state entry. Example for an old save_version of 1
 Keep that tag for later updates. It works in both directions for matching types and lengths.
 One saved field per tag. Use the same or an earlier version. No type conversion is performed.
 
+## Typed events
+
+Add `"events":{"charge":["balance:field","price:u8"]}` to a plugin manifest.
+Declare each argument in order with the same name in src/plugin.c
+
+```c
+void HR(charge)(int16_t *balance, uint8_t price) BANKED {
+    if (*balance >= price) *balance -= price;
+}
+```
+
+Call `g.call("local.shop:charge",price=2,balance="gold")` as a button or menu
+action. This includes the installed package and its dependencies. Use g.use first
+for specific settings. A field is an int16_t pointer. Use uint8_t for bool and
+resource IDs, int8_t, uint8_t, int16_t or uint16_t for matching numbers.
+Use an empty list and (void) for no arguments. Keep event names distinct from
+hooks, settings, tables and state. See [event calls](events.md).
+
 ## Make a plugin easy to discover
 
 Describe the mechanic and include an example usable after `g=Game()`. Search already matches

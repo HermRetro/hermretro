@@ -11,6 +11,7 @@ from .compiler.compose import convert
 from .compiler.contract import PHASES, ident, number
 from .compiler.data import register_table
 from .compiler.flow import Flow
+from .events.authoring import Events
 from .compiler.helpers import add_helper
 from .compiler.plan import Plan
 from .graphics.animation import Cycles
@@ -63,6 +64,7 @@ class Game(Checks, Gameplay):
         self.seed = number(seed, 1, 65535, "seed")
         self.sprite_height = sprite_height
         self.flow = Flow()
+        self.events = Events(self)
         self.timers = Timers(self)
         self.history = History(self)
         self.moves = Moves(self)
@@ -119,9 +121,7 @@ class Game(Checks, Gameplay):
 
     def transition(self, *, fade=8, hold=4, reveal=None, retries=False):
         """Fade room changes and optionally retries and restarts, in displayed frames."""
-        return self.use(
-            "transition", fade=fade, hold=hold, reveal=fade if reveal is None else reveal, retries=retries
-        )
+        return self.use("transition", fade=fade, hold=hold, reveal=fade if reveal is None else reveal, retries=retries)
 
     def simulate(self, **options):
         return self.materials.add(**options)
@@ -131,6 +131,14 @@ class Game(Checks, Gameplay):
 
     def terrain(self, mark, pixels, material="", colors="default", **options):
         return self.world.define(mark, pixels, material, colors, **options)
+
+    def event(self, name, *actions, params=None):
+        """Define one synchronous, banked action usable across scenes."""
+        return self.events.add(name, actions, params)
+
+    def call(self, name, /, **args):
+        """Return an action for a named event or a package:event."""
+        return self.events.call(name, args)
 
     def sequence(self, name, *steps, **options):
         return self.sequences.add(name, steps, **options)

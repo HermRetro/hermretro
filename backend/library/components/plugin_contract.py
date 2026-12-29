@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ...system import paths
 from .. import source_files
+from . import plugin_events
 
 API = "engine/examples/v3/assets/art/hermretro/compiler/api.json"
 C_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,38}")
@@ -140,6 +141,7 @@ def check_metadata(meta):
                 elif not isinstance(value, str) or not re.fullmatch(rules["files"]["binary"], value):
                     raise ValueError(f"{name}.{label}: use a byte list or a file like assets/tiles.bin.")
     state_bytes(meta)
+    plugin_events.signatures(meta, rules["event"], C_NAME)
     for resource, value in meta.get("cost", {}).items():
         if resource not in rules["limits"]:
             raise ValueError(f"{name} has unknown resource {resource}.")
@@ -154,8 +156,10 @@ def check_native(meta, files):
         if path.startswith("src/") and not re.fullmatch(r"src/[A-Za-z][A-Za-z0-9_]{0,38}\.[ch]", path):
             raise ValueError(f"{path} needs a flat C or header file name.")
     hooks = meta.get("hooks", [])
-    if hooks:
+    if hooks or meta.get("events"):
         code = files.get("src/plugin.c", b"").decode()
+        abi = contract()["event"]
+        plugin_events.check_implementations(plugin_events.signatures(meta, abi, C_NAME), code, abi)
         implemented = set(re.findall(contract()["hook"], code))
         if missing := set(hooks) - implemented:
             raise ValueError(f"{meta['id']}/src/plugin.c needs void HR({min(missing)})(void) BANKED.")

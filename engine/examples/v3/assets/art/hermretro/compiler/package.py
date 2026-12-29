@@ -21,6 +21,7 @@ from .contract import (
     setting,
     string_list,
 )
+from ..events.signature import native_signatures
 from .plugin_state import State, parse_state
 
 
@@ -60,6 +61,7 @@ class Package:
     digest: str
     folder: Path
     state: dict[str, State]
+    events: dict
 
     @property
     def prefix(self):
@@ -77,6 +79,8 @@ class Package:
             lines.append(state.declaration(self.prefix + name, extern=True))
         for hook in self.hooks:
             lines.append(f"void {self.prefix}{hook}(void) BANKED;")
+        for label, event in self.events.items():
+            lines.append(event.declare(self.prefix + label, native=True) + ";")
         return "\n".join(lines)
 
 
@@ -157,4 +161,4 @@ def load(name, options, target):
         else:
             for byte in source:
                 number(byte, 0, 255, f"{name}.{label} byte")
-    return Package(name, meta, values, digest, folder, state)
+    return Package(name, meta, values, digest, folder, state, native_signatures(meta))

@@ -161,10 +161,19 @@ class PluginPlan:
         for name, meta in self._selected.items():
             if both := set(meta.get("conflicts", [])) & self._selected.keys():
                 raise ValueError(f"{name} conflicts with {sorted(both)}.")
-            prefix = name.replace(".", "__")
-            if prefix in symbols:
-                raise ValueError(f"{name} and {symbols[prefix]} have the same C namespace.")
-            symbols[prefix] = name
+            prefix = name.replace(".", "__") + "_"
+            for label in (
+                "",
+                *meta.get("hooks", []),
+                *meta.get("state", {}),
+                *meta.get("settings", {}),
+                *meta.get("data", {}),
+                *meta.get("events", {}),
+            ):
+                symbol = prefix + label
+                if symbol in symbols:
+                    raise ValueError(f"{name} and {symbols[symbol]} have the same C namespace at hrp_{symbol}.")
+                symbols[symbol] = name
             for claim in meta.get("exclusive", []):
                 if claim in claims:
                     raise ValueError(f"{name} and {claims[claim]} both own {claim}.")

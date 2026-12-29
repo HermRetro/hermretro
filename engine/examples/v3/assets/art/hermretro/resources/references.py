@@ -44,6 +44,8 @@ class Graph:
             if not isinstance(expr, str):
                 continue
             for token in TOKEN.findall(IGNORE.sub(" ", expr)):
+                if token in self.game.events.bound:
+                    self.links[owner].update(self.game.events.bound[token])
                 if token in self.game.fields:
                     self.hints[owner].add("field:" + token)
                 prefix, _, name = token.partition("_")
@@ -82,6 +84,9 @@ def steps(graph, owner, actions):
 
 def scripts(graph, plan):
     g = graph.game
+    for name, (_, actions) in g.events.rules.items():
+        origin = graph.add("event:" + name, steps=len(actions))
+        graph.links[origin].update(g.events.uses[name])
     for name, value in g.fields.items():
         graph.add("field:" + name, initial=value)
     for name, data in g.tables.items():

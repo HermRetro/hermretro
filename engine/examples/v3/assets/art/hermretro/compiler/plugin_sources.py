@@ -2,6 +2,7 @@
 
 import re
 
+from ..events.signature import check_implementations
 from .contract import HOOK, ident
 from .symbols import public_names
 
@@ -22,6 +23,7 @@ def compile_sources(package):
         sources["plugin.c"] = ""
         paths["plugin.c"] = f"plugin_{package.prefix}impl.c"
     implemented = set(HOOK.findall(sources.get("plugin.c", "")))
+    check_implementations(package.events, sources.get("plugin.c", ""))
     for hook in package.hooks:
         if hook not in implemented:
             raise ValueError(f"{folder}/plugin.c: implement void HR({hook})(void) BANKED")

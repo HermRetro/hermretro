@@ -52,6 +52,7 @@
     "data",
     "defaults",
     "description",
+    "events",
     "example",
     "exclusive",
     "exports",
@@ -131,6 +132,24 @@
       0,
       65535
     ]
+  },
+  "event": {
+    "limit": 32,
+    "parameters": 8,
+    "types": {
+      "field": "int16_t *",
+      "i16": "int16_t",
+      "u16": "uint16_t",
+      "u8": "uint8_t",
+      "i8": "int8_t",
+      "bool": "uint8_t",
+      "actor": "uint8_t",
+      "dialogue": "uint8_t",
+      "room": "uint8_t",
+      "task": "uint8_t"
+    },
+    "comments": "(?s:/\\*.*?\\*/)|//[^\\n]*|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'",
+    "tokens": "[a-zA-Z0-9_]+|[^\\s]"
   },
   "stateFlags": [
     "save",

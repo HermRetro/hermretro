@@ -8,7 +8,7 @@ from .. import source_files
 from .shipped import Component
 
 INDEX = "src/baked/index.json"
-GUIDES = ("api:game", "api:art", "api:checks", "api:maps", "api:device", "api:gbvm")
+GUIDES = ("api:game", "api:art", "api:checks", "api:maps", "api:device", "api:gbvm", "api:events")
 DECLARATION = re.compile(r"\s*(\w+\s+\w+\s*\([^(){};]{0,240}\))\s*(?:BANKED|NONBANKED)?\s*;")
 
 
@@ -74,7 +74,7 @@ class Guidance:
 
     def keywords(self, meta):
         settings = meta.get("settings", {})
-        words = [*meta.get("keywords", []), *meta.get("provides", []), *settings]
+        words = [*meta.get("keywords", []), *meta.get("provides", []), *settings, *meta.get("events", {})]
         for setting in settings.values():
             if setting.get("type") == "enum":
                 words.extend(setting["values"])
@@ -175,7 +175,11 @@ class Guidance:
         name = meta["id"]
         info = self.topic(name)
         if short:
-            result = {k: meta[k] for k in ("example", "cost", "requires", "exclusive", "replay", "data") if meta.get(k)}
+            result = {
+                k: meta[k]
+                for k in ("example", "cost", "requires", "exclusive", "replay", "data", "events")
+                if meta.get(k)
+            }
             if not result.get("example"):
                 result["example"] = f"g.use('{name}')"
         else:
