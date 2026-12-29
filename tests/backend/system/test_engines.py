@@ -62,8 +62,10 @@ class Withheld(unittest.TestCase):
                     self.assertFalse(engines.permits(engine, tool, {**call, option: None}))
 
     def test_the_options_the_studio_itself_leaves_out(self):
-        shared = {"emulator_run.testStart", "rom_build.sourcePath"}
+        shared = {"emulator_run.testStart", "rom_build.sourcePath", "rom_build.pocket"}
         self.assertEqual(refused(engines.HERMRETRO), shared)
+        self.assertEqual(refused(engines.HERMRETRO_V2), shared)
+        self.assertEqual(refused(engines.HERMRETRO_V3), shared - {"rom_build.pocket"})
         self.assertEqual(
             refused(engines.SCRATCH),
             shared

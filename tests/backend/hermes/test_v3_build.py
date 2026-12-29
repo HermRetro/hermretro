@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from backend.hermes import catalog, contracts, host, scope
+from backend.publish.gateway.publish_tools import PUBLISH_TOOL
 from backend.system import engines, paths, script_runner
 from tests.support import isolated_home, make_c_game
 
@@ -109,6 +110,14 @@ class ConvertAndBuild(unittest.TestCase):
         self.assertEqual(result["structuredContent"]["pocket"], pair)
         self.assertEqual(self.compile.call_args.args[1], {"pocket": True})
         self.script.assert_called_once()
+
+    def test_export_modes_are_advertised_only_in_the_v3_guide(self):
+        chosen = scope.current("owner")
+        for engine in engines.PROFILES:
+            policy = replace(chosen, engine=engine)
+            offered = catalog._schema(PUBLISH_TOOL["name"], PUBLISH_TOOL, policy)
+            extra = ["web", "pocket"] if engine == engines.HERMRETRO_V3 else []
+            self.assertEqual(offered["parameters"]["properties"]["mode"]["enum"], ["source", "game", *extra])
 
     def test_only_parent_v3_can_discover_and_request_conversion(self):
         self.game("other", engines.HERMRETRO_V2)

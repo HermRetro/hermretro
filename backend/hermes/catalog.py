@@ -118,6 +118,13 @@ def _schema(name, schema, policy):
         return {**schema, "description": _listed(schema.get("description", ""), policy)}
     if name == "chromatic_present_game":
         return _present_game(schema, policy)
+    if name == "chromatic_game_publish" and not engines.of(policy.engine).game_plugins:
+        schema = deepcopy(schema)
+        fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
+        if "mode" in fields:
+            fields["mode"].update(
+                enum=["source", "game"], description="source by default; an update keeps the last release's."
+            )
     if name == "chromatic_plan_review" and not engines.of(policy.engine).open_design:
         schema = deepcopy(schema)
         fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
