@@ -8,6 +8,28 @@ from .tracker_fixture import uge
 
 
 class StudioMedia(StudioFixture):
+    def test_inline_font_references_are_registered_and_variable_indices_are_visible_in_preflight(self):
+        path = self.root / "assets/fonts"
+        shutil.copyfile(path / "mono.png", path / "signs.png")
+        self.change("assets/fonts/signs.png.gbsres", _resourceType="font", id="signs")
+        args = dict(text="A!F:signs!B$00$%f$01$C")
+        self.change(SCENE, script=[dict(command="EVENT_TEXT", args=args)])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"] and "font indices" in str(p.report()),p.report()
+g=p.game()
+assert p.name("font","signs") in g.ui.faces
+g.build()"""
+        )
+        self.change(SCENE, script=[dict(command="EVENT_TEXT", args={"text": "!F:absent!Test"})])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert "absent" in str(p.report()["unsupported"]),p.report()
+Game().build()"""
+        )
+
     def test_auto_color_reports_overflow_and_conflicting_monochrome_shades(self):
         from PIL import Image
 

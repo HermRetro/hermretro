@@ -59,25 +59,24 @@ g.build()`,
   );
 });
 
-function font() {
+function font(row = 3) {
   const image = new PNG({ width: 128, height: 112 });
   for (let y = 0; y < image.height; y++)
     for (let x = 0; x < image.width; x++) {
       const i = 4 * (y * image.width + x);
       const code = 32 + (y >> 3) * 16 + (x >> 3);
-      const shade = (y & 7) === 3 && code & (128 >> (x & 7)) ? 0 : 240;
+      const shade = (y & 7) === row && code & (128 >> (x & 7)) ? 0 : 240;
       image.data.fill(shade, i, i + 3);
       image.data[i + 3] = 255;
     }
   return PNG.sync.write(image);
 }
 
-test("GB Studio and V3 draw both bitplanes of the selected font on the background and window", { skip }, async (t) => {
-  const project = await starter(t);
+async function addSheet(project, id) {
   await add(project, "assets/fonts/bits.png", font());
   await add(project, "assets/fonts/bits.png.gbsres", {
     _resourceType: "font",
-    id: "bits",
+    id,
     name: "Bits",
     symbol: "font_bits",
     width: 128,
@@ -85,6 +84,59 @@ test("GB Studio and V3 draw both bitplanes of the selected font on the backgroun
     filename: "bits.png",
     mapping: {},
   });
+}
+
+test(
+  "a Studio inline font covers digits and character fields and a variable restores the default sheet",
+  { skip },
+  async (t) => {
+    const project = await starter(t);
+    const id = "cff443de-fb31-4d80-95e3-06f2573da354";
+    await add(project, "assets/fonts/mono.png", font(5));
+    await addSheet(project, id);
+    await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+      scene.script = [246, 77, 0, 1].map((value, i) => ({
+        id: "v" + i,
+        command: "EVENT_SET_VALUE",
+        args: { variable: String(i), value: { type: "number", value } },
+      }));
+      scene.script.push(
+        {
+          id: "text",
+          command: "EVENT_TEXT",
+          args: { text: "A!F:" + id + "!B$00$%c$01$%f$02$C$00$" },
+        },
+        {
+          id: "next",
+          command: "EVENT_TEXT",
+          args: { text: "D%f$03$E%D4$00$" },
+        },
+      );
+    });
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+g=p.game()
+g.ui.charset("M")
+g.test("inline","-:70",sync=True).expect(hr_font=0,hr_ink=0,dialogue=1).then(
+    "a:3 -:75",hr_font=0,hr_ink=0,dialogue=2,overflow=0
+)
+g.build()`,
+      await archive(project),
+    );
+    const { rom } = await nativeBuild(project);
+    await promisify(execFile)(
+      paths.emulatorPython,
+      ["-B", fileURLToPath(new URL("./studio_draw.py", import.meta.url)), rom, build.rom.path, "inline"],
+      { timeout: 30000 },
+    );
+  },
+);
+
+test("GB Studio and V3 draw both bitplanes of the selected font on the background and window", { skip }, async (t) => {
+  const project = await starter(t);
+  await addSheet(project, "bits");
   await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
     let id = 0;
     const event = (cmd, args) => ({ id: "d" + id++, command: "EVENT_" + cmd, args, children: {} });

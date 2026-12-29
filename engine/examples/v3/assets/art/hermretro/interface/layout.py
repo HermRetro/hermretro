@@ -37,6 +37,7 @@ def _layouts(ui, out):
     for i, ((locale, translations), (face, alphabet)) in enumerate(variants):
         view = copy(ui)
         view.face = alphabet
+        view.face_name = face
         view.translations = {**ui.translations, **translations}
         render = []
         font = Typesetter(view)
@@ -55,6 +56,7 @@ def _layouts(ui, out):
                 height, page = emit_message(view, message, out, name)
                 rows = max(height, rows)
                 fonts.append(page)
+                fonts.extend(page.alternates.values())
                 render.append(f"case MSG_{key}: hr_page_{name}(); return;")
         except ValueError as exc:
             label = locale if face == "base" else f"{locale} font {face}"
@@ -121,17 +123,33 @@ void hr_layout(void) BANKED {{
     )
 
 
+def _ink(layouts, out, plan):
+    """Bind dynamic glyphs only during a field draw. Never change the selected UI font."""
+    inline = any(
+        (font.digits or font.codes) and font.name != layout.face for layout in layouts for font in layout.fonts
+    )
+    if not inline:
+        out.header += "\n#define HR_GLYPH_FACE hr_font\n"
+        return ""
+    plan.charge("interface", "wram", 1)
+    out.header += """
+extern uint8_t hr_ink;
+#define HR_GLYPH_FACE (hr_ink ? hr_ink - 1u : hr_font)
+"""
+    return "uint8_t hr_ink;\n"
+
+
 def _digits(layouts, ui, out, plan):
     tables = {}
     for layout in layouts:
         for font in layout.fonts:
             if font.digits:
-                tables[layout.face] = font.digits
+                tables[font.name] = font.digits
     if len({tuple(row) for row in tables.values()}) <= 1:
         out.header += "\nextern const uint8_t hr_digits[];\n"
         return array("hr_digits", next(iter(tables.values()), [0] * 12))
     plan.charge("interface", "rom", 12 * (len(ui.faces) - 1))
-    out.header += "\nextern const uint8_t hr_digit_table[];\n#define hr_digits (hr_digit_table + 12u*hr_font)\n"
+    out.header += "\nextern const uint8_t hr_digit_table[];\n#define hr_digits (hr_digit_table + 12u*HR_GLYPH_FACE)\n"
     return array("hr_digit_table", [tile for face in ui.faces for tile in tables.get(face, [0] * 12)])
 
 
@@ -156,7 +174,7 @@ def emit_interface(ui, out, plan):
     display = _language_switch(ui, layouts, out, plan)
     rows = max(layout.rows for layout in layouts)
     fonts = [font for layout in layouts for font in layout.fonts]
-    digits = _digits(layouts, ui, out, plan)
+    digits = _ink(layouts, out, plan) + _digits(layouts, ui, out, plan)
     compile_characters(ui, layouts, out, plan)
     if any(font.cues for font in fonts):
         compile_cues(out, plan)

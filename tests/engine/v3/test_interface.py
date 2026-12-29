@@ -4,6 +4,25 @@ from .fixture import PortableGame
 
 
 class Screens(PortableGame):
+    def test_inline_fonts_wrap_with_the_active_face_and_reject_unknown_names(self):
+        self.convert(
+            """g=Game(initial=65,face=1,n=3)
+g.ui.font("signs", ["33333333"]*8, first=65)
+g.ui.charset("A")
+g.dialogue("panel","!F:signs!AAAAAAAAAA AAAAAAAAAA {initial:c}\\n!V:face!A!W:1f!{n:d}")
+g.build()"""
+        )
+        page = (self.index.parent / "game_page_panel.c").read_text()
+        self.assertIn("switch ((uint8_t)face)", page)
+        self.assertIn("hr_ink=FONT_signs+1", page)
+        self.assertIn("HR_TEXT_DELAY", page)
+        for text, error in [
+            ("!F:missing!A", "Unknown dialogue font"),
+            ("!V:oops!A", "game field"),
+            ("!V:i!A!V:j!B", "one font field"),
+        ]:
+            self.convert(f'g=Game(i=0,j=0); g.dialogue("page","{text}"); g.build()', fails=error)
+
     def test_inline_pacing_is_optional_bounded_and_keeps_dynamic_field_positions(self):
         header = self.index.parent / "game_runtime.h"
         self.convert('g=Game();g.dialogue("bar","Ready!");g.build()')

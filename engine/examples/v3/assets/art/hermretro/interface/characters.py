@@ -15,7 +15,7 @@ def compile_characters(ui, layouts, out, plan):
     for layout in layouts:
         for font in layout.fonts:
             if font.codes:
-                fonts[layout.face] = font
+                fonts[font.name] = font
     if not fonts:
         return
     chars = ui.alphabet or tuple(map(chr, range(32, 127)))
@@ -38,7 +38,7 @@ def compile_characters(ui, layouts, out, plan):
         if "256 background tiles" in str(exc):
             raise ValueError(f"{exc} Limit variable characters with g.ui.charset('ABC').") from exc
         raise
-    index = f"(uint16_t)hr_font*{stride}u+" if len(ui.faces) > 1 else ""
+    index = f"(uint16_t)HR_GLYPH_FACE*{stride}u+" if len(ui.faces) > 1 else ""
     plan.charge("interface", "rom", len(glyphs) * 2)
     out.header += "\nuint8_t hr_character(uint8_t code) BANKED;\n"
     out.files["game_characters.c"] = module(

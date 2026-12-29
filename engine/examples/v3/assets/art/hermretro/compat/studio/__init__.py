@@ -11,7 +11,7 @@ from .repairs import Repairs
 from .scenes import Scenes
 from .values import Variables
 
-RESOURCES = {"scene": "room", "actor": "actor", "trigger": "actor", "variable": "field"}
+RESOURCES = {"scene": "room", "actor": "actor", "trigger": "actor", "variable": "field", "font": "font"}
 
 
 class StudioProject:
@@ -116,7 +116,7 @@ class StudioProject:
         if self._catalog is None:
             raise ValueError("Read the project report before looking up names")
         if string(kind, "resource type") not in RESOURCES:
-            raise ValueError("Look up a scene, actor, trigger or variable. Use ids() for source assets.")
+            raise ValueError("Look up a scene, actor, trigger, font or variable. Use ids() for source assets.")
         return self._catalog.name(kind, identifier)
 
     def ids(self, kind):

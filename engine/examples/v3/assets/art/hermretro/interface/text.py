@@ -26,12 +26,25 @@ class Typesetter:
         self.glyphs = {**HUD, **EXTRA, **ui.glyphs}
         self.proportional = ui.proportional
         self.face = ui.face
+        self.name = getattr(ui, "face_name", None)
+        self.alternates = {}
         self.strings = {}
         self.digits = None
         self.clocks = False
         self.decimals = False
         self.codes = False
         self.cues = False
+
+    def alternate(self, name):
+        if name not in self.ui.faces:
+            raise ValueError(f"Unknown dialogue font {name}. Register it with g.ui.font().")
+        if name == self.name:
+            return self
+        if name not in self.alternates:
+            other = Typesetter(self.ui)
+            other.name, other.face = name, self.ui.faces[name]
+            self.alternates[name] = other
+        return self.alternates[name]
 
     def tile(self, pixels):
         return self.art.allocate(planar(pixels))

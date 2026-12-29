@@ -72,6 +72,7 @@ V3 rounds movement to sixteenths of a pixel and caps dashes at 32 pixels per upd
 Compile-time feature switches belong in the project. For new games use [movement settings](movement.md#change-movement-during-play).
 Actor moves use the V3 collision box. Check diagonal corners, pushing, fractional speeds and camera bounds in play.
 For [text and menus](screens.md#dialogue-options) check avatar, wrapping, confirmation and B.
+Inline `!F:id!` selects a font. Check `%f$01$` indices with `list(g.ui.faces).index(p.name("font",id))`.
 Dialogue accepts speed changes, variable tempo, timed waits and octal input stops. Studio input stops
 are skipped at instant speed. Test with fast-forward and again with fresh button presses.
 A list opens on the right. Dialogue menus fill four rows before moving right.

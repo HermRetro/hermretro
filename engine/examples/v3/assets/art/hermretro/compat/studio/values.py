@@ -3,7 +3,7 @@
 import re
 
 from ...compiler.contract import BUTTONS, number
-from . import text_controls
+from . import fonts, text_controls
 from .arithmetic import BINARY, COMPARE, UNARY, binary, signed, unary
 from .catalog import items, string, symbol
 from .expressions import Expression
@@ -259,9 +259,14 @@ class Variables:
             spec, key, code = match.groups()
             if code:
                 key, spec = code, "%c"
-            if spec == "%f" or spec == "%t" and not dialogue:
+            if spec in ("%f", "%t") and not dialogue:
                 raise ValueError(f"Port dialogue control codes explicitly: {spec}")
             field = self.field(str(int(key)) if key.isdecimal() else key, site)
+            if spec == "%f":
+                self.catalog.diag.note(
+                    "Font fields count from zero in V3 registration order, default first. Check font indices in the ROM."
+                )
+                return f"!V:{field}!"
             if spec == "%t":
                 return f"!T:{field}!"
             width = "c" if spec == "%c" else "d"
@@ -270,5 +275,7 @@ class Variables:
             return f"{{{field}:{width}}}"
 
         variable = r"([0-9]{1,3}|[LTV][0-9])"
+        if dialogue:
+            raw = fonts.inline(self.catalog, self.game.ui, raw)
         text = re.sub(rf"(%D[0-9]|%[dfct])?\${variable}\$|#{variable}#", insert, raw)
         return text_controls.check(text_controls.controls(text) if dialogue else text, dialogue)

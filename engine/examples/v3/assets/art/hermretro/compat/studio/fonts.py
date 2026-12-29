@@ -1,5 +1,7 @@
 """Read the sheet and optional font mapping from the imported snapshot."""
 
+import re
+
 from .catalog import string
 from .files import document
 from .maps import image
@@ -24,3 +26,12 @@ def initialize(catalog, ui):
     if fonts:
         uid = catalog.options.get("defaultFontId") or next(iter(fonts))
         register(catalog, ui, uid, default=True)
+
+
+def inline(catalog, ui, text):
+    def insert(match):
+        uid = match[1]
+        register(catalog, ui, uid)
+        return f"!F:{catalog.name('font', uid)}!"
+
+    return re.sub(r"!F:([^!\s]{1,128})!", insert, text)

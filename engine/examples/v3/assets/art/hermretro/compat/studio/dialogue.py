@@ -4,7 +4,7 @@ from math import ceil
 
 from ...compiler.contract import number
 from . import fonts
-from .catalog import symbol
+from .catalog import items, symbol
 from .maps import colors, image, indices
 from .values import literal
 
@@ -88,6 +88,9 @@ class Dialogue:
         pages = raw if isinstance(raw, list) else [raw]
         if not 1 <= len(pages) <= 64:
             raise ValueError("Use 1 to 64 text pages")
+        for item in items(args.get("references", []), "text references"):
+            if item.get("type") == "font":
+                fonts.register(self.catalog, self.ui, item.get("id"))
         pages = [self.values.text(page, site, dialogue=True) for page in pages]
         close = args.get("closeWhen", "key")
         if close not in ("key", "text", "notModal"):

@@ -1,6 +1,28 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test(
+  "a wrapped inline sheet survives pagination, resets on the next paragraph and bounds invalid indices",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(style=1,bad=9)
+g.ui.style(lines=1)
+g.ui.font("bold",["33333333"]*8,first=65)
+g.dialogue("book",["!V:style!AAAAAAAAAA AAAAAAAAAA","AAAAAAAAAA"],button="start",speed=0)
+g.dialogue("fallback","!V:bad!A",button="b",speed=0)
+g.test("wrap","-:12 start:4 -:12").expect(dialogue="book",hr_pages=3,hr_font=0).then(
+    "a:4 -:12",dialogue_page=1,hr_font=0).same_as().then(
+    "a:4 -:12",dialogue_page=2,hr_font=0,overflow=0
+).prove("a",field="dialogue_page",region=(0,136,80,8),minimum=180)
+g.check("bound","-:8 b:4 -:12",dialogue="fallback",hr_font=0,overflow=64)
+g.build()`,
+    );
+  },
+);
+
 test("font selection and locale are independent and digits follow the active font", { skip }, async (t) => {
   await compose(
     t,

@@ -4,13 +4,27 @@ import re
 from dataclasses import replace
 
 from ..compiler.contract import BUTTONS, number
+from . import runs
 
-TAG = re.compile(r"!(?:S[0-7]|W:[0-9]{1,5}[fs]|[KI]:[A-Za-z+]+|T:[A-Za-z][A-Za-z0-9_]*)!")
+TAG = re.compile(r"!(?:S[0-7]|W:[0-9]{1,5}[fs]|[KI]:[A-Za-z+]+|T:[A-Za-z][A-Za-z0-9_]*)!|" + runs.FACE)
+
+
+def chunks(font, text):
+    """Use identical boundaries for word wrapping and tile emission."""
+    current, cursor = font, 0
+    for match in TAG.finditer(text):
+        token = match[0][1:-1]
+        change = token.startswith("F:")
+        yield current, text[cursor : match.start()], None if change else token
+        if change:
+            current = font.alternate(token[2:])
+        cursor = match.end()
+    yield current, text[cursor:], None
 
 
 def width(font, text):
-    # Start a fresh tile at each boundary, including in proportional text.
-    return sum(font.width(part) for part in TAG.split(text) if part)
+    _, lines = runs.variants(font, text)
+    return max(sum(face.width(part) for face, part, _ in chunks(font, line)) for line in lines)
 
 
 def action(tag, game):
@@ -35,19 +49,32 @@ def action(tag, game):
 class Cues:
     def __init__(self, modal):
         self.modal = modal
+        self.count = 0
         self.code = []
+
+    def draw(self, font, text, row, margin, width):
+        field, lines = runs.variants(font, text)
+        layouts = []
+        for line in lines:
+            self.code = []
+            body = font.line(line, row, indent=margin, columns=width, cues=self)
+            layouts.append(" ".join([body, *self.code]))
+        # Substituting a face changes tile positions but never the cue sequence.
+        self.count += len(self.code)
+        return runs.select(field, layouts)
 
     def layout(self, font, text, offset):
         """Keep each field's position relative to the start of the complete line."""
         tiles = []
         fields = []
-        cursor = 0
-        for token in TAG.finditer(text):
-            run, dynamic = font.layout(text[cursor : token.start()])
-            fields.extend(replace(item, column=item.column + len(tiles)) for item in dynamic)
+        for face, part, token in chunks(font, text):
+            run, dynamic = face.layout(part)
+            name = face.name if face is not font else None
+            fields.extend(replace(item, column=item.column + len(tiles), face=name) for item in dynamic)
             tiles.extend(run)
-            cursor = token.end()
-            mode, value = action(token[0][1:-1], font.ui.game)
+            if token is None:
+                continue
+            mode, value = action(token, font.ui.game)
             if mode == "HR_TEXT_DELAY" and not value:
                 continue
             if not self.modal and mode in ("HR_TEXT_KEY", "HR_TEXT_INPUT"):
@@ -56,11 +83,9 @@ class Cues:
             for item in fields:
                 if item.flexible:
                     position += f"+hr_decimal_width({item.name})-1"
-            index = number(len(self.code), 0, 31, "text cue index")
+            index = number(self.count + len(self.code), 0, 31, "text cue index")
             self.code.append(f"hr_text_cue({index}, {position}, {mode}, {value});")
-        run, dynamic = font.layout(text[cursor:])
-        fields.extend(replace(item, column=item.column + len(tiles)) for item in dynamic)
-        return tiles + run, fields
+        return tiles, fields
 
 
 def compile_cues(out, plan):

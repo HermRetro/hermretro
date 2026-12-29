@@ -10,8 +10,15 @@ class Field:
     width: int
     writer: str
     flexible: bool = False
+    face: str | None = None
 
     def paint(self, at, index):
+        draw = self._write(at, index)
+        if self.face:
+            return f"hr_ink=FONT_{self.face}+1; {draw} hr_ink=0;"
+        return draw
+
+    def _write(self, at, index):
         if self.writer == "hr_character":
             return f"hr_panel[{at}]=hr_character({self.name});"
         if self.flexible:
