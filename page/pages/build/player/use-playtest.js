@@ -2,7 +2,7 @@ import { atom, host, useEffect, useRef, useState, useValue } from '#sdk'
 import { saveCapture } from '#areas/player/index.js'
 import { checklist } from './checks.js'
 import { rememberChecks, savedChecks } from './playtest-records.js'
-import { messageFor, promptFor } from './feedback.js'
+import { feedbackFrames, messageFor, promptFor } from './feedback.js'
 
 // A send takes the inline frame out of the transcript before the gateway replies. Keep unsent
 // notes in memory across that handoff and closing/reopening the player. Never store frames on disk as drafts.
@@ -41,15 +41,16 @@ export function levelReport(card) {
 
 export function playtestChecks(ctx, record, report) {
   const saved = savedChecks(ctx, record)
+  const ids = new Map(report?.checks?.map(check => ['#' + check.id.toLowerCase(), check.id]))
   // Keep past drafts in Review when a revised report reuses the same check ID.
   const items = checklist(report, record.n, saved).map(item => {
     const prompt = promptFor(item, report)
-    return { ...item, prompt, draftKey: JSON.stringify([item.key, prompt]), level: report?.level }
+    return { ...item, planId: ids.get(item.key), prompt, draftKey: JSON.stringify([item.key, prompt]), level: report?.level }
   })
   return { items, pending: items.filter(item => ['fixed', 'failed', 'untested', 'review'].includes(item.state)) }
 }
 
-export function usePlaytest({ ctx, game, build, record, report, sessionKey, onSend, canUseBackend, frameRef }) {
+export function usePlaytest({ ctx, game, build, record, items, sessionKey, onSend, canUseBackend, frameRef }) {
   const [session] = useState(() => sessionFor(sessionKey))
   const { entries, sending } = useValue(session)
   const mounted = useRef(false)
@@ -58,7 +59,6 @@ export function usePlaytest({ ctx, game, build, record, report, sessionKey, onSe
     return () => { mounted.current = false }
   }, [])
   const answers = entries.map(([, value]) => value).filter(value => value.text.trim())
-  const { items, pending } = playtestChecks(ctx, record, report)
   const update = (key, answer) => {
     const state = session.get()
     if (state.sending) return
@@ -75,21 +75,22 @@ export function usePlaytest({ ctx, game, build, record, report, sessionKey, onSe
     const attachments = []
     session.set({ entries, sending: true })
     try {
-      for (const [index, answer] of answers.entries()) {
-        if (!answer.image) continue
+      for (const { image, items: numbers } of feedbackFrames(answers)) {
         if (!current()) return false
-        const { path, failure } = await saveCapture(game, answer.image)
+        const { path, failure } = await saveCapture(game, image)
         if (!path) {
           host.notify({ kind: 'warning', message: 'Could not attach frame: ' + failure })
           return false
         }
-        const name = 'Frame ' + (index + 1)
-        attachments.push({ path, name, image: answer.image, detail: name + ' for item ' + (index + 1) + ': ' + path })
+        const name = 'Frame ' + numbers[0]
+        const detail = 'Frame for ' + (numbers.length > 1 ? 'items ' : 'item ') + numbers.join(', ') + ': ' + path
+        attachments.push({ path, name, image, detail })
       }
       if (!current()) return false
-      const text = messageFor(game, build, answers)
+      const text = messageFor(game, build, answers, true)
+      const shown = messageFor(game, build, answers)
       const options = { mustLand: true, retryInPlayer: true }
-      if (!await onSend(text, text, attachments, options)) return false
+      if (!await onSend(text, shown, attachments, options)) return false
       session.set({ entries: [], sending: false })
       if (build) {
         const currentKeys = new Set(items.map(item => item.draftKey))
@@ -105,5 +106,5 @@ export function usePlaytest({ ctx, game, build, record, report, sessionKey, onSe
     }
   }
 
-  return { answers, items, pending, update, drafts: new Map(entries), sending, send }
+  return { answers, update, drafts: new Map(entries), sending, send }
 }

@@ -119,6 +119,7 @@ await runScenarios([
       await press('Works')
       await press('Next')
       await press('Other')
+      await press('Attach frame')
       await typeInto(ip().querySelector('textarea'), 'A neutral observation')
       await press('Next')
       check('a later status read keeps the build questions, including an explicit question on a pass', () => {
@@ -154,10 +155,19 @@ await runScenarios([
         assert.equal(scenario.storage.playtest, undefined)
         assert.equal(prompts.length, 0)
       })
-      scenario.byMethod[capture] = () => ({ path: '/captures/wings.png' })
+      let uploads = 0
+      scenario.byMethod[capture] = () => {
+        uploads++
+        return { path: '/captures/wings.png' }
+      }
       await press('Send feedback')
       check('one accepted submission carries the edited replies, screenshot and exact pin', () => {
         assert.equal(prompts.length, 1)
+        assert.equal(uploads, 1)
+        assert.match(prompts[0].text, /^Frame for items 1, 2: \/captures\/wings.png\n/)
+        assert.equal(prompts[0].text.split('/captures/wings.png').length, 2)
+        assert.match(prompts[0].text, /Tail movement feels right\? \[tail\]/)
+        assert.doesNotMatch(prompts[0].text, /base64/)
         assert.equal(prompts[0].session_id, 'rt-of-st-play')
         assert.match(prompts[0].text, /\/captures\/wings.png.*Frog Post.*Build #1.*1\. Can you hear the wings\?.*x=80, y=72.*Too quiet · After landing.*2\. Takeoff.*A neutral observation.*3\. Tail.*Works.*4\. Report issue.*The bird is stuck/s)
         assert.doesNotMatch(prompts[0].text, /Landing|Discard this edit/)

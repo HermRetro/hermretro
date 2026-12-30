@@ -104,7 +104,10 @@ Messages already held by Hermes stay in its queue.
 **Playtest feedback.** The checklist records the played build's identity, conversation and studio. A
 reused build number cannot inherit another version's checkmarks. Earlier unresolved reports in
 the same conversation return as rechecks. Unverified legacy answers stay out of the checklist.
-Only accepted feedback updates checkmarks. An unsuccessful local write never resends feedback.
+Only accepted feedback updates checkmarks. A failed local read or write leaves existing history alone.
+The agent receives the test plan ID alongside a custom question. Answers sharing an identical screenshot
+refer to one file by item number. Annotations share the build and frame details when the message is sent,
+so removing the first mark leaves the others in context.
 
 **Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the Settings menu's Build tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft, also editable during first-run setup before a model is selected), `buildStartWith` (`build` or `plan`, how New Game starts, set in the Build tab), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the Settings menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
 

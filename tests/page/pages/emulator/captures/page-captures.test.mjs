@@ -73,7 +73,7 @@ async function strip(helpers, list, video, binding = { instance: 'current-copy',
     await settle()
     return saved[before]?.gif && readGif(Buffer.from(saved[before].gif, 'base64'))
   }
-  return { busy, figure, makeGif, saved, videos }
+  return { busy, figure, makeGif, saved, studio, videos }
 }
 
 /** One of 32 colours, the next one four times a second, as a GIF has it: 0xrrggbb. */
@@ -96,7 +96,7 @@ await runScenarios([
     name: 'large capture gallery',
     body: async helpers => {
       const { act, check, click, dom, scenario, settle } = helpers
-      const { figure } = await strip(helpers, Array.from({ length: 85 }, (_, i) => 'clip-' + i + '.mp4'), { duration: 6, paint: painted })
+      const { figure, studio } = await strip(helpers, Array.from({ length: 85 }, (_, i) => 'clip-' + i + '.mp4'), { duration: 6, paint: painted })
       const gallery = () => dom.window.document.querySelector('.cs-rp-caps')
       const frame = dom.window.document.querySelector('.cs-rp-stage iframe').contentWindow
       const commands = []
@@ -106,7 +106,14 @@ await runScenarios([
       const before = scans()
       await saved(dom.window)
       assert.equal(scans(), before)
+      const initial = scenario.captures
+      scenario.captures = { ...initial, isFetching: true }
+      await studio.rerender()
       await saved(frame)
+      await saved(frame)
+      assert.equal(scans(), before, 'writes during a listing do not race it')
+      scenario.captures = initial
+      await studio.rerender()
       check('one batch mounts and a write from the current frame refreshes it without polling', () => {
         assert.equal(gallery().querySelectorAll('video').length, 8)
         assert.ok(!figure('clip-8.mp4'))
@@ -122,6 +129,25 @@ await runScenarios([
         assert.ok(!figure('clip-0.mp4') && figure('clip-8.mp4'))
         assert.equal(gallery().querySelectorAll('video').length, 8)
       })
+      const doc = dom.window.document
+      Object.defineProperty(doc, 'hidden', { value: false, configurable: true })
+      const clip = figure('clip-8.mp4').querySelector('video')
+      clip.pause = () => clip.dispatchEvent(new dom.window.Event('pause'))
+      const full = element => act(async () => {
+        doc.fullscreenElement = element
+        doc.dispatchEvent(new dom.window.Event('fullscreenchange'))
+      })
+      await play('clip-8.mp4')
+      await full(clip)
+      assert.equal(commands.at(-1), 'hold', 'fullscreen recording keeps playing')
+      await full(null)
+      await full(doc.querySelector('.cs-rp-stage'))
+      check('fullscreen gameplay stops the hidden recording and releases the game', () => {
+        assert.equal(commands.at(-1), 'release')
+      })
+      await full(null)
+      delete doc.fullscreenElement
+      delete doc.hidden
       await play('clip-8.mp4')
       await click('Captures')
       await saved(frame)

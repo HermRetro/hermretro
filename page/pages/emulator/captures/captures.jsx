@@ -1,4 +1,4 @@
-import { Button, Codicon, useEffect, useQuery, useQueryClient, useRef, useState } from '#sdk'
+import { Button, Codicon, useEffect, useMemo, useQuery, useQueryClient, useRef, useState } from '#sdk'
 import { callStudio, studioError } from '#core/backend.js'
 import { ID } from '#core/ids.js'
 import { studioConnection } from '#core/routing.js'
@@ -21,12 +21,8 @@ function Capture({ ctx, game, listing, path, url, createdAt, playing, onPlayback
   useEffect(() => {
     const clip = video.current
     if (!clip) return
-    const pause = () => { if (!clip.paused) clip.pause() }
-    const hide = () => { if (document.hidden) pause() }
-    document.addEventListener('visibilitychange', hide)
     return () => {
-      document.removeEventListener('visibilitychange', hide)
-      pause()
+      if (!clip.paused) clip.pause()
       if (playing.current === clip) {
         playing.current = null
         onPlayback(false)
@@ -67,15 +63,40 @@ export function Captures({ ctx, game, onPlayback }) {
   const client = useQueryClient()
   const playing = useRef(null)
   const [page, setPage] = useState(0)
+  const connection = studioConnection()
+  const queryKey = useMemo(() => [ID, 'captures', game.id, connection, ctx.workspace, game.projectRoot],
+    [game.id, connection, ctx.workspace, game.projectRoot])
+  const [changed, setChanged] = useState(null)
   const captures = useQuery({
-    queryKey: [ID, 'captures', game.id, studioConnection(), ctx.workspace, game.projectRoot],
+    queryKey,
     queryFn: () => listCaptures(game.id),
     refetchOnMount: 'always',
     retry: false
   })
   useEffect(() => watchCaptures(id => {
-    if (id === game.id) void client.invalidateQueries({ queryKey: [ID, 'captures', id] })
-  }), [client, game.id])
+    if (id === game.id) setChanged(queryKey)
+  }), [queryKey, game.id])
+
+  // A save during a listing needs one fresh read when the old one settles.
+  useEffect(() => {
+    if (changed !== queryKey || captures.isFetching) return
+    setChanged(null)
+    void client.invalidateQueries({ queryKey, exact: true })
+  }, [changed, queryKey, captures.isFetching, client])
+
+  useEffect(() => {
+    const pauseHidden = () => {
+      const clip = playing.current
+      const full = document.fullscreenElement
+      if (clip && (document.hidden || (full && !full.contains(clip)))) clip.pause()
+    }
+    document.addEventListener('visibilitychange', pauseHidden)
+    document.addEventListener('fullscreenchange', pauseHidden)
+    return () => {
+      document.removeEventListener('visibilitychange', pauseHidden)
+      document.removeEventListener('fullscreenchange', pauseHidden)
+    }
+  }, [])
 
   const list = captures.data?.captures ?? []
   const pages = Math.ceil(list.length / PAGE)

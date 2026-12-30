@@ -41,3 +41,26 @@ test('check history stays bounded and a storage failure is reported separately f
   assert.equal(rememberChecks(ctx, record(21), answer('works')), false)
   assert.equal(savedChecks(ctx, record(21))[21], undefined)
 })
+
+test('a failed read leaves the other conversations intact', () => {
+  const ctx = { storage: { get() { throw new Error('unavailable') }, set() { assert.fail('unexpected write') } } }
+  const record = playtestRecord(ctx, game, { n: 1 })
+  assert.deepEqual(savedChecks(ctx, record), {})
+  assert.equal(rememberChecks(ctx, record, answer('works')), false)
+})
+
+test('only the remaining marks share a frame header when sent', async () => {
+  const { markAttachments, feedbackFrames } = await import('#pages/build/player/feedback.js')
+  const { messageWithAttachments } = await import('#pages/build/chat/attachments.js')
+  const marks = [1, 2, 3].map(n => ({ n, name: 'Star ' + n, role: 'game-sprite',
+    metadata: { Hardware: n + ',8 8x8px', Build: 'ROM SHA-256 abc; frame 90' } }))
+  const attachments = markAttachments(marks, '/captures/one.png', 4)
+  const next = markAttachments([marks[0]], '/captures/two.png', 5)
+  const sent = messageWithAttachments('Move the stars', [...attachments.slice(1), ...next])
+  assert.equal(sent.split('ROM SHA-256').length, 3)
+  assert.equal(sent.split('/captures/one.png').length, 2)
+  assert.match(sent, /Build #4.*one.png\nMark 2: Star 2.*2,8 8x8px.*\nMark 3: Star 3.*\nBuild #5.*two.png\nMark 1: Star 1.*\nMove the stars/)
+  assert.deepEqual([...feedbackFrames([{ image: 'a' }, {}, { image: 'b' }, { image: 'a' }])], [
+    { image: 'a', items: [1, 4] }, { image: 'b', items: [3] }
+  ])
+})

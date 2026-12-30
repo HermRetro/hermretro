@@ -253,7 +253,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
 
   const feedback = player.data?.url && jsx(PlaytestPanel, {
     bridge, guided, onPinned: setPinned, build: build?.n, canUseBackend, ctx, enabled: requestsAllowed && ready, frameRef,
-    game, onSend, open: panelOpen, ready, record, report, sessionKey, setOpen: setPanelOpen,
+    game, onSend, open: panelOpen, ready, record, items, pending, sessionKey, setOpen: setPanelOpen,
     onPin: capture => setMark({ ...capture, frame: frameId })
   }, sessionKey)
 

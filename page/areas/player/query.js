@@ -1,9 +1,9 @@
 // An active frame keeps its URL until an explicit open, handoff, or its ROM goes away, and its battery save is kept.
-import { atom, createContext, host, useContext, useEffect, useMemo, useQuery, useQueryClient, useState, useValue } from '#sdk'
+import { atom, createContext, host, useCallback, useContext, useEffect, useMemo, useQuery, useQueryClient, useState, useValue } from '#sdk'
 import { ID } from '#core/ids.js'
 import { RPC_PLAYER } from '#core/rpc.js'
 import { requestRoute, routingVisit } from '#core/routing.js'
-import { afterSaves } from '#shared/player/live.js'
+import { afterSaves, saveFailed } from '#shared/player/live.js'
 import { playableUpdate } from './stage.js'
 import { useInstallation, usePlayingRequest } from './swaps.js'
 
@@ -91,7 +91,7 @@ export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, prev
     if (!replacing) return
     return afterSaves(() => setSaved(last.key), () => {
       setRetry(null)
-      host.notify({ kind: 'warning', message: 'Could not save progress. The game stayed open.' })
+      saveFailed()
     })
   }, [replacing, last.key, target, id, reload, build, retry])
 
@@ -129,5 +129,7 @@ export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, prev
   // The normal replacement path waits for the save before opening a fresh URL.
   const retryFrame = enabled && requestAllowed && !replacing ? () => setRetry(request.key) : null
   const opened = JSON.stringify([request.target, request.id, request.reload, request.revision, request.boot])
-  return { player, opened, retryFrame }
+  // Library Play already held this request and flushed its RAM before changing the selection.
+  const markSaved = useCallback(() => setSaved(request.key), [request.key])
+  return { player, opened, retryFrame, markSaved }
 }

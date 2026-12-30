@@ -11,8 +11,10 @@ a separate player to read the frames and find the end of a WebM with no duration
 `captures/gif.js` fits the GIF under the 3 MB cover limit by reducing the scale from 3 to 1 and, only if needed,
 showing fewer pictures for the same duration. `capture_image` checks that the game still owns this folder
 and that no reset has cleared the captures since the page listed the video.
-Playing a clip holds the emulator until playback stops or the clip leaves the strip. The frame reports a
-successful capture upload to the parent without forwarding the media or its URL.
+Playing a clip holds the emulator until playback stops or the clip leaves the strip. Taking the game
+fullscreen pauses the clip. The frame reports a successful capture upload to the parent without forwarding
+the media or its URL. Saves during an active gallery read trigger one refresh after the read finishes.
+Rapid Play choices share a single save of the outgoing game and open only the final selection.
 The descriptor adds the row under it (`beside-chat/row.js`). `beside-chat/` is the emulator tab beside the chat that opens when
 the agent presents a game: a tab of the tool panel in Hermes's new layout, where it takes the game once it is on screen,
 a column of its own in the classic one. The nav segment carries a live dot while a game is loaded elsewhere, a red one while a Chromatic is recorded where nobody sees it (`Badge`).

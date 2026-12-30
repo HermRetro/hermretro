@@ -1,6 +1,6 @@
 import { studioConnection } from '#core/routing.js'
 import { playableIdentity } from '#areas/player/index.js'
-import { remember, stored } from '#shared/storage.js'
+import { remember } from '#shared/storage.js'
 import { KEPT_BUILDS, withNote, withReport, withTick } from './checks.js'
 
 const KEY = 'playtest'
@@ -17,12 +17,17 @@ export function playtestRecord(ctx, game, build, conversation, player) {
 }
 
 function readAll(ctx) {
-  const data = stored(ctx, KEY)
-  return data && typeof data === 'object' && !Array.isArray(data) ? data : {}
+  try {
+    const data = ctx.storage.get(KEY, null)
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {}
+  } catch {
+    // A temporary read failure must not let a new answer overwrite every conversation.
+    return null
+  }
 }
 
 function records(data, scope) {
-  const rows = data[scope]
+  const rows = data?.[scope]
   if (!Array.isArray(rows)) return []
   return rows.filter(row => Number.isInteger(row?.n) && typeof row.identity === 'string' && row.answers?.ticks && row.answers?.reported)
 }
@@ -41,6 +46,7 @@ export function savedChecks(ctx, { scope, identity, n }) {
 export function rememberChecks(ctx, { scope, identity, n }, answers) {
   if (!n || !identity || !answers.some(answer => answer.item?.key)) return true
   const data = readAll(ctx)
+  if (!data) return false
   const rows = records(data, scope)
   const own = rows.find(row => row.n === n && row.identity === identity)
   let saved = own ? { [n]: own.answers } : {}
