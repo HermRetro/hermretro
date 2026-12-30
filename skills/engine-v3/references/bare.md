@@ -14,6 +14,7 @@ Keep the scale consistent when adding velocity. Check 127, 128, 159 and both off
 
 ## Labels and tiles
 
+Keep custom generators and metadata in `art/`. The runtime converter owns `src/baked/`.
 For PNGs use `chromatic_graphics_to_c`. For offline art, add `chromatic_component_add {"names":["kit:art"]}`.
 This includes `kit:lettering`. Use the generators below instead of writing a tile encoder.
 Save this as `art/labels.py` and run `chromatic_project_script {"script":"art/labels.py"}`.

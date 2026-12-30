@@ -68,6 +68,25 @@ def _stage(scope, work: Path) -> dict:
     return before
 
 
+def _art_outputs(data, origin, v3):
+    try:
+        index = json.loads(data)
+        if not isinstance(index, dict) or not isinstance(index.get("outputs"), dict):
+            raise ValueError("Invalid artwork index.")
+        return index["outputs"]
+    except ValueError as error:
+        if not v3:
+            raise
+        raise ScriptError(
+            f"Invalid {origin} {ART_INDEX}. The converter expects a JSON object with an outputs map. No changes kept.",
+            hint=(
+                "For runtime games restore the converter and its last valid index. "
+                "In bare C, keep custom metadata under art/. If the existing index is custom metadata, "
+                "use a scratch/ helper to back it up before emptying it and redirect the generator."
+            ),
+        ) from error
+
+
 def _retired(scope, work, before, changes):
     """Only a runtime art conversion can retire its own unchanged outputs. Trust no manifest path."""
     index = scope.root / ART_INDEX
@@ -76,12 +95,12 @@ def _retired(scope, work, before, changes):
     previous = source_files.read(index)
     if hashlib.sha256(previous).digest() != before[ART_INDEX]:
         raise ValueError("The previous artwork index changed.")
-    old, new = json.loads(previous), json.loads(changes[index])
-    if not all(isinstance(item, dict) and isinstance(item.get("outputs"), dict) for item in (old, new)):
-        raise ValueError("Invalid artwork index.")
+    v3 = engines.of(scope.engine).game_plugins
+    old = _art_outputs(previous, "existing", v3)
+    new = _art_outputs(changes[index], "new", v3)
+    prefix = "(art|music|game|plugin)" if v3 else "(art|music)"
     retired = {}
-    for name in old["outputs"].keys() - new["outputs"].keys():
-        prefix = "(art|music|game|plugin)" if engines.of(scope.engine).game_plugins else "(art|music)"
+    for name in old.keys() - new.keys():
         if not re.fullmatch(prefix + r"(_\w+)?\.[ch]", name, re.ASCII):
             raise ValueError("Invalid generated source name.")
         relative = ART_INDEX.parent / name
@@ -94,7 +113,7 @@ def _retired(scope, work, before, changes):
         if (
             not data.startswith(GENERATED)
             or hashlib.sha256(data).digest() != before[relative]
-            or before[relative].hex() != old["outputs"][name]
+            or before[relative].hex() != old[name]
         ):
             raise ValueError(f"Keep the edits in {relative} before converting again.")
         retired[path] = data

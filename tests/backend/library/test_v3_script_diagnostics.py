@@ -20,14 +20,59 @@ class ScriptDiagnostics(ComponentCase):
         self.scratch = self.one / "scratch"
         self.scratch.mkdir()
 
-    def failed(self, source):
-        (self.scratch / "probe.py").write_text(source)
-        result = json.loads(project_script.handle({"script": "scratch/probe.py"}, session_id="one"))
+    def run_script(self, script, chat="one"):
+        result = json.loads(project_script.handle({"script": script}, session_id=chat))
         if "bwrap:" in result.get("error", "") and "permitted" in result["error"]:
             self.skipTest("host disabled user namespaces")
+        return result
+
+    def failed(self, source):
+        (self.scratch / "probe.py").write_text(source)
+        result = self.run_script("scratch/probe.py")
         self.assertEqual(result["code"], "SCRIPT_FAILED", result)
         self.assertFalse(result["ok"])
         return result
+
+    def test_custom_art_index_can_be_preserved_and_relocated_after_refusal(self):
+        index = self.one / "src/baked/index.json"
+        index.parent.mkdir(parents=True, exist_ok=True)
+        generator = self.one / "assets/art/make.py"
+        generator.parent.mkdir(parents=True, exist_ok=True)
+        generator.write_text(
+            "from pathlib import Path\n"
+            "Path('src/tiles.h').write_text('new tiles')\n"
+            "Path('src/baked/index.json').write_text('{\"tiles\":42}')\n"
+        )
+        tiles = self.one / "src/tiles.h"
+        tiles.write_text("original")
+
+        for previous, origin in [('{"outputs":{}}', "new"), ("", "existing"), ('{"tiles":24}', "existing")]:
+            with self.subTest(previous=previous):
+                index.write_text(previous)
+                result = self.run_script("assets/art/make.py")
+                self.assertEqual(result["code"], "SCRIPT_REFUSED", result)
+                self.assertIn(f"{origin} src/baked/index.json", result["error"])
+                self.assertIn("scratch/", result["nextStep"])
+                self.assertIn("art/", result["nextStep"])
+                self.assertEqual(index.read_text(), previous)
+                self.assertEqual(tiles.read_text(), "original")
+
+        index.write_text('{"tiles":24}')
+        (self.scratch / "preserve.py").write_text(
+            "from pathlib import Path\n"
+            "index = Path('src/baked/index.json')\n"
+            "Path('art').mkdir(exist_ok=True)\n"
+            "with Path('art/previous.json').open('xb') as backup:\n"
+            "    backup.write(index.read_bytes())\n"
+            "index.write_text('')\n"
+        )
+        self.assertTrue(self.run_script("scratch/preserve.py")["ok"])
+        generator.write_text(generator.read_text().replace("src/baked/index.json", "art/metadata.json"))
+        self.assertTrue(self.run_script("assets/art/make.py")["ok"])
+        self.assertEqual((self.one / "art/previous.json").read_text(), '{"tiles":24}')
+        self.assertEqual((self.one / "art/metadata.json").read_text(), '{"tiles":42}')
+        self.assertEqual(index.read_text(), "")
+        self.assertEqual(tiles.read_text(), "new tiles")
 
     def test_scratch_can_probe_the_installed_game_runtime(self):
         if not importlib.util.find_spec("PIL"):
@@ -48,16 +93,13 @@ class ScriptDiagnostics(ComponentCase):
         (self.scratch / "probe.py").write_text(
             "from hermretro import Game\nfrom marker import origin\nprint(Game.__name__, origin)\n"
         )
-        args = {"script": "scratch/probe.py"}
-        result = json.loads(project_script.handle(args, session_id="one"))
-        if "bwrap:" in result.get("error", "") and "permitted" in result["error"]:
-            self.skipTest("host disabled user namespaces")
+        result = self.run_script("scratch/probe.py")
         self.assertTrue(result["ok"], result)
         self.assertEqual(result["output"].strip(), "Game local")
         self.assertEqual(result["changed"], [])
         (self.two / "scratch").mkdir()
         shutil.copyfile(self.scratch / "probe.py", self.two / "scratch/probe.py")
-        other = json.loads(project_script.handle(args, session_id="two"))
+        other = self.run_script("scratch/probe.py", "two")
         self.assertIn("No module named 'hermretro'", other["error"])
 
     def test_row_and_call_site_survive_noisy_output_without_publishing_changes(self):
