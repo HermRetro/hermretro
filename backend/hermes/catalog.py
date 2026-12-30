@@ -330,7 +330,7 @@ def _describe(args, schemas, policy):
 def _asked(args, policy, schemas):
     """What to ask Hermes, with the unavailable names and the descriptions to add to its answer."""
     missing = []
-    if _scoped(policy):
+    if _scoped(policy) or engines.of(policy.engine).game_plugins:
         args, missing = _described(args, policy)
     args, overflow = _describe(args, schemas, policy)
     return args, missing, overflow
@@ -380,9 +380,12 @@ def discovery(
         )
     missing, overflow = [], {}
     if tool_name == "tool_describe":
-        args, missing, overflow = _asked(original_args or args, policy, schemas or {})
-        if args is None:
+        asked, missing, overflow = _asked(original_args or args, policy, schemas or {})
+        # Hermes has already locked the effective names. A changed policy cannot
+        # authorize a different list or add local descriptions to an unrelated call.
+        if asked is None or (original_args is not None and asked != args):
             return _compact({"error": engines.REFUSAL})
+        args = asked
         names = args.get("names") if isinstance(args, dict) else None
         if isinstance(names, list) and len(names) > DESCRIBE_LIMIT:
             return _compact({"error": f"Use up to {DESCRIBE_LIMIT} names per tool_describe call. Split this list."})

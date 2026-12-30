@@ -199,12 +199,15 @@ def _request(ctx, event):
 
 
 def _before_tool(schemas):
-    from . import catalog
+    from . import catalog, guides, scope
 
     def narrow(ctx, event):
-        if event.tool_name != "tool_describe":
+        if event.tool_name == "tool_describe":
+            args = catalog.describe_request(event.args, event.session_id, event.conversation_id, schemas)
+        elif event.tool_name == "skill_view":
+            args = guides.request(event.args, scope.current(event.session_id, event.conversation_id))
+        else:
             return None
-        args = catalog.describe_request(event.args, event.session_id, event.conversation_id, schemas)
         return middleware.ReplaceArgs(args) if args != event.args else None
 
     return narrow

@@ -101,6 +101,10 @@ class Access:
         if not self.root:
             return False
         if search:
+            # A single source file needs the same ownership checks as a read. A
+            # directory still needs every descendant checked before native search.
+            if engines.of(self.engine).game_plugins and workspace.allowed(self.root, self.engine, path):
+                return True
             if workspace.searchable(self.root, self.engine, path, root_stamp=self.root_stamp):
                 return True
         elif workspace.allowed(self.root, self.engine, path):

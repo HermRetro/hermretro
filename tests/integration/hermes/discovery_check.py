@@ -222,6 +222,39 @@ class Discovery(unittest.TestCase):
                 db.sessions.end(session, "exit")
         print(f"ok: {phase} ModRetro GB Studio and standalone C guides and tools", flush=True)
 
+    def runtime_games(self, db, phase):
+        """A V3 lookup survives a V2 return visit, a gateway restart and the actual deferred tool bridge."""
+        from persistence.conversation.sessions import NewSession
+
+        home = Path(os.environ["HERMES_HOME"]).parents[1]
+        for version in (3, 2):
+            session = f"saved-v{version}"
+            if phase == "fresh":
+                selection = home / "hermretro-dev/dev.json"
+                selection.write_text(json.dumps({"engine": f"hermretro_v{version}", "flags": []}))
+                db.sessions.create(NewSession(session_id=session, source="cli"))
+                self.assertTrue(build("start", stored=session, plan=False)["ok"])
+                self.bind_fixture(session, "c")
+            else:
+                db.sessions.reopen(session)
+            guide = f"hermretro:engine-v{version}"
+            skill = self.lookup("skill_view", {"name": guide}, session)
+            self.assertTrue(skill.get("content"), skill.get("error"))
+            if phase == "fresh":
+                db.sessions.end(session, "exit")
+        session = "saved-v3"
+        shown, hidden = "chromatic_rom_build", "chromatic_emulator_debug"
+        sent = []
+        result = self.lookup("tool_describe", {"names": [shown, hidden]}, session, dispatched=sent)
+        self.assertEqual(sent, [{"names": [shown]}])
+        self.assertEqual(list(result["tools"]), [shown])
+        self.assertEqual(result["unavailable"], [hidden])
+        entry = self.lookup("skill_view", {"name": "plugin:engine-v3"}, session)
+        self.assertEqual(entry["name"], "hermretro:engine-v3")
+        self.assertNotIn("skill_dir", entry)
+        self.assertIn("# HermRetro V3", entry["content"])
+        print(f"ok: {phase} V3, V2 and returning V3 discovery", flush=True)
+
     def image_delivery(self, session):
         """The SDK turns a dictionary into JSON before the outer tool middleware sees it."""
         name = "chromatic_emulator_step"
@@ -384,6 +417,7 @@ class Discovery(unittest.TestCase):
             answer = bridge("tool_call", {"calls": [call]})
             self.assertEqual(answer.get("code"), "WAITING", answer)
         self.modretro_games(db, phase)
+        self.runtime_games(db, phase)
         plan = build("plan", stored=CHAT)["plan"]
         self.assertEqual(plan["shown"], "brief", plan)
         self.assertEqual(plan["review"], 1, plan)

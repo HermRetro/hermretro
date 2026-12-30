@@ -1,0 +1,109 @@
+"""V3 discovery normalizes host requests before authorization. Hidden resources stay hidden."""
+
+import json
+import os
+import unittest
+from unittest.mock import patch
+
+from backend.build import modes
+from backend.hermes import catalog, guides, host, scope
+from backend.library import Access
+from backend.system import engines
+from tests.support import isolated_home, make_c_game
+
+
+class Discovery(unittest.TestCase):
+    def setUp(self):
+        self.home = isolated_home(self)
+        self.root = make_c_game(self.home.base, "Beacon")
+        registry = host.registry()
+        row = registry.upsert(str(self.root), engine=engines.HERMRETRO_V3)
+        registry.bind(row["id"], "chat", host.profile_identity())
+        self.access = scope.current("chat")
+        self.assertEqual(self.access.root, self.root)
+
+    def test_narrow_before_dispatch_and_return_only_the_scoped_catalog(self):
+        shown = "chromatic_rom_build"
+        hidden = "chromatic_emulator_debug"
+        original = {"names": [shown, hidden, "terminal"]}
+        for mode in (modes.GUIDED, modes.UNATTENDED, modes.BUILD):
+            policy = Access(engines.HERMRETRO_V3, mode=mode)
+            with self.subTest(mode=mode), patch.object(scope, "current", return_value=policy):
+                sent = catalog.describe_request(original, "chat", None, {})
+                self.assertEqual(sent, {"names": [shown]})
+                self.assertIsNone(scope.authorize("tool_describe", sent, "chat", None))
+                self.assertIsNotNone(scope.authorize("tool_describe", original, "chat", None))
+
+                def describe(args, expected=sent):
+                    self.assertEqual(args, expected)
+                    return json.dumps({"tools": {shown: {}, hidden: {"description": "secret"}}})
+
+                response = catalog.discovery("tool_describe", sent, describe, original_args=original)
+                self.assertNotIn("secret", response)
+                self.assertEqual(json.loads(response)["unavailable"], [hidden, "terminal"])
+                self.assertEqual(list(json.loads(response)["tools"]), [shown])
+        self.assertEqual(original["names"], [shown, hidden, "terminal"])
+
+    def test_recheck_policy_and_never_send_a_wholly_denied_request(self):
+        for names in (["terminal"], ["chromatic_emulator_debug"], ["chromatic_rom_build", None]):
+            wanted = {"names": names}
+            sent = catalog.describe_request(wanted, "chat", None, {})
+            self.assertIsNotNone(scope.authorize("tool_describe", sent, "chat", None))
+        sent = {"names": ["chromatic_rom_build", "chromatic_component_add"]}
+        with patch.object(scope, "current", return_value=Access(engines.HERMRETRO_V3, components=False)):
+            result = catalog.discovery("tool_describe", sent, self.fail, original_args=sent)
+            self.assertEqual(json.loads(result), {"error": engines.REFUSAL})
+
+    def test_plugin_qualifier_resolves_the_active_guide_without_exposing_its_installation(self):
+        for name in ("plugin:hermretro:engine-v3", "plugin:engine-v3", "hermretro:engine-v3"):
+            sent = guides.request({"name": name, "file_path": "references/bare.md"}, self.access)
+            self.assertEqual(sent["name"], "hermretro:engine-v3")
+            self.assertIsNone(scope.authorize("skill_view", sent, "chat", None))
+            guide = {"name": name, "content": "useful", "skill_dir": "/private"}
+            result = json.loads(catalog.discovery("skill_view", sent, lambda _, view=guide: json.dumps(view), "chat"))
+            self.assertEqual(result, {"name": "hermretro:engine-v3", "content": "useful"})
+        for args in (
+            {"name": "plugin:engine-v3", "file_path": "../SKILL.md"},
+            {"name": "plugin:engine-v3", "file_path": "references/guided.md"},
+            {"name": "plugin:hermretro:engine-v2"},
+            {"name": "plugin:another:engine-v3"},
+            {"name": "plugin:game-delivery"},
+        ):
+            sent = guides.request(args, self.access)
+            self.assertIsNotNone(scope.authorize("skill_view", sent, "chat", None))
+        legacy = {"name": "plugin:engine-v3"}
+        self.assertIs(guides.request(legacy, Access(engines.HERMRETRO_V2)), legacy)
+
+    def test_search_one_file_without_granting_its_directory_or_any_other_game(self):
+        src = self.root / "src"
+        file = src / "main.c"
+        other = make_c_game(self.home.base, "Elsewhere") / "src/main.c"
+        (src / "alias.c").symlink_to(other)
+        os.link(other, src / "hard.c")
+        (src / ".hidden").touch()
+        nested = src / "nested"
+        nested.mkdir()
+        (nested / "gbdk.json").touch()
+        (nested / "child.c").touch()
+
+        def search(path):
+            return scope.authorize("search_files", {"path": str(path), "pattern": "main"}, "chat", None)
+
+        self.assertIsNone(search(file))
+        for path in (
+            src,
+            self.root,
+            other,
+            "src/main.c",
+            src / "../src/main.c",
+            src / "alias.c",
+            src / "hard.c",
+            src / ".hidden",
+            nested / "child.c",
+            src / "missing.c",
+        ):
+            with self.subTest(path=path):
+                self.assertIsNotNone(search(path))
+        self.assertFalse(Access(engines.HERMRETRO_V2, self.root).readable(str(file), search=True))
+        os.link(file, src / "second.c")
+        self.assertIsNotNone(search(file))

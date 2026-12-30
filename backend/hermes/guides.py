@@ -46,6 +46,17 @@ def descriptions(engine):
     return labels
 
 
+def request(args, policy):
+    """Hermes can show plugin-qualified names. Resolve only this game's accessible guides."""
+    name = args.get("name") if isinstance(args, dict) else None
+    if not isinstance(name, str) or not name.startswith("plugin:") or not engines.of(policy.engine).game_plugins:
+        return args
+    short = name.removeprefix("plugin:")
+    if short == engines.of(policy.engine).guide:
+        short = "hermretro:" + short
+    return {**args, "name": short} if policy.guide(short) else args
+
+
 def allowed(engine, args, components=True, mode=None):
     if not isinstance(args, dict):
         return False
@@ -102,6 +113,10 @@ def guided_finish(text):
 def filter_view(guide, args, engine, components, mode=None):
     """Remove the host's unscoped sibling banner and index only readable pages."""
     skill = args["name"].partition(":")[2]
+    if engines.of(engine).game_plugins:
+        # This host path is outside the game. Keep the next lookup on skill_view.
+        guide.pop("skill_dir", None)
+        guide["name"] = args["name"]
     if isinstance(links := guide.get("linked_files"), dict):
         visible = {}
         for group, files in links.items():
