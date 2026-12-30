@@ -3,6 +3,7 @@ import { useDeviceSetup } from '#areas/setup/index.js'
 import { emit } from '#core/events.js'
 import { Art } from '#shared/ui/art.js'
 import { AsyncButton, PageHead } from '#shared/ui/page.js'
+import { LibraryTools, RefreshGames, useLibraryView } from './library-view.jsx'
 import { GamesFolder } from './games-folder.js'
 import { Lede } from '#shared/ui/text.jsx'
 import { Working } from '#shared/ui/working.js'
@@ -91,7 +92,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
   const partialError = Array.isArray(unavailable) && unavailable.length ? 'Some games could not be read.' : null
   const libraryError = shell.libraryError || partialError
   const device = useDeviceOps(ctx, games.data?.games)
-  useUpdateCheck(shell.viaProfile)
+  useUpdateCheck(shell.viaProfile, games.data?.games)
 
   const onNewGame = () => shell.go('build', 'new')
   // Goes into that game's Build conversation (Build listens), not sent.
@@ -102,12 +103,14 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
   const setup = useDeviceSetup(ctx)
   const onSetUpDevice = () => void setup.start()
   const list = games.data?.games
+  const view = useLibraryView(shell.libraryVisit, list, unavailable)
+  const refresh = jsx(RefreshGames, { games }, 'refresh')
   const folder = jsx(GamesFolder, { ctx, path: games.data?.gamesDir }, 'folder')
   const [dialog, open] = useState(null)
   const [reviewing, setReviewing] = useState(null)
   const changes = gameChanges(ctx, open)
   const addGame = jsxs(Button, { onClick: event => open({ opener: event.currentTarget }), size: 'sm', variant: 'outline', children: [jsx(Codicon, { name: 'cloud-download', size: 14 }), 'Add game'] }, 'add')
-  const newGame = jsxs(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: [jsx(Codicon, { name: 'add', size: 14 }), 'New game'] })
+  const newGame = jsxs(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: [jsx(Codicon, { name: 'add', size: 14 }), 'New game'] }, 'new')
   const dialogs = [
     dialog ? jsx(DownloadDialog, { ctx, initial: dialog, games: list ?? [], jobs, onPlay, onReview: setReviewing, close: () => { open(null); setReviewing(null) } }, 'download') : null,
     jsx(FlashDialog, { surface: 'shelf' }, 'flash'),
@@ -119,6 +122,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
     jsx(GameCard, {
       ctx,
       game,
+      deferred: view.shown.length > 32,
       job: jobFor(jobs, game),
       changes,
       deviceOp: device.ops[game.id] ?? game.deviceOp ?? null,
@@ -129,9 +133,17 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
       onMakeCover,
       onPlay
     }, game.id)
-  const downloaded = jsx(Downloaded, { ctx, reviewing, cards: (list ?? []).filter(game => game.section === 'downloaded').map(card), games: list ?? [], jobs }, 'downloaded')
+  const mine = view.shown.filter(game => game.section !== 'downloaded')
+  const downloaded = jsx(Downloaded, { ctx, reviewing, cards: view.shown.filter(game => game.section === 'downloaded').map(card), games: list ?? [], jobs }, 'downloaded')
 
-  const notice = libraryError ? jsx(Lede, { children: libraryError }) : null
+  const notice = libraryError ? jsxs('div', {
+    className: 'cs-actions',
+    children: [
+      jsx('div', { role: 'alert', children: jsx(Lede, { children: libraryError }) }),
+      view.missing.length ? jsx('span', { className: 'cs-missing-games', children: view.missing.join(', ') }) : null,
+      jsx(Button, { disabled: games.isFetching, onClick: () => void games.refetch({ cancelRefetch: false }), size: 'sm', variant: 'outline', children: 'Retry' })
+    ]
+  }, 'err') : null
 
   if (libraryError && !list?.length) {
     return [
@@ -140,8 +152,10 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
         className: 'cs-col',
         style: { gap: 12, maxWidth: '72ch' },
         children: [
-          jsx('div', { role: 'alert', children: notice }),
-          jsx('div', { children: newGame })
+          notice,
+          jsx('div', { className: 'cs-actions', children: [addGame, newGame] }),
+          folder,
+          ...dialogs
         ]
       }, 'err')
     ]
@@ -153,6 +167,8 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
 
   const library = children => jsx('div', {
     className: 'cs-library',
+    ref: view.root,
+    onKeyDown: view.move,
     onDragOver: event => {
       if (event.dataTransfer.types.includes('Files')) event.preventDefault()
     },
@@ -181,7 +197,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
                 }),
                 jsx('div', {
                   className: 'cs-actions',
-                  children: [addGame, jsx(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: 'Create a new game' }, 'create')]
+                  children: [addGame, jsx(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: 'Create a new game' }, 'create'), refresh]
                 }),
                 jsx('p', { className: 'cs-faint', children: 'Already have a GB Studio project? Ask Hermes to select it and it shows up here.' }),
                 folder
@@ -198,16 +214,18 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
   }
 
   return library([
-    jsx(PageHead, { title: 'Your games', children: [jsx(DeviceChip, { hardwareOn, onSetUpDevice }, 'hw'), addGame, jsx('span', { style: { display: 'contents' }, children: newGame }, 'new')] }, 'head'),
-    notice ? jsx('div', { role: 'alert', children: notice }, 'err') : null,
-    jsxs('section', {
+    jsx(PageHead, { title: 'Your games', children: [jsx(DeviceChip, { hardwareOn, onSetUpDevice }, 'hw'), addGame, newGame] }, 'head'),
+    jsx(LibraryTools, { view, total: list.length, refresh: notice ? null : refresh }, 'tools'),
+    notice,
+    view.filtered && !view.shown.length ? jsx('h3', { className: 'cs-dl-title', children: 'No matching games' }, 'no-match') : null,
+    mine.length || !view.filtered ? jsxs('section', {
       'aria-label': 'My games',
       className: 'cs-mine',
       children: [
         jsx('h3', { className: 'cs-dl-title', children: 'My games' }),
-        jsxs('div', { className: 'cs-shelf', children: [...list.filter(game => game.section !== 'downloaded').map(card), jsx(NewGameCard, { onNewGame }, 'new')] })
+        jsxs('div', { className: 'cs-shelf', children: [...mine.map(card), view.filtered ? null : jsx(NewGameCard, { onNewGame }, 'new')] })
       ]
-    }, 'mine'),
+    }, 'mine') : null,
     downloaded,
     folder,
     ...dialogs
@@ -216,5 +234,5 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
 
 export function Games({ shell }) {
   const jobs = useJobs(shell.ctx, shell.viaProfile, shell.games.data?.games)
-  return jsx(GamesPage, { shell, jobs })
+  return jsx(GamesPage, { shell, jobs }, shell.libraryVisit.scope)
 }

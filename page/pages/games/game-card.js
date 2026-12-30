@@ -1,10 +1,11 @@
 import { ShareButton } from './share/share-button.jsx'
-import { Codicon, jsx, jsxs, Tip, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
+import { Codicon, Fragment, jsx, jsxs, Tip, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { chatless, openGameChat } from '#core/chat-insert.js'
 import { buildPrompt, CartridgeButton, fixPrompt, gameMeta, useVisibleGameImage } from '#areas/games/index.js'
 import { useFlag } from '#core/feature-flags.js'
 import { AGENT } from '#core/ids.js'
 import { Slot } from '#core/slots.js'
+import { useOnScreen } from '#shared/ui/on-screen.js'
 import { revealOrCopy } from '#shared/ui/links.js'
 import { installBlocked } from './device/flash.js'
 import { flashLabel, writing } from './device/use-device-ops.js'
@@ -138,9 +139,15 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
       }
     }
     const onKey = event => {
+      if (event.defaultPrevented || (event.target !== window && !wrap.current?.contains(event.target))) return
       if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
         setOpen(false)
         more.current?.focus()
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault()
+        items().at(event.key === 'Home' ? 0 : -1)?.focus()
       } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         const list = items()
         const at = list.indexOf(document.activeElement)
@@ -152,11 +159,12 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
 
     items()[0]?.focus?.()
     window.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
+    // Desktop consumes Escape as it bubbles. Handle it first only inside this open menu.
+    window.addEventListener('keydown', onKey, true)
 
     return () => {
       window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
     }
   }, [open, busy])
 
@@ -191,7 +199,7 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
     return revealOrCopy(ctx, game.projectRoot, 'The game is on the computer running Hermes. Its folder path is copied.')
   }
 
-  const rows = [
+  const rows = open && !busy && [
     ...changeRows(ctx, game, changes, item, canUpdate),
     game.state === 'changed' && game.webExport ? item('play', 'Play last build', () => onPlay(game.id)) : null,
     built ? item('desktop-download', 'Install on Chromatic', () => onInstall(game), { disabled: Boolean(blocked), why: blocked ?? undefined }) : null,
@@ -293,7 +301,36 @@ function ChangeTag({ game, job, deviceOp, canUpdate }) {
   return flashed ? tag(FLASH_TONE[deviceOp.outcome] ?? 'bad', flashed) : null
 }
 
-export function GameCard({ ctx, game, job = null, changes = null, deviceOp = null, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
+// Park distant controls and query observers without losing the grid position, a focused
+// action, or an open dialog. Keyboard navigation can bring any parked row into view.
+export function GameCard({ deferred, ...props }) {
+  const [ref, near] = useOnScreen(deferred, true)
+  const [focused, setFocused] = useState(false)
+  const active = !deferred || near || focused
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (active && node === document.activeElement) {
+      node.querySelector('button:not(:disabled)')?.focus({ preventScroll: true })
+    }
+  }, [active])
+  return jsx('article', {
+    className: 'cs-gcard',
+    'data-shelf-id': props.game.id,
+    ref,
+    tabIndex: active ? -1 : 0,
+    onFocus: () => setFocused(true),
+    onBlur: () => setFocused(false),
+    children: active ? jsx(CardContents, props) : jsxs(Fragment, {
+      children: [
+        jsx('div', { className: 'cs-cart-space' }),
+        jsx('div', { className: 'cs-card-space', children: jsx('h3', { children: props.game.displayTitle || props.game.title }) }),
+        jsx('div', { className: 'cs-action-space' })
+      ]
+    })
+  })
+}
+
+function CardContents({ ctx, game, job = null, changes = null, deviceOp = null, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
   const canUpdate = useFlag('discover') || !fromDiscover(game.install)
   const [imageRef, image, pending] = useVisibleGameImage(game)
   const title = game.displayTitle || game.title
@@ -306,8 +343,7 @@ export function GameCard({ ctx, game, job = null, changes = null, deviceOp = nul
   const meta = status ? gameMeta(game, { kind: false }) : []
   const built = meta[meta.length - 1]
 
-  return jsxs('article', {
-    className: 'cs-gcard',
+  return jsxs(Fragment, {
     children: [
       jsx(CartridgeButton, {
         disabled: !playable,

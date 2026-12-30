@@ -57,8 +57,11 @@ await runScenarios([
         if (!field().value) await typeInto(field(), 'someone/space-game')
         await click('Preview', modal())
       }
+      const shelfReads = () => scenario.invalidated.filter(key => key?.[1] === 'games').length
+      const readsBeforeCheck = shelfReads()
       await scenario.fns.gameUpdates()
       check('hourly checks use only the anonymous update method', () => {
+        assert.equal(shelfReads(), readsBeforeCheck)
         assert.deepEqual(sent('game_check_updates'), {})
         assert.equal(sent('game_updates'), undefined)
       })
@@ -68,7 +71,10 @@ await runScenarios([
         assert.equal(field().getAttribute('placeholder'), 'https://github.com/owner/game')
         assert.ok(button('Preview', modal()).disabled, 'nothing to read yet')
         const updates = scenario.queries.find(query => query.key === 'gameUpdates')
-        assert.equal(updates.refetchOnMount, 'always'); assert.equal(updates.refetchInterval, 3_600_000)
+        assert.equal(updates.enabled, true)
+        assert.equal(updates.staleTime, 15 * 60_000)
+        assert.equal(updates.gcTime, updates.staleTime)
+        assert.equal(updates.refetchInterval, 3_600_000)
       })
 
       // Reading: only the reply to the latest press, for the link still in the field, is kept.

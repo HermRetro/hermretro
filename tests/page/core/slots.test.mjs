@@ -77,7 +77,7 @@ const HOSTS = {
       where: 'Games shelf',
       draw: async () => {
         const games = { data: { games: [game], device: { hardwareEnabled: true } }, isFetching: false }
-        const shown = await render(jsx(ownPage(pageOf('games')), { shell: { ctx, games, gameList: [game], hardwareOn: true, go() {}, play() {} } }))
+        const shown = await render(jsx(ownPage(pageOf('games')), { shell: pageShell({ ctx, games, gameList: [game], hardwareOn: true }) }))
         const caret = shown.node.querySelector('.cs-split .caret')
 
         assert.ok(caret, 'the card has its arrow menu')

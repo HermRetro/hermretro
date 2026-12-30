@@ -21,6 +21,8 @@ const swaps = new Map()
 let observers = 0
 // Bumped when a job ends or the update check saw something: the shelf reads the library again.
 const STALE = atom(0)
+const refreshed = new WeakMap()
+const activeByGame = new WeakMap()
 
 const LABELS = { build: 'Building…', remix: 'Copying…', install: 'Installing…', update: 'Updating…', go_back: 'Going back…', delete: 'Deleting…' }
 
@@ -329,11 +331,12 @@ export function useJobs(ctx, viaProfile, games) {
   }, [known.data])
 
   useEffect(() => {
-    if (stale) {
+    if (stale && refreshed.get(queryClient) !== stale) {
+      refreshed.set(queryClient, stale)
       void queryClient.invalidateQueries({ queryKey: [ID, 'games'] })
       void queryClient.invalidateQueries({ queryKey: [ID, 'gameBuildStatus'] })
     }
-  }, [stale])
+  }, [stale, queryClient])
 
   return jobs
 }
@@ -341,5 +344,14 @@ export function useJobs(ctx, viaProfile, games) {
 export function jobFor(jobs, game) {
   const shelf = game.job ? (jobs[game.job.id] ?? game.job) : null
 
-  return Object.values(jobs).find(job => job.game === game.id && running(job)) ?? shelf
+  // The job store replaces the whole snapshot on change. Index it once for cards and announcements.
+  let active = activeByGame.get(jobs)
+  if (!active) {
+    active = new Map()
+    for (const job of Object.values(jobs)) {
+      if (running(job) && !active.has(job.game)) active.set(job.game, job)
+    }
+    activeByGame.set(jobs, active)
+  }
+  return active.get(game.id) ?? shelf
 }

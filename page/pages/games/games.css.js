@@ -2,6 +2,22 @@ import { DISPLAY, MONO } from '#shared/styles/tokens.js'
 
 export const GAMES_CSS = `
 .cs-library { display: flex; flex-direction: column; gap: inherit; flex: 1; }
+.cs-library-tools { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.cs-library-tools select, .cs-library-search { background: var(--ui-bg-secondary); border: 1px solid var(--ui-stroke-secondary); border-radius: 6px; color: var(--ui-text-primary); font: inherit; font-size: 13px; height: 34px; padding: 0 10px; }
+.cs-library-tools select { cursor: pointer; max-width: 100%; }
+.cs-library-tools select:focus-visible, .cs-library-search:focus-within { border-color: var(--ui-accent); outline: 1px solid var(--ui-accent); }
+.cs-library-search { align-items: center; color: var(--ui-text-tertiary); display: flex; flex: 1 1 215px; gap: 8px; max-width: 400px; min-width: 0; }
+.cs-library-search input { background: transparent; border: 0; color: var(--ui-text-primary); flex: 1; font: inherit; min-width: 0; outline: none; padding: 0; }
+.cs-library-search input::placeholder { color: var(--ui-text-tertiary); }
+.cs-library-count { color: var(--ui-text-secondary); font: 12px ${MONO}; margin-left: auto; }
+@container (width < 680px) {
+  .cs-library-search { flex-basis: 100%; max-width: none; }
+}
+.cs-gcard[data-shelf-id] { scroll-margin: 76px 0 12px; }
+.cs-gcard .cs-cart-space { aspect-ratio: 299 / 340; width: 100%; }
+.cs-gcard .cs-card-space { min-height: 63px; min-width: 0; }
+.cs-missing-games { overflow-wrap: anywhere; }
+.cs-gcard .cs-action-space { height: 34px; }
 .cs-dev { align-items: center; background: var(--ui-bg-quaternary); display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 11px 14px; }
 .cs-dev .dot { background: var(--ui-text-quaternary); flex: none; height: 8px; width: 8px; }
 .cs-dev.on .dot { background: var(--ui-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-green) 22%, transparent); }
