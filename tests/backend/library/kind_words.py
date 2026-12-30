@@ -1,5 +1,7 @@
 """The words that belong to one kind of game only: a hint for a game of the other kind must not hold them."""
 
+from backend.system import engines
+
 GB_STUDIO_ONLY = (
     ".gbsproj",
     ".gbsres",
@@ -25,9 +27,9 @@ C_ONLY = (
     "hermretro:c-game-development",
     "hermretro:engine-v2",
 )
-FOREIGN = {"hermretro": GB_STUDIO_ONLY, "hermretro_v2": GB_STUDIO_ONLY, "gbdk": GB_STUDIO_ONLY, "gbstudio": C_ONLY}
+FOREIGN = {"gbdk": GB_STUDIO_ONLY, "gbstudio": C_ONLY}
 
 
 def foreign(kind: str, text: str) -> list[str]:
     """The words in ``text`` that belong to the other kind than ``kind`` (``gbdk`` or ``gbstudio``)."""
-    return [word for word in FOREIGN[kind] if word in text]
+    return [word for word in FOREIGN[engines.of(kind).format or kind] if word in text]
