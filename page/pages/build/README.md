@@ -105,7 +105,13 @@ keeps the original prompt and submission ID for manual retry until Hermes confir
 During a turn the composer saves replies in `buildQueue` for this connection, workspace and conversation
 (`chat/queue.js`). **Send now** delivers one as a follow-up. The queue listener in `chat/send-queued.js`
 sends the others in order when idle, including after switching games or reopening a saved conversation.
-Local unsent replies can be edited, moved or removed. Stop pauses them before requesting
+Local unsent replies can be edited, moved or removed. Only attachment references go into storage.
+A separate `buildQueueEdit` record restores an open editor after reload. The original reply waits
+until Save (Ctrl/Cmd+Enter) or Cancel (Escape). If the turn ended while editing, the queue stays
+paused until Resume queue. Dismissing a failed submit also leaves later messages paused.
+A model cost confirmation belongs to that selection. Choosing another model discards the old
+question. Canceling a model switch leaves queued replies paused.
+Stop pauses local replies before requesting
 `session.interrupt` with `hold_queue`. Resume queue releases a Hermes hold through `prompt.resume_queue`
 before resuming local delivery. Messages already held by Hermes stay in its queue.
 

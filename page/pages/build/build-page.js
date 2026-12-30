@@ -9,7 +9,7 @@ import { restoreProjectBuild } from './header/build-restore.js'
 import { BuildPill, BuildsMenu } from './header/builds-menu.js'
 import { CartShelf } from './new-game/cart-shelf.js'
 import { openInFullChat, reopenBuildChat, stopBuildChat } from './chat/actions.js'
-import { BUILD_HELPER_PANEL } from './chat/store.js'
+import { activeWork, BUILD_HELPER_PANEL } from './chat/store.js'
 import { useContributions } from './header/contributions.jsx'
 import { BuildComposer } from './composer/composer.js'
 import { ChatModelPicker, DraftModelPicker } from './composer/model-picker.js'
@@ -103,7 +103,7 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
   // Ask the oldest open request only while attached to its running turn. A detached
   // transcript can still contain unanswered cards until the next resume.
   const openPrompt = shownChat?.runtime && shownChat.busy
-    ? shownChat.items?.find(item => (item.kind === 'clarify' || item.kind === 'approval') && !item.answered)
+    ? activeWork(shownChat.items).prompt
     : null
   const emptyState = jsx('div', {
     className: 'cs-b-hello',

@@ -3,8 +3,8 @@
  * Source: page/ (non-critical page and area CSS). Rebuild: node tools/bundle/bundle.mjs
  * Served by the backend (page_art) once per session so desktop/plugin.js stays well under the install-scanner cap.
  * build: esbuild 0.28.2
- * sources: sha256 086a32380eac10c17b06499d55556316ade987a9292809774f3f6525d5e0bf58
- * body: sha256 f99023bf02d4d0d924cb6ff13960cac42e707cd97c2aee759e5b9e417fb98797
+ * sources: sha256 3494b62fc0fc22d25e4eddfa6cebf4442e7c996064af6efb18e3c45e0d7c8020
+ * body: sha256 f955cf9f8cb206db6efe72e82a0ce16ad66688ffca570209d7cb0ae1b3fe951c
  */
 .cs-opt-gear{align-items:center;appearance:none;background:transparent;border:0;box-shadow:inset 0 0 0 1px var(--ui-stroke-secondary);color:var(--ui-text-tertiary);cursor:pointer;display:inline-flex;font:700
 10.5px/1 var(--dt-font-mono, "JetBrains Mono", ui-monospace, monospace);gap:8px;height:28px;letter-spacing:.12em;padding:0 12px;text-transform:uppercase}.cs-opt-gear:hover{background:var(--ui-bg-quaternary);
@@ -97,14 +97,16 @@ overscroll-behavior:contain;scrollbar-gutter:stable}.cs-b-chat{--cs-b-width: 56r
 margin:0 auto;max-width:calc(var(--cs-b-width) + 2 * clamp(14px,3cqi,28px));padding:22px clamp(14px,3cqi,28px) 18px;width:100%}.cs-b-earlier{display:flex;justify-content:center}.cs-b-turn{display:flex;
 flex-direction:column;gap:14px;min-width:0}.cs-b-turn+.cs-b-turn,.cs-b-turn+.cs-b-user,.cs-b-earlier{margin-block-start:18px}.cs-b-turn:not([data-live]){contain:layout style}.cs-b-user{align-self:flex-end;
 animation:cs-b-in .18s ease-out;background:var(--ui-bg-quaternary);border-radius:16px 16px 4px 16px;display:flex;flex-direction:column;gap:6px;line-height:1.55;max-width:min(78%,640px);overflow-wrap:anywhere;
-padding:9px 14px;white-space:pre-wrap}.cs-b-user.queued{background:transparent;border:1px dashed var(--ui-stroke-secondary);color:var(--ui-text-secondary)}.cs-b-user.queued+.cs-b-user.queued{margin-top:8px}
-.cs-b-qlabel{align-items:center;color:var(--ui-text-quaternary);display:flex;flex-wrap:wrap;font-size:11px;gap:4px 8px}.cs-b-qlabel button{background:var(--ui-bg-quaternary);border:0;border-radius:6px;
-color:var(--ui-text-secondary);cursor:pointer;flex:none;font:inherit;font-weight:600;margin-left:auto;padding:3px 8px}.cs-b-qlabel button:hover:not(:disabled){color:var(--ui-text-primary);background:var(--ui-stroke-secondary)}
-.cs-b-qlabel button:disabled{cursor:default;opacity:.6}.cs-b-qlabel button+button{margin-left:0}.cs-b-qactions{display:inline-flex;align-items:center;gap:4px;margin-inline-start:auto}.cs-b-qactions:empty{
-display:none}.cs-b-qlabel button[aria-label]{display:inline-flex;align-items:center;padding:5px}.cs-b-user.queued:has(form){width:min(78%,460px);box-sizing:border-box}.cs-b-user.queued form textarea{box-sizing:border-box;
-min-width:0;width:100%;resize:vertical;font:inherit;color:inherit;background:var(--ui-bg-editor);border:1px solid var(--ui-stroke-secondary);border-radius:6px;padding:8px}.cs-b-her{animation:cs-b-in .2s
-ease-out;display:flex;flex-direction:column;gap:10px;min-width:0}.cs-b-who{color:var(--ui-text-quaternary);font-size:11.5px}.cs-b-agent{max-width:65rem;color:var(--ui-text-primary);line-height:1.65;min-width:0;
-overflow-wrap:anywhere}.cs-b-user,.cs-b-agent,.cs-b-card p,.cs-b-qt{-webkit-user-select:text;user-select:text}.cs-b-agent .aui-md :where(p,[data-tool-media-paragraph]){margin-block:var(--paragraph-gap,
+padding:9px 14px;white-space:pre-wrap}.cs-b-user.queued{box-sizing:border-box;min-width:min(78%,276px);background:transparent;border:1px dashed var(--ui-stroke-secondary);color:var(--ui-text-secondary)}
+.cs-b-user.queued+.cs-b-user.queued{margin-top:8px}.cs-b-qlabel{align-items:center;color:var(--ui-text-quaternary);display:flex;flex-wrap:wrap;font-size:11px;gap:4px 8px}.cs-b-qlabel button{background:var(--ui-bg-quaternary);
+border:0;border-radius:6px;color:var(--ui-text-secondary);cursor:pointer;flex:none;font:inherit;font-weight:600;margin-left:auto;padding:3px 8px}.cs-b-qlabel button:hover:not(:disabled){color:var(--ui-text-primary);
+background:var(--ui-stroke-secondary)}.cs-b-qlabel button:disabled{cursor:default;opacity:.6}.cs-b-qlabel button+button{margin-left:0}.cs-b-qactions{display:inline-flex;align-items:center;flex-wrap:wrap;
+justify-content:flex-end;gap:4px;margin-inline-start:auto}.cs-b-qactions:empty{display:none}.cs-b-qlabel button[aria-label]{display:inline-flex;align-items:center;padding:6px}.cs-b-qlabel button:focus-visible,
+.cs-b-user.queued textarea:focus-visible{outline:2px solid var(--ui-text-primary);outline-offset:2px}.cs-b-resume{align-self:flex-end;margin-top:10px}.cs-b-resume button,.cs-b-user.queued form button{
+min-height:28px;padding-inline:12px}.cs-b-user.queued:has(form){width:min(78%,460px)}.cs-b-user.queued form textarea{box-sizing:border-box;display:block;margin-bottom:10px;min-width:0;width:100%;resize:vertical;
+field-sizing:content;min-height:4.5em;max-height:12em;font:inherit;color:inherit;background:var(--ui-bg-editor);border:1px solid var(--ui-stroke-secondary);border-radius:6px;padding:8px}.cs-b-her{animation:cs-b-in
+.2s ease-out;display:flex;flex-direction:column;gap:10px;min-width:0}.cs-b-who{color:var(--ui-text-quaternary);font-size:11.5px}.cs-b-agent{max-width:65rem;color:var(--ui-text-primary);line-height:1.65;
+min-width:0;overflow-wrap:anywhere}.cs-b-user,.cs-b-agent,.cs-b-card p,.cs-b-qt{-webkit-user-select:text;user-select:text}.cs-b-agent .aui-md :where(p,[data-tool-media-paragraph]){margin-block:var(--paragraph-gap,
 0.7rem) 0}.cs-b-agent .aui-md>:first-child{margin-top:0}.cs-b-agent .aui-md img{margin:0}@keyframes cs-b-in{from{opacity:0;transform:translateY(4px)}}.cs-b-wk{container-type:inline-size;display:flex;flex-direction:column}
 .cs-b-wk-row{align-items:center;display:flex;flex-wrap:wrap;gap:4px 8px}.cs-b-wk-head{align-items:center;align-self:flex-start;appearance:none;background:transparent;border:0;border-radius:6px;color:var(--ui-text-tertiary);
 cursor:pointer;display:inline-flex;flex-wrap:wrap;font:inherit;font-size:12px;gap:7px;margin-left:-6px;max-width:100%;padding:4px 8px 4px 6px;transition:background .12s ease,color .12s ease}.cs-b-wk-head:hover{

@@ -2,7 +2,7 @@ import { host } from '#sdk'
 import { isUpdating } from '#areas/update/index.js'
 import { parkReplies, saveQueue } from './queue.js'
 import { schedulePromptCheck } from './requests.js'
-import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
+import { BUILD_CHATS, chatRequest, patchChat, requestRejected } from './store.js'
 
 // Park every unsent row before the first await. An end event can beat the interrupt
 // reply, and the queue listener runs even while the conversation isn't on screen.
@@ -30,7 +30,7 @@ export async function stopBuildChat(id) {
     const reply = await chatRequest('session.interrupt', { session_id: chat.runtime, hold_queue: true }, 10_000)
     if (!current()) return
     if (reply?.hold_stored === false) host.notify({ kind: 'warning', message: 'Hermes could not save the queue pause.' })
-    if (reply?.interrupted === false || reply?.ok === false || reply?.status === 'not_interrupted') throw new Error()
+    if (!reply || requestRejected(reply) || reply.interrupted === false || reply.status === 'not_interrupted') throw new Error()
   } catch {
     if (!current()) return
     unconfirmed()
@@ -42,14 +42,14 @@ export async function stopBuildChat(id) {
 
 export async function resumeQueue(id) {
   const chat = BUILD_CHATS.get()[id]
-  if (!chat?.runtime || chat.busy || chat.resuming || chat.opening || chat.lost?.length || isUpdating()) return
+  if (!chat?.runtime || chat.busy || chat.resuming || chat.editing || chat.opening || chat.lost?.length || isUpdating()) return
   const same = () => BUILD_CHATS.get()[id]?.runtime === chat.runtime && BUILD_CHATS.get()[id]?.openId === chat.openId
   patchChat(id, state => ({ ...state, resuming: true }))
   try {
     if (chat.queueHeld) {
       const reply = await chatRequest('prompt.resume_queue', { session_id: chat.runtime }, 15_000)
-      if (!same()) return
-      if (reply?.ok === false) throw new Error()
+      if (!same() || BUILD_CHATS.get()[id].lastStop !== chat.lastStop) return
+      if (!reply || requestRejected(reply)) throw new Error()
       patchChat(id, state => ({ ...state, queueHeld: false }))
     }
     const live = BUILD_CHATS.get()[id]

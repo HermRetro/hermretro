@@ -1,9 +1,9 @@
 import { host } from '#sdk'
 import { describeRequestError } from '#core/backend.js'
 import { FAST_PROVIDERS, hasFastMode, modelChoice, requireDraftRoute } from '#areas/models/index.js'
-import { pauseQueue } from './queue.js'
+import { parkReplies, pauseQueue } from './queue.js'
 import { withInfo } from './steps.js'
-import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
+import { BUILD_CHATS, chatRequest, patchChat, requestRejected } from './store.js'
 
 export { hasFastMode, modelChoice }
 
@@ -24,27 +24,41 @@ export async function pickBuildModel(stored, pick) {
     return { ok: false }
   }
 
-  patchChat(stored, current => ({ ...current, heldPick: { ...(current.heldPick ?? {}), ...pick } }))
+  patchChat(stored, current => ({
+    ...current,
+    heldPick: { ...current.heldPick, ...pick },
+    pickConfirm: pick.model || pick.provider ? null : current.pickConfirm
+  }))
 
   return chat.busy ? { ok: true, held: true } : applyBuildPick(stored)
 }
 
-export async function applyBuildPick(stored, { confirmed = false } = {}) {
+export async function applyBuildPick(stored, confirmation = null) {
   const chat = BUILD_CHATS.get()[stored]
   const pick = chat?.heldPick
 
-  if (!chat?.runtime || !pick || chat.applyingPick || (chat.pickConfirm && !confirmed)) {
+  if (!chat?.runtime || !pick || chat.applyingPick || (chat.pickConfirm ?? null) !== confirmation) {
     return { ok: false }
   }
 
   const operation = Symbol()
   const active = () => BUILD_CHATS.get()[stored]?.applyingPick === operation
-  patchChat(stored, current => ({ ...current, applyingPick: operation }))
+  patchChat(stored, current => ({ ...current, applyingPick: operation, pickConfirm: null }))
+
+  // A slow response belongs to its own selection. Keep the latest choice
+  // held throughout the handoff so no waiting reply can slip through.
+  function applyNewerPick() {
+    if (BUILD_CHATS.get()[stored].heldPick === pick) return false
+    patchChat(stored, current => ({ ...current, applyingPick: null }))
+    if (!BUILD_CHATS.get()[stored].busy) void applyBuildPick(stored)
+    return true
+  }
+
   async function configure(key, value) {
     const answer = await chatRequest('config.set', { session_id: chat.runtime, key, value,
-      ...(key === 'model' && confirmed ? { confirm_expensive_model: true } : {}) }, 30_000)
+      ...(key === 'model' && confirmation ? { confirm_expensive_model: true } : {}) }, 30_000)
     if (!active()) throw new Error('The conversation changed.')
-    if (answer?.ok === false || answer?.status === 'rejected') throw new Error(answer.error || 'Model change refused.')
+    if (!answer || requestRejected(answer)) throw new Error(answer?.error || 'Model change refused.')
     return answer
   }
 
@@ -54,17 +68,20 @@ export async function applyBuildPick(stored, { confirmed = false } = {}) {
 
       // Some models ask before they are used (cost): the picker shows the question and asks again.
       if (answer?.confirm_required) {
+        if (applyNewerPick()) return { ok: false }
         patchChat(stored, current => ({ ...current, applyingPick: false, pickConfirm: { message: String(answer.confirm_message || 'This model costs more to run.') } }))
 
         return { ok: false, confirm: true }
       }
 
       patchChat(stored, current => withInfo(current, { model: pick.model, provider: pick.provider }))
+      if (applyNewerPick()) return { ok: false }
     }
 
     if (pick.effort) {
       await configure('reasoning', pick.effort)
       patchChat(stored, current => withInfo(current, { reasoning_effort: pick.effort }))
+      if (applyNewerPick()) return { ok: false }
     }
 
     // After the model, and checked against it: Fast picked for one model never reaches a new model without fast
@@ -74,27 +91,16 @@ export async function applyBuildPick(stored, { confirmed = false } = {}) {
     if (typeof fast === 'boolean') {
       await configure('fast', fast ? 'fast' : 'normal')
       patchChat(stored, current => withInfo(current, { fast }))
+      if (applyNewerPick()) return { ok: false }
     }
 
-    patchChat(stored, current => {
-      // A newer pick made while this one was in flight stays held for the next apply.
-      const { heldPick, applyingPick: _applying, pickConfirm: _confirm, ...rest } = current
-      const newer = heldPick && heldPick !== pick ? heldPick : null
-
-      return newer ? { ...rest, heldPick: newer } : rest
-    })
-
-    const next = BUILD_CHATS.get()[stored]
-
-    if (next?.heldPick && !next.busy) {
-      void applyBuildPick(stored)
-    }
+    patchChat(stored, current => ({ ...current, heldPick: null, applyingPick: null }))
 
     return { ok: true }
   } catch (error) {
     const { message } = describeRequestError(error)
 
-    if (!active()) return { ok: false }
+    if (!active() || applyNewerPick()) return { ok: false }
     pauseQueue(stored)
     patchChat(stored, current => {
       const { heldPick: _held, applyingPick: _applying, pickConfirm: _confirm, ...rest } = current
@@ -131,10 +137,7 @@ export function settleBuildPick(stored, limitMs = 30_000) {
   })
 }
 
-export function cancelBuildPick(stored) {
-  patchChat(stored, current => {
-    const { heldPick: _held, pickConfirm: _confirm, applyingPick: _applying, ...rest } = current
-
-    return rest
-  })
+export function cancelBuildPick(stored, confirmation) {
+  if (!confirmation || BUILD_CHATS.get()[stored]?.pickConfirm !== confirmation) return
+  parkReplies(stored, current => ({ ...current, heldPick: null, pickConfirm: null }))
 }

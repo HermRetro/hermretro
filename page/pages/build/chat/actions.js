@@ -8,7 +8,7 @@ import { keepDelivery, uncertainDelivery } from './delivery.js'
 import { automaticReplies, failedDelivery, parkReplies } from './queue.js'
 import { closeThought, endTurn, pendingState } from './reducer.js'
 import { APPROVAL_LABELS, schedulePromptCheck } from './requests.js'
-import { BUILD_CHATS, buildChatIdle, chatRequest, newId, patchChat } from './store.js'
+import { BUILD_CHATS, buildChatIdle, chatRequest, newId, patchChat, requestRejected } from './store.js'
 import { openBuildChat, reopenBuildChat } from './session.js'
 export { createBuildChat, openBuildChat, reopenBuildChat } from './session.js'
 
@@ -73,7 +73,11 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
   const forget = direct && (onAccepted || firstMessage || retry) ? keepDelivery(ctx, stored, resend) : null
   patchChat(stored, current => ({
     ...current,
-    ...(direct ? { submitting: user.submission } : {}),
+    ...(!behindTurn ? {
+      submitting: user.submission,
+      previousTurn: current.turn ?? current.previousTurn,
+      turn: null
+    } : {}),
     busy: live && !paused,
     activity: live && !paused ? 'thinking' : current.activity,
     turnStartedAt: live && !paused ? (current.busy && current.turnStartedAt ? current.turnStartedAt : now) : current.turnStartedAt,
@@ -117,13 +121,13 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
     // `submission_id` makes a retried submit the same admission (the canonical gateway requires one).
     const reply = await chatRequest('prompt.submit', { session_id: chat.runtime, submission_id: user.submission, text: named }, 30_000)
 
-    if (reply?.ok === false || ['rejected', 'failed', 'error'].includes(reply?.status)) throw new Error(reply.error || 'Submission rejected.')
+    if (requestRejected(reply)) throw new Error(reply.error || 'Submission rejected.')
     if (!reply || (reply.submission_id && reply.submission_id !== user.submission)) throw new Error('Delivery unconfirmed.')
     forget?.()
     const current = BUILD_CHATS.get()[stored]
     if (current?.openId !== chat.openId || current?.runtime !== chat.runtime) return true
     if (reply.status === 'terminal' || reply.status === 'unknown') {
-      if (current.submitting === user.submission || current.delivering === queuedReply && queuedReply) await reopenBuildChat(stored)
+      if (current.submitting === user.submission || (queuedReply && current.delivering === queuedReply)) await reopenBuildChat(stored)
       return true
     }
 
@@ -175,7 +179,7 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
 
     return !mustLand || (firstMessage && uncertain)
   } finally {
-    if (direct) patchChat(stored, current => current.submitting === user.submission ? { ...current, submitting: null } : current)
+    if (!behindTurn) patchChat(stored, current => current.submitting === user.submission ? { ...current, submitting: null } : current)
   }
 
   return true

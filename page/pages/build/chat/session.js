@@ -72,6 +72,7 @@ export async function openBuildChat(stored, game) {
       busy: running,
       // History's steps carry no turn id: the running turn's events settle them whatever turn this had.
       turn: null,
+      previousTurn: null,
       activity: running ? (chat.activity ?? 'thinking') : null,
       turnStartedAt: running ? (chat.turnStartedAt ?? at) : null,
       lastEventAt: Date.now(),
@@ -113,7 +114,7 @@ export async function reopenBuildChat(stored) {
     if (owner === stored) buildRuntime.delete(runtime)
   }
 
-  patchChat(stored, chat => ({ ...detachedChat(chat), outbox: chat.outbox, delivering: chat.delivering }))
+  patchChat(stored, chat => ({ ...detachedChat(chat), outbox: chat.outbox, editing: chat.editing, delivering: chat.delivering }))
   await openBuildChat(stored)
 }
 

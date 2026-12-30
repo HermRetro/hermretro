@@ -1,6 +1,6 @@
 import { Button, jsx, jsxs } from '#sdk'
 import { openInFullChat } from '#pages/build/chat/actions.js'
-import { hasUnansweredPrompt } from '#pages/build/chat/store.js'
+import { activeWork } from '#pages/build/chat/store.js'
 import { AGENT } from '#core/ids.js'
 import { clock, useNow } from '#shared/ui/time.js'
 import { stepWords } from './step-words.js'
@@ -13,9 +13,8 @@ export function BuildStatus({ chat, onStop }) {
   }
 
   const quietFor = now - (chat.lastEventAt ?? now)
-  const running = chat.items.findLast(item => item.kind === 'tools' && item.tools.some(tool => tool.state === 'running'))
-  const tool = running ? running.tools.findLast(entry => entry.state === 'running') : null
-  const waiting = chat.waiting || hasUnansweredPrompt(chat.items)
+  const { prompt, tool } = activeWork(chat.items)
+  const waiting = chat.waiting || prompt
   const slow = tool && /rom_build|web_build|toolchain_prepare|emulator_step|emulator_replay|flash/.test(tool.name)
   let tone = ''
   let headline

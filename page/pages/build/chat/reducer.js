@@ -5,6 +5,9 @@ import { finishTool, isCompile, stepArgs, toolFailed, updateTool, withInfo } fro
 import { thoughtBeforeWords } from './thoughts.js'
 import { unwrapCalls } from '#core/tool-results.js'
 
+const TURN_FRAMES = new Set(['message.delta', 'message.interim', 'message.complete', 'reasoning.delta', 'reasoning.available',
+  'thinking.delta', 'status.update', 'clarify.request', 'approval.request', 'error'])
+
 const lastItem = chat => chat.items[chat.items.length - 1]
 
 export function closeThought(chat) {
@@ -107,13 +110,16 @@ export function pendingState(pending) {
 export function withPending(chat, pending, running, held) {
   if (typeof held === 'boolean' && Boolean(chat.queueHeld) !== held) chat = { ...chat, queueHeld: held }
   if (Array.isArray(pending) && (held || (held === false && chat.queued?.length))) {
-    chat = { ...chat, queued: queuedTurns(pending, Date.now()) }
+    const queued = queuedTurns(pending, Date.now())
+    if (queued.length !== (chat.queued?.length ?? 0) || queued.some((row, i) =>
+      row.text !== chat.queued[i].text || row.helperNotice !== chat.queued[i].helperNotice)) chat = { ...chat, queued }
   }
   if (!Array.isArray(pending)) return chat
   const { lost, admissions } = pendingState(pending)
-  if (!lost.length && !chat.lost?.length && !admissions.length && !chat.admissions?.length) return chat
-  const next = { ...chat, lost, admissions }
-  return next.lost.length && next.busy && running === false
+  const unchanged = lost.length === (chat.lost?.length ?? 0) && lost.every((row, i) => row.id === chat.lost[i].id) &&
+    admissions.length === (chat.admissions?.length ?? 0) && admissions.every((id, i) => id === chat.admissions[i])
+  const next = unchanged ? chat : { ...chat, lost, admissions }
+  return lost.length && next.busy && running === false
     ? { ...sealText(next), stopping: null, busy: false, waiting: false, activity: null, turnStartedAt: null }
     : next
 }
@@ -138,7 +144,7 @@ export function reduceChat(chat, event) {
   const epoch = event.replay_epoch ?? payload.replay_epoch
 
   if (typeof epoch === 'string' && epoch !== chat.epoch) {
-    chat = { ...chat, epoch, seq: null, segments: {} }
+    chat = { ...chat, epoch, seq: null, segments: {}, previousTurn: null }
   }
 
   if (typeof event.seq === 'number') {
@@ -151,10 +157,18 @@ export function reduceChat(chat, event) {
 
   const now = Date.now()
 
-  if (event.type?.startsWith('tool.') && payload.turn_id && chat.turn && (
-    payload.turn_id !== chat.turn || (!chat.busy && lastItem(chat)?.kind === 'end' && !chat.reply)
-  )) {
-    return chat
+  // A queued reply can start between a completion and its replay. A late
+  // frame for the previous turn must not finish or write into the new one.
+  if (payload.turn_id) {
+    const toolFrame = event.type?.startsWith('tool.')
+    // An explicit start on an idle session can reuse a turn ID. Ignore
+    // duplicate starts only while a turn or its submit is in flight.
+    if (event.type === 'message.start' && chat.busy && (payload.turn_id === chat.turn ||
+        ((chat.turn || chat.submitting) && payload.turn_id === chat.previousTurn))) return chat
+    if (toolFrame || TURN_FRAMES.has(event.type)) {
+      if (chat.turn ? payload.turn_id !== chat.turn : payload.turn_id === chat.previousTurn) return chat
+      if (toolFrame && !chat.busy && lastItem(chat)?.kind === 'end' && !chat.reply) return chat
+    }
   }
 
   if (HELPER_EVENTS.includes(event.type)) {
@@ -199,6 +213,7 @@ export function reduceChat(chat, event) {
         submitting: null,
         starts: (chat.starts ?? 0) + 1,
         stopping: idle || chat.turn && payload.turn_id && chat.turn !== payload.turn_id ? null : chat.stopping,
+        previousTurn: chat.turn ?? chat.previousTurn,
         turn: payload.turn_id ?? null,
         turnText: 0,
         segments: {},
@@ -314,7 +329,6 @@ export function reduceChat(chat, event) {
 
     case 'message.complete': {
       // A turn ends once: a repeat (a second listener, a replay) changes nothing.
-      if (payload.turn_id && chat.turn && payload.turn_id !== chat.turn) return chat
       if (!chat.busy && lastItem(chat)?.kind === 'end' && !chat.reply) {
         return chat
       }

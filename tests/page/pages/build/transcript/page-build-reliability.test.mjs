@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { frogPost, resumeConversation } from '../../../frog-post-fixture.mjs'
 import { runScenario } from '../../../harness.mjs'
 
-await runScenario(async ({ act, answered, buildScenario, check, click, emit, holdTimers, mount, page, scenario, settle, typeInto }) => {
+await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit, holdTimers, key, mount, page, scenario, settle, typeInto }) => {
   holdTimers()
   const frog = frogPost()
   buildScenario({ selected: frog.id })
@@ -80,6 +80,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
   assert.equal(submitted[1].submission_id, first)
   await event('message.complete')
   running = true
+  const submit = scenario.byMethod['prompt.submit']
   const lost = Promise.withResolvers()
   scenario.byMethod['prompt.submit'] = params => { submitted.push(params); return lost.promise }
   await send('Add snow')
@@ -98,6 +99,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
     assert.equal(submitted.length, 3)
   })
   await event('message.complete', { turn_id: 'snow' })
+  scenario.byMethod['prompt.submit'] = submit
   const resumes = []
   scenario.byMethod['prompt.resume_queue'] = params => { resumes.push(params); return { ok: true } }
   await event('session.info', { queue_held: true, pending: [{ status: 'queued', text: 'Older reply' }] })
@@ -113,5 +115,50 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
   await event('message.complete', { turn_id: 'older' })
   await settle()
   assert.equal(submitted[3].text, 'After Hermes')
+
+  await send('Change the clouds')
+  await send('Add wind')
+  const original = saved()[0].submission
+  const editor = () => view.node.querySelector('.cs-b-user.queued textarea')
+  await press(rows()[0], 'Edit queued message')
+  await typeInto(editor(), 'Smaller clouds')
+  await key('keydown', 'Escape', editor())
+  check('Escape keeps the original wording', () => {
+    assert.ok(!editor(), 'queued editor closed')
+    assert.equal(saved()[0].text, 'Change the clouds')
+  })
+  await press(rows()[0], 'Edit queued message')
+  await typeInto(editor(), 'Larger clouds')
+  running = false
+  await event('session.replay_gap')
+  await settle(60)
+  check('a turn finishing during a reconnect leaves the editor open with the unsaved changes', () => {
+    assert.equal(editor()?.value, 'Larger clouds')
+    assert.equal(saved()[0].text, 'Change the clouds')
+    assert.equal(submitted.length, 4)
+  })
+  await act(async () => editor().dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })))
+  check('saving after a turn finished does not send a message without Resume', () => {
+    assert.ok(!editor(), 'queued editor closed')
+    assert.equal(saved()[0].text, 'Larger clouds')
+    assert.equal(saved()[0].submission, original)
+    assert.ok(saved().every(row => row.paused))
+    assert.equal(submitted.length, 4)
+  })
+  scenario.byMethod['prompt.submit'] = params => { submitted.push(params); return { status: 'rejected' } }
+  await click('Resume queue', view.node)
+  await settle()
+  await click('Dismiss', rows()[0])
+  check('a rejected message can be dismissed without releasing its successor', () => {
+    assert.equal(submitted.length, 5)
+    assert.equal(submitted[4].submission_id, original)
+    assert.equal(saved().length, 1)
+    assert.equal(saved()[0].text, 'Add wind')
+    assert.ok(saved()[0].paused)
+  })
+  scenario.byMethod['prompt.submit'] = submit
+  await click('Resume queue', view.node)
+  await settle()
+  assert.deepEqual(submitted.slice(4).map(row => row.text), ['Larger clouds', 'Add wind'])
   await view.close()
 })

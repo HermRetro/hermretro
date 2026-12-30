@@ -1,6 +1,6 @@
 import { applyBuildPick } from './model-pick.js'
 import { endTurn, sealText, withPending } from './reducer.js'
-import { BUILD_CHATS, chatRequest, hasUnansweredPrompt, patchChat } from './store.js'
+import { activeWork, BUILD_CHATS, chatRequest, hasUnansweredPrompt, patchChat } from './store.js'
 
 // Questions and approvals can reach the app without an event the page hears. While a turn
 // runs (a plugin's approval gate asks before `tool.start`), the page reads the
@@ -39,10 +39,6 @@ export function notePromptSettlement(stored, id) {
 function sameTurn(chat, check) {
   return chat?.busy && chat.runtime === check.runtime && chat.openId === check.openId &&
     chat.starts === check.starts && chat.turnStartedAt === check.turnStartedAt
-}
-
-function toolRunning(chat) {
-  return Boolean(chat?.busy && chat.items.some(item => item.kind === 'tools' && item.tools.some(tool => tool.state === 'running')))
 }
 
 const requestIds = chat => new Set(chat.items.filter(item => item.requestId).map(item => item.requestId))
@@ -140,7 +136,7 @@ async function checkOpenRequests(stored, check) {
     void applyBuildPick(stored)
   } else if (sameTurn(next, check)) {
     const delay = next.stopping ? 1_200 : next.unreachable ? Math.min(30_000, 4_000 * 2 ** Math.min(3, next.unreachable - 1))
-      : toolRunning(next) ? 2_500 : 4_000
+      : activeWork(next.items).tool ? 2_500 : 4_000
     schedulePromptCheck(stored, check.againAt == null ? delay : Math.min(delay, Math.max(0, check.againAt - Date.now())))
   }
 }

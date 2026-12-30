@@ -55,8 +55,11 @@ async function replyNow(ctx, id, text, attachments, { first, onAccepted }) {
   }
   const item = { submission: newId(), text, attachments, uncertain: true }
   if (!saveQueue(id, [...chat.outbox.rows, item], state => ({ ...state, delivering: item }))) return false
-  if (!(await allowed(first))) {
-    finishDelivery(id, item, BUILD_CHATS.get()[id].items)
+  const withdrawn = await allowed(first)
+  const current = BUILD_CHATS.get()[id]
+  if (current?.delivering !== item) return false
+  if (!withdrawn) {
+    finishDelivery(id, item, current.items)
     return false
   }
   onAccepted?.()
@@ -101,7 +104,7 @@ function ready(chat) {
 }
 
 export function canSendNow(chat, item) {
-  if (!chat?.outbox?.rows.includes(item) || chat.lost?.length || chat.stopping || chat.queueHeld || chat.editing || item.paused) return false
+  if (!chat?.outbox?.rows.includes(item) || chat.lost?.length || chat.stopping || chat.queueHeld || item.paused) return false
   if (chat.busy) return !item.retry
   if (chat.heldPick || chat.queued?.length) return false
   return item.uncertain || (item.retry && nextReply(chat) === item)

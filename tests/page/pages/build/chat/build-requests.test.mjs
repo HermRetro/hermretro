@@ -348,3 +348,138 @@ test('a reload offers one manual retry and a matching history receipt retires it
   assert.deepEqual(chat().items, [user])
   assert.deepEqual([...data.values()], [null])
 })
+
+test('the next queued submit ignores a stale idle snapshot and late frames from the previous turn', async t => {
+  const { reads, tick } = polling(t)
+  const { queueReply } = await import('#pages/build/chat/queue.js')
+  const ctx = { workspace: 'late', storage: new Map() }
+  const receipt = Promise.withResolvers()
+  const submitted = []
+  scenario.byMethod['prompt.submit'] = params => { submitted.push(params.text); return receipt.promise }
+  t.after(() => { delete scenario.byMethod['prompt.submit'] })
+  event('message.start', { turn_id: 'old' })
+  queueReply(ctx, 'game', 'Second', [], () => {})
+  queueReply(ctx, 'game', 'Third', [], () => {})
+  event('message.complete', { turn_id: 'old' })
+  await tick(1_200)
+  reads[0].resolve({ running: false })
+  await tick(0)
+  assert.ok(chat().busy)
+  event('message.start', { turn_id: 'old' })
+  event('message.complete', { turn_id: 'old', status: 'error' })
+  assert.ok(chat().busy)
+  receipt.resolve({ status: 'started' })
+  await tick(0)
+  event('message.start', { turn_id: 'second' })
+  event('message.delta', { turn_id: 'old', text: 'Old words' })
+  event('approval.request', { turn_id: 'old', request_id: 'old-card' })
+  event('error', { turn_id: 'old', message: 'Old error' })
+  assert.ok(chat().busy && !chat().waiting && !chat().reply)
+  assert.deepEqual(submitted, ['Second'])
+  event('message.complete', { turn_id: 'second' })
+  await tick(0)
+  assert.deepEqual(submitted, ['Second', 'Third'])
+})
+
+test('reloading an edit restores the scratch text without copying the image or releasing the queue', async t => {
+  polling(t)
+  const { beginEdit, changeReply, queueReply, restoreQueue, updateEdit } = await import('#pages/build/chat/queue.js')
+  const ctx = { workspace: 'queue', storage: new Map() }
+  const ref = { path: 'art/frame.png', name: 'Frame', key: 'mark:1', detail: 'Look at the sky.' }
+  queueReply(ctx, 'game', 'Before', [{ ...ref, image: 'data:image/png;base64,AA==', file: 'private' }], () => {})
+  const row = chat().outbox.rows[0]
+  const key = chat().outbox.key
+  beginEdit('game', row)
+  updateEdit('game', chat().editing, 'After')
+  assert.deepEqual(ctx.storage.get(key)[0].attachments, [ref])
+  assert.equal(ctx.storage.get(key)[0].text, 'Before')
+  assert.ok(!JSON.stringify([...ctx.storage.values()]).includes('private'))
+  BUILD_CHATS.set({ game: { runtime: 'live', items: [], busy: false } })
+  restoreQueue(ctx, 'game')
+  assert.equal(chat().editing.text.get(), 'After')
+  assert.equal(chat().outbox.rows[0].text, 'Before')
+  changeReply('game', chat().outbox.rows[0], 'edit')
+  assert.equal(chat().editing, null)
+  assert.equal(ctx.storage.get(key)[0].text, 'After')
+  assert.equal(ctx.storage.get(key)[0].submission, row.submission)
+  assert.equal(ctx.storage.get(key)[0].paused, true)
+  assert.deepEqual(chat().outbox.rows[0].attachments, [ref])
+})
+
+test('a reply cannot overtake a direct message with a missing receipt on reload', async t => {
+  polling(t)
+  const { keepDelivery, restoreDelivery } = await import('#pages/build/chat/delivery.js')
+  const { queueReply, restoreQueue } = await import('#pages/build/chat/queue.js')
+  const ctx = { workspace: 'delivery', storage: new Map() }
+  keepDelivery(ctx, 'game', { submission: 'initial', text: 'Sky', shown: 'Sky', attachments: [] })
+  queueReply(ctx, 'game', 'Stars', [], () => {})
+  BUILD_CHATS.set({ game: { runtime: 'live', items: [], busy: false } })
+  restoreDelivery(ctx, 'game')
+  restoreQueue(ctx, 'game')
+  assert.equal(chat().failedTurn[1].resend.submission, 'initial')
+  assert.equal(chat().outbox.rows[0].paused, true)
+  assert.equal(ctx.storage.get(chat().outbox.key)[0].paused, true)
+  assert.equal(chat().busy, false)
+})
+
+test('a refused Resume and a late Resume after another Stop both leave the queue paused', async t => {
+  polling(t)
+  const { resumeQueue } = await import('#pages/build/chat/stop.js')
+  const { queueReply } = await import('#pages/build/chat/queue.js')
+  queueReply({ workspace: 'hold', storage: new Map() }, 'game', 'Clouds', [], () => {})
+  scenario.byMethod['session.interrupt'] = () => ({ ok: true })
+  scenario.byMethod['prompt.resume_queue'] = () => ({ status: 'rejected' })
+  t.after(() => {
+    delete scenario.byMethod['session.interrupt']
+    delete scenario.byMethod['prompt.resume_queue']
+  })
+  await stopBuildChat('game')
+  event('session.info', { queue_held: true })
+  event('message.complete', { status: 'interrupted' })
+  await resumeQueue('game')
+  assert.ok(chat().queueHeld && chat().outbox.rows[0].paused)
+  const receipt = Promise.withResolvers()
+  scenario.byMethod['prompt.resume_queue'] = () => receipt.promise
+  const pending = resumeQueue('game')
+  event('message.start', { turn_id: 'next' })
+  await stopBuildChat('game')
+  event('message.complete', { turn_id: 'next', status: 'interrupted' })
+  receipt.resolve({ ok: true })
+  await pending
+  assert.ok(chat().queueHeld && chat().outbox.rows[0].paused)
+  assert.equal(chat().resuming, false)
+})
+
+test('a stale cost question cannot approve another choice or release queued replies', async t => {
+  const { tick } = polling(t)
+  const { applyBuildPick, cancelBuildPick, pickBuildModel } = await import('#pages/build/chat/model-pick.js')
+  const { queueReply } = await import('#pages/build/chat/queue.js')
+  const first = Promise.withResolvers()
+  const calls = []
+  scenario.byMethod['config.set'] = params => {
+    calls.push(params)
+    if (calls.length === 1) return first.promise
+    return { confirm_required: true, confirm_message: params.value }
+  }
+  t.after(() => { delete scenario.byMethod['config.set'] })
+  const choose = model => pickBuildModel('game', { provider: 'test', model })
+  queueReply({ workspace: 'models', storage: new Map() }, 'game', 'Stars', [], () => {})
+  await choose('first')
+  event('message.complete')
+  await choose('second')
+  first.resolve({ confirm_required: true, confirm_message: 'Old question' })
+  await tick(0)
+  const question = chat().pickConfirm
+  assert.match(question.message, /^second /)
+  await choose('third')
+  assert.match(chat().pickConfirm.message, /^third /)
+  await applyBuildPick('game', question)
+  cancelBuildPick('game', question)
+  assert.equal(calls.length, 3)
+  assert.ok(calls.every(call => !call.confirm_expensive_model))
+  assert.equal(chat().heldPick.model, 'third')
+  assert.equal(chat().busy, false)
+  cancelBuildPick('game', chat().pickConfirm)
+  assert.equal(chat().outbox.rows[0].paused, true)
+  assert.equal(chat().busy, false)
+})
