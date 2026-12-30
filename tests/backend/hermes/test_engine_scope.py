@@ -141,7 +141,14 @@ class EngineScope(unittest.TestCase):
                 items = {item["name"]: item for item in catalog._tools(tools, catalog.Access(engine))}
                 inspect = items["chromatic_emulator_inspect"]["description"]
                 example = json.loads(inspect[inspect.index("{") : inspect.rindex("}") + 1])
-                self.assertEqual(example, {"view": "memory", "symbol": "hp", "length": 1})
+                expected = {"view": "memory", "symbol": "hp"}
+                if engine == engines.HERMRETRO_V2:
+                    expected["length"] = 1
+                self.assertEqual(example, expected)
+                self.assertEqual("view:symbols" in inspect, engine == engines.HERMRETRO_V3)
+                views = items["chromatic_emulator_inspect"]["parameters"]["properties"]["view"]["enum"]
+                self.assertEqual("symbols" in views, engine == engines.HERMRETRO_V3)
+                self.assertEqual(engines.permits(engine, "emulator_inspect", {"view": "symbols"}), "symbols" in views)
                 step = items["chromatic_emulator_step"]
                 fields = step["parameters"]["properties"]
                 for kind in ("watch", "debug"):

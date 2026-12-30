@@ -40,7 +40,7 @@ def composed_schema(name, advertised, policy):
         "search": "Find V3 mechanics by query or plan:true. Inspect suggested names. Use next as offset, namesOnly for IDs.",
         "inspect": "Use name or batch names. Try motion, api:g.sprite, or recipe:platformer for playable code.",
         "list": "List plugins, or search files by inventory. For V3 resources use inventory:{folder:'game',query:'room:yard',references:true}.",
-        "add": "Use recipe:platformer on a fresh runtime or kit:lettering for bare C fonts. Try id@version, new:local.wind, new:meter:local.energy.",
+        "add": "Use recipe:platformer on a fresh runtime or kit:lettering for bare C fonts and two-bank maps. Try id@version, new:local.wind, new:meter:local.energy.",
         "validate": "Preview a kit, recipe or plugin, or check active dependencies. Convert for hardware budgets.",
         "save": "Save a project plugin by name to the local library at its declared version.",
         "remove": "Remove an inactive custom plugin with a clean saved copy.",
@@ -71,10 +71,15 @@ def composed_schema(name, advertised, policy):
             if "debugMode" in fields:
                 fields["debugMode"].update(enum=["rom"], description="Omit for C.")
         elif name == "chromatic_emulator_inspect" and "symbol" in fields:
-            result["description"] = 'Inspect OAM, VRAM or memory. Typed global: {"view":"memory","symbol":"hp"}.'
-            fields["symbol"]["description"] = (
-                "Replaces region, offset and bank. Omit length for a compiled 8/16-bit scalar. Value is unsigned."
+            result["description"] = (
+                'Inspect OAM, VRAM or memory. List globals with view:symbols. Read {"view":"memory","symbol":"hp"}.'
             )
+            fields["symbol"]["description"] = (
+                "Optional substring in symbols. Exact name in memory replaces region, offset and bank. Omit length for a compiled 8/16-bit scalar. Value is unsigned."
+            )
+            if "limit" in fields and "offset" in fields:
+                fields["limit"]["description"] = "OAM or symbols per page."
+                fields["offset"]["description"] = "Symbols page start (use next), or byte offset for memory and VRAM."
             if "length" in fields:
                 fields["length"]["description"] = "Required for raw bytes. With a symbol, 1–256 bytes."
         elif name == "chromatic_game_info" and "controls" in fields:

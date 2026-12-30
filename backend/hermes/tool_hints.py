@@ -65,6 +65,10 @@ def brief(name, schema):
         if not isinstance(params, dict) or not isinstance(params.get("properties"), dict):
             continue
         fields = dict(params["properties"])
+        if tool == "emulator_inspect" and "symbols" in fields.get("view", {}).get("enum", ()):
+            result["description"] = (
+                'List globals with view:symbols. Read a scalar with {"view":"memory","symbol":"hp"}.'
+            )
         for field, text in _FIELDS.items():
             value = fields.get(field)
             if isinstance(value, dict) and len(value.get("description", "")) > len(text):

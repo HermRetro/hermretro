@@ -352,6 +352,8 @@ PROFILES = {
 
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     chosen = of(engine)
+    if tool == "emulator_inspect" and args.get("view") == "symbols" and not chosen.game_plugins:
+        return False
     if (
         tool == "project_create"
         and "foundation" in args

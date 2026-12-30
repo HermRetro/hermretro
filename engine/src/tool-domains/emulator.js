@@ -18,7 +18,7 @@ import { MAX_EMULATOR_BRANCH_ID_LENGTH, MAX_EMULATOR_OUTCOME_REASON_LENGTH } fro
 import { utf16Prefix } from "../shared/values.js";
 import { modretro } from "../shared/offered.js";
 import { replayVerdict } from "./replay-verdict.js";
-import { readCSymbol } from "../debug/c-symbols.js";
+import { inspectCSymbols } from "../debug/c-symbols.js";
 
 const boundedPath = pathSchema();
 const MAX_REPLAY_EXPECTED_VARIABLES = 8;
@@ -67,18 +67,6 @@ function lostSession(observation) {
 
 export function registerEmulatorTools(server, context) {
   const { emulator, toolResult, errorResult, safely, selectedProject } = context;
-  async function readSymbol({ view, symbol, region, offset, bank, length }, runtime) {
-    if (
-      view !== "memory" ||
-      region !== undefined ||
-      offset !== undefined ||
-      bank !== undefined ||
-      (length === undefined && runtime !== 3)
-    ) {
-      throw new Error("A read by symbol is the memory view with symbol and length, and no region, offset or bank.");
-    }
-    return readCSymbol(emulator.service, await selectedProject(), symbol, length);
-  }
   server.registerTool(
     "emulator_run",
     {
@@ -525,7 +513,9 @@ export function registerEmulatorTools(server, context) {
     async (input, extra) =>
       safely(() =>
         emulator.perform(async () => {
-          if (input.symbol !== undefined) return readSymbol(input, extra._meta?.["hermretro/runtime"]);
+          if (input.symbol !== undefined || input.view === "symbols") {
+            return inspectCSymbols(emulator.service, selectedProject, input, extra._meta?.["hermretro/runtime"]);
+          }
           let inspection;
           switch (input.view) {
             case "oam":
@@ -576,11 +566,11 @@ export function registerEmulatorTools(server, context) {
       inputSchema: emptyInput,
       annotations: readOnly,
     },
-    async () =>
-      safely(async () => ({
-        ...(await emulator.service.status()),
-        debugMode: emulator.debugMode,
-      })),
+    async (_input, extra) =>
+      safely(async () => {
+        if (extra._meta?.["hermretro/runtime"] === 3 && !emulator.active) return { emulatorActive: false };
+        return { ...(await emulator.service.status()), debugMode: emulator.debugMode };
+      }),
   );
   server.registerTool(
     "emulator_close",

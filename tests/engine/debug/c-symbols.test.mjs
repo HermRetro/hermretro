@@ -6,7 +6,7 @@ import test from "node:test";
 import { cChecks } from "../../../engine/src/debug/c-checks.js";
 import { compileStepWatch } from "../../../engine/src/debug/step-watch.js";
 import { playRoute } from "../../../engine/src/tool-domains/emulator-route.js";
-import { cSymbolLocation, noiVariables, readCSymbol } from "../../../engine/src/debug/c-symbols.js";
+import { cSymbolLocation, inspectCSymbols, noiVariables, readCSymbol } from "../../../engine/src/debug/c-symbols.js";
 import { checkInspection } from "../../../engine/src/emulator/emulator-validation.js";
 import { discoverProject } from "../../../engine/src/project/project.js";
 import { DESCRIPTOR, cGame, engineServer } from "../c-game-fixture.mjs";
@@ -47,6 +47,22 @@ async function refusal(promise, code, said) {
     return true;
   });
 }
+
+test("V3 pages the running ROM's RAM globals and marks only known scalar widths", async (t) => {
+  const types = {frames:{type:"u16",size:2}, small:{type:"i8",size:1}, buffer:{type:"u8",dimensions:[2],size:2}};
+  const { project } = await built(t, {"build.json":JSON.stringify({romSha256:ROM, runtime:3, types, wramBanks:{stack_top:2}})});
+  const list = (args = {}, runtime = 3, romDigest = ROM) =>
+    inspectCSymbols({romDigest}, () => project, {view:"symbols", ...args}, runtime);
+  const first = await list({limit:3});
+  assert.deepEqual(first, {view:"symbols",symbols:{_current_bank:"bytes",buffer:"bytes",fast:"bytes"},total:6,next:3});
+  assert.deepEqual(await list({offset:first.next}), {view:"symbols",symbols:{frames:"u16",saved:"bytes",small:"i8"},total:6});
+  assert.deepEqual((await list({symbol:"RaM"})).symbols, {frames:"u16"});
+  assert.deepEqual((await list({symbol:"missing"})).symbols, {});
+  await assert.rejects(list({length:1}), /V3 symbols/);
+  await assert.rejects(list({},2), /V3 symbols/);
+  await refusal(list({},3,"b".repeat(64)), "SYMBOLS_DO_NOT_MATCH");
+  await assert.rejects(list({view:"memory",symbol:"frams"}), /frames/);
+});
 
 test("game.noi's C variables are read by their C name, banked ones above 0xFFFF", () => {
   const variables = noiVariables(NOI);
@@ -230,6 +246,13 @@ test("implicit memory widths need a matched V3 scalar and retain all explicit re
   service.romDigest = "b".repeat(64);
   await refusal(read("frames"), "SYMBOLS_DO_NOT_MATCH");
   assert.deepEqual(asked, [2, 1, 1]);
+});
+
+test("V3 can check for an inactive emulator without pretending RAM is readable", async (t) => {
+  const game = await built(t);
+  const call = await engineServer(t, game.root, game.toolchainRoot, {"hermretro/runtime":3});
+  assert.deepEqual((await call("emulator_status")).structuredContent, {emulatorActive:false});
+  assert.equal((await call("emulator_inspect", {view:"symbols"})).structuredContent.code, "EMULATOR_NOT_RUNNING");
 });
 
 test("emulator_inspect takes symbol with length alone, and needs a running build", async (t) => {

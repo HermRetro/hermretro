@@ -12,6 +12,7 @@ Use up to twelve moves and depth 1–32. A goal reserves 3,600 frames plus `setu
 * `g.idle("won",frames=600,policy="require")` tests passive success. Choose `"allow"` for either outcome or `"forbid"` for no winning frames.
 * `routeChecks.fixedPassed` groups passing fixed checks. Read the rest in `results`. Request `detail:"full"` for inputs.
 * Pass the built `romPath` and `verify:"reach"` to `chromatic_emulator_run` for a fresh replay. Use `savedRoute` on `chromatic_emulator_step` from the current state.
+* Find globals on the running ROM with `chromatic_emulator_inspect {"view":"symbols","symbol":"score"}`. Omit the filter for all names. Pass `next` as `offset`. Read with `{"view":"memory","symbol":"score"}`, adding `length` for raw bytes.
 
 [Check syntax](play.md) · [Diagnose a failure](diagnostics.md) · [Battery checks](saves.md)
 

@@ -81,6 +81,58 @@ async function symbolRead(project, digest, symbol, length) {
   return { location: table(symbol, length), length };
 }
 
+/** List names without reading memory. Use the same ROM identity check as an actual read. */
+export async function inspectCSymbols(emulator, selectedProject, input, runtime) {
+  const { view, symbol, region, offset, bank, length } = input;
+  if (view === "symbols") {
+    if (runtime !== 3 || Object.keys(input).some((key) => !["view", "symbol", "offset", "limit"].includes(key))) {
+      throw new Error("For V3 symbols use only an optional symbol filter, offset and limit.");
+    }
+    return listCSymbols(await selectedProject(), emulator.romDigest, input);
+  }
+  if (
+    view !== "memory" ||
+    region !== undefined ||
+    offset !== undefined ||
+    bank !== undefined ||
+    (length === undefined && runtime !== 3)
+  ) {
+    throw new Error("A read by symbol is the memory view with symbol and length, and no region, offset or bank.");
+  }
+  return readCSymbol(emulator, await selectedProject(), symbol, length);
+}
+
+export async function listCSymbols(project, digest, { symbol = "", offset = 0, limit = 16 }) {
+  const { symbols, types, banks, runtime } = await checkedSymbols(project, digest);
+  const query = symbol.toLowerCase();
+  const names = [...symbols]
+    .filter(
+      ([name, address]) =>
+        name.length <= 100 &&
+        name.toLowerCase().includes(query) &&
+        REGIONS.some((region) => address >= region.start && address <= region.end) &&
+        (!banks || !Object.hasOwn(banks, name) || banks[name] === 1),
+    )
+    .map(([name]) => name)
+    .sort();
+  const page = names.slice(offset, offset + limit);
+  const entries = page.map((name) => {
+    const info = runtime === 3 && types && Object.hasOwn(types, name) ? types[name] : undefined;
+    const type =
+      info && !info.dimensions?.length && /^[iu](8|16)$/.test(info.type) && info.size * 8 === Number(info.type.slice(1))
+        ? info.type
+        : "bytes";
+    return [name, type];
+  });
+  const next = offset + page.length;
+  return {
+    view: "symbols",
+    symbols: Object.fromEntries(entries),
+    total: names.length,
+    ...(next < names.length && { next }),
+  };
+}
+
 async function checkedSymbols(project, runningRomSha256) {
   if (project.format !== "c") {
     throw refused(
@@ -171,6 +223,7 @@ export async function cSymbolTable(project, runningRomSha256) {
   function scalarWidth(symbol) {
     // variablePath defaults an untyped global to u8 for watches. A memory
     // read must never silently return just the first byte of a larger value.
+    if (runtime === 3 && !symbols.has(symbol)) locate(symbols, symbol, 1);
     if (runtime !== 3 || !types || !Object.hasOwn(types, symbol)) {
       throw refused("INVALID_INPUT", "No compiled width for " + symbol + ". Specify length in bytes.");
     }

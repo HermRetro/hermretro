@@ -119,6 +119,12 @@ def _schema(name, schema, policy):
         return {**schema, "description": _listed(schema.get("description", ""), policy)}
     if name == "chromatic_present_game":
         return _present_game(schema, policy)
+    if name == "chromatic_emulator_inspect" and not engines.of(policy.engine).game_plugins:
+        schema = deepcopy(schema)
+        fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
+        views = fields.get("view", {}).get("enum", [])
+        if "symbols" in views:
+            views.remove("symbols")
     if name == "chromatic_game_publish" and not engines.of(policy.engine).game_plugins:
         schema = deepcopy(schema)
         fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})

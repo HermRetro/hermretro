@@ -3540,7 +3540,8 @@
             "enum": [
               "oam",
               "memory",
-              "vram"
+              "vram",
+              "symbols"
             ],
             "description": "oam reads hardware sprite objects; memory and vram read a bounded byte range."
           },
