@@ -251,7 +251,8 @@ def _target_is_gone(link: Path) -> bool:
 
 def run_hermes(target: Path, *arguments: str) -> None:
     try:
-        done = hermes_api.run_profile_command(target, *arguments)
+        staged = target.name.startswith(f".{STUDIO_PROFILE}-")
+        done = hermes_api.run_profile_command(target, *arguments, defer_installs=staged)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise StudioProfileError(
             "HERMES_COMMAND_FAILED",
