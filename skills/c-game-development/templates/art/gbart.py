@@ -7,20 +7,29 @@ def blank(width, height, ink=0):
     return [[ink] * width for _ in range(height)]
 
 
-def grid(rows, key=None):
-    """Turn an ASCII sketch into rows of indices. Supply any character mapping."""
+def grid(rows, key=None, *, pad=None):
+    """Decode an ASCII sketch. With pad=0, extend short rows on the right using ink zero."""
+    if isinstance(rows, str):
+        rows = rows.strip("\r\n").splitlines()
+    if pad is not None and (type(pad) is not int or not 0 <= pad <= 31):
+        raise ValueError("Use a padding ink from 0 to 31.")
     if key is None:
         key = {".": 0, " ": 0, "0": 0, "1": 1, "2": 2, "3": 3}
     pixels = []
     for y, row in enumerate(rows):
-        if not row or (pixels and len(row) != len(pixels[0])):
-            raise ValueError(f"Check width at row {y}.")
+        if not row or (pad is None and pixels and len(row) != len(pixels[0])):
+            width = len(pixels[0]) if pixels else "a positive width"
+            raise ValueError(f"Check width at row {y}. Got {len(row)}, expected {width}. Use pad=0 for short rows.")
         try:
             pixels.append([key[c] for c in row])
         except KeyError as exc:
             raise ValueError(f"Unknown pixel {exc} at row {y}.") from exc
     if not pixels:
         raise ValueError("Supply at least one row.")
+    if pad is not None:
+        width = max(map(len, pixels))
+        for row in pixels:
+            row.extend([pad] * (width - len(row)))
     return pixels
 
 

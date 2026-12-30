@@ -1,6 +1,7 @@
 """Resolve mixed palette inks per 8×8 cell before encoding a GBC background."""
 
 from collections import Counter
+from itertools import chain
 from dataclasses import dataclass, replace
 
 from .gbart import blank
@@ -48,7 +49,9 @@ class Painting:
         if self.conflicts and not approximate:
             raise ValueError(
                 f"{len(self.conflicts)} palette conflicts ({sum(self.conflicts.values())} pixels). "
-                "Inspect .conflicts and .preview(path). Adjust the art or use approximate=True."
+                f"First tile {next(iter(self.conflicts))}. "
+                "Inspect .conflicts and .preview(path). Try fit(..., slots=8) if slots are free, "
+                "adjust the art or use approximate=True after review."
             )
         source = self.atlas.header(name + "_map")
         words = ", ".join(f"0x{r | g << 5 | b << 10:04x}" for r, g, b in self.colors)
@@ -61,8 +64,34 @@ void draw_{name}(void) {{
 """
 
 
-def fit(pixels, palettes, *, first=0):
-    """Draw with ink 4 * slot + shade. Keep one of the supplied palettes per cell."""
+def _cells(pixels, count):
+    for y in range(0, len(pixels), 8):
+        for x in range(0, len(pixels[0]), 8):
+            cell = [ink for row in pixels[y:y + 8] for ink in row[x:x + 8]]
+            if any(type(ink) is not int or not 0 <= ink < count for ink in cell):
+                raise ValueError(f"Cell ({x // 8},{y // 8}) needs inks 0–{count - 1}.")
+            yield x, y, cell
+
+
+def _extra_colors(cells, colors, slots):
+    """Give frequent mixed cells priority. Keep supplied slots and indices intact."""
+    existing = [set(colors[i:i + 4]) for i in range(0, len(colors), 4)]
+    needed = Counter(frozenset(colors[ink] for ink in cell) for _, _, cell in cells)
+    extra = []
+    for inks, _ in needed.most_common():
+        if len(inks) > 4 or any(inks <= group for group in existing):
+            continue
+        # Reuse the tightest fit before spending another hardware slot.
+        fits = [group for group in extra if len(group | inks) <= 4]
+        if fits:
+            min(fits, key=lambda group: len(inks - group)).update(inks)
+        elif len(existing) + len(extra) < slots:
+            extra.append(set(inks))
+    return list(chain.from_iterable(sorted(group) + [colors[0]] * (4 - len(group)) for group in extra))
+
+
+def fit(pixels, palettes, *, first=0, slots=None):
+    """Draw with ink 4 * slot + shade. Optional slots is the total palette budget, including supplied slots."""
     w, h = len(pixels[0]) if pixels else 0, len(pixels)
     if not (0 < w <= 256 and 0 < h <= 256) or w % 8 or h % 8 or any(len(row) != w for row in pixels):
         raise ValueError("Use a rectangle of 1–32 whole 8×8 cells on each axis.")
@@ -72,25 +101,26 @@ def fit(pixels, palettes, *, first=0):
     for bank in palettes:
         palette(bank)  # Validate the four RGB8 colors before comparing them at hardware precision.
         colors.extend(tuple(v >> 3 for v in rgb) for rgb in bank)
+    cells = list(_cells(pixels, len(colors)))
+    if slots is not None:
+        if type(slots) is not int or not len(palettes) <= slots <= 8:
+            raise ValueError(f"Give a total budget of {len(palettes)}–8 background palette slots.")
+        colors.extend(_extra_colors(cells, colors, slots))
     choices = list(_choices(colors))
     local, preview = blank(w, h), blank(w, h)
-    slots, conflicts = [], {}
-    for y in range(0, h, 8):
-        for x in range(0, w, 8):
-            cell = [ink for row in pixels[y:y + 8] for ink in row[x:x + 8]]
-            if any(type(ink) is not int or not 0 <= ink < len(colors) for ink in cell):
-                raise ValueError(f"Cell ({x // 8},{y // 8}) needs inks 0–{len(colors) - 1}.")
-            slot = _assign(cell, choices)
-            slots.append(slot)
-            changed = 0
-            for i, ink in enumerate(cell):
-                dy, dx = divmod(i, 8)
-                error, shade = choices[slot][ink]
-                local[y + dy][x + dx] = shade
-                preview[y + dy][x + dx] = 4 * slot + shade
-                changed += error != 0
-            if changed:
-                conflicts[x // 8, y // 8] = changed
+    assigned, conflicts = [], {}
+    for x, y, cell in cells:
+        slot = _assign(cell, choices)
+        assigned.append(slot)
+        changed = 0
+        for i, ink in enumerate(cell):
+            dy, dx = divmod(i, 8)
+            error, shade = choices[slot][ink]
+            local[y + dy][x + dx] = shade
+            preview[y + dy][x + dx] = 4 * slot + shade
+            changed += error != 0
+        if changed:
+            conflicts[x // 8, y // 8] = changed
     atlas = pack(local, first=first)
-    attrs = bytes(flags | slot for flags, slot in zip(atlas.attributes, slots, strict=True))
+    attrs = bytes(flags | slot for flags, slot in zip(atlas.attributes, assigned, strict=True))
     return Painting(replace(atlas, attributes=attrs), tuple(colors), conflicts, preview)

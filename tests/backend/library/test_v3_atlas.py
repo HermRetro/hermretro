@@ -153,3 +153,36 @@ for images, message in [
 """
         )
         self.assertTrue(result.get("ok"), result)
+
+    def test_spare_palettes_preserve_exact_rgb555_and_refuse_impossible_cells(self):
+        self.call("add", names=["kit:art"])
+        result = self.script("""
+from art.gbart import blank, grid
+from art.gbpalette import fit
+from art.gbexport import c_array
+from art.gbtiles import tiles
+colors = [(i*24,0,0) for i in range(8)]
+banks = [colors[:4],colors[4:]]
+pic = [[1,5]*4+[2,6]*4+[0,1]*4 for _ in range(8)]
+assert fit(pic,banks).conflicts
+paint = fit(pic,banks,slots=3)
+assert not paint.conflicts
+assert len(paint.colors) == 12
+assert paint.atlas.attributes[2] & 7 == 0
+assert paint.colors[:8] == tuple((r>>3,0,0) for r,_,_ in colors)
+assert all(paint.colors[v] == paint.colors[pic[y][x]] for y,row in enumerate(paint.pixels) for x,v in enumerate(row))
+assert "set_bkg_palette(0, 3" in paint.header("dusk")
+assert paint == fit(pic,banks,slots=3)
+pic[0][:5] = range(5)
+assert (0,0) in fit(pic,banks,slots=8).conflicts
+assert grid(".1\\n2",pad=0) == [[0,1],[2,0]]
+assert c_array("art",[b"ab",b"cd"]) == c_array("art",b"abcd")
+for op in (lambda: fit(pic,banks,slots=1),lambda: fit(pic,banks,slots=9),lambda: fit(blank(8,8,8),banks,slots=8),
+           lambda: c_array("empty",[b""]),lambda: tiles([[0]*8]*7+[[0]*6]),lambda: grid([".", ".."])):
+    try:
+        op()
+    except ValueError:
+        continue
+    raise AssertionError(op)
+""")
+        self.assertTrue(result.get("ok"), result)

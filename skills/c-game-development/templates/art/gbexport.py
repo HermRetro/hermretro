@@ -31,8 +31,14 @@ def png(path, pixels, colors, scale=1):
 
 def c_array(name, data):
     """Return a C definition. Choose the destination file, bank and declarations yourself."""
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) or not data:
-        raise ValueError("Use a C identifier and nonempty byte data.")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+        raise ValueError(f"Use a C identifier for the array name, got {name!r}.")
+    if isinstance(data, (list, tuple)) and all(isinstance(item, (bytes, bytearray)) for item in data):
+        data = b"".join(data)
+    if isinstance(data, int):
+        raise ValueError("Supply byte data, not a byte count.")
     data = bytes(data)
+    if not data:
+        raise ValueError(f"Empty C array {name}. Skip unused banks or use atlas.header(name).")
     rows = [", ".join(f"0x{b:02x}" for b in data[i:i + 16]) for i in range(0, len(data), 16)]
     return f"const unsigned char {name}[] = {{\n    " + ",\n    ".join(rows) + "\n};\n"

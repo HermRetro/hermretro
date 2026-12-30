@@ -137,6 +137,11 @@ def _verify_inputs(scope, before):
 
 
 def _publish(scope, work, before, registry, profile, ids, *, artwork=False):
+    if engines.of(scope.engine).game_plugins and os.path.lexists(work / "play-routes.json"):
+        raise ScriptError(
+            "The script created play-routes.json outside its editable folders. No changes kept.",
+            hint="Save the generated file under scratch/ and use file tools to update play-routes.json.",
+        )
     changes = {}
     originals = {}
     for relative in _files(work):
@@ -186,6 +191,23 @@ def _check(scope, registry, profile, ids, *, artwork=False):
     return current
 
 
+def _generator_hint(output):
+    """Small, actionable corrections for common V3 generators. Preserve the original failure."""
+    if "FileNotFoundError" in output and "play-routes.json" in output:
+        return (
+            "Use read_file and patch for play-routes.json in the game root. Scripts only see editable project folders."
+        )
+    if "invalid literal for int()" in output and "'.'" in output:
+        return "In kit:art use art.gbart.grid(rows) for dots and digits. Use pad=0 for short rows."
+    if "cannot be interpreted as an integer" in output and "'bytes'" in output:
+        return "Join tile blocks with b''.join(blocks). art.gbexport.c_array also accepts a list of byte blocks."
+    if "palette conflicts" in output or "mixed palettes" in output or "mixes palettes" in output:
+        return "One 8×8 cell can use four colors. With free slots try art.gbpalette.fit(pic, palettes, slots=8). Check .conflicts."
+    if "tiles exceed bank" in output or "atlas.counts[1]" in output:
+        return "art.gbatlas.pack reuses flipped tiles across two VRAM banks. Use atlas.header(name) to load both."
+    return None
+
+
 def _failure(code, output, engine):
     message = output or f"Script exited with code {code}."
     hint = None
@@ -195,6 +217,8 @@ def _failure(code, output, engine):
                 "Possible resource limit (20s CPU, Linux 512 MiB). Split the work into smaller batches. "
                 "Return successfully to keep progress in scratch/. This run published nothing."
             )
+        elif engines.of(engine).game_plugins and (tip := _generator_hint(output)):
+            hint = tip
         elif "FileNotFoundError" in output and (
             "gbdk.json" in output or "build/" in output or engines.of(engine).game_plugins
         ):
@@ -226,7 +250,9 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
             work = Path(directory).resolve(strict=True)
             before = _stage(scope, work)
             if script not in before:
-                raise ValueError("The script is not an editable file in this project.")
+                raise ValueError(
+                    "The script is not an editable file in this project. Save it under scratch/ or art/ before running it."
+                )
             # A sibling art.py shadows the installed art/ namespace, even when the root comes first.
             prefer_art = (
                 engines.of(scope.engine).authoring_helpers

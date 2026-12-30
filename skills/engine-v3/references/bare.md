@@ -16,7 +16,7 @@ Keep the scale consistent when adding velocity. Check 127, 128, 159 and both off
 
 Keep custom generators and metadata in `art/`. The runtime converter owns `src/baked/`.
 For PNGs use `chromatic_graphics_to_c`. For offline art, add `chromatic_component_add {"names":["kit:art"]}`.
-This includes `kit:lettering`. Use the generators below instead of writing a tile encoder.
+This includes `kit:lettering`. Use the generators below for tile encoding.
 Save this as `art/labels.py` and run `chromatic_project_script {"script":"art/labels.py"}`.
 
 ```python
@@ -59,7 +59,7 @@ Labels use capitals, digits and punctuation. For custom fonts pass `font=glyphs(
 
 ## Sprites
 
-Use one sheet for all actors. Each pose is a grid of 8×8 cells, 0 transparent, 1–3 ink.
+Use one sheet for all actors. Poses use whole 8×8 cells. In `grid(rows)`, dots mean transparent, digits 1–3 mean ink. Use `pad=0` for short rows.
 
 ```python
 from pathlib import Path
@@ -100,11 +100,11 @@ sky.preview("art/sky.png")
 Path("src/sky.h").write_text(sky.header("sky"))
 ```
 
-Include after `<gb/cgb.h>` and call `draw_sky()` with display off. For conflicts, adjust the colors or pass `approximate=True` to `header` after review.
+Include after `<gb/cgb.h>` and call `draw_sky()` with display off. For mixed cells, try `fit(pic, palettes, slots=8)` if all eight slots are available. It adds exact color combinations in spare slots. Review remaining conflicts before using `approximate=True`.
 
 ## Routes
 
-Write play-routes.json in the game root. Build directly. Each fixed step pairs held inputs with 1–16 integer expectations on visible globals. Search goals take 1–8.
+Read an existing play-routes.json before replacing it. Patch by unique route name. Scripts do not see root files. Build directly. Each fixed step pairs held inputs with 1–16 integer expectations on visible globals. Search goals take 1–8.
 
 ```json
 {

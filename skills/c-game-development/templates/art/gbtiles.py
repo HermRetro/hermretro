@@ -18,7 +18,9 @@ def _tile(pixels, left, top):
 def _blocks(pixels, height):
     width = len(pixels[0]) if pixels else 0
     if not width or width % 8 or len(pixels) % height or any(len(row) != width for row in pixels):
-        raise ValueError(f"Use a rectangular grid of whole 8×{height} blocks.")
+        bad = next((i for i, row in enumerate(pixels) if len(row) != width), None)
+        issue = f"Row {bad} has width {len(pixels[bad])} instead of {width}." if bad is not None else f"Got {width}×{len(pixels)}."
+        raise ValueError(f"Use a rectangular grid of whole 8×{height} blocks. {issue}")
     for y in range(0, len(pixels), height):
         for x in range(0, width, 8):
             yield _tile(pixels, x, y)
@@ -40,7 +42,7 @@ def tilemap(pixels, first=0):
     for tile in _blocks(pixels, 8):
         index = unique.setdefault(tile, first + len(unique))
         if index > 255:
-            raise ValueError(f"Tile IDs exceed 255 starting at {first}. Split the map or use another bank.")
+            raise ValueError(f"Tile IDs exceed 255 starting at {first}. Split the map or use art.gbatlas.pack for both banks.")
         ids.append(index)
     return b"".join(unique), bytes(ids)
 

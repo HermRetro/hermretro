@@ -122,3 +122,30 @@ class ScriptDiagnostics(ComponentCase):
         result = self.failed("open('build/game.gbc', 'rb')\n")
         self.assertIn("FileNotFoundError", result["error"])
         self.assertIn("editable project folders", result["nextStep"])
+
+    def test_a_script_cannot_appear_to_publish_routes_or_half_an_edit(self):
+        routes = self.one / "play-routes.json"
+        routes.write_text("{}")
+        (self.scratch / "probe.py").write_text(
+            "open('scratch/partial.h', 'w').close()\nopen('play-routes.json', 'w').write('[]')\n"
+        )
+        result = self.run_script("scratch/probe.py")
+        self.assertIn("play-routes.json", result["error"])
+        self.assertIn("scratch/", result["nextStep"])
+        self.assertEqual(routes.read_text(), "{}")
+        self.assertFalse((self.scratch / "partial.h").exists())
+
+    def test_corrections_keep_the_actual_exception_and_do_not_stage_game_root_files(self):
+        (self.one / "play-routes.json").write_text("{}")
+        for code, error, help_text in (
+            ("open('play-routes.json')", "FileNotFoundError", "patch"),
+            ("int('.')", "ValueError", "grid"),
+            ("bytes([b'abc'])", "TypeError", "join"),
+            ("assert False, '264 tiles exceed bank 0'", "AssertionError", "gbatlas"),
+            ("raise ValueError('3 palette conflicts')", "ValueError", "slots=8"),
+        ):
+            with self.subTest(code=code):
+                result = self.failed(code)
+                self.assertIn(error, result["error"])
+                self.assertIn(help_text, result["nextStep"])
+        self.assertEqual((self.one / "play-routes.json").read_text(), "{}")

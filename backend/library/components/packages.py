@@ -312,6 +312,10 @@ class Packages:
     def describe(self, spec, *, short=False):
         if spec in art_kits.SUMMARIES:
             return art_kits.describe(spec)
+        if isinstance(spec, str) and re.fullmatch(r"kit:[a-z][a-z0-9_]*", spec):
+            available = ", ".join(sorted(art_kits.SUMMARIES))
+            hint = " For sound inspect audio." if spec in ("kit:sfx", "kit:audio") else ""
+            raise PackageNotFound(f"Available kits: {available}.{hint}")
         if isinstance(spec, str) and spec.startswith("recipe:"):
             return recipes.describe(spec, self.guidance)
         if isinstance(spec, str) and spec.startswith(("api:", "studio:")):
