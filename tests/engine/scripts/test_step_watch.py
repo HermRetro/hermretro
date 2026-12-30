@@ -220,6 +220,31 @@ class StepWatchTests(unittest.TestCase):
         self.assertEqual(result["appliedButtons"], ["a"])
         self.assertEqual(game.pressed, [("press", "right"), ("release", "right"), ("press", "a")])
 
+    def test_sequence_offsets_preserve_holds_and_include_an_early_stop_exactly_once(self):
+        for stop in (7, 8, 9):
+            with self.subTest(stop=stop):
+                game = StandInGame(lambda frame, memory, at=stop: memory.write(LIVES, int(frame >= at)))
+                steps = inputs((["a"], 5), (["right"], 6), ([], 1))
+                steps[0].update(samples=1, offsets=[4])
+                steps[1].update(samples=1, offsets=[3])
+                result = self.play(
+                    game,
+                    steps,
+                    {"probes": [probe(LIVES)], "stops": [{"terms": [{"probe": 0, "op": "eq", "value": 1}]}]},
+                )
+                samples = [(item["frame"], item["inputIndex"]) for item in result["samples"]]
+                self.assertEqual(samples, [(4, 0)] + ([(8, 1)] if stop > 8 else []) + [(stop, 1)])
+                self.assertEqual(result["appliedButtons"], ["right"])
+
+    def test_offset_validation_runs_before_button_events(self):
+        game = StandInGame(lambda *_: None)
+        worker = worker_for(game, self.folder.name)
+        for offsets in ([], [3], [3, 3], [4, 2], [0, 4], [True, 4], [3, 5], [2, 3], "24"):
+            with self.subTest(offsets=offsets), self.assertRaises(ValueError):
+                worker.play_step({"inputs": [{"buttons": ["a"], "frames": 4, "samples": 2, "offsets": offsets}]})
+        self.assertEqual(game.pressed, [])
+        self.assertEqual(game.frame_count, 0)
+
     def test_a_condition_true_at_the_start_fires_only_when_it_becomes_true_again(self):
         def script(frame, memory):
             memory.write(LIVES, 2 if frame < 10 or frame >= 25 else 5, 2)

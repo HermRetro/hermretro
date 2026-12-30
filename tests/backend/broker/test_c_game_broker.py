@@ -197,6 +197,13 @@ class CGameRomPath(unittest.TestCase):
     def setUp(self):
         self.root = make_c_game(isolated_home(self).base)
 
+    def test_pocket_uses_the_engines_fixed_outputs_without_injecting_an_override(self):
+        for enabled in (False, True):
+            args = {"pocket": enabled, "detail": "compact"}
+            self.assertEqual(game_rom_arguments(str(self.root), args), args)
+            with self.assertRaises(Denied):
+                game_rom_arguments(str(self.root), {**args, "outputPath": "build/other.gbc"})
+
     def test_a_c_game_builds_only_its_rom_from_its_gbdk_json(self):
         self.assertEqual(game_rom_arguments(str(self.root), {}), {"outputPath": "build/game.gbc"})
         for asked in ("gbdk.json", str(self.root / "gbdk.json")):

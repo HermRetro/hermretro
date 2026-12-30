@@ -481,7 +481,7 @@ class EmulatorWorker:
             raise RequestValidationError(f"A play step requires 1 to {MAX_STEP_INPUTS} inputs")
         validated = []
         for index, item in enumerate(inputs):
-            if not isinstance(item, dict) or set(item) != {"buttons", "frames", "samples"}:
+            if not isinstance(item, dict) or set(item) - {"offsets"} != {"buttons", "frames", "samples"}:
                 raise RequestValidationError(f"Play step input {index} requires buttons, frames, and samples")
             buttons = item["buttons"]
             if (not isinstance(buttons, list) or len(buttons) > len(BUTTONS)
@@ -493,10 +493,17 @@ class EmulatorWorker:
                 samples = bounded_integer(item["samples"], f"play step input {index} samples", 0, MAX_STEP_SAMPLES)
             except ValueError as error:
                 raise RequestValidationError(str(error)) from error
-            validated.append({"buttons": set(buttons), "frames": frames, "samples": min(samples, frames)})
+            count = min(samples, frames)
+            offsets = item.get("offsets", [n * frames // count for n in range(1, count + 1)])
+            if (not isinstance(offsets, list) or len(offsets) != count
+                    or any(type(n) is not int or not 1 <= n <= frames for n in offsets)
+                    or offsets != sorted(set(offsets))):
+                raise RequestValidationError(f"Play step input {index} requires increasing frame offsets")
+            validated.append({"buttons": set(buttons), "frames": frames, "offsets": offsets})
         if sum(item["frames"] for item in validated) > MAX_FRAMES:
             raise RequestValidationError(f"A play step may advance at most {MAX_FRAMES} frames in all")
-        if validated[-1]["samples"] < 1 or sum(item["samples"] for item in validated) > MAX_STEP_SAMPLES:
+        if (validated[-1]["offsets"][-1:] != [validated[-1]["frames"]]
+                or sum(len(item["offsets"]) for item in validated) > MAX_STEP_SAMPLES):
             raise RequestValidationError(f"A play step samples its last frame and at most {MAX_STEP_SAMPLES} frames in all")
         return validated
 
@@ -540,12 +547,13 @@ class EmulatorWorker:
                 self.set_buttons(item["buttons"])
                 applied_buttons = set(self.active_buttons)
                 input_start = self.frame
-                count = item["samples"]
-                # Strictly increasing offsets include the exact endpoint; no sample is borrowed from another call.
-                targets = [input_start + index * item["frames"] // count for index in range(1, count + 1)]
-                for target in targets or [input_start + item["frames"]]:
+                offsets = item["offsets"]
+                # A sample before the end of this hold must not shorten the input.
+                targets = offsets if offsets and offsets[-1] == item["frames"] else [*offsets, item["frames"]]
+                for offset in targets:
+                    target = input_start + offset
                     self.advance(target - self.frame, until=observe_frame if monitor else watched, audio=audio)
-                    if count or (watch is not None and watch.stopped is not None):
+                    if offset in offsets or (watch is not None and watch.stopped is not None):
                         samples.append({**self.frame_sample(), "inputIndex": input_index})
                     if watch is not None and watch.stopped is not None:
                         break

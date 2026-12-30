@@ -150,6 +150,12 @@ def _retry(access, name, args):
             visible = [n for n in names if isinstance(n, str) and access.visible(n)]
             if visible:
                 return "Some tools are unavailable. Retry tool_describe with only " + ", ".join(visible) + "."
+        if (
+            names == ["chromatic_emulator_debug"]
+            and engines.of(access.engine).game_plugins
+            and access.visible("chromatic_emulator_inspect")
+        ):
+            return 'Use chromatic_emulator_inspect {"view":"symbols"} for globals or {"view":"screen"} for pixels.'
         return "Use tool_search first, then pass only available names to tool_describe."
     if access.workspace and name == "chromatic_rom_inspect":
         return "Use the exact attached/ ROM path from this conversation. Attach a .gb or .gbc in a new Build It chat."

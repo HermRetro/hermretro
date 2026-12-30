@@ -34,7 +34,28 @@ export function digestRom(validatedRom) {
     });
   }
 }
-export function stepInputs(options) {
+// Space samples across the whole sequence without splitting holds. Original input
+// indices must still identify the same buttons in watches, stops and recordings.
+function scheduleSamples(inputs, frames, requested) {
+  validateInteger(requested, "Step sample count", 1, MAX_EMULATOR_STEP_SAMPLES);
+  const count = Math.min(requested, frames);
+  let start = 0;
+  let sample = 1;
+  for (const input of inputs) {
+    const offsets = [];
+    while (sample <= count) {
+      const offset = Math.floor((sample * frames) / count) - start;
+      if (offset > input.frames) break;
+      offsets.push(offset);
+      sample++;
+    }
+    input.offsets = offsets;
+    input.samples = offsets.length;
+    start += input.frames;
+  }
+}
+
+export function stepInputs(options, sequenceSamples) {
   if (options === null || typeof options !== "object" || Array.isArray(options)) {
     throw new EmulatorError("A stepped action requires an options object");
   }
@@ -93,6 +114,11 @@ export function stepInputs(options) {
     throw new EmulatorError(
       `One stepped action advances at most ${MAX_EMULATOR_FRAMES} frames in all; continue in another call`,
     );
+  }
+  if (sequenceSamples !== undefined) {
+    if (!options.inputs || options.inputs.some((input) => input.sample === true))
+      throw new EmulatorError("Use sampleCount or explicit sample:true markers, not both. Nothing advanced.");
+    scheduleSamples(inputs, frames, sequenceSamples);
   }
   if (inputs.reduce((total, input) => total + input.samples, 0) > MAX_EMULATOR_STEP_SAMPLES) {
     throw new EmulatorError(

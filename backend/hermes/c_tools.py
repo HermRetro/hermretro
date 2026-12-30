@@ -22,6 +22,13 @@ _ADAPTED = frozenset(
 
 
 def composed_schema(name, advertised, policy):
+    if name in ("write_file", "patch"):
+        tip = (
+            "Read the entire current file this turn before replacing it, including play-routes.json. Prefer patch for edits."
+            if name == "write_file"
+            else "Anchor each hunk on unique adjacent lines, including the function or route name. Avoid braces alone."
+        )
+        return {**advertised, "description": tip + " " + advertised.get("description", "")}
     if name in ("read_file", "search_files"):
         result = deepcopy(advertised)
         fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
@@ -32,7 +39,7 @@ def composed_schema(name, advertised, policy):
                 else "file. Game root reads gbdk.json and lists entry files"
             )
             fields["path"]["description"] = (
-                f"Create or select a game first. Absolute game {target}. Use skill_view for guides. {tool_hints.HEADER_READS}"
+                f"Selected game {target}. Relative src/ paths work. Use skill_view for guides. {tool_hints.HEADER_READS}"
             )
         return result
     descriptions = {
@@ -62,12 +69,21 @@ def composed_schema(name, advertised, policy):
             )
         elif name == "chromatic_project_script":
             result["description"] = (
-                "Run a game-relative Python helper or convert assets/art/make.py. Only successful edits return. For pixels use "
+                "Run a saved Python helper or convert assets/art/make.py. Only successful edits return. "
+                "Edit play-routes.json via file tools outside the script. For pixels use "
                 'chromatic_emulator_inspect {"view":"screen"}. ' + tool_hints.SCRIPT_LIMITS
             )
         elif name == "chromatic_project_inspect":
             result["description"] = "Use {} for converted rooms, fields, checks and C sources."
         elif name == "chromatic_emulator_run" and "verify" in fields:
+            result["description"] = (
+                "Boot or reuse a ROM. includeImages returns its frame. tryInput probes a copy. "
+                "Use recording:{} for a fresh recording. Omit outputPath. Use verify with romPath alone for a named check."
+            )
+            if "recording" in fields:
+                fields["recording"]["description"] = (
+                    'Use {} to record. Omit outputPath or choose a new folder directly in artifacts/playtests/.'
+                )
             fields["verify"]["description"] = (
                 "Only with romPath. Record a named game check or file route ending in expect.variables from boot. "
                 "Use its name, never a hash. Returns finishRun on success."
@@ -75,6 +91,19 @@ def composed_schema(name, advertised, policy):
             if "debugMode" in fields:
                 fields["debugMode"].update(enum=["rom"], description="Omit for C.")
         elif name == "chromatic_emulator_step" and "inputs" in fields:
+            result["description"] = (
+                "Use frames for one hold, inputs for a sequence or route for checkpoints. "
+                "Watch up to 16 globals or debug 32 final values, e.g. actors[2].state. Use expect.variables and feedback on routes. "
+                "Skip images with includeImages:false."
+            )
+            for key, text in {
+                "frames": "Hold buttons for this many frames. Omit buttons for neutral.",
+                "sampleCount": "1–8 evenly spaced frames across inputs, or a subset of route endpoints. Omit with sample:true.",
+                "route": "Up to 8 steps, 64 inputs, 3600 frames. expect.variables stops on a miss. Optional final debug, no watch.",
+                "feedback": "With route, compare successive screens and count frames with changing audio per step.",
+            }.items():
+                if key in fields:
+                    fields[key]["description"] = text
             fields["inputs"]["description"] = (
                 "Use full button names, e.g. start:2 -:30 right+a:4 select:2. Separate inputs with spaces or commas."
             )
@@ -88,11 +117,18 @@ def composed_schema(name, advertised, policy):
                 "Optional substring in symbols. Exact name in memory replaces region, offset and bank. Omit length for a compiled 8/16-bit scalar. Value is unsigned."
             )
             if "limit" in fields and "offset" in fields:
-                fields["limit"]["description"] = "1–40 OAM entries or symbols. More symbols via offset:next."
+                fields["limit"]["description"] = (
+                    "1–40 OAM entries, symbols or top screen colors. More symbols via offset:next."
+                )
                 fields["offset"]["description"] = "Symbols page start (use next), or byte offset for memory and VRAM."
             if "length" in fields:
                 fields["length"]["description"] = "Required for raw bytes. With a symbol, 1–256 bytes."
         elif name == "chromatic_game_info" and "controls" in fields:
+            result["description"] = (
+                result.get("description", "") + " Description ≤400 characters, action ≤60, cover ≤32 colors."
+            )
+            if "description" in fields:
+                fields["description"]["description"] = "Short game description, at most 400 characters."
             fields["controls"]["description"] = (
                 'Full verified map, e.g. {"A":"Hold to glide"}. Use {} for passive games. '
                 "Button ≤20 characters, action ≤60. Include timing."
@@ -102,7 +138,7 @@ def composed_schema(name, advertised, policy):
             result["description"] = (
                 result.get("description", "")
                 + f" Keep changes and tested concise. Up to {limits.results} each, {limits.tested} characters per line. "
-                "Use plan IDs only for checks."
+                "Notes ≤160 characters, questions ≤140 each. Use plan IDs only for checks."
             )
         return result
     result = deepcopy(advertised)

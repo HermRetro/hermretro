@@ -15,7 +15,8 @@ TOOLS = frozenset(
         "chromatic_emulator_audio",
     }
 )
-_ROUTE_OPTIONS = {"route", "includeImages", "imageLayout", "scale", "colorCorrection", "detail"}
+_ROUTE_PROBES = {"feedback", "debug", "sampleCount"}
+_ROUTE_OPTIONS = _ROUTE_PROBES | {"route", "includeImages", "imageLayout", "scale", "colorCorrection", "detail"}
 _SYMBOL = re.compile(r"[a-zA-Z_][a-zA-Z_0-9]{0,255}")
 SYMBOL_PAGE = 40
 
@@ -63,7 +64,7 @@ def _step(args):
         return args
     # Only a single unconditional segment has identical watch timing to a normal step.
     first = steps[0]
-    if len(steps) == 1 and first.keys() == {"inputs", "watch"}:
+    if not args.keys() & _ROUTE_PROBES and len(steps) == 1 and first.keys() == {"inputs", "watch"}:
         watch = first["watch"]
         if isinstance(watch, dict) and watch.keys() == {"variableNames"}:
             return {**{k: v for k, v in args.items() if k != "route"}, **_inputs(first)}
@@ -76,6 +77,8 @@ def _canonical(name, args):
     if name == "chromatic_emulator_audio" and args == {"view": "channels"}:
         return {}
     if name == "chromatic_emulator_inspect":
+        if args == {"view": "screen", "detail": "full"}:
+            return {"view": "screen", "rect": [0, 0, 160, 144]}
         if "symbol" in args and args.keys() <= {"symbol", "length"}:
             return {"view": "memory", **args}
         # Symbol results always give the continuation offset. Other views have no such cursor.

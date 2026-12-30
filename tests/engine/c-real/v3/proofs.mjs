@@ -282,3 +282,73 @@ g.build()`,
     assert.equal(result.isError, true);
   },
 );
+
+test("V3 neutral waits, sequence samples and route feedback preserve the actual ROM input", { skip }, async (t) => {
+  const { call, attempt, build } = await compose(t, lamp + '\ng.check("light","a:4 -:10",lit=1)\ng.build()');
+  const boot = await attempt("emulator_run", {
+    romPath: build.rom.path,
+    restart: true,
+    recording: false,
+    includeImages: true,
+  });
+  assert.equal(boot.content.filter((item) => item.type === "image").length, 1);
+  const before = await call("emulator_status");
+  assert.deepEqual(boot.structuredContent.imageDelivery, { status: "available", frame: before.frame });
+  const route = [
+    { inputs: "-:10", expect: { variables: { lit: 0 } } },
+    { inputs: "a:4 -:8", expect: { variables: { lit: 1 } } },
+    { inputs: "b:4 -:8", expect: { variables: { lit: 0 } } },
+  ];
+  const debug = { variableNames: ["lit"] };
+  for (const bad of [
+    { route, debug: { variableNames: ["no_such_field"] } },
+    { route, watch: debug },
+    { route, buttons: [] },
+    { route, sampleCount: 0 },
+    { frames: 10, inputs: "a:4" },
+    { inputs: [{ buttons: ["a"], frames: 3, sample: true }], sampleCount: 2 },
+    { feedback: true, frames: 4 },
+  ])
+    assert.equal((await attempt("emulator_step", bad)).isError, true, JSON.stringify(bad));
+  const strip = await call("emulator_inspect", { view: "screen", rect: [0, 0, 160, 24] });
+  assert.equal(strip.rows.length, 24);
+  assert.equal((await call("emulator_status")).frame, before.frame);
+  const result = await call("emulator_step", { route, feedback: true, debug, sampleCount: 2, includeImages: false });
+  assert.equal(result.imageDelivery.sampleCount, 2);
+  assert.equal(result.debug.variables[0].value, 0);
+  assert.equal(result.route.status, "completed");
+  assert.equal(result.route.steps.length, 3);
+  assert.equal(result.route.steps[1].changed, true);
+  assert.ok(result.route.steps[1].signalFrames > 0);
+  const samples = await call("emulator_step", {
+    inputs: "a:3 -:7 b:2",
+    sampleCount: 4,
+    detail: "full",
+    includeImages: false,
+  });
+  assert.deepEqual(
+    samples.samples.map((s) => [s.frame - result.frame, s.inputIndex]),
+    [
+      [3, 0],
+      [6, 1],
+      [9, 1],
+      [12, 2],
+    ],
+  );
+  const wait = await call("emulator_step", { frames: 4, debug, includeImages: false });
+  assert.equal(wait.frame, samples.frame + 4);
+  assert.equal(wait.debug.variables[0].value, 0);
+  const miss = await call("emulator_step", {
+    route: [{ inputs: "-:2", expect: { variables: { lit: 1 } } }, route[1]],
+    debug,
+    feedback: true,
+    sampleCount: 2,
+    includeImages: false,
+  });
+  assert.equal(miss.route.status, "stopped");
+  assert.equal(miss.route.steps.length, 1);
+  assert.match(miss.route.steps[0].problem, /Expected lit=1/);
+  assert.equal(miss.debug.variables[0].value, 0);
+  assert.equal(miss.imageDelivery.sampleCount, 1);
+  assert.equal(miss.frame, wait.frame + 2);
+});

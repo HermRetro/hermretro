@@ -6,7 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from backend.build import modes
-from backend.hermes import catalog, guides, host, project_files, scope
+from backend.features import FEATURES
+from backend.hermes import catalog, declare, guides, host, project_files, scope, tool_hints, workflow
 from backend.library import Access
 from backend.library.gateway import tools as library_tools
 from backend.system import engines, paths
@@ -90,6 +91,24 @@ class Discovery(unittest.TestCase):
             folder.symlink_to(folder.with_name("redirected"), target_is_directory=True)
             self.assertFalse(self.access.readable(str(folder / "hardware.h")))
 
+    def test_short_descriptions_keep_the_constraints_makers_need_to_act(self):
+        tools = {item.name: item.schema for item in declare.collect("backend", FEATURES).tools}
+        for name, tips in (
+            ("emulator_run", ("recording:{}", "Omit outputPath")),
+            ("emulator_step", ("feedback", "expect.variables", "16 globals")),
+            ("game_info", ("400", "60", "32")),
+            ("present_game", ("160",)),
+            ("build_report", ("140", "160")),
+        ):
+            with self.subTest(name=name):
+                tool = "chromatic_" + name
+                original = json.dumps(tools[tool])
+                schema = catalog._schema(tool, tools[tool], self.access)
+                compact = tool_hints.overview(tool, schema)
+                for tip in tips:
+                    self.assertIn(tip, compact["description"])
+                self.assertEqual(json.dumps(tools[tool]), original)
+
     def test_narrow_before_dispatch_and_return_only_the_scoped_catalog(self):
         shown = "chromatic_rom_build"
         hidden = "chromatic_emulator_debug"
@@ -116,7 +135,10 @@ class Discovery(unittest.TestCase):
         for names in (["terminal"], ["chromatic_emulator_debug"], ["chromatic_rom_build", None]):
             wanted = {"names": names}
             sent = catalog.describe_request(wanted, "chat", None, {})
-            self.assertIsNotNone(scope.authorize("tool_describe", sent, "chat", None))
+            refused = scope.authorize("tool_describe", sent, "chat", None)
+            self.assertIsNotNone(refused)
+            if names == ["chromatic_emulator_debug"]:
+                self.assertIn("chromatic_emulator_inspect", str(refused))
         sent = {"names": ["chromatic_rom_build", "chromatic_component_add"]}
         with patch.object(scope, "current", return_value=Access(engines.HERMRETRO_V3, components=False)):
             result = catalog.discovery("tool_describe", sent, self.fail, original_args=sent)
@@ -233,3 +255,41 @@ class Discovery(unittest.TestCase):
         self.assertFalse(Access(engines.HERMRETRO_V2, self.root).readable(str(file), search=True))
         os.link(file, src / "second.c")
         self.assertIsNotNone(search(file))
+
+    def test_returning_game_calls_out_existing_edit_targets_without_listing_links(self):
+        bound = {**engines.snapshot(engines.HERMRETRO_V3), "plan": False, "projectRoot": str(self.root)}
+        (self.root / "play-routes.json").write_text("{}")
+        (self.root / "README.md").symlink_to("play-routes.json")
+        note = workflow.context("game", bound, "p")
+        self.assertIn("Existing files include play-routes.json, src/main.c", note)
+        self.assertNotIn("README.md", note)
+        self.assertIn("unique lines", note)
+
+    def test_relative_sources_recheck_links_and_binding_before_the_native_read(self):
+        original = {"path": "src/main.c"}
+        for name in ("read_file", "search_files"):
+            target = self.root / "src/main.c"
+            sent = project_files.request(name, original, self.access)
+            self.assertEqual(sent["path"], str(target))
+            self.assertTrue(scope.permitted(self.access, name, sent))
+            self.assertIs(project_files.request("write_file", original, self.access), original)
+            for bad in ("src/../src/main.c", "src/.private", "../main.c", "gbdk:gb/../gb.h"):
+                arg = {"path": bad}
+                self.assertIs(project_files.request(name, arg, self.access), arg)
+        os.link(target, self.root / "copy.c")
+        self.assertIn("error", project_files.response("search_files", sent, original, self.fail, self.access))
+
+    def test_header_include_spelling_maps_to_the_existing_four_public_files_only(self):
+        local = self.home.base / "tools"
+        folder = local / "toolchain/.local/gbdk/include/gb"
+        folder.mkdir(parents=True)
+        with patch.object(paths, "setup_root", return_value=local):
+            for file in ("gb.h", "sound.h"):
+                (folder / file).touch()
+            for name in ("read_file", "search_files"):
+                for path in ("gbdk:gb/sound.h", "gbdk:gb/", "gbdk:gb/gb/gb.h"):
+                    args = {"path": path}
+                    self.assertIs(project_files.request(name, args, self.access), args)
+                sent = project_files.request(name, {"path": "gbdk:gb/gb.h"}, self.access)
+                self.assertEqual(sent["path"], str(folder / "gb.h"))
+                self.assertFalse(scope.permitted(self.access, "write_file", sent))

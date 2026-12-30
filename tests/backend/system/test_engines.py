@@ -63,7 +63,12 @@ class Withheld(unittest.TestCase):
 
     def test_the_options_the_studio_itself_leaves_out(self):
         v3 = {"emulator_run.testStart", "rom_build.sourcePath"}
-        shared = v3 | {"rom_build.pocket", "emulator_inspect.rect"}
+        shared = v3 | {
+            "rom_build.pocket",
+            "emulator_inspect.rect",
+            "emulator_step.feedback",
+            "emulator_run.includeImages",
+        }
         self.assertEqual(refused(engines.HERMRETRO), shared)
         self.assertEqual(refused(engines.HERMRETRO_V2), shared)
         self.assertEqual(refused(engines.HERMRETRO_V3), v3)

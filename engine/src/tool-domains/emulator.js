@@ -1,5 +1,5 @@
 import { editableRuntime } from "../shared/runtime.js";
-import { spriteFrame, stepProbes, runGame, tryInput } from "./play-feedback.js";
+import { spriteFrame, stepProbes, bootGame, tryInput } from "./play-feedback.js";
 import { checkLayout } from "./screen-layout.js";
 import { verifyGame } from "./game-verification.js";
 import { savedSteps } from "./saved-routes.js";
@@ -7,7 +7,6 @@ import { playStep, stepReport } from "./emulator-route.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js";
-import { runSceneTest } from "../build/scene-test.js";
 import { emptyInput, identifier, pathSchema } from "./schemas.js";
 import { registerTrials } from "./trials.js";
 import { registerInputTest } from "./input-test.js";
@@ -97,6 +96,7 @@ export function registerEmulatorTools(server, context) {
               "On a fresh boot, omit to follow the cartridge default; false forces monochrome DMG, true requests color hardware.",
             ),
           tryInput,
+          includeImages: z.boolean().optional().describe("V3 only. Include the current frame with the boot result."),
           initialFrames: initialFrameCount
             .optional()
             .describe(
@@ -127,19 +127,7 @@ export function registerEmulatorTools(server, context) {
     async (input, extra) =>
       extra._meta?.["hermretro/verify"] !== undefined && editableRuntime(extra._meta?.["hermretro/runtime"])
         ? verifyGame(context, input, extra)
-        : safely(() => {
-            if (input.testStart) {
-              return emulator.perform(
-                (signal) => context.runProjectArtifact((project) => runSceneTest(project, emulator, input, signal)),
-                extra.signal,
-              );
-            }
-            if (!input.romPath) throw new Error("Provide the exact romPath returned by the build.");
-            // A playtest can check audio only if its recording ran with the APU enabled.
-            const audio = input.recording && extra._meta?.["hermretro/audio"] === true;
-            const options = modretro() && !audio ? { ...input, soundEmulated: false } : input;
-            return emulator.perform((signal) => runGame(emulator, selectedProject, options, signal), extra.signal);
-          }),
+        : bootGame(context, input, extra),
   );
   server.registerTool(
     "emulator_replay",
@@ -449,6 +437,9 @@ export function registerEmulatorTools(server, context) {
       try {
         return await emulator.perform(async (signal) => {
           const allowed = extra._meta?.["hermretro/playtests"] === true;
+          const v3 = extra._meta?.["hermretro/runtime"] === 3;
+          if (options.feedback && (!v3 || !options.route))
+            throw new EmulatorError("Use feedback with a V3 live route.");
           let steps = options;
           let search;
           let fileRoute = false;
@@ -466,7 +457,7 @@ export function registerEmulatorTools(server, context) {
             steps,
             signal,
             modretro() ? undefined : await stepProbes(emulator, selectedProject, allowed),
-            { perStep: fileRoute },
+            { perStep: fileRoute, v3 },
           );
           const session = liveState?.error !== undefined && !emulator.active ? lostSession(observation) : undefined;
           return observationResult(

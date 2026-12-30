@@ -1999,6 +1999,10 @@
             ],
             "additionalProperties": false
           },
+          "includeImages": {
+            "description": "V3 only. Include the current frame with the boot result.",
+            "type": "boolean"
+          },
           "initialFrames": {
             "description": "Frames to advance on a fresh boot only; defaults to 120. Reusing a running ROM does not advance it.",
             "type": "integer",
@@ -2371,6 +2375,11 @@
                 "description": "Also accepts \"a:2 -:8 right+b:20\". Each set replaces held buttons. - releases all."
               }
             ]
+          },
+          "feedback": {
+            "description": "V3 live route only. Report screen changes and audio activity at each step.",
+            "type": "boolean",
+            "const": true
           },
           "find": {
             "description": "HermRetro: search a copy, play only found inputs live. Optional expect checks final globals. No other inputs.",
@@ -3547,14 +3556,14 @@
             "description": "oam reads hardware sprite objects; memory and vram read a bounded byte range."
           },
           "rect": {
-            "description": "V3 screen only. Exact pixels [x,y,width,height] up to 32×32. Omit for 20×18 density and top colors.",
+            "description": "V3 screen pixels [x,y,width,height] inside 160×144. Repeat with rect:next for remaining rows. Omit for density and top colors.",
             "minItems": 4,
             "maxItems": 4,
             "type": "array",
             "items": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 159
+              "maximum": 160
             }
           },
           "visibleOnly": {
@@ -3562,7 +3571,7 @@
             "type": "boolean"
           },
           "limit": {
-            "description": "oam only: maximum objects to return.",
+            "description": "Limit OAM entries, symbol results or top screen colors.",
             "type": "integer",
             "minimum": 1,
             "maximum": 40

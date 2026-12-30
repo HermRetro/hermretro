@@ -54,6 +54,10 @@ def game_rom_arguments(root: str, arguments: dict) -> dict:
         asked = arguments.get(key)
         if asked is not None and (wanted is None or not _same_path(Path(root), asked, wanted)):
             raise Denied("ROM_PATH", f"{retry} Call chromatic_rom_build again without {key}.")
+    # The V3 Pocket option requires the engine's canonical C outputs. Injecting
+    # even the normal ROM path here would look like a caller override.
+    if "pocket" in arguments and descriptor and descriptor.name == "gbdk.json":
+        return arguments
     return {**arguments, "outputPath": rom}
 
 
@@ -318,6 +322,7 @@ class CallDispatcher:
                 "project_inspect",
                 "rom_build",
                 "c_check",
+                "emulator_run",
                 "emulator_step",
                 "emulator_inspect",
                 "emulator_status",
@@ -328,7 +333,6 @@ class CallDispatcher:
                 meta["hermretro/foundation"] = arguments.pop("foundation")
             if chosen.game_checks and tool == "emulator_run" and "verify" in arguments:
                 arguments = dict(arguments)
-                meta["hermretro/runtime"] = chosen.runtime_version
                 meta["hermretro/verify"] = arguments.pop("verify")
             if chosen.authoring_helpers and tool in (
                 "emulator_step",

@@ -84,7 +84,8 @@ class GameQuality(unittest.TestCase):
             for first in (True, False):
                 notice = self.call("rom_build", data, engine=engine)["notice"]
                 self.assertIn("72 B", notice)
-                self.assertEqual('"view":"screen"' in notice, first and engine == engines.HERMRETRO_V3)
+                for text in ('"view":"screen"', '"view":"symbols"', "feedback:true"):
+                    self.assertEqual(text in notice, first and engine == engines.HERMRETRO_V3)
 
     def test_only_v2_opens_with_legacy_studio_game(self):
         for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):

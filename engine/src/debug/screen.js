@@ -6,13 +6,28 @@ const hex = (color) => color.toString(16).padStart(6, "0");
 
 /** A text-only ROM observation. Never reads a file or advances a controller input. */
 export async function inspectScreen(emulator, input, runtime) {
-  if (runtime !== 3 || input.view !== "screen" || Object.keys(input).some((k) => k !== "view" && k !== "rect")) {
+  if (
+    runtime !== 3 ||
+    input.view !== "screen" ||
+    Object.keys(input).some((k) => k !== "view" && k !== "rect" && k !== "limit")
+  ) {
     throw new Error("Use the V3 screen view alone or with rect [x,y,width,height].");
   }
-  const [x, y, width, height] = input.rect ?? [0, 0, 160, 144];
-  if (input.rect && (width < 1 || height < 1 || width > 32 || height > 32 || x + width > 160 || y + height > 144)) {
-    throw new Error("Choose a 1–32 pixel width and height entirely inside 160×144.");
+  const rect = input.rect ?? [0, 0, 160, 144];
+  const [x, y, width, height] = rect;
+  if (
+    rect.length !== 4 ||
+    !rect.every(Number.isInteger) ||
+    x < 0 ||
+    y < 0 ||
+    width < 1 ||
+    height < 1 ||
+    x + width > 160 ||
+    y + height > 144
+  ) {
+    throw new Error("Use screen pixels [x,y,width,height] inside 160×144, e.g. [0,0,160,16].");
   }
+  if (input.rect && input.limit !== undefined) throw new Error("Use limit for top screen colors without rect.");
   const { samples } = await emulator.observe();
   const sample = samples.at(-1);
   const image = PNG.sync.read(Buffer.from(sample.pngBase64, "base64"));
@@ -30,13 +45,21 @@ export async function inspectScreen(emulator, input, runtime) {
     // Mid-screen palette swaps can exceed the number of colors in one hardware palette set.
     const indexed = colors.length <= MARKS.length;
     const codes = new Map(colors.map((rgb, i) => [rgb, indexed ? MARKS[i] : hex(rgb)]));
-    const rows = Array.from({ length: height }, (_, v) =>
+    // Bound text even on scanline palette swaps. Never downsample or cut a row.
+    const lines = Math.min(height, Math.floor((indexed ? 4096 : 1024) / width));
+    const rows = Array.from({ length: lines }, (_, v) =>
       Array.from({ length: width }, (_, u) => codes.get(pixel(u, v))).join(""),
     );
     const key = indexed ? Object.fromEntries(colors.map((rgb, i) => [MARKS[i], hex(rgb)])) : "RRGGBB per pixel";
-    return { ...base, rect: input.rect, key, rows };
+    return {
+      ...base,
+      rect: [x, y, width, lines],
+      key,
+      rows,
+      ...(lines < height && { next: [x, y + lines, width, height - lines] }),
+    };
   }
-  const topRGB = Object.fromEntries(colors.slice(0, 8).map((rgb) => [hex(rgb), counts.get(rgb)]));
+  const topRGB = Object.fromEntries(colors.slice(0, input.limit ?? 8).map((rgb) => [hex(rgb), counts.get(rgb)]));
   const density = Array.from({ length: 18 }, (_, row) => {
     let cells = "";
     for (let col = 0; col < 20; col++) {

@@ -36,6 +36,21 @@ class Requests(unittest.TestCase):
         for args in ({"region": "wram", "symbol": "hp"}, {"symbol": "hp", "view": "oam"}):
             self.check("emulator_inspect", args, args)
 
+    def test_full_screen_and_observed_route_shorthands(self):
+        self.check(
+            "emulator_inspect", {"view": "screen", "detail": "full"}, {"view": "screen", "rect": [0, 0, 160, 144]}
+        )
+        debug = {"variableNames": ["lit"]}
+        probes = {"debug": debug, "sampleCount": 2, "feedback": True}
+        self.check(
+            "emulator_step",
+            {**probes, "route": [{"inputs": ["a:2", "-:4"], "expect": {"lit": 1}}]},
+            {**probes, "route": [{"inputs": "a:2 -:4", "expect": {"variables": {"lit": 1}}}]},
+        )
+        for name, value in probes.items():
+            mixed = {name: value, "route": [{"inputs": "a:2", "watch": debug}]}
+            self.check("emulator_step", mixed, mixed)
+
     def test_symbols_page_without_dropping_the_filter_or_relaxing_other_limits(self):
         page = {"view": "symbols", "offset": 40, "symbol": "score"}
         self.check("emulator_inspect", {**page, "limit": 200}, {**page, "limit": 40})

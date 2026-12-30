@@ -79,6 +79,8 @@ def _present_game(schema, policy):
         if policy.mode == modes.GUIDED:
             subject = "working sample" if engines.of(policy.engine).open_design else "first playable level"
             description = f"Reason for the {subject} review."
+        if engines.of(policy.engine).game_plugins and (limit := fields["unfinished"].get("maxLength")):
+            result["description"] = result.get("description", "") + f" Keep unfinished within {limit} characters."
         fields["unfinished"]["description"] = description
     return result
 

@@ -352,7 +352,7 @@ export class EmulatorService {
       ...(options.cuts === undefined ? {} : { cuts: options.cuts.map((cut) => ({ ...cut })) }),
     });
   }
-  async playStep(options, signal, watch, probes) {
+  async playStep(options, signal, watch, probes, sequenceSamples) {
     let execution = { status: "pre-execution-rejected" };
     let step;
     let cancellation;
@@ -362,7 +362,7 @@ export class EmulatorService {
       void cancellation.catch(() => undefined);
     };
     try {
-      step = { ...stepInputs(options), ...(watch === undefined ? {} : { watch }) };
+      step = { ...stepInputs(options, sequenceSamples), ...(watch === undefined ? {} : { watch }) };
       execution.requestedFrames = step.frames;
       if (signal?.aborted) throw new EmulatorError("The stepped action was cancelled before execution");
       if (!this.active) throw new EmulatorError("No emulator session is running; run a ROM first");

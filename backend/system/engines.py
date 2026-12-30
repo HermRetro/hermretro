@@ -244,7 +244,12 @@ def _v3_lacks(tool: str, options: Set[str]) -> Set[str]:
 
 
 def _c_lacks(tool: str, options: Set[str]) -> Set[str]:
-    extra = {"rom_build": {"pocket"}, "emulator_inspect": {"rect"}}
+    extra = {
+        "rom_build": {"pocket"},
+        "emulator_run": {"includeImages"},
+        "emulator_inspect": {"rect"},
+        "emulator_step": {"feedback"},
+    }
     return _v3_lacks(tool, options) | (options & extra.get(tool, set()))
 
 

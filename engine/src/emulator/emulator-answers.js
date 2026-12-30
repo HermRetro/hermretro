@@ -47,7 +47,7 @@ export function sampleFrames(startFrame, inputs, stopped) {
   let inputStart = startFrame;
   for (const [inputIndex, input] of inputs.entries()) {
     for (let index = 1; index <= input.samples; index += 1) {
-      const frame = inputStart + Math.floor((index * input.frames) / input.samples);
+      const frame = inputStart + (input.offsets?.[index - 1] ?? Math.floor((index * input.frames) / input.samples));
       if (stopped !== undefined && frame >= stopped.frame) break;
       frames.push({ frame, inputIndex });
     }

@@ -91,3 +91,13 @@ class RouteFile(unittest.TestCase):
             self.path.write_bytes(raw)
             with self.assertRaises(Denied):
                 self.expand()
+
+    def test_feedback_uses_the_same_scoped_v3_route_and_workspace(self):
+        options = {"debug": {"variableNames": ["hp"]}, "sampleCount": 1, "feedback": True}
+        with self.assertRaises(Denied):
+            self.expand(**options)
+        self.access = Access(engines.HERMRETRO_V3, self.root)
+        self.assertEqual(self.expand(**options), {"route": self.steps, **options})
+        with self.assertRaises(Denied):
+            self.expand(**options, watch={"variableNames": ["hp"]})
+        self.assertFalse(engines.permits(engines.HERMRETRO_V2, "emulator_step", {"feedback": True}))

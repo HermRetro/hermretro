@@ -350,6 +350,16 @@ def context(
         guidance = preview(BUILD_BOUND if pending else EDIT_GAME, engine)
     if engines.of(engine).authoring_helpers and root and not current:
         guidance = " ".join(filter(None, (guidance, build_authoring.progress(Path(root), bound.get("lastBuild")))))
+    if engines.of(engine).game_plugins and root and not current:
+        access = Access(engine, Path(root))
+        files = [
+            name for name in ("play-routes.json", "README.md", "src/main.c") if access.readable(str(Path(root) / name))
+        ]
+        if files:
+            guidance += (
+                " Existing files include " + ", ".join(files) + ". Read the current file in full before replacing it. "
+                "For smaller edits anchor each patch on unique lines."
+            )
     if resuming and stages and stages.get("tasks") and not stages.get("closed") and not current:
         guidance += " Guided tasks: " + json.dumps(stages["tasks"][:12], ensure_ascii=False, separators=(",", ":"))
     return (

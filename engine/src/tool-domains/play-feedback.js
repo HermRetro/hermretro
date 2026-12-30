@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { runSceneTest } from "../build/scene-test.js";
+import { modretro } from "../shared/offered.js";
 import { cChecks } from "../debug/c-checks.js";
 import { frameHooks } from "../debug/c-symbols.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
@@ -44,6 +46,39 @@ export async function runGame(emulator, selectedProject, { romPath, debugMode, t
     inputCheck.error = error.message;
   }
   return { ...running, inputCheck };
+}
+
+/** Read the optional boot image under the same session lock. An image failure
+ * after a successful boot must never invite a second restart. */
+export async function bootGame(context, { includeImages, ...input }, extra) {
+  const { emulator, selectedProject } = context;
+  const images = [];
+  const result = await context.safely(() => {
+    if (includeImages !== undefined && (extra._meta?.["hermretro/runtime"] !== 3 || input.testStart))
+      throw new Error("Use includeImages with a V3 ROM boot.");
+    if (input.testStart)
+      return emulator.perform(
+        (signal) => context.runProjectArtifact((project) => runSceneTest(project, emulator, input, signal)),
+        extra.signal,
+      );
+    if (!input.romPath) throw new Error("Provide the exact romPath returned by the build.");
+    const audio = input.recording && extra._meta?.["hermretro/audio"] === true;
+    const options = modretro() && !audio ? { ...input, soundEmulated: false } : input;
+    return emulator.perform(async (signal) => {
+      const boot = await runGame(emulator, selectedProject, options, signal);
+      if (!includeImages) return boot;
+      try {
+        const { samples } = await emulator.service.observe();
+        const sample = samples.at(-1);
+        images.push({ type: "image", data: sample.pngBase64, mimeType: "image/png" });
+        return { ...boot, imageDelivery: { status: "available", frame: sample.frame } };
+      } catch {
+        return { ...boot, imageDelivery: { status: "unavailable", recovery: "Use emulator_observe." } };
+      }
+    }, extra.signal);
+  });
+  if (!result.isError) result.content.push(...images);
+  return result;
 }
 
 export async function stepProbes(emulator, selectedProject, monitor) {

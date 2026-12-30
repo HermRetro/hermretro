@@ -19,7 +19,8 @@ def step_arguments(root: str | None, access: library.Access | None, arguments: d
         return arguments
     if not access or not access.root or not root or Path(root) != access.root or not access.engine:
         raise Denied("ROUTE_FILE", "Select this chat's game before using routePath.")
-    if arguments.keys() - _OPTIONS:
+    extra = {"sampleCount", "debug", "feedback"} if engines.of(access.engine).game_plugins else set()
+    if arguments.keys() - _OPTIONS - extra:
         raise Denied(
             "ROUTE_FILE", "Use routePath with only routeSteps, image options or detail. Put checks in the file."
         )

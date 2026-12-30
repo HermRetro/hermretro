@@ -209,7 +209,7 @@ def observe(state, tool, args, data, *, response=None):
         if chosen.game_plugins:
             if args.get("foundation") == "bare":
                 return (
-                    'Edit src/main.c. Test globals in play-routes.json, e.g. {"idle":[["-:60",{"ready":1}]]}. '
+                    'Edit src/main.c. No starter README.md. Test globals in play-routes.json, e.g. {"idle":[["-:60",{"ready":1}]]}. '
                     "See engine-v3 references/bare.md for palette fitting, sprites and fonts. "
                     "Raw tiles pair lo0,hi0,…,lo7,hi7, bit 7 left."
                 )
@@ -262,8 +262,9 @@ def observe(state, tool, args, data, *, response=None):
                 return warning
             if chosen.game_plugins:
                 tip = (
-                    'Use chromatic_emulator_run with romPath, then chromatic_emulator_step. '
-                    'Read pixels with chromatic_emulator_inspect {"view":"screen"}. Frame files stay outside scripts.'
+                    'Boot with chromatic_emulator_run romPath. On chromatic_emulator_step use route and feedback:true '
+                    'for screen and audio changes. Get globals via chromatic_emulator_inspect {"view":"symbols"}, '
+                    'pixels via {"view":"screen"}.'
                 )
             elif chosen.open_design:
                 tip = 'Check the brief on the ROM with chromatic_emulator_run then chromatic_emulator_step. Idle with inputs:"-:60".'

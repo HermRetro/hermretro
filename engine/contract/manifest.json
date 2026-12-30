@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1313,
  "symlink_count": 0,
- "total_bytes": 41524147,
+ "total_bytes": 41532888,
  "suffix_counts": {
   ".js": 481,
   ".py": 288,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "ebf9ab4277738dbd0b71d169fa756bb9eaff60dd488b043c9cdb4b483fdd2103",
+ "aggregate_sha256": "f26bfa7f79139fad1d4aaee5b4c70abbd088a34defe503e78e4d829977df2799",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2056974,
+   "size": 2059761,
    "mode": "0o644",
-   "sha256": "1a27a70a1cdbb98e5bb27c17eba95511f417cd407d5c214b771bfc86b081fad3"
+   "sha256": "e8b38bdea88d80fc6eced8ae20918dd9647b16f578c7eaf1dd3210cddecc90f2"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -4182,9 +4182,9 @@
   {
    "path": "scripts/emulator_worker/worker.py",
    "type": "file",
-   "size": 65513,
+   "size": 66027,
    "mode": "0o644",
-   "sha256": "579a7d20d8afb37e0e247d7f928dddedd07ac5e8208a56308ff4e8f96fdd654c"
+   "sha256": "9eb86932d1825a760ff3eb67011d76b421fa52f23511689991eafe8a8b131423"
   },
   {
    "path": "scripts/emulator_worker.py",
@@ -4847,9 +4847,9 @@
   {
    "path": "src/debug/screen.js",
    "type": "file",
-   "size": 2728,
+   "size": 3259,
    "mode": "0o644",
-   "sha256": "1f98dc4f977d2c89f26cfb1c22bb6c560621309a3d5936339c6da441d51ab14d"
+   "sha256": "287fb8bb56979ee8986acd8e3f6cd8db58931d16a07c2537bcf0cac8a2d3739a"
   },
   {
    "path": "src/debug/source-debug-artifacts.js",
@@ -5239,9 +5239,9 @@
   {
    "path": "src/emulator/emulator-answers.js",
    "type": "file",
-   "size": 11889,
+   "size": 11921,
    "mode": "0o644",
-   "sha256": "45651f840a7c7eaed4fceae61d154eb26d357929e64b717f4998037146385130"
+   "sha256": "2e6d78cb3611535b2892420e8d69ef564172fecc6ad544f1e503cae1ca3494c0"
   },
   {
    "path": "src/emulator/emulator-errors.js",
@@ -5295,9 +5295,9 @@
   {
    "path": "src/emulator/emulator-validation.js",
    "type": "file",
-   "size": 15805,
+   "size": 16835,
    "mode": "0o644",
-   "sha256": "5672eb4ab86d177fa8a9468837f6b10e69936c032240202b79bd09936d8a6053"
+   "sha256": "c9ab31d4e033e1677bd06fd2661d2d05cd7b4ba97ca6d8bc4e8435ae171494a7"
   },
   {
    "path": "src/emulator/emulator-worker.js",
@@ -5309,9 +5309,9 @@
   {
    "path": "src/emulator/emulator.js",
    "type": "file",
-   "size": 22945,
+   "size": 22979,
    "mode": "0o644",
-   "sha256": "614cec4bd48e33797371efd0f652ec4e67b8263a60277a1352d8dc7017e06e64"
+   "sha256": "27c9a6a91df8c9a67eb5489a42fb90d4706e4f0abf02747363495957c3112025"
   },
   {
    "path": "src/emulator/playtest-errors.js",
@@ -5953,16 +5953,16 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 9126,
+   "size": 11458,
    "mode": "0o644",
-   "sha256": "7ac0b6881c5ad604414702547dcfa7bfcc49c741b43cc8238b9bb7b7f0693e4e"
+   "sha256": "fa0eea77e1663b5f68a54ecf1b79529c10d41c600be6ae54dcbfcc5251591150"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",
    "type": "file",
-   "size": 12043,
+   "size": 12246,
    "mode": "0o644",
-   "sha256": "e7d74c871c94623df12a1e84c5a49221a84ec9c478e26337262af8247ecf2d3d"
+   "sha256": "cc15e36093f20f72dde54e5ec2182a8f0dfb98e5a92056dbb681b15728079cf2"
   },
   {
    "path": "src/tool-domains/emulator-smoke.js",
@@ -5974,9 +5974,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 27918,
+   "size": 27445,
    "mode": "0o644",
-   "sha256": "3caa12c2e002ebeb66edaabc96132371d7e0e2bed34d010c5f2b17cf2fc8d3ea"
+   "sha256": "24174b1fda3be2517c1d895861196aaac928fc79ff2f79b1e58a7d29ed4e1e80"
   },
   {
    "path": "src/tool-domains/game-goals.js",
@@ -6058,9 +6058,9 @@
   {
    "path": "src/tool-domains/play-feedback.js",
    "type": "file",
-   "size": 3399,
+   "size": 5150,
    "mode": "0o644",
-   "sha256": "99c2b464ebfb9173d010d9b91c226f3c1c0122ee70b09e7251acf20fff6bb1f6"
+   "sha256": "1201a0ea865bbdeda0ca6d168322c6a357acabea831a7b398edc3a0b95689988"
   },
   {
    "path": "src/tool-domains/playtest.js",

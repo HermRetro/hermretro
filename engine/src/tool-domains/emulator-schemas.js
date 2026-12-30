@@ -165,6 +165,10 @@ export const emulatorSchemas = {
         )
         .optional()
         .describe("Ordered sequence instead of top-level buttons and frames. Use a neutral input between presses."),
+      feedback: z
+        .literal(true)
+        .optional()
+        .describe("V3 live route only. Report screen changes and audio activity at each step."),
       find: findSchema
         .optional()
         .describe(
@@ -241,11 +245,11 @@ export const emulatorSchemas = {
         .enum(["oam", "memory", "vram", "symbols", "screen"])
         .describe("oam reads hardware sprite objects; memory and vram read a bounded byte range."),
       rect: z
-        .array(z.number().int().min(0).max(159))
+        .array(z.number().int().min(0).max(160))
         .length(4)
         .optional()
         .describe(
-          "V3 screen only. Exact pixels [x,y,width,height] up to 32×32. Omit for 20×18 density and top colors.",
+          "V3 screen pixels [x,y,width,height] inside 160×144. Repeat with rect:next for remaining rows. Omit for density and top colors.",
         ),
       visibleOnly: z.boolean().optional().describe("oam only: filter out objects not visible on screen."),
       limit: z
@@ -254,7 +258,7 @@ export const emulatorSchemas = {
         .min(1)
         .max(MAX_EMULATOR_OAM_OBJECTS)
         .optional()
-        .describe("oam only: maximum objects to return."),
+        .describe("Limit OAM entries, symbol results or top screen colors."),
       includeScanlineSummary: z
         .boolean()
         .optional()

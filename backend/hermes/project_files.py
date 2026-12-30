@@ -41,8 +41,22 @@ def request(name, args, access):
     path = args.get("path", str(root) if name == "search_files" else None)
     if not isinstance(path, str):
         return args
-    if path.startswith("gbdk:") and (header := access.gbdk_header(path.removeprefix("gbdk:"))):
-        return {**args, "path": str(header)}
+    if path.startswith("gbdk:"):
+        header_name = path.removeprefix("gbdk:").removeprefix("gb/")
+        if header := access.gbdk_header(header_name):
+            return {**args, "path": str(header)}
+        return args
+    # Resolve ordinary relative source paths only. The host checks the absolute
+    # target again at dispatch, including ownership, links and nested projects.
+    relative = Path(path)
+    if (
+        not relative.is_absolute()
+        and relative.parts
+        and relative.parts[0] in ("src", "art", "scratch", "assets", "docs")
+    ):
+        target = str(root / relative)
+        if ".." not in relative.parts and access.readable(target, search=name == "search_files"):
+            return {**args, "path": target}
     if Path(path) == root:
         target = "src" if name == "search_files" else "gbdk.json"
         return {**args, "path": str(root / target)}

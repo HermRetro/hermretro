@@ -69,7 +69,8 @@ def brief(name, schema):
         fields = dict(params["properties"])
         if tool == "emulator_inspect" and "symbols" in fields.get("view", {}).get("enum", ()):
             result["description"] = (
-                'Text pixels via view:screen. List globals with view:symbols. Read {"view":"memory","symbol":"hp"}.'
+                'Text pixels via view:screen with optional rect [x,y,width,height]. '
+                'List globals with view:symbols. Read {"view":"memory","symbol":"hp"}.'
             )
         for field, text in _FIELDS.items():
             value = fields.get(field)
