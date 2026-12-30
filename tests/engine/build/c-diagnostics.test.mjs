@@ -195,6 +195,14 @@ test("V3 combines consecutive unreachable statements without hiding source lines
   assert.equal(compact[4].message,lines.at(-1));
 });
 
+test("SDCC undefined sprite size macros use the GBDK spelling only for known sizes", async () => {
+  const stderr = ["8", "16", "32"].map(size => "src/main.c:13: error 20: Undefined identifier 'SPRITES_8X"+size+"'").join("\n");
+  const issues = await cOutputDiagnostics({success:false, staged:["src/main.c"], stdout:"", stderr});
+  assert.match(issues[0].suggestedAction, /SPRITES_8x8/);
+  assert.match(issues[1].suggestedAction, /SPRITES_8x16/);
+  assert.doesNotMatch(issues[2].suggestedAction, /SPRITES/);
+});
+
 test("what the compiler and linker print is read as the cause it is", async () => {
   const read = await cOutputDiagnostics({
     success: false,

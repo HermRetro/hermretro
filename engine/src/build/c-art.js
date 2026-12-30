@@ -25,11 +25,15 @@ export async function currentCheck(root, name) {
   }
 }
 
-function stale(file) {
+function stale(file, managed = true) {
   throw new GameStudioProjectError(
     "STALE_ARTWORK",
-    file +
-      " changed. Run chromatic_project_script on assets/art/make.py before building. Keep hand edits outside src/baked/.",
+    managed
+      ? file +
+          " changed. Run chromatic_project_script on assets/art/make.py before building. Keep hand edits outside src/baked/."
+      : "Found src/baked/index.json without a V3 converter, lock or generated units. For runtime games restore the conversion. " +
+          "For bare C, inspect the index with a scratch/ helper. If it is custom metadata, preserve a copy under art/, " +
+          "update the generator to write there and empty only the old index.",
     file,
   );
 }
@@ -66,8 +70,9 @@ export async function checkArtwork(staging, files, settings = {}) {
     index = JSON.parse(text);
     if (!managed && (Array.isArray(index) || isObject(index)) && !Object.keys(index).length) return;
   } catch {
-    stale(INDEX);
+    stale(INDEX, managed);
   }
+  if (!managed) stale(INDEX, false);
   if (!isObject(index) || !isObject(index.inputs) || !isObject(index.outputs)) stale(INDEX);
   if (
     legacy &&

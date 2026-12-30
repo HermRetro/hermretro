@@ -119,6 +119,15 @@ function linkFailure(line) {
   return undefined;
 }
 
+function errorAction(line, where) {
+  if (where.line === undefined) {
+    return "Find the source the retained compiler output names for this symbol or file, fix it, then rebuild.";
+  }
+  const spriteSize = /: error 20: Undefined identifier 'SPRITES_8X(8|16)'$/.exec(line);
+  if (spriteSize) return "Use SPRITES_8x" + spriteSize[1] + " from <gb/gb.h>. The x is lowercase.";
+  return "Fix the named source file at that line (the retained compiler output has the rest), then rebuild.";
+}
+
 async function lineDiagnostic(line, success, staged, onDisk) {
   const severity = success ? "warning" : "error";
   if (CLEANUP_UNCONFIRMED.test(line)) {
@@ -140,10 +149,7 @@ async function lineDiagnostic(line, success, staged, onDisk) {
     severity,
     code: "COMPILER_ERROR",
     message: line,
-    suggestedAction:
-      where.line === undefined
-        ? "Find the source the retained compiler output names for this symbol or file, fix it, then rebuild."
-        : "Fix the named source file at that line (the retained compiler output has the rest), then rebuild.",
+    suggestedAction: errorAction(line, where),
     ...where,
   };
 }

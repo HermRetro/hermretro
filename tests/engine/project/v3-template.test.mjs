@@ -127,9 +127,10 @@ test("only unmanaged V3 art can omit the conversion index", async (t) => {
     }
     await assert.rejects(check([...custom, index], { runtimeVersion: 2 }), stale);
   }
-  for (const invalid of ["{", "null", "[0]", '{"outputs":{}}']) {
+  for (const invalid of ["{", "null", "[0]", '{"outputs":{}}', '{"generator":"art/sketch.py"}']) {
     await write(index, invalid);
-    await assert.rejects(check([...custom, index]), stale);
+    await assert.rejects(check([...custom, index]), { ...stale, message: /bare C.*preserve a copy under art\// });
+    await assert.rejects(check([...custom, index, "src/baked/art.c"]), { ...stale, message: /chromatic_project_script/ });
   }
 });
 

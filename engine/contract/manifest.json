@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1313,
  "symlink_count": 0,
- "total_bytes": 41522981,
+ "total_bytes": 41524147,
  "suffix_counts": {
   ".js": 481,
   ".py": 288,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "70ec9e3448e3458ba2976b87551e484a34af7c769d0bc466abba1c07a83c3af3",
+ "aggregate_sha256": "ebf9ab4277738dbd0b71d169fa756bb9eaff60dd488b043c9cdb4b483fdd2103",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2056483,
+   "size": 2056974,
    "mode": "0o644",
-   "sha256": "46a33155cb20c7d2b70e90bbe463cb9ea8089918795d38dde711a72317b310a1"
+   "sha256": "1a27a70a1cdbb98e5bb27c17eba95511f417cd407d5c214b771bfc86b081fad3"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -4567,9 +4567,9 @@
   {
    "path": "src/build/c-art.js",
    "type": "file",
-   "size": 5744,
+   "size": 6158,
    "mode": "0o644",
-   "sha256": "cbed5f4e61bebebeaae4f425123f82bb896ed4b794e451d721956e9604b320db"
+   "sha256": "abf65ea0b30da37ef74ac3fcee87871c594a44fe0353e81a1b4040c7e612b9bc"
   },
   {
    "path": "src/build/c-banks.js",
@@ -4623,9 +4623,9 @@
   {
    "path": "src/build/c-diagnostics.js",
    "type": "file",
-   "size": 9034,
+   "size": 9295,
    "mode": "0o644",
-   "sha256": "93dccb14e79058d6546009e7be41d407087deeb480e3d43dd40926b9a555f95f"
+   "sha256": "4842a2e4ffb08192f8ecf2a23e8d0e56bc55519d604b87e1e41fc06b452419cc"
   },
   {
    "path": "src/build/c-footprint.js",
