@@ -15,7 +15,7 @@ To time a first visit in a configured Desktop development sandbox, run
 `python tools/dev studio scenario timed-setup`, then `python tools/dev ui time-setup`.
 The scenario resets the sandbox studio and removes its toolchain link. Each run downloads fresh tools.
 The browser starts at the already open gateway and reports cumulative milliseconds from opening the plugin,
-including automated choices, studio endpoint configuration, model selection, draft, enabled Send, conversation and the first
+including automated choices, studio endpoint configuration, model selection, verified New Game handoff, enabled Send, conversation and the first
 visible Tinker Shop player with a confirmed boot. Compare the same host and network. The sandbox model is scripted, so these times
 exclude real account sign-in and model generation latency. Repeat the scenario before each measurement.
 
@@ -50,7 +50,7 @@ and set `HERMES_SOURCE` to its matching hermes-agent checkout (default `~/.herme
 Desktop's Electron repository probe, passes the reviewed commit to the gateway installer with enable on, verifies
 Desktop's copy of the installed bundle and runs Desktop's disk discovery and package enablement. The registered
 route renders in jsdom with stand-ins for the host services and SDK. It must request first-run status and show
-the Setup HermRetro button from the real answer. This check does not launch the Electron window or run setup.
+the Start setup button from the real answer. This check does not launch the Electron window or run setup.
 The GitHub mode uses the bare HTTPS repository URL without local Git settings or credentials.
 
 Run the fast checks before opening a pull request; CI runs the slow ones its changes select
@@ -467,8 +467,8 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   successful Apple Silicon unit and engine tests from that commit or a fresh run. The gate reads the individual
   jobs and attempts. Nightly and qualification use the same advisory audit and Hermes compatibility workflow. Both
   systems test a single Hermes revision. CLI, Desktop and upgrade use independent homes on each runner.
-  The installed studio test (`desktop_install_check.py --studio`) creates a profile, skips providers, prepares the
-  tools, verifies setup, builds and plays the scripted game with the installed plugin, and reopens it in a fresh
+  The installed studio test (`desktop_install_check.py --studio`) creates a profile, prepares the tools,
+  runs the test build and playtest, simulates model confirmation, verifies setup, builds and plays the scripted game with the installed plugin, and reopens it in a fresh
   process. It substitutes host services and a scripted chat. It does not sign into a provider or use a device.
   For a public stable release, add `--github --expected-sha SHA`. For an RC, use `--tag TAG --expected-sha SHA`
   to test the public tag through a detached checkout.

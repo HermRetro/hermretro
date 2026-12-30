@@ -1,7 +1,7 @@
-import { Codicon, useState } from '#sdk'
+import { useState } from '#sdk'
 import { confirmedProvider, effortLevels, fixedEffort, hasFastMode, modelTitle } from '#areas/models/index.js'
 
-export function ProviderDefaults({ options, catalog, save, refresh, manage, settings, busy, saving, saved, renderPicker }) {
+export function ProviderDefaults({ options, catalog, save, refresh, manage, busy, saving, saved }) {
   const [pick, setPick] = useState(saved?.provider ? saved : null)
   const resolved = confirmedProvider(catalog?.providers ?? [], pick?.provider ?? catalog?.provider)
   const preferred = options.includes(resolved) ? resolved : null
@@ -10,8 +10,7 @@ export function ProviderDefaults({ options, catalog, save, refresh, manage, sett
   const model = pick ? (studio?.models.includes(pick.model) ? pick.model : '') : initial
   const caps = studio?.capabilities?.[model]
   const levels = !model || fixedEffort(caps) ? [] : effortLevels(caps)
-  const selected = pick?.effort ?? ''
-  const effort = renderPicker && !levels.some(([id]) => id === selected) ? '' : selected
+  const effort = pick?.effort ?? ''
   const valid = model && (!effort || levels.some(([id]) => id === effort))
   const choice = { provider: studio?.slug, model, ...(effort ? { effort } : {}),
     ...(pick?.fast && hasFastMode(studio?.slug, caps) ? { fast: true } : {}) }
@@ -27,29 +26,6 @@ export function ProviderDefaults({ options, catalog, save, refresh, manage, sett
 
   const connected = catalog?.providers.some(item => item?.authenticated)
   const why = busy ? 'Checking models…' : !studio ? 'Choose a provider' : !model ? 'Choose a model' : !valid ? 'Choose a reasoning level' : undefined
-  if (renderPicker) {
-    const choose = next => {
-      setPick(next.model === model && next.provider === studio?.slug ? next : { ...next, effort: '' })
-    }
-    return <fieldset disabled={saving} title={saving ? 'Saving…' : undefined}>
-      {!options.length && !busy && catalog &&
-        <span role="status">{connected ? 'Connected · No models available' : 'No studio models available'}</span>}
-      <div className="cs-fr-choice">
-        {options.length ? renderPicker({
-          options: { data: catalog, isFetching: busy }, pick: choice, onPick: choose, disabled: saving || busy, manage
-        }) : <button type="button" className="cs-fr-action cs-fr-primary" onClick={manage}>
-          {catalog && !connected ? 'Connect provider' : 'Manage in Hermes'}
-        </button>}
-        <button type="button" className="cs-fr-action" disabled={busy} title={busy ? 'Checking models…' : 'Refresh models'}
-          onClick={refresh}><Codicon name="refresh" size={14} /><span className="cs-sr">Refresh models</span></button>
-      </div>
-      <div className="cs-fr-choice">
-        <button type="button" className="cs-fr-action" onClick={() => save(null)}>Skip for now</button>
-        {!!options.length && <button type="button" className="cs-fr-action cs-fr-primary" disabled={busy || !valid}
-          title={why} onClick={submit}>Use for new games</button>}
-      </div>
-    </fieldset>
-  }
   return <fieldset disabled={saving} title={saving ? 'Saving…' : undefined}>
     {options.length ? <>
       <label className="cs-fr-field">Provider
@@ -76,7 +52,7 @@ export function ProviderDefaults({ options, catalog, save, refresh, manage, sett
         {catalog && !connected ? 'Connect provider' : 'Manage in Hermes'}
       </button>
       <button disabled={busy} title={busy ? 'Checking models…' : undefined} onClick={refresh}>Refresh models</button>
-      <button onClick={() => save(null)}>{settings ? 'Back' : 'Skip for now'}</button>
+      <button onClick={() => save(null)}>Back</button>
       {!!options.length && <button className="cs-fr-primary" disabled={busy || !valid} title={why}
         onClick={submit}>Use for new games</button>}
     </div>

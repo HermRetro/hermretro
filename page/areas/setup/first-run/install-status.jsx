@@ -1,6 +1,5 @@
-import { Codicon, jsx, jsxs, useRef, useState } from '#sdk'
+import { useState } from '#sdk'
 import { formatBytes } from '#core/format.js'
-import { useDismiss } from '#shared/ui/pop.js'
 import { repairable } from './route.js'
 
 export const component = { gbdk: 'GBDK', cli: 'GB Studio', uv: 'uv', emulator: 'Python and PyBoy' }
@@ -60,7 +59,7 @@ export function installStopped(progress) {
 
 function statusLabel(flow, failed, percent, activity) {
   if (flow.state === 'offline') return 'Offline'
-  if (flow.state === 'error' || flow.error) return 'Check setup'
+  if (flow.state === 'error' || flow.error || flow.failedCheck) return 'Check setup'
   const stopped = installStopped(flow.progress)
   if (stopped) return stopped
   if (flow.retry) {
@@ -75,52 +74,42 @@ function statusLabel(flow, failed, percent, activity) {
   return percent === null ? 'Installing' : 'Installing ' + percent + '%'
 }
 
-export function InstallStatus({ flow, onBuild, inline = false }) {
-  const [open, setOpen] = useState(false)
+export function InstallStatus({ flow }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const ref = useRef(null)
   const { data, progress, retry } = flow
   const failed = Object.keys(component).find(id => componentState(progress, id) === 'failed')
   const activity = installActivity(progress)
   const percent = installPercent(progress, activity)
-  const blocked = flow.state === 'error' || flow.state === 'offline' || !!flow.error ||
-    (!retry && !!installStopped(progress) && progress.state !== 'running')
-  const label = statusLabel(flow, failed, percent, activity)
-  const showProgress = !!progress && progress.state === 'running' && percent !== null
-  useDismiss(open, ref, () => setOpen(false), { capture: false, target: document, escape: false })
-  const act = async (fn, reload) => {
+  const paused = progress?.state === 'cancelled'
+  const blocked = !retry && !!installStopped(progress) && progress.state !== 'running'
+  const problem = error || flow.error || flow.failedCheck?.message || ((retry || blocked) && !paused && (progress.run?.components?.[failed]?.error || progress.error))
+  const act = async (fn, reload = true) => {
     setBusy(true)
     setError('')
     try { await fn(); if (reload) flow.reload() } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
-  const action = (text, fn, disabled = false, reload = true) => jsx('button', { type: 'button', disabled: busy || disabled, title: busy ? 'Updating setup…' : disabled ? 'Pausing…' : undefined, onClick: () => void act(fn, reload), children: text }, text)
-  const paused = progress?.state === 'cancelled'
-  const failure = failed && progress.run.components[failed].error
-  const problem = error || flow.error || ((retry || blocked) && (failure || (!paused && progress?.error)))
-  if (flow.state === 'ready' && onBuild) return jsx('button', { className: 'cs-fr-chip', onClick: onBuild, children: 'Open New Game' })
-  return jsxs('div', { className: 'cs-fr-install', ref, onKeyDown: event => {
-    if (!inline && event.key === 'Escape') { setOpen(false); ref.current?.firstElementChild?.focus() }
-  }, children: [
-    inline ? jsx('strong', { role: 'status', children: label }) : jsxs('button', { className: 'cs-fr-chip', type: 'button', title: label, 'aria-label': label, 'aria-expanded': open, 'data-problem': !!(blocked || retry),
-      style: showProgress ? { '--cs-fr-percent': percent + '%' } : undefined,
-      onClick: () => setOpen(!open), children: [
-        jsx(Codicon, { name: blocked || retry ? 'warning' : 'cloud-download', size: 14 }),
-        jsx('span', { role: 'status', children: label }),
-        jsx(Codicon, { name: open ? 'chevron-up' : 'chevron-down', size: 12 })
-      ] }),
-    (open || inline) && jsxs('section', { 'aria-label': 'Game tools', children: [
-      activity?.detail && jsx('span', { children: activity.detail }),
-      jsx('progress', { max: 100, value: percent ?? undefined, 'aria-label': activity?.label ?? 'Game tools installed' }),
-      ...Object.entries(component).map(([id, name]) => {
+  const running = progress?.state === 'running'
+  return <section aria-label="Game tools" className="cs-fr-install">
+    <div className="cs-fr-between">
+      <span role="status">{statusLabel(flow, failed, percent, activity)}</span>
+      {flow.error || flow.failedCheck || blocked ? <button onClick={flow.reload}>Check again</button> :
+        retry ? <button disabled={busy} onClick={() => act(() => flow.request('retry_install'))}>
+          {failed && !paused ? 'Retry ' + component[failed] : 'Resume install'}</button> :
+        running && progress.run_id === data.operation && <button disabled={busy || !!progress.cancel_requested_at}
+          onClick={() => act(flow.cancel, false)}>Pause</button>}
+    </div>
+    {running && <progress max="100" value={percent ?? undefined} aria-label={activity?.label ?? 'Game tools installed'} />}
+    {activity?.detail && <span>{activity.detail}</span>}
+    {problem && <div role="alert">{problem}</div>}
+    {progress && progress.state !== 'done' && <details className="cs-fr-parts">
+      <summary>Installation details</summary>
+      {Object.entries(component).map(([id, name]) => {
         const state = componentState(progress, id)
-        return jsxs('div', { children: [name, jsx('span', { 'data-state': state, children: (state === 'running' && stages[progress.run?.components?.[id]?.activity?.stage]) || labels[state] })] }, id)
-      }),
-      problem && jsx('p', { role: 'alert', children: problem }),
-      blocked ? jsx('button', { type: 'button', onClick: flow.reload, children: 'Check again' }) : retry
-        ? action(failed && !paused ? 'Retry ' + component[failed] : 'Resume install', () => flow.request('retry_install'))
-        : progress?.state === 'running' && progress.run_id === data.operation && action('Pause', flow.cancel, !!progress.cancel_requested_at, false),
-      repairable(data) && action('Repair studio profile', () => flow.request('repair_profile', {}, 240_000))
-    ] })
-  ] })
+        return <div key={id}>{name}<span data-state={state}>{(state === 'running' && stages[progress.run?.components?.[id]?.activity?.stage]) || labels[state]}</span></div>
+      })}
+    </details>}
+    {repairable(data) && flow.error && <button disabled={busy} onClick={() => act(() => flow.request('repair_profile', {}, 240_000))}>
+      Repair studio profile</button>}
+  </section>
 }

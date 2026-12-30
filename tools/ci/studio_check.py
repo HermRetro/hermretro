@@ -71,7 +71,10 @@ def setup():
         mode = "Warm"
     start = time.monotonic()
     with trace("begin") if TRACE else nullcontext():
-        started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
+        started = rpc(
+            "first_run",
+            {"action": "begin", "guided": True, "snapshot": welcome["snapshot"], "session": welcome["session"]},
+        )
     begun = time.monotonic()
     session, operation = started["session"], started["operation"]
     measure(f"{mode.lower()} begin", begun - start)
@@ -115,9 +118,6 @@ def setup():
         f"From consent to running installer {admitted - start:.2f}s, profile published at {published - start:.2f}s",
         flush=True,
     )
-    finished = rpc("first_run", {**params, "action": "finish_models", "snapshot": created["snapshot"]})
-    if finished["provider_decision"] == "pending" or finished["image_decision"] == "pending":
-        raise SystemExit("clean setup still requires provider configuration")
     env = {**os.environ, "HERMES_HOME": str(PROFILE)}
     env["HERMRETRO_TEST_CONSENT"] = str(start)
     for action in ("play", "reopen"):
@@ -188,7 +188,13 @@ def lifecycle(action, session):
             consent = float(os.environ["HERMRETRO_TEST_CONSENT"])
             print(f"First installed studio RPC at {time.monotonic() - consent:.2f}s", flush=True)
             finish_install(status)
-            status = rpc("first_run", {"action": "verify", "session": session, "snapshot": status["snapshot"]})
+            identity = {"session": session, "operation": status["operation"], "snapshot": status["snapshot"]}
+            start = time.monotonic()
+            checked = rpc("first_run", {**identity, "action": "check_game"})
+            if checked["completed"] or not checked["game_checked"]:
+                raise SystemExit("the test game did not pass before model confirmation")
+            print(f"Studio tools, sample build and playtest took {time.monotonic() - start:.3f}s", flush=True)
+            status = rpc("first_run", {**identity, "action": "verify", "model_confirmed": True})
         if status["state"] != "ready" or not status["completed"]:
             raise SystemExit(f"setup did not stay ready: {status['state']}")
         if action == "play":

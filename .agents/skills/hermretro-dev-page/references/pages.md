@@ -54,12 +54,18 @@ once Hermes runs the new code; a linked checkout is left to the dev loop.
 
 ### First-time setup
 
-The shell reads the passive first-run record before opening any page, behind a quiet "Checking HermRetro…" line (no Setup screen, no background). A studio this page already confirmed for the same connection, profile and route revision opens at once on a return to the page, while the record is read again; any other answer replaces it. The shell draws with the newest good status of that connection and profile (whichever chat was focused) while the focused chat's own status is read; actions still wait for their own checks (`canOpenPlayer`). The cartridge welcome screen waits for **Setup HermRetro**. Setup then shows Build's New Game composer, the platformer and the studio header. During profile preparation users can draft an idea locally and, when available, choose Guided or Build it. Play demo opens the bundled Hello Color player without confirming a model choice. Back to setup restores the draft and pending choice. Publication triggers immediate route discovery. The same composer offers Build's picker for the studio model and reasoning level. Use for new games saves the choice. Skip for now leaves the saved default alone. Hermes manages accounts. Returning from provider management refreshes the studio catalog. A connected provider without models stays distinct from a signed-out provider. The compact progress menu shows installer components and offers pause, resume and retry. Hermes renders the studio image toolset settings. Studio verification enables the full Build page immediately, retaining the draft and cursor, or leaves the demo running until the user returns to Build. See `page/areas/setup/first-run/` for the flow and settings controls.
+The shell reads the passive first-run record behind “Checking HermRetro…”. On return to a confirmed studio
+on the same connection, profile and route revision, the shell opens while the record is read again.
+Any other answer replaces it. Actions still wait for their own checks (`canOpenPlayer`).
 
-The picker and draft can open on an owned studio while the installer status is pending. Progress controls
-wait for its reply.
-The page briefly polls faster between GBDK and compiler completion. It can apply verified readiness directly
-for a matching route, session, snapshot and operation. Ambiguous replies require another read.
+`page/areas/setup/first-run/` keeps new users in the guide through Studio, Provider, Model and Checks.
+**Start setup** approves the install. Profile publication starts route discovery. The installer runs alongside
+provider selection and offers pause, resume and retry. Only a confirmed studio can supply `model.options`.
+Hermes handles sign-in, keys and custom endpoints. Refresh the catalog on return and before completion.
+A pending selection belongs to the current workspace. Saving it as the New Game default requires a live match.
+After install, the studio runs a test build and playtest even if the user is still choosing a model.
+A matching completed record opens New Game once. Keep Build, the composer and Emulator out of first-run setup.
+Image generation stays optional in Settings.
 
 ### Games
 

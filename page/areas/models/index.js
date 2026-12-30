@@ -7,5 +7,5 @@ export { effortLabel, effortLevels, EFFORTS, fixedEffort, modelName, modelTitle,
 export { newGameDraft, registerDrafts } from './new-game-draft.js'
 export { useDraftCatalogVisit, useModelOptions, useModelReturn } from './options.js'
 export { ProviderMark } from './provider-logo.js'
-export { confirmedProvider, requireDraftRoute } from './selection.js'
+export { allowedDraft, confirmedProvider, requireDraftRoute } from './selection.js'
 export { restoreStartPlan, setStartPlanListener, START_PLAN, useStartPlan } from './start-plan.js'

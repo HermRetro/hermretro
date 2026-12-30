@@ -14,9 +14,6 @@ export function ownPage(page) {
 export function pageShell(overrides = {}) {
   return {
     ambientStudio: true,
-    draftFocus: { current: null },
-    setupFlow: null,
-    demo: false,
     ctx: { storage: { get: (key, fallback) => fallback, set: noop }, os: {} },
     page: 'games',
     optionsOpen: false,

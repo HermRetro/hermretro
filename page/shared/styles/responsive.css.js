@@ -12,9 +12,6 @@ export const RESPONSIVE_CSS = `
   .cs-top-end .cs-lbl { display: none; }
 }
 @container (max-width: 700px) {
-  .cs-top:has(.cs-fr-chip) .cs-seg button:disabled { display:none; }
-  .cs-fr-chip { max-width:36cqi; white-space:normal; padding:6px; }
-  .cs-fr-chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .cs-rp-bar { flex-wrap: nowrap; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 }
 @container (max-width: 600px) {

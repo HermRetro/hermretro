@@ -176,9 +176,9 @@ export function takeModelRefresh(connection) {
   return true
 }
 
-export const connectProvider = (close, connection) => () => {
+export const connectProvider = (close, connection, view = 'accounts') => () => {
   const target = connection ?? studioConnection()
   returningTo = target ?? 'local'
   close?.()
-  host.navigate?.(providerSettings('accounts', undefined, target))
+  host.navigate?.(providerSettings(view, undefined, target))
 }

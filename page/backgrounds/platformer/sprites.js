@@ -1,6 +1,6 @@
 // Runs in the page only: it needs a 2D canvas.
 import { PAL } from './palettes.js'
-import { ngFrames } from './girl.js'
+import { ngFrames } from '#shared/art/girl.js'
 import { BULLET, CANNON, COIN, COIN_SMALL, HEART, QMARK, SPARK, WING } from './art.js'
 import { BAT, BLOB, BLOB_FLAT, BUG, BUG_FLAT, SPINY } from './art-enemies.js'
 

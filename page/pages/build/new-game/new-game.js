@@ -14,7 +14,7 @@ const NEW_GAME_MODES = [
 
 /** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
  *  the idea; only then is the draft cleared. */
-export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, options, picker = null, setupControls = null, updating = false, canAttachRom = false }) {
+export function BuildNewGame({ ctx, onStart, modelReady = false, options, picker = null, updating = false, canAttachRom = false }) {
   const { value, attachment, starting, edit, clear } = newGameDraft(ctx)
   const draft = useValue(value)
   const idea = draft.idea
@@ -28,7 +28,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
   const selected = useValue(attachment)
   const allowRom = canAttachRom && mode === 'build'
   const rom = allowRom && selected && sameStudio(selected) ? selected : null
-  const blocked = busy ? 'Starting…' : updating ? 'hermretro is updating. You can start in a moment.' : !onStart ? 'Installing game tools'
+  const blocked = busy ? 'Starting…' : updating ? 'hermretro is updating. You can start in a moment.'
     : options?.isPending || options?.isFetching ? 'Checking models…'
     : !modelReady ? 'Choose an available model' : !idea.trim() && !rom ? 'Enter a game idea' : ''
   const ready = !blocked
@@ -45,23 +45,6 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
       element.style.height = `${Math.min(Math.max(element.scrollHeight, 66), 220)}px`
     }
   }, [idea])
-
-  // Carry an active selection across the one remount from local drafting to the connected composer.
-  useLayoutEffect(() => {
-    const field = box.current
-    if (!field || !draftFocus) return undefined
-    if (draftFocus.current) {
-      const { start, end, direction } = draftFocus.current
-      draftFocus.current = null
-      field.focus()
-      field.setSelectionRange(start, end, direction)
-    }
-    return () => {
-      if (!onStart && field.ownerDocument.activeElement === field) {
-        draftFocus.current = { start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection }
-      }
-    }
-  }, [])
 
   const start = async () => {
     // The atom, not this screen's state: a second Enter before the re-render, or the screen remounted while the first
@@ -106,7 +89,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
             disabled: busy,
             onChange: event => setIdea(event.target.value),
             onKeyDown: event => {
-              if (onStart && event.key === 'Enter' && !event.shiftKey && !event.nativeEvent?.isComposing) {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent?.isComposing) {
                 event.preventDefault()
                 void start()
               }
@@ -116,7 +99,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
             rows: 3,
             value: idea
           }),
-          setupControls ?? jsxs('div', {
+          jsxs('div', {
             className: 'cs-b-comp-row',
             children: [
               picker,
@@ -136,7 +119,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
         ]
       }),
       // Right under the box, where it is seen before sending (not under the cards, where the shelf can cover it).
-      onStart && jsx(ProviderNotice, { options }, 'providers'),
+      jsx(ProviderNotice, { options }, 'providers'),
       guided && jsx('div', {
         'aria-label': 'How to start',
         className: 'cs-b-opts',

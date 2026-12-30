@@ -2,11 +2,11 @@
 
 [Shared contract and reference index](contract.md)
 
-## `first_run` — params `{ action?, snapshot?, session?, operation?, adoptable? }`
+## `first_run` — params `{ action?, snapshot?, session?, operation?, adoptable?, guided?, model_confirmed? }`
 
 `status` (default) reads local setup evidence and the download manifest. Its result includes
 `state`, `snapshot`, `installation`, `studio_route`, `session`, `operation`, `provider_decision` and `image_decision`.
-The response includes the enabled `flags` for the draft before the studio can answer `status`.
+The response includes the enabled `flags` and `game_checked` for this studio and install operation.
 The projection also includes `completed`, `admitted`, `profile_state`, `repair_paused` and `adoptable`: for a `conflict` whose marker and record were written for this profile before it was restored or copied to the same path, a proof fingerprint, otherwise null. `adopt` takes that `adoptable` with the displayed snapshot and session and rebinds the record, then the marker, keeping the record's settled state; any other proof answers `SETUP_CHANGED`. An adoption stopped between its two writes reads as an adoptable `conflict` again. So does a folder whose marker names the identity the record's last adoption began from (`adopted_from`): one replaced once more before that adoption ended, or one from before it. For a record that is not legacy, that marker must also carry the record's session. Explicit removal or a failed repair waits for a manual retry.
 Only `welcome` checks free space, the host and Node. Its nullable `blocker` gives a code and error.
 Consent rechecks these before saving the session. Install admission still checks space independently.
@@ -16,8 +16,7 @@ On a fresh, absent destination with no deletion marker, `prepare_tools` lets Des
 `install` and `profile` concurrently with the approved snapshot, session and operation. The broker
 records its claim before starting the worker. Publication binds the new directory under the same lock
 without changing the operation. If publication wins the race, read the record again after admission. Reopening attaches to the same download, including a paused run.
-Restores and older gateways keep the publication-first order. The local idea stays scoped to this
-connection, installation and session. Claim legacy drafts only after the profile is owned.
+Restores and older gateways keep the publication-first order.
 A setup read has a 35-second deadline. When a studio is still missing after a scan and the
 download has finished, the page offers a connection check and profile repair while discovery continues. Models and verification require a confirmed studio route.
 `install` and `retry_install` name both the session and operation. Inspect progress
@@ -54,10 +53,16 @@ private environment and can fall back to its normal index and cache. On macOS, s
 load native extensions concurrently before the independent frame probe. Setup drains all work before
 releasing its lock. An unconfirmed child exit prevents both release and interpreter fallback.
 
-After the provider and image decisions, `verify_build` accepts the current snapshot, session and admitted
-operation on the bound studio route. Once GBDK and the CLI finish, its compiler probes can share the matching
-Desktop install reservation. `build_ready` opens Build and browser previews while playtesting is pending or
-paused. Only full `verify` completes setup and returns `ready`. A refused retry preserves the previous admission.
+For new setups, `begin` sets `guided: true`. After install, `check_game` on the bound studio route probes
+the tools, compiles the pinned demo in a temporary folder and tests input with the managed headless emulator.
+The model choice can still be pending. A successful check records the tool identity, snapshot and operation.
+The page checks its chosen model against a fresh Hermes catalog before calling `verify` with
+`model_confirmed: true`. It must supply the same session, snapshot and operation. Verification rechecks
+the evidence before saving the provider decision and completion together. No credentials reach the plugin.
+
+Older clients can use `verify_build` after settling provider and image decisions. Its compiler probes can
+share the matching Desktop install reservation. The guide waits for full verification even if `build_ready`
+is true. A refused retry preserves the previous admission.
 Changes to managed tool receipts or required files invalidate the corresponding readiness.
 Full verification also tracks the target of the playtesting interpreter link. The broker supplies
 its base CPython executable to setup on supported hosts. The engine checks that candidate before
@@ -75,7 +80,7 @@ connection, including when Desktop remounts the page. All authenticated provider
 preference contains the provider, model and optional reasoning level. An unavailable selection or
 ambiguous endpoint requires a new choice before sending. Hermes handles accounts and image settings.
 
-`finish_models` takes the displayed session, operation and snapshot. It settles the optional choice even
+For older sessions only, `finish_models` takes the displayed session, operation and snapshot. It settles the choice even
 when no models are available. Older pending image steps settle on read. An interrupted import is never
 resumed. The legacy ownership marker remains part of adoption and repair checks.
 ## `status` — params `{ sync?: boolean, restart_only?: boolean, catalog_only?: boolean, activation_only?: boolean }`

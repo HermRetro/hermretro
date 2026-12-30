@@ -33,8 +33,8 @@ the rest through the bundle.
 On a new installation the studio shell opens the welcome screen from here. The first-run RPC owns consent, installation progress and verification across Desktop restarts.
 
 - `first-run/route.js` finds the current installation through passive reads. `first-run/use-first-run.js` attaches to its installation, waits for its studio route and performs verification.
-- `first-run/screen.js` shows the install manifest, live progress and provider choices. After the provider decision, `studio-page.js` opens the local New Game draft with `first-run/install-status.js` in the navigation bar. Emulator opens the bundled cartridge through `first-run/demo.js`. Verification enables the connected composer immediately or leaves the demo running until the user returns to Build.
-- `first-run/providers.jsx` discovers models on the studio route through Hermes and saves an optional local preference.
+- `first-run/screen.jsx` shows consent and profile recovery. `setup-wizard.jsx` guides provider connection, model selection and final checks. `install-status.jsx` follows downloads and retries throughout. The shell opens New Game once setup completes.
+- `first-run/use-provider-catalog.js` reads the studio catalog for the guide and the settings picker in `providers.jsx`. Hermes manages accounts, API keys and custom endpoints.
 - `first-run/image.js` embeds Hermes’s image toolset settings for the studio.
 - `first-run/settings.js` provides profile, tool, provider and image generation maintenance and the optional Chromatic setup in plugin settings.
 - `repair-banner.js` opens plugin settings when a game step needs repair.

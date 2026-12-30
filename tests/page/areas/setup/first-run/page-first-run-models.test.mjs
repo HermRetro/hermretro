@@ -118,17 +118,17 @@ await runScenarios([
       scenario.byMethod['plugin.hermretro.first_run'] = params => {
         if (params.action) sent.push(params.action)
         if (params.action === 'skip_image') { image = 'skipped'; return { ok: true } }
-        if (params.action === 'verify') return new Promise(() => {})
+        if (params.action === 'check_game') return new Promise(() => {})
         return { ok: true, state: 'installing', studio_route: true, profile_state: 'owned', installation: 'installation', completed: false, admitted: true,
           provider_decision: 'skipped', image_decision: image, session: 'session', snapshot: 'snapshot', operation: 'run' }
       }
       scenario.byMethod['plugin.hermretro.install'] = () => ({ ok: true, install: { state: 'done', run_id: 'run', fraction: 1 } })
       await render()
       await settle()
-      check('setup defers images without discovery or configuration and allows drafting during verification', () => {
+      check('setup defers images without discovery or configuration and keeps Build closed during verification', () => {
         hides('Image generation')
-        assert.ok(dom.window.document.querySelector('.cs-b-new textarea'))
-        assert.deepEqual(sent, ['skip_image', 'verify'])
+        assert.ok(!dom.window.document.querySelector('.cs-b-new textarea'))
+        assert.deepEqual(sent, ['skip_image', 'check_game'])
       })
     }
   },
@@ -166,7 +166,7 @@ await runScenarios([
         reads.push(params)
         return answer
       }
-      const model = () => dom.window.document.querySelector('.cs-b-mp-chip')
+      const model = () => button('Relay')
       const unavailable = () => {
         assert.ok(!model())
         assert.ok(!button('Use for new games'))
@@ -174,13 +174,13 @@ await runScenarios([
       }
       await render()
       await settle()
-      assert.equal(model().title, 'one · Relay')
+      assert.equal(model().title, 'relay')
       assert.equal(scenario.calls.filter(([method]) => method === 'profileRoutes').length, 1)
-      assert.ok(!button('Use for new games').matches(':disabled'))
+      await click('Relay')
 
       const late = Promise.withResolvers()
       answer = late.promise
-      await click('Refresh models')
+      await click('Refresh')
       await settle()
       assert.deepEqual(reads, [{}, { refresh: true }])
       scenario.routes = []
@@ -191,10 +191,10 @@ await runScenarios([
       })
       await act(async () => installer.resolve(progress))
       await settle()
-      check('falling back to the installer allows refresh and skip', () => {
+      check('falling back to the installer cannot skip or choose a model', () => {
         unavailable()
-        assert.ok(!button('Refresh models').matches(':disabled'))
-        assert.ok(!button('Skip for now').matches(':disabled'))
+        assert.ok(!button('Refresh'))
+        assert.ok(!button('Skip for now'))
       })
       await act(async () => late.resolve(models('one')))
       await settle()
@@ -210,105 +210,13 @@ await runScenarios([
       })
       await act(async () => fresh.resolve(models('two')))
       await settle()
-      await click('Choose model')
+      assert.ok(button('Continue').disabled)
       check('only the newly confirmed model is offered and the missing default is not replaced', () => {
-        const rows = [...dom.window.document.querySelectorAll('.cs-b-mp-row')]
-        assert.deepEqual(rows.map(row => row.title), ['two · Relay'])
-        assert.ok(rows.every(row => row.getAttribute('aria-selected') === 'false'))
-        assert.ok(button('Use for new games').matches(':disabled'))
+        const rows = [...dom.window.document.querySelectorAll('.cs-fr-option')]
+        assert.deepEqual(rows.map(row => row.title), ['two'])
+        assert.ok(rows.every(row => row.getAttribute('aria-pressed') === 'false'))
+        assert.ok(button('Continue').matches(':disabled'))
         assert.deepEqual(scenario.storage.buildModel, saved)
-      })
-    }
-  },
-  {
-    name: 'page-first-run-provider-recovery',
-    body: async ({ act, button, check, click, dom, holdTimers, render, scenario, settle, shows }) => {
-      const clock = holdTimers()
-      const pending = Promise.withResolvers()
-      const attempts = []
-      const first = {
-        ok: true, state: 'installing', profile_state: 'owned', studio_route: false, installation: 'here',
-        session: 'new', snapshot: 's', operation: 'op', admitted: true, build_ready: false,
-        provider_decision: 'pending', image_decision: 'skipped'
-      }
-      const status = { ok: true, restart_needed: false }
-      const progress = { ok: true, install: { state: 'running', run_id: 'op' } }
-      scenario.routes = []
-      scenario.byMethod['plugin.hermretro.status'] = status
-      scenario.byMethod['plugin.hermretro.install'] = progress
-      scenario.byMethod['plugin.hermretro.first_run'] = params => {
-        if (params.action === 'finish_models') {
-          attempts.push('installer')
-          return pending.promise
-        }
-        return first
-      }
-      await render()
-      await settle()
-      await click('Skip for now')
-      assert.deepEqual(attempts, ['installer'])
-
-      let catalog = { providers: [{ slug: 'relay', name: 'Relay', authenticated: true, models: ['one'] }] }
-      const reads = []
-      const studio = { ...first, studio_route: true }
-      scenario.routes = [{ profile: 'hermretro', targetProfile: 'hermretro', connectionId: 'local' }]
-      scenario.requestProfileHook = (_route, method, params) => {
-        if (method === 'plugin.hermretro.status') return status
-        if (method === 'plugin.hermretro.install') return progress
-        if (method === 'model.options') {
-          reads.push(params)
-          return catalog
-        }
-        assert.equal(method, 'plugin.hermretro.first_run')
-        if (params.action === 'finish_models') {
-          attempts.push('studio')
-          if (attempts.length === 2) return { ok: false, error: 'Skip refused' }
-          studio.provider_decision = 'skipped'
-        }
-        return studio
-      }
-      await clock.fire()
-      check('studio discovery during a skip keeps setup locked until the reply', () => {
-        assert.equal(dom.window.document.querySelector('.cs-b-mp-chip').title, 'one · Relay')
-        assert.ok(button('Skip for now').matches(':disabled'))
-      })
-      await act(async () => pending.resolve({ ok: false, error: 'Could not save the decision' }))
-      await settle()
-      check('the failed skip shows its error and restores the controls', () => {
-        shows('Could not save the decision')
-        assert.ok(!button('Skip for now').matches(':disabled'))
-      })
-
-      const refresh = Promise.withResolvers()
-      const followUp = Promise.withResolvers()
-      catalog = refresh.promise
-      await click('Refresh models')
-      await settle()
-      Object.defineProperty(dom.window.document, 'visibilityState', { value: 'visible' })
-      await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
-      catalog = followUp.promise
-      await act(async () => refresh.resolve({ providers: [] }))
-      await settle()
-      assert.deepEqual(reads, [{}, { refresh: true }, {}])
-      await act(async () => button('Skip for now').click())
-      await settle()
-      check('a failed skip cannot make the old model selectable during the sign-out lookup', () => {
-        shows('Skip refused')
-        assert.ok(button('Use for new games').matches(':disabled'))
-      })
-      await act(async () => followUp.resolve({ providers: [] }))
-      await settle()
-      check('the sign-out lookup finishes and keeps the skip error visible', () => {
-        shows('Skip refused')
-        shows('No studio models available')
-        assert.ok(!button('Use for new games'))
-      })
-      await act(async () => button('Skip for now').click())
-      await settle()
-      check('retry finishes on the studio route without setting a model', () => {
-        assert.deepEqual(attempts, ['installer', 'studio', 'studio'])
-        assert.ok(!button('Skip for now'))
-        assert.equal(scenario.storage.buildModel, undefined)
       })
     }
   },

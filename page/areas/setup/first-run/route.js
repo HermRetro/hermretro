@@ -106,7 +106,7 @@ async function readBinding(owner, previous) {
           ambient[key] === studio.data[key] && ambient[key] === previous.data[key])) return studio
   }
   // Hermes can advertise the new profile before it serves the plugin. Keep the installing
-  // connection available for progress and drafting, never for models or verification.
+  // connection available for progress, never for models or verification.
   const starting = ambient?.state === 'installing' && !ambient.completed && ambient.session && ambient.profile_state === 'owned'
   let routes = []
   try {
@@ -162,5 +162,14 @@ export async function studioModels(source, refresh = false) {
   const models = readAt(binding, 'model.options', refresh ? { refresh: true } : {}, 30_000)
   const data = await readWithin(models, 30_000, 'Studio models are unavailable.')
   if (!Array.isArray(data?.providers)) throw new Error('Studio models are unavailable.')
-  return data
+  const valid = value => typeof value === 'string' && value.trim().length > 0
+  const providers = []
+  const seen = new Set()
+  for (const row of data.providers) {
+    if (!valid(row?.slug) || row.slug === 'auto' || seen.has(row.slug)) continue
+    const models = Array.isArray(row.models) ? [...new Set(row.models.filter(valid))] : []
+    providers.push({ ...row, name: valid(row.name) ? row.name : row.slug, models })
+    seen.add(row.slug)
+  }
+  return { ...data, providers }
 }

@@ -24,25 +24,22 @@ Before installing, review [what HermRetro can access](#what-hermretro-can-access
    https://github.com/HermRetro/hermretro
    ```
 
-3. Open **HermRetro** in the sidebar. Select **Setup HermRetro** to download the game tools.
-
-### On the Model defaults screen
-
-- **Play the demo.** Select **Skip for now**, then open **Emulator** to try *Hello Color*. You can play
-  without an AI model once the emulator and GBDK are ready, while the remaining tools download.
-- **Make a game.** Choose an AI model and select **Use for new games**. Once setup finishes, open
-  <a href="#studio"><strong>Build</strong></a> to describe your game.
+3. Open **HermRetro** in the sidebar. Select **Start setup** to create the studio and download the game tools.
+4. Choose a provider. If you need a new connection, select **Add provider**. If you have none, the connection
+   options appear automatically.
+5. Select a model and choose **Continue**. HermRetro checks the tools, builds a small test game and plays it
+   locally. These checks use no AI credits and leave no game in your library.
+6. When setup finishes, **New Game** opens in <a href="#studio"><strong>Build</strong></a>.
 
 <details>
 <summary><strong>How do I connect an AI model?</strong></summary>
 
-If you skipped this step, open the plugin settings after setup finishes. Under **Studio maintenance**,
-select **Manage model providers**.
+1. Choose **Sign in**, **API key** or **Custom endpoint** in setup.
+2. Complete the connection in Hermes. Check that **Applies to** is set to `hermretro`. A model you use in
+   another Hermes profile may be missing here.
+3. Return to HermRetro and choose the provider. If you don’t see it yet, select **Refresh**.
 
-1. Choose **Manage in Hermes** and sign in to the service that provides your AI model.
-2. Check that **Applies to** is set to `hermretro`. A model you use in another Hermes profile may be
-   missing here.
-3. Return to HermRetro, select **Refresh models**, choose your model and select **Use for new games**.
+To change models later, open the plugin settings and select **Studio maintenance → Manage model providers**.
 
 You can also configure a model from the terminal with `hermes -p hermretro model`.
 
@@ -69,7 +66,7 @@ under **Hermes Market → Plugins**.
 
 Setup creates a separate Hermes profile named `hermretro` for game chats, tools and skills. It links to
 the plugin you installed. Your usual profile keeps its settings. If the studio profile needs attention,
-Build offers a repair option.
+HermRetro offers a repair option.
 
 ### Game tools
 
@@ -94,8 +91,8 @@ builds work offline after setup.
 Check the download and disk estimates before you start. On Linux x64, the tools typically need a 64–137 MB
 download and 210–360 MB once installed, depending on how Python is installed and cached.
 
-You can leave the page during setup or start drafting an idea in **Build**. You can send it once HermRetro
-finishes checking the tools. [Find your games and downloads](#where-your-games-and-downloads-live).
+You can leave during setup and reopen HermRetro to continue. Choose **Pause** to stop the download and
+**Resume install** to pick up where you left off. [Find your games and downloads](#where-your-games-and-downloads-live).
 
 </details>
 
@@ -341,7 +338,8 @@ Migration is manual.
 ### If something goes wrong
 
 - **Download stopped?** Reopen HermRetro. Select **Resume install** to reuse the files already downloaded.
-- **Tools failed a check?** Open the plugin settings and select **Check again**. If offered, select
+- **Test build or playtest failed?** Select **Retry checks**.
+- **Tools need repair?** Open the plugin settings and select **Check again**. If offered, select
   **Repair game tools**.
 - **Need a fresh install of the tools?** Select **Remove downloaded tools** in the plugin settings and
   resume installation. Your games stay in the library.
