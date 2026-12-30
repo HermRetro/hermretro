@@ -1,6 +1,7 @@
 """Exercise the V3 catalog through the same game and profile guards as the studio."""
 
 import json
+import os
 import shutil
 from unittest.mock import patch
 
@@ -12,6 +13,15 @@ from .plugin_fixture import ComponentCase
 
 
 class PluginTools(ComponentCase):
+    def test_repeated_plugin_inspection_releases_directory_descriptors(self):
+        # The package walker encounters a directory when it tries to read src as a file.
+        motion = self.call("inspect", name="motion")
+        self.assertTrue(any(name.startswith("src/") for name in motion["files"]))
+        before = len(os.listdir("/dev/fd"))
+        for _ in range(16):
+            self.call("inspect", name="motion")
+        self.assertEqual(len(os.listdir("/dev/fd")), before)
+
     def new(self, name="local.wind", **attributes):
         self.call("add", names=["new:" + name])
         path = self.one / "assets/plugins" / name / "plugin.json"
