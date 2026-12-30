@@ -26,7 +26,11 @@ def composed_schema(name, advertised, policy):
         result = deepcopy(advertised)
         fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
         if "path" in fields:
-            target = "file or readable subfolder" if name == "search_files" else "file"
+            target = (
+                "file or readable subfolder. Omitted path or game root searches src/ only"
+                if name == "search_files"
+                else "file. Game root reads gbdk.json and lists entry files"
+            )
             fields["path"]["description"] = (
                 f"Absolute game {target}. List sources with chromatic_project_inspect summary:true. "
                 "Read guides via skill_view."
@@ -57,10 +61,12 @@ def composed_schema(name, advertised, policy):
                 "runtime (default): edit assets/art/make.py, including C via g.helper and g.native. "
                 "bare: own the GBDK loop in src/main.c."
             )
+        elif name == "chromatic_project_inspect":
+            result["description"] = "Use {} for converted rooms, fields, checks and C sources."
         elif name == "chromatic_emulator_run" and "verify" in fields:
             fields["verify"]["description"] = (
-                "With romPath alone, record a named game check or file route ending in expect.variables from boot. "
-                "Returns finishRun on success."
+                "Only with romPath. Record a named game check or file route ending in expect.variables from boot. "
+                "Use its name, never a hash. Returns finishRun on success."
             )
             if "debugMode" in fields:
                 fields["debugMode"].update(enum=["rom"], description="Omit for C.")
@@ -71,11 +77,14 @@ def composed_schema(name, advertised, policy):
             )
             if "length" in fields:
                 fields["length"]["description"] = "Required for raw bytes. With a symbol, 1–256 bytes."
-        elif name == "chromatic_game_info":
-            result["description"] = result.get("description", "") + " Controls: button ≤20 characters, action ≤60."
+        elif name == "chromatic_game_info" and "controls" in fields:
+            fields["controls"]["description"] = (
+                'Full verified map, e.g. {"A":"Hold to glide"}. Use {} for passive games. '
+                "Button ≤20 characters, action ≤60. Include timing."
+            )
         elif name == "chromatic_build_report":
             result["description"] = (
-                result.get("description", "") + " Each changes[].text ≤100 characters, tested[] ≤80."
+                result.get("description", "") + " Up to 8 changes (text ≤100 characters) and 6 tested lines (≤80 each)."
             )
         return result
     result = deepcopy(advertised)

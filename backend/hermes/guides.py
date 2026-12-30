@@ -57,6 +57,17 @@ def request(args, policy):
     return {**args, "name": short} if policy.guide(short) else args
 
 
+def reference_hint(path, access):
+    """Suggest only accessible guide pages. Never look up the supplied external path."""
+    engine = engines.of(access.engine)
+    if not engine.game_plugins or ".." in path.parts or path.parts[-4:-1] != ("skills", engine.guide, "references"):
+        return None
+    page = {"name": f"hermretro:{engine.guide}", "file_path": f"references/{path.name}"}
+    if allowed(access.engine, page, access.components, access.mode):
+        return f'Use skill_view with name "{page["name"]}" and file_path "{page["file_path"]}".'
+    return None
+
+
 def allowed(engine, args, components=True, mode=None):
     if not isinstance(args, dict):
         return False

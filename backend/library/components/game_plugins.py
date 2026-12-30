@@ -6,7 +6,7 @@ from hashlib import sha256
 from .. import source_files
 from . import lettering, plugin_events, recipes
 from .guidance import INDEX
-from .packages import MAX_PACKAGES, encode, plugin_id, selector, validate
+from .packages import MAX_PACKAGES, PackageNotFound, encode, plugin_id, selector, validate
 from .plugin_contract import contract
 from .plugin_plan import PluginPlan, paths, unmodified
 
@@ -114,12 +114,20 @@ def inspect_plugins(catalog, args):
             raise ValueError("Choose name or names.")
         plugins = {}
         methods = []
+        missing = {}
         for key in _names(args["names"]):
             if key.startswith("api:") and not catalog.guidance.topic(key):
                 methods.append(key)
             else:
-                plugins[key] = catalog.describe(key, short=True)
+                try:
+                    plugins[key] = catalog.describe(key, short=True)
+                except PackageNotFound as exc:
+                    missing[key] = str(exc)
         result = catalog.guidance.methods(methods, required=not plugins) if methods else {}
+        if missing:
+            if not (plugins or result.get("calls")):
+                raise PackageNotFound(next(iter(missing.values())))
+            result.setdefault("not_found", {}).update(missing)
         if plugins:
             result["plugins"] = plugins
         return result

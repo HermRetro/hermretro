@@ -13,6 +13,17 @@ from .plugin_fixture import ComponentCase
 
 
 class PluginTools(ComponentCase):
+    def test_batch_inspection_keeps_matches_and_suggests_only_available_packages(self):
+        reply = self.call("inspect", names=["audio", "animations", "motion", "api:unknown"])
+        self.assertEqual(list(reply["plugins"]), ["audio", "motion"])
+        self.assertEqual(set(reply["not_found"]), {"animations", "api:unknown"})
+        self.assertIn("Try animation.", reply["not_found"]["animations"])
+        self.call("inspect", names=["animations"], ok=False)
+        self.call("inspect", names=["audio", "../motion"], ok=False)
+        manifest = self.new()
+        manifest.write_text("{}")
+        self.call("inspect", names=["audio", "local.wind"], ok=False)
+
     def test_repeated_plugin_inspection_releases_directory_descriptors(self):
         # The package walker encounters a directory when it tries to read src as a file.
         motion = self.call("inspect", name="motion")
@@ -468,7 +479,9 @@ class PluginTools(ComponentCase):
         self.assertIn("api:g.pose", mixed["not_found"])
         bad = self.call("inspect", names=["api:g.pose"], ok=False)
         self.assertIn("api:actor.pose", bad["error"])
-        self.call("inspect", names=["missingpackage", "api:g.player"], ok=False)
+        partial = self.call("inspect", names=["missingpackage", "api:g.player"])
+        self.assertIn("missingpackage", partial["not_found"])
+        self.assertTrue(partial["calls"][0].startswith("g.player("))
 
     def test_plan_search_finds_v3_names_and_single_inspection_expands_the_exported_api(self):
         brief = self.one / "docs/game/GAME-BRIEF.md"

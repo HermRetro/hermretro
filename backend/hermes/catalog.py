@@ -20,6 +20,7 @@ from . import (
     file_feedback,
     guides,
     host,
+    project_files,
     prompt,
     results,
     scope,
@@ -345,6 +346,8 @@ def describe_request(args, session_id, conversation_id, schemas):
 def discovery(
     tool_name, args, next_call, session_id=None, conversation_id=None, *, original_args=None, schemas=None, **_kwargs
 ):
+    if tool_name in project_files.TOOLS and original_args is not None and original_args != args:
+        return project_files.response(tool_name, args, original_args, next_call, _policy(session_id, conversation_id))
     if tool_name in ("write_file", "patch", "chromatic_project_script"):
         return file_feedback.after_edit(
             next_call(args), session_id, conversation_id, script=tool_name == "chromatic_project_script"

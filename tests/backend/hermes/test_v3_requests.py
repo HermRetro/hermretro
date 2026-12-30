@@ -1,0 +1,82 @@
+"""Agent shorthand must preserve the actions and checks the emulator validates."""
+
+import copy
+import unittest
+from unittest.mock import patch
+
+from backend.hermes import scope, v3_requests
+from backend.library import Access
+from backend.system import engines
+
+
+class Requests(unittest.TestCase):
+    def effective(self, name, options, engine=engines.HERMRETRO_V3):
+        before = copy.deepcopy(options)
+        with patch.object(scope, "current", return_value=Access(engine)):
+            result = v3_requests.request(name, options, "chat", None)
+        self.assertEqual(options, before)
+        return result
+
+    def check(self, name, options, wanted):
+        tool = "chromatic_" + name
+        self.assertEqual(self.effective(tool, options), wanted)
+
+        def wrap(value):
+            return {"calls": [{"name": tool, "arguments": value}]}
+
+        self.assertEqual(self.effective("tool_call", wrap(options)), wrap(wanted))
+        for engine in (engines.HERMRETRO_V2, engines.MODRETRO, engines.SCRATCH, None):
+            self.assertEqual(self.effective(tool, options, engine), options)
+
+    def test_project_and_emulator_reads(self):
+        self.check("project_inspect", {}, {"summary": True})
+        self.check("project_inspect", {"summary": False}, {"summary": False})
+        self.check("emulator_audio", {"view": "channels"}, {})
+        self.check("emulator_inspect", {"symbol": "x"}, {"view": "memory", "symbol": "x"})
+        for args in ({"region": "wram", "symbol": "hp"}, {"symbol": "hp", "view": "oam"}):
+            self.check("emulator_inspect", args, args)
+
+    def test_compact_inputs_and_observation_selectors(self):
+        debug = {"variableNames": ["g_px", "g_py"]}
+        options = {"debug": debug, "includeImages": False}
+        self.check(
+            "emulator_step",
+            {**options, "inputs": ["right+a:8", "right:30"]},
+            {**options, "inputs": "right+a:8 right:30"},
+        )
+        route = [{"inputs": "a:3", "expect": {"won": 1, "lost": 0}}, {"inputs": ["-:2", "b:1"]}]
+        self.check(
+            "emulator_step",
+            {"route": route},
+            {
+                "route": [
+                    {"inputs": "a:3", "expect": {"variables": {"won": 1, "lost": 0}}},
+                    {"inputs": "-:2 b:1"},
+                ]
+            },
+        )
+        step = {"watch": debug, "inputs": "right:12"}
+        images = {"includeImages": True, "imageLayout": "contact-sheet", "detail": "compact"}
+        self.check("emulator_step", {**images, "route": [step]}, {**images, **step})
+
+    def test_never_drop_an_assertion_or_merge_incompatible_selectors(self):
+        step = {"inputs": "a:1", "watch": {"variableNames": ["won"]}}
+        for args in (
+            {"inputs": []},
+            {"inputs": ["", "a:1"]},
+            {"inputs": ["a:1", {"buttons": [], "frames": 1}]},
+            {"inputs": ["a:1"] * 65},
+            {"route": [{**step, "until": {"variable": "x"}}]},
+            {"route": [{**step, "watch": {"scene": True}}]},
+            {"route": [step, step]},
+            {"route": [step], "debug": {}},
+            {"route": [step], "savedRoute": "win"},
+            {"route": [step], "inputs": "a:1"},
+        ):
+            self.check("emulator_step", args, args)
+        for expect in ({"scene": 1}, {"variables": 1}, {"won": True}, {"bad name": 1}, {"__proto__": 1}):
+            args = {"route": [{"inputs": "a:1", "expect": expect}]}
+            self.check("emulator_step", args, args)
+        call = {"name": "chromatic_emulator_step", "arguments": {"route": [step]}}
+        for bad in ({"calls": [call, call]}, {"calls": [None]}, {"calls": "[]"}):
+            self.assertIs(self.effective("tool_call", bad), bad)

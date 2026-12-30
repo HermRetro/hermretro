@@ -199,15 +199,19 @@ def _request(ctx, event):
 
 
 def _before_tool(schemas):
-    from . import catalog, guides, scope
+    from . import catalog, guides, project_files, scope, v3_requests
 
     def narrow(ctx, event):
         if event.tool_name == "tool_describe":
             args = catalog.describe_request(event.args, event.session_id, event.conversation_id, schemas)
         elif event.tool_name == "skill_view":
             args = guides.request(event.args, scope.current(event.session_id, event.conversation_id))
+        elif event.tool_name in project_files.TOOLS:
+            args = project_files.request(
+                event.tool_name, event.args, scope.current(event.session_id, event.conversation_id)
+            )
         else:
-            return None
+            args = v3_requests.request(event.tool_name, event.args, event.session_id, event.conversation_id)
         return middleware.ReplaceArgs(args) if args != event.args else None
 
     return narrow

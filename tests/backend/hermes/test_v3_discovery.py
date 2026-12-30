@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from backend.build import modes
-from backend.hermes import catalog, guides, host, scope
+from backend.hermes import catalog, guides, host, project_files, scope
 from backend.library import Access
 from backend.system import engines
 from tests.support import isolated_home, make_c_game
@@ -73,6 +73,64 @@ class Discovery(unittest.TestCase):
             self.assertIsNotNone(scope.authorize("skill_view", sent, "chat", None))
         legacy = {"name": "plugin:engine-v3"}
         self.assertIs(guides.request(legacy, Access(engines.HERMRETRO_V2)), legacy)
+
+    def test_rejected_guide_paths_and_verification_get_a_scoped_retry(self):
+        for page, available in (("art", True), ("guided", False), ("missing", False)):
+            args = {"path": f"/private/skills/engine-v3/references/{page}.md"}
+            refusal = scope.authorize("read_file", args, "chat", None)
+            self.assertEqual(refusal["action"], "block")
+            self.assertEqual("skill_view" in refusal["message"], available)
+            self.assertNotIn("/private/skills", refusal["message"])
+        invalid = {"romPath": "build/game.gbc", "restart": True, "verify": "sha256:1234"}
+        refusal = scope.authorize("chromatic_emulator_run", invalid, "chat", None)
+        self.assertIn("passing check name", refusal["message"])
+
+    def test_root_shortcuts_go_through_native_file_checks_and_report_their_scope(self):
+        root = {"path": str(self.root)}
+        search = {"pattern": "main", "limit": 4}
+        for name, args, target in (
+            ("read_file", root, "gbdk.json"),
+            ("search_files", {**search, **root}, "src"),
+            ("search_files", search, "src"),
+        ):
+            self.assertIsNotNone(scope.authorize(name, args, "chat", None))
+            sent = project_files.request(name, args, self.access)
+            self.assertEqual(sent, {**args, "path": str(self.root / target)})
+            self.assertIsNone(scope.authorize(name, sent, "chat", None))
+            response = catalog.discovery(name, sent, lambda _: '{"total_count":0}', "chat", original_args=args)
+            data = json.loads(response)
+            self.assertEqual(data["resolvedPath"], sent["path"])
+            self.assertEqual(data.get("entryFiles"), ["src/main.c"] if name == "read_file" else None)
+            self.assertEqual(data["total_count"], 0)
+            for access in (Access(), Access(engines.HERMRETRO_V2, self.root)):
+                self.assertIs(project_files.request(name, args, access), args)
+        self.assertIs(project_files.request("write_file", root, self.access), root)
+        changed = Access(engines.HERMRETRO_V3, make_c_game(self.home.base, "Second"))
+        original = {"path": str(self.root), **search}
+        narrowed = project_files.request("search_files", original, self.access)
+        with patch.object(scope, "current", return_value=changed):
+            self.assertIn(
+                "error", catalog.discovery("search_files", narrowed, self.fail, "chat", original_args=original)
+            )
+        (self.root / "src/.private").touch()
+        narrowed = project_files.request("search_files", search, self.access)
+        self.assertIsNotNone(scope.authorize("search_files", narrowed, "chat", None))
+        self.assertIn("error", catalog.discovery("search_files", narrowed, self.fail, "chat", original_args=search))
+
+    def test_symbol_shortcut_never_overrides_a_real_entry_or_picks_between_builds(self):
+        build = self.root / "build"
+        target = build / "game.gbc.debug/game.sym"
+        target.write_text("00:c000 _count")
+        path = build / "game.sym"
+        original = {"path": str(path)}
+        for name in ("read_file", "search_files"):
+            self.assertEqual(project_files.request(name, original, self.access), {"path": str(target)})
+        (build / "game.gb").touch()
+        self.assertIs(project_files.request("read_file", original, self.access), original)
+        (build / "game.gb").rename(build / "other.gb")
+        path.symlink_to(build / "missing")
+        self.assertIs(project_files.request("read_file", original, self.access), original)
+        self.assertIsNotNone(scope.authorize("read_file", original, "chat", None))
 
     def test_search_one_file_without_granting_its_directory_or_any_other_game(self):
         src = self.root / "src"

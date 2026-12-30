@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import re
+from difflib import get_close_matches
 from functools import cached_property
 from pathlib import Path
 
@@ -19,6 +20,10 @@ STOCK = paths.PLUGIN_ROOT / "engine/examples/v3" / ROOT
 MAX_PACKAGES = 128
 ID = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*")
 VERSION = re.compile(r"(?:0|[1-9]\d{0,4})(?:\.(?:0|[1-9]\d{0,4})){2}", re.ASCII)
+
+
+class PackageNotFound(ValueError):
+    """A valid selector with no available version. Invalid packages must still fail inspection."""
 
 
 def plugin_id(value):
@@ -279,7 +284,9 @@ class Packages:
                 return files
         available = [v for v in self.versions.get(name, []) if compatible(v, version)]
         if not available:
-            raise ValueError(f"No matching library package for {name} {version}.")
+            matches = get_close_matches(name, self.stock, n=2, cutoff=0.75)
+            hint = " Try " + " or ".join(matches) + "." if matches else ""
+            raise PackageNotFound(f"No matching library package for {name}{'@' + version if version else ''}.{hint}")
         latest = max(available, key=lambda v: tuple(map(int, v.split("."))))
         return unpack(self.local, name, latest)
 

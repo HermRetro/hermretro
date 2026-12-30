@@ -253,7 +253,37 @@ class Discovery(unittest.TestCase):
         self.assertEqual(entry["name"], "hermretro:engine-v3")
         self.assertNotIn("skill_dir", entry)
         self.assertIn("# HermRetro V3", entry["content"])
+        self.project_files(session, home / "hermretro/games" / session)
+        self.agent_requests(session)
         print(f"ok: {phase} V3, V2 and returning V3 discovery", flush=True)
+
+    def agent_requests(self, session):
+        def effective(name, args):
+            return json.loads(self.execute(name, args, session, json.dumps))
+
+        self.assertEqual(effective("chromatic_project_inspect", {}), {"summary": True})
+        self.assertEqual(effective("chromatic_emulator_audio", {"view": "channels"}), {})
+        self.assertEqual(effective("chromatic_emulator_step", {"inputs": ["a:1", "-:3"]}), {"inputs": "a:1 -:3"})
+        call = {"name": "chromatic_emulator_inspect", "arguments": {"symbol": "hp"}}
+        result = effective("tool_call", {"calls": [call]})
+        self.assertEqual(result["calls"][0]["arguments"], {"symbol": "hp", "view": "memory"})
+
+    def project_files(self, session, root):
+        from tools.calls import handle_function_call
+
+        def call(name, args):
+            def dispatch(effective):
+                return handle_function_call(name, effective, session_id=session, enabled_toolsets=["file"])
+
+            return json.loads(self.execute(name, args, session, dispatch))
+
+        descriptor = call("read_file", {"path": str(root)})
+        self.assertIn(session, descriptor["content"])
+        self.assertIn("src/main.c", descriptor["entryFiles"])
+        for args in ({"pattern": "main"}, {"path": str(root), "target": "files", "pattern": "*.c"}):
+            result = call("search_files", args)
+            self.assertEqual(result["resolvedPath"], str(root / "src"))
+            self.assertIn("main.c", json.dumps(result))
 
     def image_delivery(self, session):
         """The SDK turns a dictionary into JSON before the outer tool middleware sees it."""

@@ -9,7 +9,7 @@ from .. import library
 from ..build import plan_stages
 from ..system import engines, paths
 from . import host, image_access
-from .guides import allowed as skill_allowed
+from .guides import allowed as skill_allowed, reference_hint
 
 
 def identity(session_id=None, conversation_id=None):
@@ -26,7 +26,7 @@ def current(session_id=None, conversation_id=None):
     return replace(access, child=True) if host.is_child(session_id) else access
 
 
-def _wrapped(args):
+def wrapped(args):
     calls = args.get("calls") if isinstance(args, dict) else None
     if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
         return None
@@ -46,8 +46,8 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
         names = args.get("names")
         return isinstance(names, list) and all(isinstance(n, str) and access.visible(n) for n in names)
     if name == "tool_call":
-        wrapped = _wrapped(args)
-        return bool(wrapped and wrapped[0] != "tool_call" and permitted(access, *wrapped, session_id))
+        target = wrapped(args)
+        return bool(target and target[0] != "tool_call" and permitted(access, *target, session_id))
 
     def local_image(value):
         return isinstance(value, str) and (
@@ -137,11 +137,13 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
 def _retry(access, name, args):
     """Explain a rejected argument without inspecting external paths or naming hidden tools."""
     if name == "tool_call":
-        name, args = _wrapped(args)
+        name, args = wrapped(args)
     if not access.visible(name):
         return engines.REFUSAL
     if reason := access.refusal(name):
         return reason
+    if name == "chromatic_emulator_run" and "verify" in args and engines.of(access.engine).game_plugins:
+        return "For normal play omit verify. To verify, send only romPath and verify set to a passing check name."
     if name == "tool_describe":
         names = args.get("names")
         if isinstance(names, list):
@@ -164,6 +166,8 @@ def _retry(access, name, args):
     value = args.get("path")
     path = Path(value) if isinstance(value, str) else None
     if path is None or not path.is_relative_to(root) or ".." in path.parts:
+        if path and name == "read_file" and (hint := reference_hint(path, access)):
+            return hint
         retry = f"Use an absolute path inside {root} without '..'."
         source = access.studio_engine if name != "write_file" else None
         return f"{retry} GB Studio's own C is in {source}/src and {source}/include, to read only." if source else retry
@@ -211,7 +215,7 @@ def guard_engine(tool_name=None, args=None, session_id=None, conversation_id=Non
 
 def authorize(tool_name, args, session_id, conversation_id):
     try:
-        if tool_name == "tool_call" and not _wrapped(args):
+        if tool_name == "tool_call" and not wrapped(args):
             return {
                 "action": "block",
                 "message": 'Nothing ran. Use one call in an array: {"calls":[{"name":"TOOL","arguments":{}}]}. '
