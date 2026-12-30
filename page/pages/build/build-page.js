@@ -201,9 +201,10 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
   const composer = !waitingForSelection && jsx(BuildComposer, {
     closePlayer: playerOpen ? onClosePlayer : null,
     busy: Boolean(shownChat?.busy),
+    stopping: Boolean(shownChat?.stopping),
     game,
     disabled: Boolean(blocked || shownChat?.opening || (!fresh && !shownChat?.runtime)),
-    awaitingModel: fresh && !modelReady,
+    awaitingModel: fresh ? !modelReady : Boolean(shownChat?.pickConfirm),
     draftOnly: Boolean(!blocked && shownStored && opening && game?.session?.exists !== false),
     onSend: reply,
     onStop: () => void stopBuildChat(shownStored),

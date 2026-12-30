@@ -550,7 +550,10 @@ await runScenarios([
       })
       await click('Try again', second.node.querySelector('.cs-b-card.bad'))
       await settle()
-      check('Try again uses the fresh session', () => {
+      check('Try again uses the fresh session and original submission exactly once', () => {
+        assert.ok(submissions[0].submission_id)
+        assert.equal(submissions[0].submission_id, submissions[1].submission_id)
+        assert.equal(second.node.textContent.split('retry this text').length, 2)
         assert.deepEqual(submissions.map(s => [s.session_id, s.text]), [['rt-before','retry this text'],['rt-after','retry this text']])
       })
       await second.close()

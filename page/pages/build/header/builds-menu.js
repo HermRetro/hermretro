@@ -6,14 +6,14 @@ import { requestBuildSnapshots, snapshotFor } from './build-snapshots.js'
 
 export function BuildPill({ builds, chat, game }) {
   const last = builds[builds.length - 1] ?? null
-  const good = [...builds].reverse().find(build => build.state === 'built') ?? null
+  const good = builds.findLast(build => build.state === 'built') ?? null
   let tone = 'quiet'
   let label
 
   if (chat?.busy) {
     return jsxs('span', {
       className: 'cs-b-pill busy',
-      children: [jsx('i', { className: 'cs-b-spin' }), 'Working · ', jsx(Elapsed, { since: chat.turnStartedAt ?? Date.now() })]
+      children: [jsx('i', { className: 'cs-b-spin' }), chat.stopping ? 'Stopping · ' : 'Working · ', jsx(Elapsed, { since: chat.turnStartedAt ?? Date.now() })]
     })
   }
 
@@ -27,15 +27,18 @@ export function BuildPill({ builds, chat, game }) {
   } else if (game.state === 'changed') {
     tone = 'warn'
     label = good ? `Edited since build #${good.n}` : 'Edited since the last build'
+  } else if (game.state === 'failed') {
+    tone = 'bad'
+    label = 'The last build failed'
+  } else if (good?.unfinished) {
+    tone = 'warn'
+    label = `Build #${good.n} · unfinished`
   } else if (good) {
     tone = 'good'
     label = `Build #${good.n} · up to date`
   } else if (game.state === 'ready') {
     tone = 'good'
     label = 'Built · up to date'
-  } else if (game.state === 'failed') {
-    tone = 'bad'
-    label = 'The last build failed'
   } else {
     label = 'No builds yet'
   }

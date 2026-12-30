@@ -39,6 +39,7 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
   scenario.byMethod['prompt.submit'] = params => {
     messages.push(params)
     if (session === 2) throw new Error('Submission declined.')
+    if (messages.length === 2) throw new Error('Network timeout')
     return { ok: true }
   }
   const view = await mount(page)
@@ -141,6 +142,23 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
     assert.match(view.node.querySelector('.cs-b-user').textContent, /Private name.GBC/)
     assert.doesNotMatch(view.node.querySelector('.cs-b-user').textContent, /attached\//)
     assert.ok(!view.node.querySelector('input[accept=".gb,.gbc"]'))
+  })
+  check('a lost acknowledgement retains the conversation without saving ROM bytes or the file name', () => {
+    assert.match(view.node.textContent, /Delivery unconfirmed/)
+    assert.doesNotMatch(JSON.stringify(scenario.storage), /Private name|\/v7\+\//)
+    assert.equal(discards.length, 2)
+    assert.equal(actions.filter(row => row.action === 'cancel').length, 2)
+  })
+  const retry = view.node.querySelector('.cs-b-card.bad button')
+  await act(async () => { retry.click(); retry.click() })
+  await settle()
+  check('double retry keeps the same prompt, handle, session and submission', () => {
+    assert.equal(messages.length, 3)
+    assert.deepEqual(messages[2], messages[1])
+    assert.equal(session, 3)
+    assert.equal(uploads.at(-1).action, 'romAttach')
+    assert.equal(view.node.querySelectorAll('.cs-b-user').length, 1)
+    assert.doesNotMatch(view.node.textContent, /Delivery unconfirmed/)
   })
   await view.close()
 })

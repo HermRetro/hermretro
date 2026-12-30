@@ -23,7 +23,7 @@ export function injectBuildDraft(stored, text) {
 export const BUILD_CHATS = atom({})
 
 export const nextReply = chat => chat?.outbox?.rows.find(row => !row.uncertain)
-export const buildChatIdle = chat => Boolean(chat?.runtime && !chat.busy && !chat.opening && !chat.queued?.length && !nextReply(chat) && !chat.delivering && !chat.lost?.length)
+export const buildChatIdle = chat => Boolean(chat?.runtime && !chat.busy && !chat.submitting && !chat.stopping && !chat.queueHeld && !chat.opening && !chat.queued?.length && !nextReply(chat) && !chat.delivering && !chat.lost?.length)
 // Games opening their first or replacement thread. Keep the guard when leaving the Build page.
 export const BUILD_STARTING = atom(new Set())
 // Runtime session id (what events carry) → stored session id.
@@ -76,7 +76,7 @@ export async function retainChatRoute() {
 }
 
 export function detachedChat(chat) {
-  return { ...chat, activity: null, outbox: null, delivering: null, openId: null, runtime: null, seq: null, epoch: null, segments: {}, opening: false, unsettled: false, waiting: false, failure: null }
+  return { ...chat, activity: null, applyingPick: null, submitting: null, editing: null, stopping: null, resuming: false, outbox: null, delivering: null, openId: null, runtime: null, seq: null, epoch: null, segments: {}, opening: false, unsettled: false, waiting: false, failure: null }
 }
 
 export function releaseBuildChats() {
@@ -138,7 +138,7 @@ const noopUnsubscribe = () => () => {}
 const subscribeChats = listener => (BUILD_CHATS.listen ?? noopUnsubscribe)(listener)
 const waitingCache = new WeakMap()
 
-function hasUnansweredPrompt(items) {
+export function hasUnansweredPrompt(items) {
   if (!items?.length) return false
   let cached = waitingCache.get(items)
   if (cached === undefined) {

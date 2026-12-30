@@ -1,7 +1,7 @@
 import { DELEGATE_TOOL } from '#core/tools.js'
 import { HELPER_EVENTS, HELPER_NOTICE_KIND, helperNotice, isHelperNotice, reduceHelpers } from './helpers.js'
 import { reportOf } from './report.js'
-import { stepArgs, stepInfo, toolFailed, withInfo } from './steps.js'
+import { finishTool, isCompile, stepArgs, toolFailed, updateTool, withInfo } from './steps.js'
 import { thoughtBeforeWords } from './thoughts.js'
 import { unwrapCalls } from '#core/tool-results.js'
 
@@ -31,32 +31,6 @@ function appendThought(chat, text, now) {
   const sealed = sealText(chat)
 
   return { ...sealed, items: [...sealed.items, { kind: 'thought', open: true, text, at: now }] }
-}
-
-function updateTool(chat, id, change) {
-  if (!id) {
-    return chat
-  }
-
-  const matches = tool => tool.callId === id && tool.state === 'running' && tool.turn === (chat.turn ?? null)
-
-  for (let index = chat.items.length - 1; index >= 0; index--) {
-    const item = chat.items[index]
-
-    if ((item.kind === 'user' && !item.followup) || item.kind === 'end') {
-      break
-    }
-
-    if (item.kind === 'tools' && item.tools.some(matches)) {
-      const items = [...chat.items]
-
-      items[index] = { ...item, tools: item.tools.map(tool => matches(tool) ? change(tool) : tool) }
-
-      return { ...chat, items }
-    }
-  }
-
-  return chat
 }
 
 /** Record that something happened (for "last update" and the quiet / stuck states), at most twice a
@@ -90,21 +64,31 @@ function withActivity(chat, activity) {
 }
 
 export function endTurn(chat, status, now = Date.now()) {
-  const items = sealText(chat).items.map(item =>
-    item.kind === 'tools' && item.tools.some(tool => tool.state === 'running')
-      ? { ...item, tools: item.tools.map(tool => (tool.state === 'running' ? { ...tool, state: status === 'interrupted' ? 'stopped' : 'done' } : tool)) }
-      : item
-  )
+  const items = [...sealText(chat).items]
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]
+    if (item.kind === 'end') break
+    if (item.kind !== 'tools' || !item.tools.some(tool => tool.state === 'running')) continue
+    const tools = item.tools.map(tool => {
+      if (tool.state !== 'running') return tool
+      const state = status === 'interrupted' ? 'stopped' : isCompile(tool.name) ? 'unknown' : 'done'
+      return { ...tool, state }
+    })
+    items[i] = { ...item, tools }
+  }
+  items.push({ kind: 'end', status, at: now, startedAt: chat.turnStartedAt ?? null })
 
   return {
     ...chat,
-    items: [...items, { kind: 'end', status, at: now, startedAt: chat.turnStartedAt ?? null }],
+    items,
     busy: false,
     waiting: false,
     turnText: 0,
     reply: null,
     activity: null,
     turnStartedAt: null,
+    stopping: null,
+    submitting: null,
     lastCompleteAt: now,
     lastEventAt: now
   }
@@ -120,13 +104,17 @@ export function pendingState(pending) {
 
 // Publish the interruption and its receipts together. The queue must never see an idle chat
 // between learning that a reply was accepted and that its turn needs Continue.
-export function withPending(chat, pending, running) {
+export function withPending(chat, pending, running, held) {
+  if (typeof held === 'boolean' && Boolean(chat.queueHeld) !== held) chat = { ...chat, queueHeld: held }
+  if (Array.isArray(pending) && (held || (held === false && chat.queued?.length))) {
+    chat = { ...chat, queued: queuedTurns(pending, Date.now()) }
+  }
   if (!Array.isArray(pending)) return chat
   const { lost, admissions } = pendingState(pending)
   if (!lost.length && !chat.lost?.length && !admissions.length && !chat.admissions?.length) return chat
   const next = { ...chat, lost, admissions }
   return next.lost.length && next.busy && running === false
-    ? { ...sealText(next), busy: false, waiting: false, activity: null, turnStartedAt: null }
+    ? { ...sealText(next), stopping: null, busy: false, waiting: false, activity: null, turnStartedAt: null }
     : next
 }
 
@@ -208,7 +196,9 @@ export function reduceChat(chat, event) {
       return {
         ...sealText(chat),
         busy: true,
+        submitting: null,
         starts: (chat.starts ?? 0) + 1,
+        stopping: idle || chat.turn && payload.turn_id && chat.turn !== payload.turn_id ? null : chat.stopping,
         turn: payload.turn_id ?? null,
         turnText: 0,
         segments: {},
@@ -306,19 +296,7 @@ export function reduceChat(chat, event) {
       // The result is one step's own when the call is that step alone: a live step's id is the gateway's, a history
       // step keeps the gateway's as `gatewayId` (an outer batch's id is never a member's).
       const failureId = toolFailed(payload) ? Symbol() : null
-      const done = tool => ({
-        ...tool,
-        args: tool.args ?? stepArgs(payload.args),
-        report: tool.report ?? reportOf(tool.name, calls[0]?.args),
-        state: failureId ? 'failed' : 'done',
-        failureId,
-        summary: payload.summary ?? null,
-        finishedAt: now,
-        duration: typeof payload.duration_s === 'number' ? payload.duration_s : tool.startedAt ? (now - tool.startedAt) / 1000 : null,
-        image: typeof payload.image_path === 'string' ? payload.image_path : null,
-        info: stepInfo(tool.name, payload.result, (tool.gatewayId ?? tool.id) === payload.tool_id || (!payload.tool_id && calls.length === 1)),
-        progress: null
-      })
+      const done = tool => finishTool(tool, payload, calls, failureId, now)
       const updated = updateTool(chat, payload.tool_id, done)
       // A completion whose start was never seen (opened mid-turn) still shows up.
       const next = updated !== chat
@@ -336,6 +314,7 @@ export function reduceChat(chat, event) {
 
     case 'message.complete': {
       // A turn ends once: a repeat (a second listener, a replay) changes nothing.
+      if (payload.turn_id && chat.turn && payload.turn_id !== chat.turn) return chat
       if (!chat.busy && lastItem(chat)?.kind === 'end' && !chat.reply) {
         return chat
       }
@@ -348,13 +327,13 @@ export function reduceChat(chat, event) {
         next = { ...next, items: [...next.items, { kind: 'assistant', open: false, text, at: now }] }
       }
 
-      const failure = payload.error ?? payload.failure_reason ?? (payload.status === 'error' ? 'The turn failed.' : null)
+      const failure = payload.error || payload.failure_reason || (['error', 'failed'].includes(payload.status) ? 'The turn failed.' : null)
 
       if (failure) {
         next = { ...next, items: [...next.items, { kind: 'error', text: String(failure) }] }
       }
 
-      return endTurn(next, payload.status === 'interrupted' ? 'interrupted' : failure ? 'error' : 'complete', now)
+      return endTurn(next, ['interrupted', 'cancelled', 'canceled'].includes(payload.status) ? 'interrupted' : failure ? 'error' : 'complete', now)
     }
 
     case 'approval.request':
@@ -385,7 +364,7 @@ export function reduceChat(chat, event) {
     }
 
     case 'session.info':
-      return withPending(withInfo(chat, payload), payload.pending, payload.running)
+      return withPending(withInfo(chat, payload), payload.pending ?? payload.pending_submissions, payload.running, payload.queue_held)
 
     case 'error': {
       // An error frame ends the turn: nothing more comes for it.

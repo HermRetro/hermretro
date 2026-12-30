@@ -5,7 +5,7 @@ import { registerAliases } from '../../../aliases.mjs'
 registerAliases()
 
 const { emit, scenario } = await import('../../../sdk-stub.mjs')
-const { answerBuildPrompt } = await import('#pages/build/chat/actions.js')
+const { answerBuildPrompt, sendBuildChat, stopBuildChat } = await import('#pages/build/chat/actions.js')
 const { watchBuildChats } = await import('#pages/build/chat/events.js')
 const { buildRuntime, BUILD_CHATS } = await import('#pages/build/chat/store.js')
 
@@ -254,10 +254,97 @@ test('a stream of events cannot pile up dropped reads, and polling recovers afte
   reads[2].reject(new Error('offline'))
   await tick(0)
   assert.equal(chat().unreachable, 3)
-  await tick(4_000)
+  await tick(15_999)
+  assert.equal(reads.length, 3)
+  await tick(1)
   assert.equal(reads.length, 4)
   reads[3].resolve(waiting)
   await tick(0)
   assert.equal(chat().unreachable, 0)
   assert.ok(chat().waiting)
+})
+
+test('Stop times out locally and a late failure cannot stop another turn', async t => {
+  const { tick } = polling(t)
+  const receipt = Promise.withResolvers()
+  scenario.byMethod['session.interrupt'] = () => receipt.promise
+  t.after(() => { delete scenario.byMethod['session.interrupt'] })
+  const pending = stopBuildChat('game')
+  await tick(9_999)
+  assert.ok(chat().busy && chat().stopping)
+  await tick(1)
+  assert.ok(chat().busy && !chat().stopping)
+  event('message.complete')
+  event('message.start', { turn_id: 'next' })
+  receipt.reject(new Error('Too late'))
+  await pending
+  assert.ok(chat().busy && !chat().stopping)
+  assert.equal(chat().turn, 'next')
+})
+
+test('an idle snapshot after losing contact restores the actual reply before going idle', async t => {
+  const { reads, tick } = polling(t)
+  await tick(1_200)
+  reads[0].reject(new Error('Offline'))
+  await tick(0)
+  await tick(4_000)
+  assert.equal(reads.length, 2)
+  const resume = scenario.byMethod['session.resume']
+  scenario.byMethod['session.resume'] = params => params.display_projection
+    ? { session_id: 'fresh', running: false, messages: [
+        { role: 'user', content: 'Build it' }, { role: 'assistant', content: 'Finished while offline.' }
+      ] }
+    : resume(params)
+  reads[1].resolve({ running: false })
+  await tick(0)
+  assert.equal(chat().runtime, 'fresh')
+  assert.ok(!chat().busy)
+  assert.ok(chat().items.some(item => item.text === 'Finished while offline.'))
+  await tick(20_000)
+  assert.equal(reads.length, 2)
+})
+
+test('a lost model change never submits on the previous provider', async t => {
+  const { tick } = polling(t)
+  event('message.complete')
+  const calls = []
+  const deferred = Promise.withResolvers()
+  scenario.byMethod['config.set'] = () => deferred.promise
+  scenario.byMethod['prompt.submit'] = params => { calls.push(params); return { ok: true } }
+  t.after(() => {
+    delete scenario.byMethod['config.set']
+    delete scenario.byMethod['prompt.submit']
+  })
+  BUILD_CHATS.set({ game: { ...chat(), heldPick: { model: 'next', provider: 'another' } } })
+  const pending = sendBuildChat('game', 'Wait for the new model')
+  await tick(30_000)
+  await pending
+  assert.deepEqual(calls, [])
+  assert.equal(chat().failedTurn[1].resend.text, 'Wait for the new model')
+  deferred.resolve({ ok: true })
+  await tick(0)
+  assert.deepEqual(calls, [])
+})
+
+test('a reload offers one manual retry and a matching history receipt retires it', async t => {
+  polling(t)
+  event('message.complete')
+  const { keepDelivery, restoreDelivery } = await import('#pages/build/chat/delivery.js')
+  const data = new Map()
+  const ctx = { workspace: 'local', storage: data }
+  const resend = { submission: 'same-id', text: 'Add a cat', shown: 'Add a cat', attachments: [{ name: 'Cat', path: 'cat.png' }] }
+  const clearOld = keepDelivery(ctx, 'game', { ...resend, submission: 'old' })
+  keepDelivery(ctx, 'game', resend)
+  clearOld()
+  restoreDelivery({ ...ctx, workspace: 'another' }, 'game')
+  assert.ok(!chat().failedTurn)
+  restoreDelivery(ctx, 'game')
+  restoreDelivery(ctx, 'game')
+  assert.deepEqual(chat().failedTurn[1].resend, resend)
+  assert.equal(chat().items.filter(item => item.kind === 'user').length, 1)
+  const user = { kind: 'user', text: 'Add a cat', submission: 'same-id' }
+  BUILD_CHATS.set({ game: { ...chat(), items: [user], failedTurn: null, historyReceipts: new Set(['same-id']) } })
+  restoreDelivery(ctx, 'game')
+  assert.deepEqual(chat().items, [user])
+  assert.deepEqual([...data.values()], [null])
 })

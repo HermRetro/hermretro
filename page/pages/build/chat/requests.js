@@ -1,6 +1,6 @@
 import { applyBuildPick } from './model-pick.js'
 import { endTurn, sealText, withPending } from './reducer.js'
-import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
+import { BUILD_CHATS, chatRequest, hasUnansweredPrompt, patchChat } from './store.js'
 
 // Questions and approvals can reach the app without an event the page hears. While a turn
 // runs (a plugin's approval gate asks before `tool.start`), the page reads the
@@ -9,14 +9,17 @@ import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
 // Live replacement keeps the same timers. A new registration after final disposal gets
 // a different map, so replies from the previous lifetime cannot affect the new one.
 let promptChecks = null
+let refreshHistory = null
 
-export function startPromptChecks() {
+export function startPromptChecks(reopen) {
+  refreshHistory = reopen
   promptChecks ??= new Map()
 }
 
 export function stopPromptChecks() {
   for (const check of promptChecks.values()) cancelCheck(check)
   promptChecks = null
+  refreshHistory = null
 }
 
 function cancelCheck(check) {
@@ -45,7 +48,7 @@ function toolRunning(chat) {
 const requestIds = chat => new Set(chat.items.filter(item => item.requestId).map(item => item.requestId))
 
 function promptArrived(before, current) {
-  if (current.items === before.items) return false
+  if (current.items === before.items || !hasUnansweredPrompt(current.items)) return false
   // Answering one card clears waiting even if another card still needs an answer.
   const unanswered = current.items.filter(item => item.requestId && !item.answered)
   if (!unanswered.length) return false
@@ -54,6 +57,7 @@ function promptArrived(before, current) {
 }
 
 function mergeOpenRequests(chat, open, settled) {
+  if (!open.length && !hasUnansweredPrompt(chat.items)) return chat
   const ids = new Set(open.map(request => request.id))
   const known = requestIds(chat)
   const added = open
@@ -78,11 +82,11 @@ function applySnapshot(chat, snapshot, settled) {
     request => request && typeof request.id === 'string' && (request.method === 'clarify' || request.method === 'approval')
   )
   const pending = snapshot.pending ?? snapshot.info?.pending_submissions
-  const next = withPending(chat, pending, snapshot.running)
+  const next = withPending(chat, pending, snapshot.running, snapshot.queue_held ?? snapshot.info?.queue_held)
   const merged = mergeOpenRequests(next.unreachable ? { ...next, unreachable: 0 } : next, open, settled)
 
   // The gateway says the turn is over (its end was missed, e.g. across a reconnect): stop waiting.
-  return snapshot.running === false && !open.length && merged.busy ? endTurn(merged, 'complete') : merged
+  return snapshot.running === false && !open.length && merged.busy ? endTurn(merged, merged.stopping ? 'interrupted' : 'complete') : merged
 }
 
 async function checkOpenRequests(stored, check) {
@@ -115,13 +119,28 @@ async function checkOpenRequests(stored, check) {
     return
   }
 
+  // A read started before Stop or submit may describe the preceding turn.
+  if (current.stopping !== chat.stopping || current.submitting !== chat.submitting || (current.submitting && snapshot?.running === false)) {
+    schedulePromptCheck(stored, current.stopping !== chat.stopping ? 0 : 1_200)
+    return
+  }
+  // A turn that ended offline may have finished a build or reported an
+  // error. Read its actual transcript before releasing any pending replies.
+  if (current.unreachable && snapshot?.running === false && !current.stopping &&
+      !snapshot.open_requests?.length && refreshHistory) {
+    await refreshHistory(stored)
+    const attached = BUILD_CHATS.get()[stored]
+    if (promptChecks === checks && attached?.runtime && !attached.busy && attached.heldPick) void applyBuildPick(stored)
+    return
+  }
   patchChat(stored, state => applySnapshot(state, snapshot, check.settled))
   if (promptChecks !== checks) return
   const next = BUILD_CHATS.get()[stored]
   if (!next?.busy && next?.heldPick) {
     void applyBuildPick(stored)
   } else if (sameTurn(next, check)) {
-    const delay = toolRunning(next) ? 2_500 : 4_000
+    const delay = next.stopping ? 1_200 : next.unreachable ? Math.min(30_000, 4_000 * 2 ** Math.min(3, next.unreachable - 1))
+      : toolRunning(next) ? 2_500 : 4_000
     schedulePromptCheck(stored, check.againAt == null ? delay : Math.min(delay, Math.max(0, check.againAt - Date.now())))
   }
 }
@@ -133,7 +152,7 @@ export function schedulePromptCheck(stored, delay = 1_200) {
   if (previous && sameTurn(chat, previous)) {
     // Events during a read share the first event's deadline, even in a continuous stream.
     if (previous.expire) previous.againAt ??= Date.now() + delay
-    return
+    if (previous.expire || delay !== 0) return
   }
   if (previous) cancelCheck(previous)
   const { runtime, openId, starts, turnStartedAt } = chat

@@ -1,4 +1,5 @@
 import { atom, useValue } from '#sdk'
+import { attachmentRefs } from '#pages/build/chat/attachments.js'
 import { remember, stored } from '#shared/storage.js'
 
 const HISTORY = 'buildDrafts'
@@ -17,9 +18,13 @@ function history(ctx) {
 function save(ctx, draft, previous) {
   if (!ctx.workspace || !draft.persistent) return
   const records = history(ctx).filter(item => item.key !== draft.key && item.key !== previous)
-  const { text } = draft.value.get()
+  const { text, attachments } = draft.value.get()
+  const refs = attachmentRefs(attachments)
   // Keep oversized edits in memory rather than restoring a truncated message after a restart.
-  if (text && text.length <= 32_768) records.unshift({ key: draft.key, text })
+  if ((text || refs?.length) && text.length <= 32_768) {
+    const keep = refs?.length && JSON.stringify(refs).length <= 32_768
+    records.unshift({ key: draft.key, text, ...(keep ? { attachments: refs } : {}) })
+  }
   remember(ctx, HISTORY, records.slice(0, 20))
 }
 
@@ -41,7 +46,7 @@ export function messageDraft(ctx, storedId, game) {
   if (!drafts.has(id)) {
     const persistent = Boolean(storedId || game?.gameIdentity)
     const saved = ctx.workspace && persistent && history(ctx).find(item => item.key === id)
-    drafts.set(id, { key: id, persistent, value: atom({ text: saved?.text ?? '', attachments: [] }) })
+    drafts.set(id, { key: id, persistent, value: atom({ text: saved?.text ?? '', attachments: attachmentRefs(saved?.attachments) ?? [] }) })
   }
   return drafts.get(id)
 }
@@ -50,7 +55,7 @@ export function editMessage(ctx, draft, edit) {
   const change = patch => {
     const current = draft.value.get()
     draft.value.set({ ...current, ...patch })
-    if (patch.text !== undefined) save(ctx, draft)
+    save(ctx, draft)
   }
   const setter = field => next => change({ [field]: typeof next === 'function' ? next(draft.value.get()[field]) : next })
   return {

@@ -22,10 +22,16 @@ export const TRANSCRIPT_CSS = `
 .cs-b-user { align-self: flex-end; animation: cs-b-in .18s ease-out; background: var(--ui-bg-quaternary); border-radius: 16px 16px 4px 16px; display: flex; flex-direction: column; gap: 6px; line-height: 1.55; max-width: min(78%, 640px); overflow-wrap: anywhere; padding: 9px 14px; white-space: pre-wrap; }
 .cs-b-user.queued { background: transparent; border: 1px dashed var(--ui-stroke-secondary); color: var(--ui-text-secondary); }
 .cs-b-user.queued + .cs-b-user.queued { margin-top: 8px; }
-.cs-b-qlabel { align-items: center; color: var(--ui-text-quaternary); display: flex; flex-wrap: wrap; font-size: 11px; gap: 4px 12px; }
+.cs-b-qlabel { align-items: center; color: var(--ui-text-quaternary); display: flex; flex-wrap: wrap; font-size: 11px; gap: 4px 8px; }
 .cs-b-qlabel button { background: var(--ui-bg-quaternary); border: 0; border-radius: 6px; color: var(--ui-text-secondary); cursor: pointer; flex: none; font: inherit; font-weight: 600; margin-left: auto; padding: 3px 8px; }
 .cs-b-qlabel button:hover:not(:disabled) { color: var(--ui-text-primary); background: var(--ui-stroke-secondary); }
 .cs-b-qlabel button:disabled { cursor: default; opacity: .6; }
+.cs-b-qlabel button + button { margin-left: 0; }
+.cs-b-qactions { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.cs-b-qactions:empty { display: none; }
+.cs-b-qlabel button[aria-label] { display: inline-flex; align-items: center; padding: 5px; }
+.cs-b-user.queued:has(form) { width: min(78%, 460px); box-sizing: border-box; }
+.cs-b-user.queued form textarea { box-sizing: border-box; min-width: 0; width: 100%; resize: vertical; font: inherit; color: inherit; background: var(--ui-bg-editor); border: 1px solid var(--ui-stroke-secondary); border-radius: 6px; padding: 8px; }
 .cs-b-her { animation: cs-b-in .2s ease-out; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cs-b-who { color: var(--ui-text-quaternary); font-size: 11.5px; }
 .cs-b-agent { max-width: 65rem; color: var(--ui-text-primary); line-height: 1.65; min-width: 0; overflow-wrap: anywhere; }
@@ -279,6 +285,7 @@ export const HELPERS_CSS = `
 .cs-b-hp-steps { display: flex; flex-direction: column; gap: 2px; }
 .cs-b-hp-panel-foot { align-items: center; border-top: 1px solid var(--ui-stroke-tertiary); color: var(--ui-text-tertiary); display: flex; font-size: 11.5px; gap: 10px; padding: 10px 16px; }
 @container (max-width: 760px) {
+  .cs-b-queue-detail { display: none; }
   .cs-b[data-helper] { grid-template-columns: minmax(0, 1fr); }
   .cs-b[data-helper] > .cs-b-chat { display: none; }
   .cs-b-hp-panel { border-left: 0; }

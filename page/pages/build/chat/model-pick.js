@@ -16,9 +16,6 @@ export function newChatChoice(pick, catalog) {
   }
 }
 
-// When a pick last failed, per conversation: a message waiting on it is then not sent (settleBuildPick).
-const failedAt = new Map()
-
 /** Picked while HermRetro works, it is held and applied when the turn ends, so it never cuts into the work. */
 export async function pickBuildModel(stored, pick) {
   const chat = BUILD_CHATS.get()[stored]
@@ -36,20 +33,24 @@ export async function applyBuildPick(stored, { confirmed = false } = {}) {
   const chat = BUILD_CHATS.get()[stored]
   const pick = chat?.heldPick
 
-  if (!chat?.runtime || !pick || chat.applyingPick) {
+  if (!chat?.runtime || !pick || chat.applyingPick || (chat.pickConfirm && !confirmed)) {
     return { ok: false }
   }
 
-  patchChat(stored, current => ({ ...current, applyingPick: true }))
+  const operation = Symbol()
+  const active = () => BUILD_CHATS.get()[stored]?.applyingPick === operation
+  patchChat(stored, current => ({ ...current, applyingPick: operation }))
+  async function configure(key, value) {
+    const answer = await chatRequest('config.set', { session_id: chat.runtime, key, value,
+      ...(key === 'model' && confirmed ? { confirm_expensive_model: true } : {}) }, 30_000)
+    if (!active()) throw new Error('The conversation changed.')
+    if (answer?.ok === false || answer?.status === 'rejected') throw new Error(answer.error || 'Model change refused.')
+    return answer
+  }
 
   try {
     if (pick.model && pick.provider) {
-      const answer = await chatRequest('config.set', {
-        session_id: chat.runtime,
-        key: 'model',
-        value: `${pick.model} --provider ${pick.provider} --session`,
-        ...(confirmed ? { confirm_expensive_model: true } : {})
-      })
+      const answer = await configure('model', `${pick.model} --provider ${pick.provider} --session`)
 
       // Some models ask before they are used (cost): the picker shows the question and asks again.
       if (answer?.confirm_required) {
@@ -62,7 +63,7 @@ export async function applyBuildPick(stored, { confirmed = false } = {}) {
     }
 
     if (pick.effort) {
-      await chatRequest('config.set', { session_id: chat.runtime, key: 'reasoning', value: pick.effort })
+      await configure('reasoning', pick.effort)
       patchChat(stored, current => withInfo(current, { reasoning_effort: pick.effort }))
     }
 
@@ -71,7 +72,7 @@ export async function applyBuildPick(stored, { confirmed = false } = {}) {
     const fast = pick.fast === true && pick.model && pick.fastOk === false ? false : pick.fast
 
     if (typeof fast === 'boolean') {
-      await chatRequest('config.set', { session_id: chat.runtime, key: 'fast', value: fast ? 'fast' : 'normal' })
+      await configure('fast', fast ? 'fast' : 'normal')
       patchChat(stored, current => withInfo(current, { fast }))
     }
 
@@ -93,12 +94,12 @@ export async function applyBuildPick(stored, { confirmed = false } = {}) {
   } catch (error) {
     const { message } = describeRequestError(error)
 
-    failedAt.set(stored, Date.now())
+    if (!active()) return { ok: false }
     pauseQueue(stored)
     patchChat(stored, current => {
       const { heldPick: _held, applyingPick: _applying, pickConfirm: _confirm, ...rest } = current
 
-      return rest
+      return { ...rest, pickFailure: operation }
     })
     host.notify({ kind: 'error', message: `Could not switch: ${message}` })
 
@@ -106,30 +107,28 @@ export async function applyBuildPick(stored, { confirmed = false } = {}) {
   }
 }
 
-/** A message sent right after a pick must run on it. A pick still asking "Use it" is not accepted, so it is not
- *  waited for. After `limitMs` the wait gives up and the message goes. */
-export async function settleBuildPick(stored, limitMs = 30_000) {
-  const since = Date.now()
-
-  while (Date.now() - since < limitMs) {
-    const chat = BUILD_CHATS.get()[stored]
-
-    if ((failedAt.get(stored) ?? 0) >= since) {
-      return { ok: false }
+// A send waits on the actual model transition. Never fall through to the
+// previous provider because a timer expired or the session was replaced.
+export function settleBuildPick(stored, limitMs = 30_000) {
+  const before = BUILD_CHATS.get()[stored]
+  if (!before?.heldPick) return Promise.resolve({ ok: true })
+  return new Promise(resolve => {
+    const finish = ok => {
+      clearTimeout(timer)
+      unsubscribe()
+      resolve({ ok })
     }
-
-    if (!chat?.heldPick || chat.pickConfirm) {
-      return { ok: true }
+    const check = () => {
+      const chat = BUILD_CHATS.get()[stored]
+      if (chat?.runtime !== before.runtime || chat?.openId !== before.openId ||
+          chat?.pickFailure !== before.pickFailure || chat?.pickConfirm) return finish(false)
+      if (!chat.heldPick) return finish(true)
+      if (!chat.applyingPick && !chat.busy) void applyBuildPick(stored)
     }
-
-    if (!chat.applyingPick) {
-      await applyBuildPick(stored)
-    } else {
-      await new Promise(done => setTimeout(done, 25))
-    }
-  }
-
-  return { ok: true }
+    const timer = setTimeout(() => finish(false), limitMs)
+    const unsubscribe = BUILD_CHATS.listen(check)
+    check()
+  })
 }
 
 export function cancelBuildPick(stored) {
