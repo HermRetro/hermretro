@@ -1,5 +1,6 @@
 """A failed V3 project script points at editable lines and keeps the last good game."""
 
+import importlib.util
 import json
 import shutil
 import sys
@@ -28,9 +29,20 @@ class ScriptDiagnostics(ComponentCase):
         self.assertFalse(result["ok"])
         return result
 
-    def test_scratch_can_probe_the_selected_runtime_and_keeps_sibling_imports_first(self):
+    def test_scratch_can_probe_the_installed_game_runtime(self):
+        if not importlib.util.find_spec("PIL"):
+            self.skipTest("The full V3 converter requires Pillow")
         source = paths.PLUGIN_ROOT / "engine/examples/v3/assets/art/hermretro"
         shutil.copytree(source, self.one / "assets/art/hermretro")
+        self.check_imports()
+
+    def test_scratch_imports_stay_local_and_prefer_siblings_even_without_pillow(self):
+        package = self.one / "assets/art/hermretro"
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text("class Game: pass\n")
+        self.check_imports()
+
+    def check_imports(self):
         (self.one / "assets/art/marker.py").write_text("origin = 'art'")
         (self.scratch / "marker.py").write_text("origin = 'local'")
         (self.scratch / "probe.py").write_text(

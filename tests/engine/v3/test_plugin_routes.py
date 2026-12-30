@@ -44,7 +44,8 @@ g.build()""")
         for case, reason in [
             ([], "steps"),
             ([["a:4"]], "expected state"),
-            ([["a:4", {}]], "1 to 8"),
+            ([["a:4", {}]], "1 to 16"),
+            ([["a:4", {f"flag{i}": 0 for i in range(17)}]], "1 to 16"),
             ([["a:4", {"power": 128}]], "power"),
             ([["a:4", {"power": True}]], "power"),
             ([["a:4", {"trail": 0}]], "trail[0]"),

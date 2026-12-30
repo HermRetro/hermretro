@@ -82,7 +82,10 @@ test("V3 compact routes are scoped to the editable V3 runtime and validate each 
   });
   await save([["a:3", variables]]);
   for (const version of [undefined, 2]) await assert.rejects(read(version));
-  const many = Object.fromEntries(Array.from({ length: 9 }, (_, i) => ["v" + i, i]));
+  const fields = Object.fromEntries(Array.from({ length: 16 }, (_, i) => ["v" + i, i]));
+  await save([["a:2", fields]]);
+  assert.deepEqual((await read(3)).route[0].expect.variables, fields);
+  const many = { ...fields, extra: 1 };
   for (const pair of [
     ["a:2"], ["a:2", {}], ["a:2", many], ["a:2", { length: 65536 }], ["a:2", { length: 1.5 }],
     ["a:2", { "coil.": 1 }], ["a:2", variables, 3], [123, variables],
