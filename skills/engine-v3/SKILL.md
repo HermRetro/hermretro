@@ -14,7 +14,7 @@ metadata:
 Prove one interaction early. Player and endings are optional.
 
 * Resume with `chromatic_project_inspect {"summary":true}`. [Check uses](references/resources.md) before bulk edits.
-* Start `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. Keep `hr_run()` for [C hooks](references/native.md). Use `"foundation":"bare"` to own `src/main.c`.
+* Start `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. Keep `hr_run()` for [C hooks](references/native.md). Use `"foundation":"bare"` for [C and fonts](references/bare.md).
 
 ## First ROM
 
@@ -35,7 +35,7 @@ g.test("dock","right:45 right+a:30",screen=True).expect(lit=1,won=1,overflow=0).
 g.build()
 ```
 
-Run `chromatic_rom_build {"convert":true}` or `{}` for bare C. Check `verification` and the screen. Here `prove` replays without A to confirm the input mattered.
+Run `chromatic_rom_build {"convert":true}` or `{}` for bare C. Check `verification` and the screen. `prove` checks that A changed `lit`.
 
 ## Common edits
 

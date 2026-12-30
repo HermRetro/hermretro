@@ -5,22 +5,32 @@ sixteenths from −2048 to just under 2048 pixels. Use `HR_PX4(x)` for drawing.
 For a large map use `hr_world_t x=HR_Q8(5000);` and `HR_PX8(x)`.
 Keep the scale consistent when adding velocity. Check 127, 128, 159 and both offscreen edges.
 
-For a PNG use `chromatic_graphics_to_c`. For hand-packed graphics, pair low then high
-bytes **on every row**. Bit 7 is the left pixel. Test an asymmetric glyph before
-generating the full font. This converter takes eight rows of eight palette indices.
+## Labels and tiles
+
+For PNGs use `chromatic_graphics_to_c`. For offline art, add `chromatic_component_add {"names":["kit:lettering"]}`.
+Save this as `art/labels.py` and run `chromatic_project_script {"script":"art/labels.py"}`.
 
 ```python
-def tile(rows):
-    if len(rows) != 8 or any(len(row) != 8 or set(row) - set("0123") for row in rows):
-        raise ValueError("Use eight strings of eight digits from 0 to 3")
-    data = bytearray()
-    for row in rows:
-        for bit in (0, 1):
-            data.append(sum(((int(c) >> bit) & 1) << (7-x) for x, c in enumerate(row)))
-    return bytes(data)
+from pathlib import Path
+from art.gbart import blank, blit
+from art.gbfont import glyphs, text
+from art.gbtiles import tilemap
+from art.gbexport import c_array
 
-assert tile(["10000002","30000000"] + ["00000000"]*6) == bytes([128,1,128,128]) + bytes(12)
+line = "GO GO!"
+row = blank(8*len(line), 8)
+blit(row, text(glyphs(ink=3), line, gap=3), 1, 0)
+data, ids = tilemap(row, first=32)
+Path("src/label.h").write_text(c_array("letters",data) + c_array("label",ids))
 ```
+
+Include `label.h` once. Use `set_bkg_data(32,sizeof letters/16,letters)` and
+`set_bkg_tiles(0,0,sizeof label,1,label)`. Reserve those IDs. Repeated tiles share one ID.
+Fit 20 cells per line. Edit `art/gbfont.py` for extra glyphs. For custom art use
+`tiles(grid(rows))` from `art.gbtiles` and `art.gbart` on 8×8 blocks of dots or 0–3.
+Bit 7 is left. Pair low and high bytes **on every row**.
+
+## Routes
 
 Write play-routes.json in the game root. Build directly. Each step pairs held inputs with 1–8 integer expectations on visible globals.
 

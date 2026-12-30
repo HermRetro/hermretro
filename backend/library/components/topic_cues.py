@@ -3,6 +3,8 @@
 import re
 from dataclasses import dataclass
 
+from . import lettering
+
 
 @dataclass(frozen=True)
 class Focus:
@@ -13,6 +15,8 @@ class Focus:
     page: str = ""
 
     def supported(self, guidance):
+        if self.topic == lettering.NAME:
+            return True  # Bundled offline tools do not depend on a runtime conversion.
         calls = guidance.topic(self.topic).get("calls", [])
         if self.method is None:
             return bool(calls)
@@ -42,6 +46,12 @@ class Focus:
 # checked against the active game's index. A related mechanic is still searchable
 # when an older game does not expose a particular call.
 FOCUS = (
+    Focus(
+        lettering.NAME,
+        None,
+        ("bare font", "bare glyph", "bare 2bpp", "gbdk font", "gbdk 2bpp", "offline lettering", "kit lettering"),
+        page="bare",
+    ),
     Focus(
         "api:studio", "StudioProject.name", ("source variable", "studio local", "source actor"), page="studio-checks"
     ),

@@ -81,7 +81,7 @@ def ranked(catalog, query, brief="", suggestions=(), *, preferred=None):
         declared = (labels | description) if isinstance(catalog, Packages) else set()
         # A specific match in the maker's own library can be hidden by a
         # one-word shortcut (for instance, a meter drawn on the HUD).
-        custom = isinstance(catalog, Packages) and name not in catalog.stock and not name.startswith("api:")
+        custom = isinstance(catalog, Packages) and name not in catalog.stock and not name.startswith(("api:", "kit:"))
         score = (
             name == query,
             name in wanted,

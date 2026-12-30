@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { guides } from "./guides.mjs";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
+import { verifyBareLabel } from "./bare-label.mjs";
 
 // Fill in the game-specific inputs omitted by a short reference fragment.
 const yard = `from PIL import Image
@@ -20,7 +21,7 @@ for track in ["port","chase","found"]:
 const cases = {
   bands: [`g.palette("sky","141934 99d4e1 5af5dd ffffff")
 clouds=["1"*8]*8`],
-  bare: [""],
+  bare: [verifyBareLabel],
   buffers: [""],
   canvas: [""],
   diagnostics: [`g.state(score=0)
@@ -74,9 +75,11 @@ for (const { file, fragments: parts } of guides) {
   assert.equal(parts.length, contexts.length, `Update the example inputs for ${file}`);
   for (const [i, part] of parts.entries()) {
     test(`V3 fragment ${name}.md #${i + 1} runs on a clean cartridge`, { skip }, async (t) => {
+      const context = contexts[i];
+      if (typeof context === "function") return context(t, part);
       const start = /^g\s*=\s*Game\(/.test(part) ? "" : "g = Game()";
       const check = 'g.check("startup","-:12",overflow=0)';
-      await compose(t, ["from hermretro import Game", start, contexts[i], part, check, "g.build()"].join("\n"));
+      await compose(t, ["from hermretro import Game", start, context, part, check, "g.build()"].join("\n"));
     });
   }
 }

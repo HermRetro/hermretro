@@ -36,8 +36,8 @@ def composed_schema(name, advertised, policy):
         "search": "Find V3 mechanics by query or plan:true. Inspect suggested names. Use next as offset, namesOnly for IDs.",
         "inspect": "Use name or batch names. Try motion, api:g.sprite, or recipe:platformer for playable code.",
         "list": "List plugins, or search files by inventory. For V3 resources use inventory:{folder:'game',query:'room:yard',references:true}.",
-        "add": "Fresh runtime only: recipe:platformer starts playable code. Plugins: id@version, new:local.wind, new:meter:local.energy.",
-        "validate": "Preview a recipe or plugin, or check active dependencies. Convert for hardware budgets.",
+        "add": "Use recipe:platformer on a fresh runtime or kit:lettering for bare C fonts. Try id@version, new:local.wind, new:meter:local.energy.",
+        "validate": "Preview a kit, recipe or plugin, or check active dependencies. Convert for hardware budgets.",
         "save": "Save a project plugin by name to the local library at its declared version.",
         "remove": "Remove an inactive custom plugin with a clean saved copy.",
     }

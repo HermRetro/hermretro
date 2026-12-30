@@ -4,7 +4,7 @@ import json
 from hashlib import sha256
 
 from .. import source_files
-from . import plugin_events, recipes
+from . import lettering, plugin_events, recipes
 from .guidance import INDEX
 from .packages import MAX_PACKAGES, encode, plugin_id, selector, validate
 from .plugin_contract import contract
@@ -134,6 +134,10 @@ def project_action(catalog, action, args, authorize):
         return PluginPlan(catalog).check(game.active())
     if action in ("add", "validate"):
         names = _names(args["names"])
+        if lettering.NAME in names:
+            if args != {"names": [lettering.NAME]}:
+                raise ValueError("Add kit:lettering separately.")
+            return lettering.install(game.root, authorize, preview=action == "validate")
         if any(name.startswith("recipe:") for name in names):
             if len(args["names"]) != 1 or set(args) != {"names"}:
                 raise ValueError("Start with just one recipe. Add plugins separately.")
