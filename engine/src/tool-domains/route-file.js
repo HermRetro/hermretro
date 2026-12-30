@@ -2,7 +2,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
-import { gameCheckLimit, MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
+import { gameCheckLimit, MAX_EMULATOR_FRAMES, MAX_V3_STEP_FIELDS } from "../emulator/emulator-limits.js";
 import { emulatorSchemas } from "./emulator-schemas.js";
 import { fileGoal, fileVariables, fixedGoal, goalFrames } from "./game-goals.js";
 import { checkScreens, screenSteps } from "./check-screens.js";
@@ -35,7 +35,9 @@ function comparison(name, request) {
     if (!Array.isArray(row) || ![2, 3].includes(row.length))
       throw new Error(name + ": use [inputs, expected, optional comparison] in every step.");
     if (row.length === 3 && (!row[2] || typeof row[2] !== "object" || Array.isArray(row[2])))
-      throw new Error(name + " at steps." + index + ": give inputs, 1–8 globals and an optional comparison object.");
+      throw new Error(
+        `${name} at steps.${index}: give inputs, 1–${MAX_V3_STEP_FIELDS} globals and an optional comparison object.`,
+      );
     return { inputs: row[0], expect: row[1], ...(row.length === 3 && { proof: row[2] }) };
   });
   return fixedGoal(name, { steps, screen: options.screens ?? false });
@@ -48,7 +50,9 @@ function routeOptions(name, request, runtimeVersion) {
     if (!Array.isArray(step)) return step;
     const parsed = pair.safeParse(step);
     if (!parsed.success)
-      throw new Error(name + " at steps." + index + ": use [inputs, {global: integer}] with 1–8 C globals.");
+      throw new Error(
+        `${name} at steps.${index}: use [inputs, {global: integer}] with 1–${MAX_V3_STEP_FIELDS} C globals.`,
+      );
     const [inputs, variables] = parsed.data;
     return { inputs, expect: { variables } };
   });

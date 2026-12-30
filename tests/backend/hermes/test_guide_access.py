@@ -15,6 +15,15 @@ from tests.backend.hermes.test_skills import SKILLS
 
 
 class GuideAccess(unittest.TestCase):
+    def test_recording_help_is_scoped_to_v3_and_covers_the_text_only_path(self):
+        args = {"name": "hermretro:rom-debugging", "file_path": "references/recorded-playtesting.md"}
+        original = (SKILLS / "rom-debugging" / args["file_path"]).read_text()
+        short = self.view(engines.HERMRETRO_V3, args, {"content": original})["content"]
+        self.assertLess(len(short), 3200)
+        for term in ("recordingSpan", "recordingPath", "chromatic_emulator_review", "rect", "archive"):
+            self.assertIn(term, short)
+        self.assertEqual(self.view(engines.HERMRETRO_V2, args, {"content": original})["content"], original)
+
     def test_only_v3_advertises_typed_starters_and_checks_nested_arguments(self):
         tools = [tool.schema for tool in declare.collect("backend", FEATURES).tools]
         args = {"names": ["new:local.shop"], "events": {"charge": ["balance:field", "price:u8"]}}

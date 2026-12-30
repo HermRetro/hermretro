@@ -31,6 +31,7 @@ if pillow:
 elif packages:
     sys.path.append(packages)
 prefer_art = sys.argv.pop(1) == "1"
+game_modules = sys.argv.pop(1) == "1"
 detail = sys.argv.pop(1)
 if detail == "helper":
     import traceback
@@ -40,6 +41,9 @@ sys.path.insert(0, os.getcwd())
 if prefer_art:
     import art
 sys.path.insert(0, os.path.dirname(os.path.abspath(sys.argv[0])))
+if game_modules:
+    # Scratch probes can import the game's own runtime without shadowing sibling helpers.
+    sys.path.append(os.path.join(os.getcwd(), "assets", "art"))
 script = sys.argv[0]
 try:
     runpy.run_path(script, run_name="__main__")
@@ -124,6 +128,7 @@ def run(
     prefer_art: bool = False,
     preload_pillow: bool = False,
     error_detail: str | None = None,
+    game_modules: bool = False,
 ) -> tuple[int, str]:
     work = work.resolve(strict=True)
     python = Path(sys.executable).resolve(strict=True)
@@ -149,7 +154,7 @@ def run(
         command = _mac(work, python, runtime)
     else:
         raise OSError("Unsupported script sandbox.")
-    flags = [str(int(prefer_art)), error_detail or ""]
+    flags = [str(int(prefer_art)), str(int(game_modules)), error_detail or ""]
     command.extend([str(python), "-ISB", "-c", _BOOT, packages, pillow, *flags, script, *args])
     with tempfile.TemporaryFile() as output:
         result = subprocess.run(

@@ -216,9 +216,13 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
                 and any(Path(name) in before for name in ART_FILES)
             )
             try:
-                if error_detail is None and engines.of(scope.engine).game_plugins:
+                v3 = engines.of(scope.engine).game_plugins
+                if error_detail is None and v3:
                     error_detail = "helper"
-                code, output = script_runner.run(work, str(script), params, prefer_art, runtime, error_detail)
+                game_modules = v3 and not artwork and Path("assets/art/hermretro/__init__.py") in before
+                code, output = script_runner.run(
+                    work, str(script), params, prefer_art, runtime, error_detail, game_modules
+                )
             except subprocess.TimeoutExpired as error:
                 if not engines.of(scope.engine).authoring_helpers:
                     raise

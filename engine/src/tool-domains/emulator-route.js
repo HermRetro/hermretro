@@ -7,8 +7,11 @@ import { stepInputs } from "../emulator/emulator-validation.js";
 
 function expectedVariables(expect, symbols) {
   const names = Object.keys(expect.variables ?? {});
-  if ((!expect.scene && !names.length) || names.length > 8)
-    throw new EmulatorError(`A route expectation needs ${symbols.scenes ? "a scene or " : ""}1–8 named variables.`);
+  const limit = symbols.maxStepFields ?? 8;
+  if ((!expect.scene && !names.length) || names.length > limit)
+    throw new EmulatorError(
+      `A route expectation needs ${symbols.scenes ? "a scene or " : ""}1–${limit} named variables.`,
+    );
   return names;
 }
 

@@ -3,6 +3,7 @@
 from ..compiler.contract import BUTTONS, number
 
 SCREEN = (0, 0, 160, 144)
+MAX_STEP_FIELDS = 16
 
 
 def box(region):
@@ -107,12 +108,13 @@ class Proofs:
                 if not any(key in token.partition(":")[0].split("+") for token in item["inputs"].split()):
                     raise ValueError(f"{self.name}: step {index} does not press {key}")
                 if "field" in proof and proof["field"] not in item["expect"]:
-                    raise ValueError(f"{self.name}: compare a field asserted in step {index}")
+                    available = ", ".join(item["expect"])
+                    raise ValueError(f"{self.name}: compare a field asserted in step {index}. Choose from {available}")
             elif "sameAs" in proof and not proof.get("pixelsOnly"):
                 previous = steps[proof["sameAs"]]["expect"]
                 for name, value in previous.items():
                     if item["expect"].setdefault(name, value) != value:
                         raise ValueError(f"{self.name}: {name} differs from the earlier expectation")
-                if len(item["expect"]) > 8:
-                    raise ValueError(f"{self.name}: compare up to eight fields including the earlier ones")
+                if len(item["expect"]) > MAX_STEP_FIELDS:
+                    raise ValueError(f"{self.name}: compare up to {MAX_STEP_FIELDS} fields including the earlier ones")
             item["proof"] = proof

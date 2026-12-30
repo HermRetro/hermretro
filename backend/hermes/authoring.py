@@ -219,12 +219,16 @@ V3_DEVELOPMENT = (
 AUTHORING[engines.HERMRETRO_V3] = replace(
     AUTHORING[engines.HERMRETRO_V2],
     development=V3_DEVELOPMENT,
+    local_pages={
+        **AUTHORING[engines.HERMRETRO_V2].local_pages,
+        ("rom-debugging", "references/recorded-playtesting.md"): "references/recordings.md",
+    },
     schema=c_tools.composed_schema,
     rules=f"{V3_DEVELOPMENT} Create with foundation runtime or bare. "
     "Runtime: batch mechanics with chromatic_component_inspect names. "
     'Edit assets/art/make.py and convert, build and check with chromatic_rom_build {"convert":true}. '
     "For bare, edit src/main.c and use chromatic_rom_build {}. "
-    "List sources with chromatic_project_inspect summary:true. Search an absolute file or subfolder. "
+    "Create or select before file tools. List sources with chromatic_project_inspect {}. Open topic guides only as needed. "
     "Verify the defining behavior early and check the final ROM. Preserve passive and open-ended designs.",
     hints={
         **C.hints,

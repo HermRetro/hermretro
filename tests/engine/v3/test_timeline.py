@@ -68,8 +68,9 @@ for i in range({count}):
             ('g.check("view","-:6",screen=True)', "view step 1: add an expectation such as overflow=0"),
             (
                 'g.test("jump","a:4").expect(coins=0).then("-:1",'
-                'coins=0,won=0,lost=0,overflow=0,hero={"x":0,"y":0,"health":1,"vx":0,"vy":0})',
-                "jump step 2: 9 globals after expansion, maximum 8",
+                'coins=0,won=0,lost=0,overflow=0,hero={"x":0,"y":0,"health":1,"vx":0,"vy":0},'
+                '**{f"extra{i}":0 for i in range(8)})',
+                "jump step 2: 17 globals after expansion, maximum 16",
             ),
             ('g.goal("find",["a:4"],{"coins":65536})', "find: expect a compiled field"),
             ('g.measure("door","a:4",room="inn",expect={"stage":1})', "door: Use the same room"),

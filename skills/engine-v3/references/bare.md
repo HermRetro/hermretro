@@ -79,7 +79,7 @@ Sprite IDs 0–127 per bank stay clear of the default background data. Counts ar
 
 ## Routes
 
-Write play-routes.json in the game root. Build directly. Each step pairs held inputs with 1–8 integer expectations on visible globals.
+Write play-routes.json in the game root. Build directly. Each fixed step pairs held inputs with 1–16 integer expectations on visible globals. Search goals take 1–8.
 
 ```json
 {

@@ -5,10 +5,10 @@ import { z } from "zod";
 import { viewSchema } from "./game-views.js";
 import { checkScreens, screenSteps } from "./check-screens.js";
 import { currentCheck } from "../build/c-art.js";
-import { MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
+import { MAX_EMULATOR_FRAMES, MAX_V3_STEP_FIELDS } from "../emulator/emulator-limits.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
 import { expandInputs, playedSteps } from "./input-sequence.js";
-import { runStudy, selector, studyFrames, studySchema } from "./game-studies.js";
+import { fixedFields, runStudy, selector, studyFrames, studySchema } from "./game-studies.js";
 import { planTrials } from "./trial-plan.js";
 import { proofFrames, proofSchema, ProofRun } from "./game-proofs.js";
 
@@ -31,9 +31,9 @@ const search = z
   .strict();
 // Hand-written C also has unsigned fields and indexed objects. The
 // current ROM's symbols must resolve every selector and verify its width.
-export const fileVariables = expected(selector, 65535);
+export const fileVariables = fixedFields;
 
-const fileSearch = search.extend({ expect: fileVariables });
+const fileSearch = search.extend({ expect: expected(selector, 65535) });
 const check = z.union([
   z.object({ steps: z.array(step).min(1).max(8), screen }).strict(),
   search.extend({ inputs: inputs.optional() }),
@@ -142,7 +142,8 @@ export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
         const issue = study.error?.issues[0];
         if (issue) throw new Error(name + " at " + (issue.path.join(".") || "probe") + ": " + issue.message);
       }
-      throw new Error(name + ": use check, route or goal with 1–8 expected globals.");
+      const limit = runtimeVersion === 3 && input?.steps ? MAX_V3_STEP_FIELDS : 8;
+      throw new Error(`${name}: use check, route or goal with 1–${limit} expected globals.`);
     }
     const spec = result.data;
     if (covers) spec.covers = covers;

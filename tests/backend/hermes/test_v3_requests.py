@@ -42,6 +42,13 @@ class Requests(unittest.TestCase):
         for args in ({"view": "oam", "limit": 200}, {**page, "limit": 0}, {**page, "limit": "200"}):
             self.check("emulator_inspect", args, args)
 
+    def test_each_fixed_step_can_check_a_full_page_of_fields(self):
+        expected = {f"flag{i}": i for i in range(16)}
+        step = {"inputs": "a:2", "expect": expected}
+        self.check("emulator_step", {"route": [step]}, {"route": [{**step, "expect": {"variables": expected}}]})
+        extra = {"route": [{**step, "expect": {**expected, "one_more": 1}}]}
+        self.check("emulator_step", extra, extra)
+
     def test_compact_inputs_and_observation_selectors(self):
         debug = {"variableNames": ["g_px", "g_py"]}
         options = {"debug": debug, "includeImages": False}

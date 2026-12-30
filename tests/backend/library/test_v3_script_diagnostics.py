@@ -1,10 +1,12 @@
 """A failed V3 project script points at editable lines and keeps the last good game."""
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
 from backend.library.gateway import project_script
+from backend.system import paths
 
 from .plugin_fixture import ComponentCase
 
@@ -25,6 +27,26 @@ class ScriptDiagnostics(ComponentCase):
         self.assertEqual(result["code"], "SCRIPT_FAILED", result)
         self.assertFalse(result["ok"])
         return result
+
+    def test_scratch_can_probe_the_selected_runtime_and_keeps_sibling_imports_first(self):
+        source = paths.PLUGIN_ROOT / "engine/examples/v3/assets/art/hermretro"
+        shutil.copytree(source, self.one / "assets/art/hermretro")
+        (self.one / "assets/art/marker.py").write_text("origin = 'art'")
+        (self.scratch / "marker.py").write_text("origin = 'local'")
+        (self.scratch / "probe.py").write_text(
+            "from hermretro import Game\nfrom marker import origin\nprint(Game.__name__, origin)\n"
+        )
+        args = {"script": "scratch/probe.py"}
+        result = json.loads(project_script.handle(args, session_id="one"))
+        if "bwrap:" in result.get("error", "") and "permitted" in result["error"]:
+            self.skipTest("host disabled user namespaces")
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["output"].strip(), "Game local")
+        self.assertEqual(result["changed"], [])
+        (self.two / "scratch").mkdir()
+        shutil.copyfile(self.scratch / "probe.py", self.two / "scratch/probe.py")
+        other = json.loads(project_script.handle(args, session_id="two"))
+        self.assertIn("No module named 'hermretro'", other["error"])
 
     def test_row_and_call_site_survive_noisy_output_without_publishing_changes(self):
         (self.scratch / "tiles.py").write_text("def pack(row):\n    assert len(row) == 8\n")

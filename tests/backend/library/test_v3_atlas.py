@@ -78,7 +78,7 @@ assert full.header("map").count("set_bkg_data(") == 4
         self.assertTrue(result.get("ok"), result)
 
     def test_sprite_kit_extends_existing_letters_and_checks_both_budgets(self):
-        for query in ("GBDK sprites", "kit:art"):
+        for query in ("GBDK sprites", "bare sprites", "kit:art"):
             result = self.call("search", query=query, limit=1)
             self.assertEqual(list(result["matches"]), ["kit:art"])
         missing = ["art/gbactors.py", "art/gbpaint.py"]

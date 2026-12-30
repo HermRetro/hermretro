@@ -4,14 +4,15 @@ import json
 import re
 
 from ..compiler.contract import SPEC, number
+from .proofs import MAX_STEP_FIELDS
 
 ROUTES = "play-routes.json"
 FIELD = re.compile(r"([A-Za-z]\w*)(?:\[(0|[1-9]\d{0,3})\])?", re.ASCII)
 
 
 def state_values(package, label, fields):
-    if not isinstance(fields, dict) or not 1 <= len(fields) <= 8:
-        raise ValueError(f"{label}: expect 1 to 8 plugin state fields")
+    if not isinstance(fields, dict) or not 1 <= len(fields) <= MAX_STEP_FIELDS:
+        raise ValueError(f"{label}: expect 1 to {MAX_STEP_FIELDS} plugin state fields")
     result = {}
     for selector, value in fields.items():
         match = FIELD.fullmatch(selector)

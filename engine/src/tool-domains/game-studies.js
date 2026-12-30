@@ -1,7 +1,7 @@
 // Generated V3 experiments contain controller recipes and names. Resolve every
 // selector against this ROM and never expose temporary state edits in a build check.
 import { z } from "zod";
-import { EMULATOR_BUTTONS } from "../emulator/emulator-limits.js";
+import { EMULATOR_BUTTONS, MAX_V3_STEP_FIELDS } from "../emulator/emulator-limits.js";
 import { runSynchronized } from "./synchronized-steps.js";
 import { proofFrames, proofSchema } from "./game-proofs.js";
 import { screenSteps } from "./check-screens.js";
@@ -14,6 +14,10 @@ export const selector = z
   .max(80)
   .regex(/^[a-zA-Z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?$/);
 const field = z.number().int().min(-32768).max(65535);
+export const fixedFields = z.record(selector, field).refine((value) => {
+  const count = Object.keys(value).length;
+  return count > 0 && count <= MAX_V3_STEP_FIELDS;
+});
 const recipe = z.string().min(1).max(1500);
 const setup = recipe.nullable();
 const frameCount = z.number().int().min(1).max(3600);
@@ -57,7 +61,7 @@ export const studySchema = z.discriminatedUnion("probe", [
       probe: z.literal("sync"),
       screen: z.union([z.boolean(), screenSteps.min(1)]).optional(),
       steps: z
-        .array(z.object({ inputs: recipe, expect, proof: proofSchema.optional() }).strict())
+        .array(z.object({ inputs: recipe, expect: fixedFields, proof: proofSchema.optional() }).strict())
         .min(1)
         .max(8),
     })

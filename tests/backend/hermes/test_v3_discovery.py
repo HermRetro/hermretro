@@ -8,6 +8,7 @@ from unittest.mock import patch
 from backend.build import modes
 from backend.hermes import catalog, guides, host, project_files, scope
 from backend.library import Access
+from backend.library.gateway import tools as library_tools
 from backend.system import engines, paths
 from tests.support import isolated_home, make_c_game
 
@@ -21,6 +22,20 @@ class Discovery(unittest.TestCase):
         registry.bind(row["id"], "chat", host.profile_identity())
         self.access = scope.current("chat")
         self.assertEqual(self.access.root, self.root)
+
+    def test_card_distinguishes_missing_docs_from_a_file_to_preserve(self):
+        def readme():
+            result = json.loads(library_tools.game_info_handler({}, session_id="chat"))
+            self.assertTrue(result["ok"], result)
+            return result["readme"]
+
+        path = self.root / "README.md"
+        self.assertEqual(readme(), "missing")
+        path.write_text("Personal notes")
+        self.assertEqual(readme(), "present")
+        path.rename(self.root / "other.md")
+        path.symlink_to("other.md")
+        self.assertEqual(readme(), "unavailable")
 
     def test_header_shortcuts_resolve_only_named_read_only_files_for_a_bound_v3_game(self):
         local = self.home.base / "tools"

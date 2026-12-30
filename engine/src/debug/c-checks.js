@@ -1,6 +1,7 @@
 import { readWorkRam } from "./frame-memory.js";
 import { cSymbolTable } from "./c-symbols.js";
 import { fail } from "./source-debug-error.js";
+import { MAX_V3_STEP_FIELDS } from "../emulator/emulator-limits.js";
 
 // NOI records addresses only. Editable runtimes have separate per-module types. Never infer a width from an expected value.
 export async function cChecks(project, digest) {
@@ -50,5 +51,6 @@ export async function cChecks(project, digest) {
     if (typeof source !== "string" || !source.startsWith("src/") || !Array.isArray(lines) || !lines.length) return;
     return { resourcePath: source, lines: lines.filter(Number.isSafeInteger).slice(0, 3) };
   }
-  return { variable, validate, read, references, frameEntry: locate.frameEntry };
+  const maxStepFields = locate.runtime === 3 ? MAX_V3_STEP_FIELDS : 8;
+  return { variable, validate, read, references, maxStepFields, frameEntry: locate.frameEntry };
 }

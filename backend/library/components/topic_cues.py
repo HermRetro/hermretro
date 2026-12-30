@@ -46,7 +46,7 @@ class Focus:
 # checked against the active game's index. A related mechanic is still searchable
 # when an older game does not expose a particular call.
 FOCUS = (
-    Focus(art_kits.ART, None, ("bare sprites", "bare art", "kit art", "gbdk sprite", "bare metasprite"), page="bare"),
+    Focus(art_kits.ART, None, ("bare sprite", "bare art", "kit art", "gbdk sprite", "bare metasprite"), page="bare"),
     Focus(
         art_kits.LETTERING,
         None,

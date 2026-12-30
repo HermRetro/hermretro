@@ -236,7 +236,7 @@ export async function cSymbolTable(project, runningRomSha256) {
       }
       return locate(symbols, symbol, length);
     },
-    { describe, scalarWidth, checkedWorkRam: !!banks, frameEntry: symbols.get("hr_frame") },
+    { describe, scalarWidth, runtime, checkedWorkRam: !!banks, frameEntry: symbols.get("hr_frame") },
   );
 }
 

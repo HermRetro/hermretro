@@ -36,7 +36,7 @@ def _expect(step):
     expected = step.get("expect")
     if (
         isinstance(expected, dict)
-        and 1 <= len(expected) <= 8
+        and 1 <= len(expected) <= 16
         and not expected.keys() & {"scene", "variables", "__proto__", "constructor", "prototype"}
         and all(isinstance(k, str) and _SYMBOL.fullmatch(k) and type(v) is int for k, v in expected.items())
     ):

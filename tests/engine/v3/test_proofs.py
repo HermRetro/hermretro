@@ -4,6 +4,18 @@ from .fixture import PortableGame
 
 
 class Proofs(PortableGame):
+    def test_restart_can_compare_sixteen_fields_after_merging_the_baseline(self):
+        script = """g=Game(page=0)
+first={f"field{i}":0 for i in range(8)}
+last={f"field{i}":0 for i in range(8,16)}
+for sync in (True,False):
+    g.test("reset"+str(sync),"-:4",sync=sync).expect(**first).then("start:3",**last).same_as(0)
+g.build()"""
+        result = self.convert(script)
+        for check in result["checks"].values():
+            self.assertEqual(len(check["steps"][1]["expect"]), 16)
+        self.convert(script.replace("8,16", "8,17"), fails="compare up to 16 fields")
+
     def test_read_text_uses_screen_coordinates_and_fixed_font_pixels(self):
         result = self.convert("""g=Game(page=0)
 g.test("end","-:8").expect(page=0).reads(" A",column=18)

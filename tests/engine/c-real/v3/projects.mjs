@@ -100,12 +100,15 @@ test("V3 compact bare checks inspect, replay and invalidate with the file", { sk
     "src/main.c",
     `#include <gb/gb.h>
 uint8_t open;
+uint8_t cells[15];
 void main(void) {
+  for (uint8_t i = 0; i < 15; ++i) cells[i] = i;
   for (;;) { open = (joypad() & J_A) != 0; vsync(); }
 }`,
   );
+  const cells = Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`cells[${i}]`, i]));
   const routes = {
-    rest: [["-:8", { open: 0 }]],
+    rest: [["-:8", { open: 0, ...cells }]],
     tap: [
       ["a:8", { open: 1 }],
       ["-:8", { open: 0 }],
@@ -129,17 +132,27 @@ void main(void) {
   await call("emulator_run", { romPath, restart: true });
   const replay = await call("emulator_step", { savedRoute: "tap", includeImages: false });
   assert.equal(replay.route.status, "completed");
+  routes.rest[0][1]["cells[14]"] = 99;
   routes.tap[1][1].open = 1;
   await save();
   assert.match((await verify()).content[0].text, /Route changed/);
   const next = await call("rom_build");
   assert.equal(next.rom.sha256, rom.sha256);
   assert.equal(next.verification, "failed");
+  const lastField = next.routeChecks.results[0];
+  assert.equal(lastField.status, "failed");
+  assert.equal(lastField.expected["cells[14]"], 99);
+  assert.equal(lastField.observed.variables.find(v => v.name === "cells[14]").value, 14);
   const miss = next.routeChecks.results[1];
   assert.equal(miss.step, 1);
   assert.deepEqual(miss.expected, { open: 1 });
   assert.equal(miss.observed.variables[0].value, 0);
   assert.equal(miss.screens.length, 1);
+  routes.rest[0][1].extra = 1;
+  await save();
+  const over = await call("rom_build");
+  assert.equal(over.verification, "error");
+  assert.match(over.routeChecks.problem, /1–16 C globals/);
 });
 
 test("V3 object sizes survive caching, identify failed links and stay out of routine receipts", { skip }, async (t) => {

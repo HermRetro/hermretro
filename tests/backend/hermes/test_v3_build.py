@@ -37,7 +37,8 @@ class ConvertAndBuild(unittest.TestCase):
         registry.bind(row["id"], chat, host.profile_identity())
         return root
 
-    def convert(self, work, script, args, prefer_art, runtime, error_detail):
+    def convert(self, work, script, args, prefer_art, runtime, error_detail, game_modules):
+        self.assertFalse(game_modules)
         self.assertNotEqual(work, self.root)
         self.assertEqual((script, args, runtime), ("assets/art/make.py", [], True))
         self.assertEqual((work / script).read_bytes(), self.art.read_bytes())

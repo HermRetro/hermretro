@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import stat
 from pathlib import Path
 
 from ... import game
@@ -302,6 +303,17 @@ GAME_INFO_TOOL = {
 _CARD_FIELDS = ("title", "tagline", "description", "about", "genres", "tags", "controls", "license")
 
 
+def _readme_status(root: Path) -> str:
+    """Only report absence when safe to create a file. Never follow or open a README here."""
+    try:
+        info = (root / "README.md").lstat()
+    except FileNotFoundError:
+        return "missing"
+    except OSError:
+        return "unavailable"
+    return "present" if stat.S_ISREG(info.st_mode) and info.st_nlink == 1 else "unavailable"
+
+
 def game_info_handler(args: dict, **kwargs) -> str:
     """``chromatic_game_info``: check and store the game card. Files only: no engine call, no device."""
     try:
@@ -321,8 +333,8 @@ def game_info_handler(args: dict, **kwargs) -> str:
         cover = args.get("cover")
         if cover is not None and (not isinstance(cover, str) or not cover.strip()):
             return tool_error("cover must be the path of a PNG.", "INVALID_ARGUMENTS")
+        entry = host.registry().entry_for(root) or {}
         if fields or cover:
-            entry = host.registry().entry_for(root) or {}
             build = entry.get("lastBuild") if isinstance(entry.get("lastBuild"), dict) else {}
             result = game_card.update(
                 path,
@@ -357,6 +369,7 @@ def game_info_handler(args: dict, **kwargs) -> str:
                 "ok": True,
                 "card": card,
                 "file": str(game_card.card_path(path)),
+                **({"readme": _readme_status(path)} if engines.of(engines.recorded(entry)).game_plugins else {}),
                 "complete": state["complete"],
                 "missing": state["missing"],
                 "problems": state["problems"],

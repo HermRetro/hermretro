@@ -5,7 +5,7 @@ import re
 from ..actors.prefabs import AI
 from ..actors.slots import actor_slot, room_id
 from ..compiler.contract import ident
-from .proofs import Proofs
+from .proofs import MAX_STEP_FIELDS, Proofs
 
 SELECTOR = re.compile(r"[A-Za-z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?", re.ASCII)
 
@@ -29,7 +29,7 @@ def choice_id(game, message, label):
     return options.index(label), len(options)
 
 
-def resolve(game, values, where, *, room=None, optional=False):
+def resolve(game, values, where, *, room=None, optional=False, limit=8):
     """Check the number and type of ROM reads after expanding the author's shorthands."""
     try:
         fields = _expand(game, values, room)
@@ -37,9 +37,9 @@ def resolve(game, values, where, *, room=None, optional=False):
         raise ValueError(f"{where}: {exc}") from None
     if not fields and not optional:
         raise ValueError(f"{where}: add an expectation such as overflow=0, even for a screenshot.")
-    if len(fields) > 8:
+    if len(fields) > limit:
         raise ValueError(
-            f"{where}: {len(fields)} globals after expansion, maximum 8. "
+            f"{where}: {len(fields)} globals after expansion, maximum {limit}. "
             "Each actor property counts separately. Check fewer fields or replay in a second check."
         )
     for key, value in fields.items():
@@ -207,7 +207,7 @@ class Scenario(Proofs):
         if isinstance(self.screen, list) and max(self.screen) >= len(self.steps):
             raise ValueError(f"{self.name}: choose screen indices from 0 to {len(self.steps) - 1}")
         steps = [
-            dict(inputs=inputs, expect=resolve(game, values, f"{self.name} step {i}"))
+            dict(inputs=inputs, expect=resolve(game, values, f"{self.name} step {i}", limit=MAX_STEP_FIELDS))
             for i, (inputs, values) in enumerate(self.steps, 1)
         ]
         self.apply_proofs(steps)

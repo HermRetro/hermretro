@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1313,
  "symlink_count": 0,
- "total_bytes": 41517786,
+ "total_bytes": 41518920,
  "suffix_counts": {
   ".js": 481,
   ".py": 288,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "ff4323619a6ebbec2cf3a1f3d6fa66581d70fbb7d011af20919c916f94830e9d",
+ "aggregate_sha256": "0f019cf54cb4b0eb52eaa56527bb502a6f17289b29402c657b9fad541196f655",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2054845,
+   "size": 2055045,
    "mode": "0o644",
-   "sha256": "6449cd548e204789910e8f71f3effc487ba8bd07bce9324e2f64c974fcd2e9d3"
+   "sha256": "2c65b2afc2f35d4170e760289e7803c9489c6e740bc93cc4876a4287062a09d7"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -2320,9 +2320,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/testing/assertions.py",
    "type": "file",
-   "size": 10436,
+   "size": 10495,
    "mode": "0o644",
-   "sha256": "ce3a3402381f470d009bf8a9dd4f4069708acc2db71cca8e0fd9de304dedfb5a"
+   "sha256": "92a30f91f7e9b04369dfb2bb9a2a39b8f0ebff98e50ccf68c35fb59bfb83ef98"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/checks.py",
@@ -2348,16 +2348,16 @@
   {
    "path": "examples/v3/assets/art/hermretro/testing/plugin_routes.py",
    "type": "file",
-   "size": 3204,
+   "size": 3270,
    "mode": "0o644",
-   "sha256": "ed36fbbe3358ffa5c595c64728250f44ae000f35ae69d85fe711154713a5bc9f"
+   "sha256": "dd6e509ec96c564df68bf8a09ad5f57217727850e1cecada6965c1426b16dae2"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/proofs.py",
    "type": "file",
-   "size": 5864,
+   "size": 5994,
    "mode": "0o644",
-   "sha256": "5b31c16922acec704f9c89f698c00fb7b6c98b1ce61d376f520205b9be580cd5"
+   "sha256": "6d826fbff223cd1369155a79c75aff3a4c8c0236e208ec9a282c3f2c878aaa1c"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/studies.py",
@@ -3841,7 +3841,7 @@
    "type": "file",
    "size": 103226,
    "mode": "0o644",
-   "sha256": "29fe5ce70e579d3e1483a41a130a177763bf7fdc8f36a10e59e9489efc906eb9"
+   "sha256": "6ccfdbc1c20161494a11d3247b8162ec44263e04cb5ad61e60b50e30ea89b7b8"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -4798,16 +4798,16 @@
   {
    "path": "src/debug/c-checks.js",
    "type": "file",
-   "size": 2770,
+   "size": 2925,
    "mode": "0o644",
-   "sha256": "7efeb7e8993cb1fb8fa330d9076e3b4cb083bae5a6f41dbdbd0b107e64661810"
+   "sha256": "f261ceb77415699305b1033e5c4713f985fb4ceac93813831705882725e769f9"
   },
   {
    "path": "src/debug/c-symbols.js",
    "type": "file",
-   "size": 13277,
+   "size": 13286,
    "mode": "0o644",
-   "sha256": "f20fa4e6540ec601fb3a6e9d2d425c3cfad63808f8669f7adb1921f1994b430a"
+   "sha256": "bad45b0eb79d15f03fc28152206ed1db2391a50e30ec85125e17f53facd7b7e0"
   },
   {
    "path": "src/debug/c-variable.js",
@@ -5253,9 +5253,9 @@
   {
    "path": "src/emulator/emulator-limits.js",
    "type": "file",
-   "size": 1619,
+   "size": 1657,
    "mode": "0o644",
-   "sha256": "a59097ca4e5bed57f29642f417f16130f10dd1b9a21bd3b62a428e3406d1e7e9"
+   "sha256": "acb8150e34bfc8749c4fecb680103f68d5c21873f2b28828446c0f1615628ad7"
   },
   {
    "path": "src/emulator/emulator-paths.js",
@@ -5953,9 +5953,9 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 9058,
+   "size": 9126,
    "mode": "0o644",
-   "sha256": "bdded7490057d4fe2e1d5dcff361e144905a10bbd155850f9887c48f1648136b"
+   "sha256": "7ac0b6881c5ad604414702547dcfa7bfcc49c741b43cc8238b9bb7b7f0693e4e"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",
@@ -5981,9 +5981,9 @@
   {
    "path": "src/tool-domains/game-goals.js",
    "type": "file",
-   "size": 10976,
+   "size": 11097,
    "mode": "0o644",
-   "sha256": "626ac2f52e6e39dd26be3240e706a5dceded59a1bc6240c42c7d9de8e434e334"
+   "sha256": "d6cd0ad7190ec978eb543b99b72d06bc22358a1f0dc63357edc09d71633f02f5"
   },
   {
    "path": "src/tool-domains/game-milestones.js",
@@ -6002,9 +6002,9 @@
   {
    "path": "src/tool-domains/game-studies.js",
    "type": "file",
-   "size": 11428,
+   "size": 11632,
    "mode": "0o644",
-   "sha256": "340d3d6169a6feffd73d69674aebe508ee5f6b4b73bdc7ae038df522762b00a3"
+   "sha256": "d53bf10b9ae653daef6d721d89278970dfdfcfcf894926402dd62fff88c82329"
   },
   {
    "path": "src/tool-domains/game-verification.js",
@@ -6093,9 +6093,9 @@
   {
    "path": "src/tool-domains/route-file.js",
    "type": "file",
-   "size": 5941,
+   "size": 6025,
    "mode": "0o644",
-   "sha256": "4cc5d9fcfc0934671614fd32c0c51fb459e8f0bcd65a62e5a928dd0c6e10bfb9"
+   "sha256": "d738847d41744fe48f07ae0779c5b0d438615105e4a7ff1cb0f542e4b502e600"
   },
   {
    "path": "src/tool-domains/saved-routes.js",
