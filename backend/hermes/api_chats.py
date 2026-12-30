@@ -44,6 +44,10 @@ def run_profile_command(profile_home: Path, *arguments: str, timeout: float = 18
     }
     # A named profile is already pinned by its path. A root home needs the pin to skip active_profile.
     env.update(HERMES_HOME=str(profile_home), HERMES_GATEWAY_PROFILE_PIN="1")
+    # The new private studio needs only its linked plugin. Let Hermes perform its
+    # normal enable and consent checks without starting unrelated default downloads.
+    if arguments == ("plugins", "enable", "hermretro") and profile_home.name.startswith(".hermretro-"):
+        env["HERMES_DISABLE_LAZY_INSTALLS"] = "1"
     # A shell launcher can belong to another Hermes release. Stay in the serving one, which its
     # Python finds only by path, and keep the working directory out of Python imports.
     env["PYTHONPATH"] = str(Path(hermes_sdk.__file__).parents[1])

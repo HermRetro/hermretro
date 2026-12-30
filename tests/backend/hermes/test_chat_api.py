@@ -337,6 +337,20 @@ class DeleteChat(unittest.TestCase):
         self.root = isolated_home(self).base
         fake_install(self, self.root / "install")
 
+    def test_only_staged_enable_opts_out_of_unrelated_installs(self):
+        key = "HERMES_DISABLE_LAZY_INSTALLS"
+        enable = ("plugins", "enable", "hermretro")
+        with mock.patch.dict(os.environ, {key: "0"}), mock.patch.object(subprocess, "run") as run:
+            for name, args, expected in (
+                (".hermretro-new", enable, "1"),
+                ("hermretro", enable, "0"),
+                (".hermretro-new", ("plugins", "enable", "other"), "0"),
+                (".hermretro-new", ("config", "get", "key"), "0"),
+            ):
+                api.run_profile_command(self.root / "profiles" / name, *args)
+                self.assertEqual(run.call_args.kwargs["env"][key], expected)
+                self.assertEqual(os.environ[key], "0")
+
     def test_a_command_runs_the_serving_hermes_that_its_python_cannot_import(self):
         for folder in ("work", "inherited"):
             fake_command(self.root / folder, f"raise SystemExit('the {folder} folder was imported')")
