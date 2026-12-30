@@ -319,6 +319,7 @@ class CallDispatcher:
                 "rom_build",
                 "c_check",
                 "emulator_step",
+                "emulator_inspect",
             ):
                 meta["hermretro/runtime"] = chosen.runtime_version
             if chosen.open_design and tool == "project_create" and "foundation" in arguments:

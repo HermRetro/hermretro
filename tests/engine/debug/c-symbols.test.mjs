@@ -201,6 +201,37 @@ test("a variable reaching work RAM's window at 0xd000 is read only while the gam
   assert.throws(() => checkInspection({ ...wram, workRamBank: 1 }), /workRamBank is true/);
 });
 
+test("implicit memory widths need a matched V3 scalar and retain all explicit read bounds", async (t) => {
+  const types = {
+    frames: { type: "u16", size: 2 },
+    small: { type: "i8", size: 1 },
+    buffer: { type: "u8", dimensions: [2], size: 2 },
+    fast: { type: "u16", size: 2 },
+  };
+  const build = (runtime) => built(t, { "build.json": JSON.stringify({ romSha256: ROM, runtime, types }) });
+  const { project } = await build(3);
+  const asked = [];
+  const service = {
+    romDigest: ROM,
+    inspect: async ({ length }) => {
+      asked.push(length);
+      return { length, hex: "ff01".slice(0, length * 2) };
+    },
+  };
+  const read = (name, length) => readCSymbol(service, project, name, length);
+  assert.equal((await read("frames")).value, 511);
+  assert.equal((await read("small")).value, 255);
+  assert.equal((await read("frames", 1)).value, 255);
+  await refusal(read("buffer"), "SYMBOL_NOT_READABLE");
+  await refusal(read("fast"), "SYMBOL_NOT_READABLE");
+  await refusal(read("saved"), "INVALID_INPUT", /length/);
+  for (const length of [0, -1, 257, 1.5]) await refusal(read("frames", length), "INVALID_INPUT");
+  await refusal(readCSymbol(service, (await build(2)).project, "frames"), "INVALID_INPUT");
+  service.romDigest = "b".repeat(64);
+  await refusal(read("frames"), "SYMBOLS_DO_NOT_MATCH");
+  assert.deepEqual(asked, [2, 1, 1]);
+});
+
 test("emulator_inspect takes symbol with length alone, and needs a running build", async (t) => {
   const game = await built(t);
   const call = await engineServer(t, path.join(game.root, "gbdk.json"), game.toolchainRoot);

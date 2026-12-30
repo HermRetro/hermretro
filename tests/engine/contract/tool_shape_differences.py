@@ -132,7 +132,7 @@ NARROWER = {
     "asset_import.assets[].sprite": "a batch item imports with a profile, never from native metadata",
     "music_compose.sections[].name": "a section label, at most 32 characters",
     "emulator_inspect.limit": "OAM has 40 objects",
-    "emulator_step.watch.variableNames": "a step watches 1 to 8 variables after every frame, beside its until conditions",
+    "emulator_step.watch.variableNames": "a step watches 1 to 16 variables after every frame, beside its until conditions",
     "emulator_recording.limit": "an export's page of actions, at most 128",
     "tilemap_inspect.limit": "a page of a tilemap's cells, at most 128",
     "dialogue_update.text": "stores at most 10,000 characters a text; dialogue_analyze and dialogue_preview read 20,000",

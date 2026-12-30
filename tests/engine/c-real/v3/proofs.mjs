@@ -13,6 +13,35 @@ click=g.sfx("switch_on","12>3 8 v8-1")
 g.controls(a="lit=1;"+click, b="lit=0")
 `;
 
+test("inspect a typed scalar and watch sixteen globals without moving on invalid input", { skip }, async (t) => {
+  const fields = Array.from({ length: 16 }, (_, i) => "lamp" + i);
+  const { call, attempt, build } = await compose(
+    t,
+    `from hermretro import Game
+g=Game(${fields.map((name) => name + "=300").join(",")})
+g.controls(a="++lamp15")
+g.test("last","-:6 a:6").expect(lamp15=301).prove("a")
+g.build()`,
+  );
+  assert.equal(build.routeChecks.results[0].comparisons[0].without, "a");
+  await call("emulator_run", { romPath: build.rom.path, restart: true, recording: false });
+  const read = { view: "memory", symbol: "lamp15" };
+  const initial = await call("emulator_inspect", read);
+  assert.equal(initial.value, 300);
+  assert.equal(initial.length, 2);
+  assert.equal((await call("emulator_inspect", { ...read, length: 1 })).value, 44);
+  const step = (variableNames) => ({
+    inputs: "-:3 a:6", watch: { variableNames }, includeImages: false,
+  });
+  const before = await call("emulator_status");
+  assert.equal((await attempt("emulator_step", step([...fields, "lamp16"]))).isError, true);
+  assert.equal((await attempt("emulator_inspect", { ...read, region: "wram" })).isError, true);
+  assert.deepEqual(await call("emulator_status"), before);
+  const result = await call("emulator_step", step(fields));
+  assert.match(JSON.stringify(result), /lamp15/);
+  assert.equal((await call("emulator_inspect", read)).value, 301);
+});
+
 test(
   "tick comparisons omit one key, compare displayed pixels and return only selected screenshots",
   { skip },
@@ -103,6 +132,32 @@ g.build()`, { "play-routes.json": JSON.stringify({ written: raw }) });
   for (const route of ["paint", "written"]) {
     const result = await attempt("emulator_run", { romPath: build.rom.path }, { ...meta, "hermretro/verify": route });
     assert.equal(result.structuredContent?.recording?.outcome, "passed", JSON.stringify(result.content));
+  }
+});
+
+test("rendered HUD text survives an overlapping sprite and rejects a wrong digit on the same ROM", { skip }, async (t) => {
+  const { write, root, attempt } = await cStudio(t, "Legible", meta);
+  await write("assets/art/make.py", lamp + `
+g.hud("LIGHT {lit}")
+g.draw("signal",48,136)
+for label, sync in (("frame",False),("tick",True)):
+    g.test(label,"-:12",sync=sync).expect(lit=0).reads("LIGHT 0").then(
+        "a:4 -:16",lit=1).reads("LIGHT 1")
+    g.test(label+"_wrong","a:4 -:16",sync=sync).expect(lit=1).reads("LIGHT 2")
+g.build()`);
+  await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: root });
+  const { structuredContent: build } = await attempt("rom_build");
+  assert.equal(build.verification, "failed", JSON.stringify(build.diagnostics));
+  assert.equal(build.routeChecks.results.length, 4);
+  for (const row of build.routeChecks.results) {
+    if (row.name.endsWith("_wrong")) {
+      assert.equal(row.status, "failed");
+      assert.match(row.problem, /Display mismatch at \((49|5[0-3]),13[6-9]\)/);
+      assert.equal(row.screens.length, 1);
+    } else {
+      assert.equal(row.status, "passed", JSON.stringify(row));
+      assert.deepEqual(row.comparisons.map((c) => c.matchedPixels), [448, 448]);
+    }
   }
 });
 

@@ -27,6 +27,17 @@ export const proofSchema = z.union([
     .object({
       nonblank: z.literal(true),
       region: box,
+      mask: z
+        .array(
+          z
+            .string()
+            .min(1)
+            .max(160)
+            .regex(/^[01]+$/),
+        )
+        .min(1)
+        .max(8)
+        .optional(),
       minimum: count.min(1).default(1),
       changedFrom: z.number().int().min(0).max(6).optional(),
     })
@@ -64,6 +75,13 @@ export function proofFrames(name, steps, frames) {
         throw new Error(label + " needs a valid changed pixel count and region.");
       extra += prefix;
     } else if (proof.nonblank) {
+      if (proof.mask) {
+        const [, , width, height] = proof.region;
+        if (proof.mask.length !== height || proof.mask.some((line) => line.length !== width))
+          throw new Error(label + " needs a mask matching the region width and height.");
+        if (new Set(proof.mask.join("")).size !== 2)
+          throw new Error(label + " needs both ink and background in the mask.");
+      }
       if (proof.minimum >= proof.region[2] * proof.region[3])
         throw new Error(label + " needs room for the background and the minimum visible pixels.");
       if (proof.changedFrom !== undefined && proof.changedFrom >= index)
@@ -97,6 +115,26 @@ function differentPixels(actual, before) {
   return different;
 }
 
+// Compare the finished frame, including occlusion. Neither palette index nor
+// RGB brightness is stable between color and monochrome games.
+function checkMask(actual, { mask, region: [x, y, width] }, summary) {
+  const colors = [];
+  let pixel = 0;
+  for (const line of mask) {
+    for (const bit of line) {
+      const color = actual.readUInt32LE(pixel * 4);
+      colors[bit] ??= color;
+      if (color !== colors[bit] || colors[0] === colors[1]) {
+        const left = x + (pixel % width);
+        const top = y + Math.floor(pixel / width);
+        return `Display mismatch at (${left},${top}). Check the text, font, tile order and overlapping sprites.`;
+      }
+      ++pixel;
+    }
+  }
+  summary.matchedPixels = pixel;
+}
+
 // A solid flash can change every pixel without drawing a score or an ending.
 // Count pixels outside the most frequent color without assuming a palette.
 function checkPanel(proof, sample, reference, receipt, summary) {
@@ -112,6 +150,10 @@ function checkPanel(proof, sample, reference, receipt, summary) {
   summary.nonblank = actual.length / 4 - dominant;
   if (summary.nonblank < proof.minimum)
     return `Only ${summary.nonblank} pixels differ from the dominant color. Need ${proof.minimum}. Check the panel area and draw timing.`;
+  if (proof.mask) {
+    const problem = checkMask(actual, proof, summary);
+    if (problem) return problem;
+  }
   if (proof.changedFrom !== undefined) {
     const before = pixels(reference, proof);
     summary.changedFrom = proof.changedFrom;

@@ -31,11 +31,11 @@ g.controls(a=("light==2", "lit=1"))
 g.door("dock", at="D", when="lit", block=True)
 g.hud("{light}/2   A IGNITE")
 g.check("dark","right:70",light=2,won=0)
-g.check("dock","right:45 right+a:30",lit=1,won=1,overflow=0,screen=True)
+g.test("dock","right:45 right+a:30",screen=True).expect(lit=1,won=1,overflow=0).prove("a",field="lit")
 g.build()
 ```
 
-Run `chromatic_rom_build {"convert":true}` or `{}` for bare C. Check `verification`, a negative case and the visible result.
+Run `chromatic_rom_build {"convert":true}` or `{}` for bare C. Check `verification` and the screen. Here `prove` replays without A to confirm the input mattered.
 
 ## Common edits
 

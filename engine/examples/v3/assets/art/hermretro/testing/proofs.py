@@ -64,6 +64,23 @@ class Proofs:
             proof["changedFrom"] = number(changed_from, 0, len(self.steps) - 2, "earlier step")
         return self._attach(proof)
 
+    def reads(self, text, *, row=17, column=0):
+        """Check literal text in the built-in fixed font at screen tile coordinates."""
+        from ..interface.text import HUD, EXTRA
+
+        number(row, 0, 17, "screen row")
+        number(column, 0, 19, "screen column")
+        if not isinstance(text, str) or not text.strip() or len(text) > 20 - column:
+            raise ValueError(f"Use visible text from column {column}. Available cells: {20 - column}")
+        glyphs = []
+        for char in text:
+            glyph = HUD.get(char, EXTRA.get(char))
+            if glyph is None:
+                raise ValueError(f"Built-in font lacks {char!r}. Use nonblank for custom lettering.")
+            glyphs.append([f"0{bits:05b}00" for bits in glyph] + ["00000000"] * (8 - len(glyph)))
+        mask = ["".join(line) for line in zip(*glyphs, strict=True)]
+        return self._attach(dict(nonblank=True, region=[column * 8, row * 8, len(text) * 8, 8], mask=mask))
+
     def same_as(self, step=0, *, region=SCREEN, ignore=(), tolerance=0, fields=True):
         """Reassert the earlier fields and match its displayed pixels, excluding optional decoration."""
         source = number(step, 0, len(self.steps) - 2, "earlier step")

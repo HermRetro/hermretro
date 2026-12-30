@@ -25,7 +25,12 @@ for (const { file, text, games } of guides) {
   for (const [index, game] of games.entries()) {
     const label = games.length === 1 ? file : `${file} #${index + 1}`;
     test(`V3 guide ${label} starts a playable game from just the documented files`, { skip }, async (t) => {
-      await compose(t, game, await helpers[file]?.(text, t));
+      const { build } = await compose(t, game, await helpers[file]?.(text, t));
+      if (file === "SKILL.md") {
+        const dock = build.routeChecks.results.find((row) => row.name === "dock");
+        assert.equal(dock.comparisons[0].without, "a");
+        assert.equal(dock.comparisons[0].field, "lit");
+      }
     });
   }
 }

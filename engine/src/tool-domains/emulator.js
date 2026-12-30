@@ -67,13 +67,13 @@ function lostSession(observation) {
 
 export function registerEmulatorTools(server, context) {
   const { emulator, toolResult, errorResult, safely, selectedProject } = context;
-  async function readSymbol({ view, symbol, region, offset, bank, length }) {
+  async function readSymbol({ view, symbol, region, offset, bank, length }, runtime) {
     if (
       view !== "memory" ||
       region !== undefined ||
       offset !== undefined ||
       bank !== undefined ||
-      length === undefined
+      (length === undefined && runtime !== 3)
     ) {
       throw new Error("A read by symbol is the memory view with symbol and length, and no region, offset or bank.");
     }
@@ -522,10 +522,10 @@ export function registerEmulatorTools(server, context) {
       inputSchema: emulatorSchemas.emulatorInspect,
       annotations: readOnly,
     },
-    async (input) =>
+    async (input, extra) =>
       safely(() =>
         emulator.perform(async () => {
-          if (input.symbol !== undefined) return readSymbol(input);
+          if (input.symbol !== undefined) return readSymbol(input, extra._meta?.["hermretro/runtime"]);
           let inspection;
           switch (input.view) {
             case "oam":

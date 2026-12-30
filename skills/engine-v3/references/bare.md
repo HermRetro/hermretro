@@ -41,3 +41,4 @@ Use `["a:4 -:8",{"lit":1},{"without":"a","region":[32,56,8,8],"audio":true}]`.
 To match the opening fields and picture repeat those expectations and use `{"sameAs":0}`.
 To check an ending panel, use `{"nonblank":true,"region":[32,56,96,16],"minimum":12}`.
 Add `"changedFrom":0` to also require 12 changed pixels since step zero.
+For exact two-color shapes add `mask` with one binary string per row (up to eight). For example, `{"nonblank":true,"region":[40,56,3,3],"mask":["010","101","111"]}` expects the same color at every 1 and a second color at every 0.

@@ -2902,7 +2902,7 @@
               },
               "variableNames": {
                 "minItems": 1,
-                "maxItems": 8,
+                "maxItems": 16,
                 "type": "array",
                 "items": {
                   "type": "string",

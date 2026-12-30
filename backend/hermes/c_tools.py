@@ -22,6 +22,16 @@ _ADAPTED = frozenset(
 
 
 def composed_schema(name, advertised, policy):
+    if name in ("read_file", "search_files"):
+        result = deepcopy(advertised)
+        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+        if "path" in fields:
+            target = "file or readable subfolder" if name == "search_files" else "file"
+            fields["path"]["description"] = (
+                f"Absolute game {target}. List sources with chromatic_project_inspect summary:true. "
+                "Read guides via skill_view."
+            )
+        return result
     descriptions = {
         "search": "Find V3 mechanics by query or plan:true. Inspect suggested names. Use next as offset, namesOnly for IDs.",
         "inspect": "Use name or batch names. Try motion, api:g.sprite, or recipe:platformer for playable code.",
@@ -51,6 +61,21 @@ def composed_schema(name, advertised, policy):
             fields["verify"]["description"] = (
                 "With romPath alone, record a named game check or file route ending in expect.variables from boot. "
                 "Returns finishRun on success."
+            )
+            if "debugMode" in fields:
+                fields["debugMode"].update(enum=["rom"], description="Omit for C.")
+        elif name == "chromatic_emulator_inspect" and "symbol" in fields:
+            result["description"] = 'Inspect OAM, VRAM or memory. Typed global: {"view":"memory","symbol":"hp"}.'
+            fields["symbol"]["description"] = (
+                "Replaces region, offset and bank. Omit length for a compiled 8/16-bit scalar. Value is unsigned."
+            )
+            if "length" in fields:
+                fields["length"]["description"] = "Required for raw bytes. With a symbol, 1–256 bytes."
+        elif name == "chromatic_game_info":
+            result["description"] = result.get("description", "") + " Controls: button ≤20 characters, action ≤60."
+        elif name == "chromatic_build_report":
+            result["description"] = (
+                result.get("description", "") + " Each changes[].text ≤100 characters, tested[] ≤80."
             )
         return result
     result = deepcopy(advertised)
@@ -259,7 +284,7 @@ def _c_checks(name, result, fields, compiled_types):
         expectation(fields.get("bindings", {}).get("items", {}).get("properties", {}))
         return
     result["description"] = (
-        f"Inputs e.g. a:2 -:8 right+b:20. {types} Use watch for up to 8 per frame or debug for 32 final values. "
+        f"Inputs e.g. a:2 -:8 right+b:20. {types} Use watch for up to 16 per frame or debug for 32 final values. "
         "Separate route uses expect.variables. State only with includeImages:false."
     )
     route = fields.get("route", {})

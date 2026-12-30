@@ -4,6 +4,16 @@ from .fixture import PortableGame
 
 
 class Proofs(PortableGame):
+    def test_read_text_uses_screen_coordinates_and_fixed_font_pixels(self):
+        result = self.convert("""g=Game(page=0)
+g.test("end","-:8").expect(page=0).reads(" A",column=18)
+g.build()""")
+        proof = result["checks"]["end"]["steps"][0]["proof"]
+        self.assertEqual(proof["region"], [144, 136, 16, 8])
+        self.assertEqual(proof["mask"][0], "0000000000111000")
+        self.assertEqual(proof["mask"][3], "0000000001111100")
+        self.assertIn("scenario.reads(", str(result["manual"]["api:checks"]["calls"]))
+
     def test_nonblank_checks_only_the_requested_pixels_and_keeps_each_steps_fields(self):
         result = self.convert("""g=Game(page=0,score=0)
 g.test("ending","-:8").expect(page=0,score=0).nonblank((0,0,160,144)).then(
@@ -48,6 +58,10 @@ g.build()""")
             ('s.prove("a",field="other")', "field"),
             ('s.prove("b")', "does not press"),
             ('s.prove("a").prove("a")', "one comparison"),
+            ('s.reads("HI",column=19)', "Available cells: 1"),
+            ('s.reads("OK",row=18)', "screen row"),
+            ('s.reads("   ")', "visible text"),
+            ('s.reads("↗")', "font lacks"),
             ('s.nonblank((159,0,2,6))', "width"),
             ('s.nonblank((0,0,1,1))', "two pixels"),
             ('s.nonblank((0,0,2,2),minimum=0)', "minimum"),

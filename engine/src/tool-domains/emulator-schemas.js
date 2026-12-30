@@ -100,7 +100,7 @@ const stepStop = z
 const stepWatch = z
   .object({
     scene: z.literal(true).optional(),
-    variableNames: z.array(identifier).min(1).max(8).optional(),
+    variableNames: z.array(identifier).min(1).max(16).optional(),
   })
   .strict()
   .refine((watch) => watch.scene || watch.variableNames, "Watch the scene, variables or both.");

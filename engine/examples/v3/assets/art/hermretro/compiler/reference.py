@@ -42,7 +42,7 @@ GUIDES = {
     ),
     "api:checks": (
         "Input replay, pixels, rooms, saves, actors and timing.",
-        "g.check g.test scenario.expect scenario.until scenario.then scenario.prove scenario.nonblank scenario.same_as g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.milestones g.reboot g.covers g.debug",
+        "g.check g.test scenario.expect scenario.until scenario.then scenario.prove scenario.nonblank scenario.reads scenario.same_as g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.milestones g.reboot g.covers g.debug",
         'g.player(at=(8,8))\ng.test("walk","right:4",sync=True).expect(hero={"x":16}).then("-:1 left:4",hero={"x":8})',
     ),
     "api:art": (

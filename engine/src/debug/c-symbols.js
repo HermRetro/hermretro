@@ -69,10 +69,16 @@ function nearest(variables, symbol) {
  * unless that ROM is the build the game's symbols describe and the variable lies wholly in RAM the read can reach.
  */
 export async function cSymbolLocation(project, runningRomSha256, symbol, length) {
-  if (length > C_SYMBOL_MAX_BYTES) {
+  return (await symbolRead(project, runningRomSha256, symbol, length)).location;
+}
+
+async function symbolRead(project, digest, symbol, length) {
+  if (length !== undefined && (!Number.isInteger(length) || length < 1 || length > C_SYMBOL_MAX_BYTES)) {
     throw refused("INVALID_INPUT", `A read by symbol is 1 to ${C_SYMBOL_MAX_BYTES} bytes.`);
   }
-  return (await cSymbolTable(project, runningRomSha256))(symbol, length);
+  const table = await cSymbolTable(project, digest);
+  if (length === undefined) length = table.scalarWidth(symbol);
+  return { location: table(symbol, length), length };
 }
 
 async function checkedSymbols(project, runningRomSha256) {
@@ -108,7 +114,14 @@ async function checkedSymbols(project, runningRomSha256) {
       continue;
     }
     const symbols = noiVariables(await debugFile(project.projectRoot, folder, "game.noi"));
-    return { symbols, ...(editableRuntime(metadata.runtime) && { types: metadata.types, banks: metadata.wramBanks }) };
+    return {
+      symbols,
+      ...(editableRuntime(metadata.runtime) && {
+        runtime: metadata.runtime,
+        types: metadata.types,
+        banks: metadata.wramBanks,
+      }),
+    };
   }
   if (!digests.length) throw missing;
   throw refused(
@@ -153,8 +166,16 @@ export async function frameHooks(project, digest) {
 }
 
 export async function cSymbolTable(project, runningRomSha256) {
-  const { symbols, types, banks } = await checkedSymbols(project, runningRomSha256);
+  const { symbols, types, banks, runtime } = await checkedSymbols(project, runningRomSha256);
   const describe = (name) => variablePath(types, name);
+  function scalarWidth(symbol) {
+    // variablePath defaults an untyped global to u8 for watches. A memory
+    // read must never silently return just the first byte of a larger value.
+    if (runtime !== 3 || !types || !Object.hasOwn(types, symbol)) {
+      throw refused("INVALID_INPUT", "No compiled width for " + symbol + ". Specify length in bytes.");
+    }
+    return Number(describe(symbol).type.slice(1)) / 8;
+  }
   return Object.assign(
     (symbol, length) => {
       if (banks && Object.hasOwn(banks, symbol) && banks[symbol] !== 1) {
@@ -162,7 +183,7 @@ export async function cSymbolTable(project, runningRomSha256) {
       }
       return locate(symbols, symbol, length);
     },
-    { describe, checkedWorkRam: !!banks, frameEntry: symbols.get("hr_frame") },
+    { describe, scalarWidth, checkedWorkRam: !!banks, frameEntry: symbols.get("hr_frame") },
   );
 }
 
@@ -232,8 +253,8 @@ function checkWorkRamBank(symbol, address, bank) {
 
 /** A C variable of the selected game, `length` bytes read by name from the build the emulator runs, and its value
  * when it is 1 or 2 bytes. */
-export async function readCSymbol(emulator, project, symbol, length) {
-  const location = await cSymbolLocation(project, emulator.romDigest, symbol, length);
+export async function readCSymbol(emulator, project, symbol, requestedLength) {
+  const { location, length } = await symbolRead(project, emulator.romDigest, symbol, requestedLength);
   const cartridge = location.region === "sram";
   const switched = location.region === "wram" && location.offset + length > WORK_RAM_BANK_OFFSET;
   const { cartridgeRam, workRamBank, ...read } = await emulator.inspect({

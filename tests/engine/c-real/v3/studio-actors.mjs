@@ -88,3 +88,45 @@ test("Studio stops a suspended update script and restarts it from the first even
   });
   await verify(t, project, expected);
 });
+
+test("an interrupted Studio walk stays stopped through a timer and yields to a new move", { skip }, async (t) => {
+  const expected = { stopped: 10, later: 10, alarm: 1, arrived: 0, finalx: 8, finaly: 10 };
+  const number = (value) => ({ type: "number", value });
+  const wait = (frames) => ({ command: "EVENT_WAIT", args: { units: "frames", frames: number(frames) } });
+  const update = (action) => ({ command: "EVENT_ACTOR_" + action + "_UPDATE", args: { actorId: "bell" } });
+  const walk = (x) => ({
+    command: "EVENT_ACTOR_MOVE_TO",
+    args: { actorId: "bell", x: number(x), y: number(10), units: "tiles", moveType: "horizontal" },
+  });
+  const read = (vectorX) => ({
+    command: "EVENT_ACTOR_GET_POSITION",
+    args: { actorId: "bell", vectorX, vectorY: "5", units: "tiles" },
+  });
+  const { project } = await bell(t, Object.keys(expected), {
+    updateScript: [walk(15), { command: "EVENT_SET_TRUE", args: { variable: "3" } }],
+  });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.script = [
+      update("STOP"),
+      { command: "EVENT_SCRIPT_UNLOCK" },
+      wait(3),
+      update("START"),
+      wait(12),
+      update("STOP"),
+      read("0"),
+      {
+        command: "EVENT_SET_TIMER_SCRIPT",
+        args: { timer: 1, units: "frames", frames: 16 },
+        children: { script: [
+          read("1"),
+          { command: "EVENT_INC_VALUE", args: { variable: "2" } },
+          { command: "EVENT_TIMER_DISABLE", args: { timer: 1 } },
+        ] },
+      },
+      wait(28),
+      walk(8),
+      read("4"),
+    ];
+  });
+  await verify(t, project, expected);
+});
