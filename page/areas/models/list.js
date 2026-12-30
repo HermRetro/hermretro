@@ -167,7 +167,18 @@ export function ModelList({ groups, marks, head, search, query, setQuery, placeh
   })
 }
 
-export const connectProvider = close => () => {
-  close()
-  host.navigate?.(providerSettings('accounts', undefined, studioConnection()))
+// Settings can replace the whole studio page. Remember only which connection
+// needs a fresh catalog on return, never a provider choice or credentials.
+let returningTo
+export function takeModelRefresh(connection) {
+  if (returningTo !== (connection ?? 'local')) return false
+  returningTo = undefined
+  return true
+}
+
+export const connectProvider = (close, connection) => () => {
+  const target = connection ?? studioConnection()
+  returningTo = target ?? 'local'
+  close?.()
+  host.navigate?.(providerSettings('accounts', undefined, target))
 }

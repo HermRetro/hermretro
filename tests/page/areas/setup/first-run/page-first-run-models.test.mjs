@@ -287,7 +287,7 @@ await runScenarios([
       catalog = followUp.promise
       await act(async () => refresh.resolve({ providers: [] }))
       await settle()
-      assert.deepEqual(reads, [{}, { refresh: true }, {}])
+      assert.deepEqual(reads, [{}, { refresh: true }, { refresh: true }])
       await act(async () => button('Skip for now').click())
       await settle()
       check('a failed skip cannot make the old model selectable during the sign-out lookup', () => {

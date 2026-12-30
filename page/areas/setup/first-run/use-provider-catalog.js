@@ -1,7 +1,7 @@
-import { host, useLayoutEffect, useQueryClient, useRef, useState } from '#sdk'
+import { useLayoutEffect, useQueryClient, useRef, useState } from '#sdk'
 import { bindingCurrent } from '#core/binding.js'
-import { ID, providerSettings } from '#core/ids.js'
-import { useModelReturn } from '#areas/models/index.js'
+import { ID } from '#core/ids.js'
+import { connectProvider, takeModelRefresh, useModelReturn } from '#areas/models/index.js'
 import { ambientConnection } from '#core/routing.js'
 import { studioModels } from './route.js'
 
@@ -16,7 +16,7 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
   const ready = binding?.data.studio_route
   const connection = binding?.route?.connectionId ?? ambientConnection()
   const invalidate = () => client.invalidateQueries({ queryKey: [ID, 'models', connection] })
-  const manage = () => host.navigate(providerSettings('accounts', undefined, connection))
+  const manage = connectProvider(null, connection)
 
   const load = async refresh => {
     const read = { again: false }
@@ -30,10 +30,11 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
         return
       }
       if (!ready && !refresh) return
-      const result = await studioModels(binding, refresh)
+      const returning = takeModelRefresh(connection)
+      const result = await studioModels(binding, refresh || returning)
       if (!current() || !bindingCurrent(binding)) return
       if (!read.again) setCatalog(result)
-      if (refresh) void invalidate()
+      if (refresh || returning) void invalidate()
     } catch (err) {
       if (current() && !read.again) {
         setCatalog(null)
@@ -42,7 +43,7 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
     } finally {
       if (current()) {
         pending.current = null
-        if (read.again && bindingCurrent(binding)) void load(false)
+        if (read.again && bindingCurrent(binding)) void load(true)
         else setBusy(false)
       }
     }
@@ -50,14 +51,14 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
   // Focus and visibility can both signal the same return while the old catalog is in flight.
   useModelReturn(!paused && ready, () => {
     if (pending.current) pending.current.again = true
-    else void load(false)
+    else void load(true)
   })
   // The picker can outlive its studio route. Retire the old choices before the next paint.
   useLayoutEffect(() => {
     setCatalog(null)
     if (binding) void load(false)
     return () => { pending.current = null }
-  }, [session, ready, binding?.data.installation, binding?.data.snapshot, binding?.revision])
+  }, [session, ready, binding?.owner, connection, binding?.data.installation, binding?.data.snapshot, binding?.revision])
 
   return { catalog, busy, error, manage, invalidate, refresh: () => load(true) }
 }

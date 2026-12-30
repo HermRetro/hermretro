@@ -36,6 +36,7 @@ await runScenarios([
         { slug: 'openrouter', name: 'OpenRouter', authenticated: true, total_models: 1, models: ['script'] },
         { slug: 'custom:openrouter', name: 'Router', authenticated: true, is_user_defined: true, aliases: ['custom:openrouter', 'custom:router', 'router'], total_models: 1, models: ['script'] },
         { slug: 'lab', name: 'Off', authenticated: true, is_user_defined: true, aliases: ['custom:lab', 'custom:off', 'lab', 'off'], total_models: 1, models: ['x-1'] },
+        { slug: 'connected', name: 'Connected', authenticated: true, models: [] },
         { slug: 'off', name: 'Signed Out Co', authenticated: false, models: ['x-1'] }] })
       scenario.sets = []
       scenario.byMethod['config.set'] = params => { scenario.sets.push(params); return { key: params.key, value: params.value } }
@@ -207,6 +208,12 @@ await runScenarios([
       await settle()
       check('a conversation on a legacy custom endpoint is that endpoint, not the built-in before it', () => {
         assert.equal(pop().querySelector('.cs-b-mp-prov[aria-pressed="true"]').getAttribute('aria-label'), 'Router')
+      })
+      await act(async () => { emit({ type: 'session.info', session_id: 'rt-of-st-old', payload: { model: 'x-1', provider: 'connected' } }) })
+      await settle()
+      check('a connected provider with no models is not described as signed out', () => {
+        assert.match(chip().textContent, /Model unavailable/)
+        assert.doesNotMatch(chip().textContent, /signed out/)
       })
       // A provider that is no longer signed in, though a custom endpoint's display name gives it the same alias.
       await act(async () => { emit({ type: 'session.info', session_id: 'rt-of-st-old', payload: { model: 'x-1', provider: 'off' } }) })

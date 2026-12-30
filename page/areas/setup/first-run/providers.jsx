@@ -54,6 +54,7 @@ export function ProviderPicker({ ctx, binding, request, selectModel, onDone }) {
     <h2>Model defaults</h2>
     {(saveError || error) && <p role="alert">{saveError || error}</p>}
     {busy && <p role="status">Checking models…</p>}
+    {!busy && !error && !catalog && !binding.data.studio_route && <p role="status">Connecting to the studio…</p>}
     <ProviderDefaults saved={savedDraftModel(ctx)} saving={saving} options={signedInProviders(catalog)} catalog={catalog} busy={busy}
       save={save} settings={settings} refresh={() => { setSaveError(''); refresh() }} manage={manage} />
   </section>

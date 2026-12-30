@@ -23,7 +23,9 @@ export function ProviderDefaults({ options, catalog, save, refresh, manage, sett
     setPick({ provider, model: option.models[0] })
   }
 
-  return <fieldset disabled={saving}>
+  const connected = catalog?.providers.some(item => item?.authenticated)
+  const why = busy ? 'Checking models…' : !studio ? 'Choose a provider' : !model ? 'Choose a model' : !valid ? 'Choose a reasoning level' : undefined
+  return <fieldset disabled={saving} title={saving ? 'Saving…' : undefined}>
     {options.length ? <>
       <label className="cs-fr-field">Provider
         <select value={studio?.slug ?? ''} onChange={e => chooseProvider(e.target.value)}>
@@ -43,12 +45,14 @@ export function ProviderDefaults({ options, catalog, save, refresh, manage, sett
             onClick={() => setPick({ provider: studio.slug, model, effort: id })}>{label}</button>)}
         </div>
       </div>}
-    </> : !busy && catalog && <p role="status">No studio models available</p>}
+    </> : !busy && catalog && <p role="status">{connected ? 'Connected · No models available' : 'No studio models available'}</p>}
     <div className="cs-fr-actions">
-      <button onClick={manage}>Manage in Hermes</button>
-      <button disabled={busy} onClick={refresh}>Refresh models</button>
+      <button className={catalog && !connected ? 'cs-fr-primary' : undefined} onClick={manage}>
+        {catalog && !connected ? 'Connect provider' : 'Manage in Hermes'}
+      </button>
+      <button disabled={busy} title={busy ? 'Checking models…' : undefined} onClick={refresh}>Refresh models</button>
       <button onClick={() => save(null)}>{settings ? 'Back' : 'Skip for now'}</button>
-      {!!options.length && <button className="cs-fr-primary" disabled={busy || !valid}
+      {!!options.length && <button className="cs-fr-primary" disabled={busy || !valid} title={why}
         onClick={submit}>Use for new games</button>}
     </div>
   </fieldset>

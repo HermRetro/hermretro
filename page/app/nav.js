@@ -54,6 +54,7 @@ export function StudioNav({ pages, nav, onGo, onRefresh, options, progress = nul
             'button',
             {
               'aria-current': page === id ? 'page' : undefined,
+              title: progress && !['build', 'emulator'].includes(id) ? 'Available after setup' : undefined,
               disabled: !!progress && !['build', 'emulator'].includes(id),
               onClick: () => onGo(id),
               type: 'button',

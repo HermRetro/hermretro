@@ -18,12 +18,15 @@ records its claim before starting the worker. Publication binds the new director
 without changing the operation. If publication wins the race, read the record again after admission. Reopening attaches to the same download, including a paused run.
 Restores and older gateways keep the publication-first order. The local idea stays scoped to this
 connection, installation and session. Claim legacy drafts only after the profile is owned.
-It checks SDK profile routes during setup and slows discovery after 35 seconds if the download
-has finished. Models and verification require a confirmed studio route.
+A setup read has a 35-second deadline. When a studio is still missing after a scan and the
+download has finished, the page offers a connection check and profile repair while discovery continues. Models and verification require a confirmed studio route.
 `install` and `retry_install` name both the session and operation. Inspect progress
 and cancel a known run through `install`. Its `status` action accepts `progress_only: true` to omit
 the manifest, root and free space. A supplied verification operation must match the recorded install.
 The empty private staging directory starts with Hermes's documented bundled-skill opt-out marker.
+Only commands in this unpublished directory defer automatic catalog downloads with
+`HERMES_DISABLE_LAZY_INSTALLS=1`. The normal Hermes plugin enable command still performs admission.
+The published profile inherits the user's normal catalog policy on its next launch.
 Check it and the empty skills folder again after activation. A repeated begin can read the committed
 operation for an unchanged absent destination while activation holds the profiles lock. Writes still
 require both locks. A studio may skip a no-op repair only when its bound route, current code, marker,
@@ -67,7 +70,8 @@ the last known health. Replay `profile` for a session whose publication reports 
 or operation requires another read.
 
 After profile publication, query `model.options` only on the session's studio route. Refresh requests
-a fresh catalog from Hermes. All authenticated providers with models are eligible. The local new-game
+a fresh catalog from Hermes. A return from provider settings does the same on the corresponding
+connection, including when Desktop remounts the page. All authenticated providers with models are eligible. The local new-game
 preference contains the provider, model and optional reasoning level. An unavailable selection or
 ambiguous endpoint requires a new choice before sending. Hermes handles accounts and image settings.
 

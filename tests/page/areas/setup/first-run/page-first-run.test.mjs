@@ -71,7 +71,7 @@ await runScenarios([
       scenario.routes = roster.promise
       await clock.fire()
       assert.ok(clock.delays().includes(1000))
-      await clock.fire()
+      await clock.fire(1000)
       check('a stalled roster does not stall setup or duplicate the pending lookup', () => {
         assert.ok(button('Skip for now'))
         assert.ok(clock.delays().includes(1500))
@@ -418,7 +418,7 @@ await runScenarios([
       await render()
       await settle()
       await typeInto(doc.querySelector('.cs-b-new textarea'), 'Moon maze')
-      await click('Emulator')
+      await click('Play demo')
       await until('scheduled demo retry', () => clock.delays().includes(600))
       check('a demo opened before the runtime is ready waits without a broken player', () => {
         assert.ok(!doc.querySelector('iframe'))
@@ -471,7 +471,7 @@ await runScenarios([
       })
       done = verified = buildReady = paused = false
       await clock.fire()
-      await click('Emulator')
+      await click('Play demo')
       await settle(60)
       assert.ok(doc.querySelector('iframe'), 'demo reopened during setup')
       installation = 'elsewhere'

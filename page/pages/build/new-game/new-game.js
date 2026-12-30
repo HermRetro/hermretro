@@ -28,7 +28,10 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
   const selected = useValue(attachment)
   const allowRom = canAttachRom && mode === 'build'
   const rom = allowRom && selected && sameStudio(selected) ? selected : null
-  const ready = onStart && modelReady && !busy && !updating && Boolean(idea.trim() || rom)
+  const blocked = busy ? 'Starting…' : updating ? 'HermRetro is updating' : !onStart ? 'Installing game tools'
+    : options?.isPending || options?.isFetching ? 'Checking models…'
+    : !modelReady ? 'Choose an available model' : !idea.trim() && !rom ? 'Enter a game idea' : ''
+  const ready = !blocked
 
   useLayoutEffect(() => {
     if (selected && !rom) attachment.set(null)
@@ -124,7 +127,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
                 className: 'cs-b-send',
                 disabled: !ready,
                 onClick: () => void start(),
-                title: !onStart ? 'Installing game tools' : updating ? 'hermretro is updating. You can start in a moment.' : mode === 'plan' ? 'Start Guided mode' : 'Start building',
+                title: blocked || (mode === 'plan' ? 'Start Guided mode' : 'Start building'),
                 type: 'button',
                 children: [jsx(Codicon, { name: 'arrow-up', size: 14 }, 'icon'), jsx('span', { className: 'cs-sr', children: busy ? 'Starting…' : 'Start' }, 'label')]
               })
@@ -146,6 +149,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
               className: mode === item.id ? 'cs-b-opt on' : 'cs-b-opt',
               'data-mode': item.id,
               disabled: busy,
+              title: busy ? 'Starting…' : undefined,
               onClick: () => setMode(item.id),
               onKeyDown: onModeKey,
               role: 'radio',

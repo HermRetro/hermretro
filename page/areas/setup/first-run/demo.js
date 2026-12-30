@@ -16,7 +16,7 @@ export function SetupDemo({ ctx, flow }) {
   useEffect(() => () => releaseLive('setup'), [])
   const player = useQuery({
     queryKey: [ID, 'setup-demo', flow.binding.owner.id, flow.binding.revision, flow.data.session],
-    queryFn: () => flow.read(RPC_PLAYER, { id: DEMO_ID, preparing: flow.state === 'installing' }, 30_000),
+    queryFn: () => flow.read(RPC_PLAYER, { id: DEMO_ID, preparing: flow.state === 'installing' || flow.state === 'profile' }, 30_000),
     enabled: active && flow.state !== 'offline',
     staleTime: Infinity,
     gcTime: 0,
@@ -24,7 +24,7 @@ export function SetupDemo({ ctx, flow }) {
   })
   useEffect(() => {
     if (!active || !player.data?.pending || player.isFetching || player.isError || flow.retry) return
-    if (flow.state !== 'ready' && flow.state !== 'installing') return
+    if (!['ready', 'installing', 'profile'].includes(flow.state)) return
     const timer = setTimeout(() => player.refetch(), flow.state === 'ready' ? 0 : 600)
     return () => clearTimeout(timer)
   }, [active, player.data?.pending, player.dataUpdatedAt, player.isFetching, player.isError, player.refetch, flow.state, flow.retry])

@@ -72,7 +72,11 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
   const marks = useMemo(() => providerMarks(providers), [providers])
   const current = sessionProvider(providers, shown.provider)
   const slug = current?.slug ?? shown.provider
-  const signedOut = Boolean(data && shown.provider && !current && Array.isArray(data.providers))
+  const listed = shown.provider && Array.isArray(data?.providers) ? sessionProvider(data.providers, shown.provider) : null
+  const warning = !shown.provider || !Array.isArray(data?.providers) ? null
+    : listed?.authenticated === false ? shown.provider + ' is signed out'
+    : !listed ? 'Provider unavailable'
+    : !current || (shown.model && !current.models.includes(shown.model) && !current.partial) ? 'Model unavailable' : null
   const unavailable = draft && !options?.isError && !options?.isPending && !shown.model && providers.length > 0
   const caps = current?.capabilities?.[shown.model] ?? null
   const browse = useModelBrowse(providers, stars, current?.slug)
@@ -161,7 +165,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
       jsxs('button', {
         'aria-expanded': open,
         'aria-haspopup': 'dialog',
-        className: `cs-b-mp-chip${open ? ' open' : ''}${signedOut ? ' warn' : ''}`,
+        className: `cs-b-mp-chip${open ? ' open' : ''}${warning ? ' warn' : ''}`,
         disabled,
         onClick: () => {
           if (!open && (options?.data || options?.isError) && !options.isFetching) void options.refetch?.({ cancelRefetch: false })
@@ -170,11 +174,11 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
         title: shown.model ? `${shown.model} · ${current?.name ?? shown.provider ?? ''}` : 'Model and effort',
         type: 'button',
         children: unavailable ? ['Choose model'] : [
-          signedOut ? jsx(Codicon, { name: 'warning', size: 12 }) : jsx(ProviderMark, { className: 'cs-b-mp-mark', letters: marks.get(current?.slug) ?? providerMark(slug), slug }),
-          jsx('span', { className: 'cs-b-mp-name', children: signedOut ? `${shown.provider} is signed out` : name }),
-          !signedOut ? jsx('span', { className: 'cs-b-mp-dot', children: '\u00b7' }) : null,
-          !signedOut ? jsx('span', { className: 'cs-b-mp-effortname', children: effortLabel(shown.effort) }) : null,
-          !signedOut && shown.fast ? jsx('span', { 'aria-label': 'Fast mode', className: 'cs-b-mp-bolt', role: 'img', title: 'Fast mode', children: jsx(Codicon, { name: 'zap', size: 11 }) }) : null,
+          warning ? jsx(Codicon, { name: 'warning', size: 12 }) : jsx(ProviderMark, { className: 'cs-b-mp-mark', letters: marks.get(current?.slug) ?? providerMark(slug), slug }),
+          jsx('span', { className: 'cs-b-mp-name', children: warning ?? name }),
+          !warning ? jsx('span', { className: 'cs-b-mp-dot', children: '\u00b7' }) : null,
+          !warning ? jsx('span', { className: 'cs-b-mp-effortname', children: effortLabel(shown.effort) }) : null,
+          !warning && shown.fast ? jsx('span', { 'aria-label': 'Fast mode', className: 'cs-b-mp-bolt', role: 'img', title: 'Fast mode', children: jsx(Codicon, { name: 'zap', size: 11 }) }) : null,
           waiting ? jsx('span', { className: 'cs-b-mp-next', title: `Switches when ${AGENT} finishes this turn`, children: 'next message' }) : null,
           jsx(Codicon, { name: 'chevron-down', size: 11 })
         ]
@@ -203,6 +207,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
                     browse,
                     failed: options?.isError,
                     known: Boolean(data),
+                    connected: data?.providers?.some(item => item?.authenticated),
                     marks,
                     narrow,
                     onChoose: choose,

@@ -1,6 +1,7 @@
-import { startProfile } from './start-profile.js'
+import { prepareProfile } from './start-profile.js'
 import { host, useCallback, useEffect, useRef, useState, useValue } from '#sdk'
 import { bindingCurrent, requestAt } from '#core/binding.js'
+import { readWithin } from '#core/deadline.js'
 import { restoreWorkspace, studioWorkspace } from '#core/workspace.js'
 import { IDLE_INTERVAL, returningStudio, toolChanges, verifiedStudio } from '#core/returning.js'
 
@@ -9,7 +10,14 @@ import { RPC_FIRST_RUN, RPC_INSTALL } from '#core/rpc.js'
 import { DISCOVERY_WINDOW, readFirstRun, restartNeeded } from './route.js'
 
 const terminal = new Set(['failed', 'cancelled', 'interrupted'])
+function installProgress({ install }) {
+  if (typeof install?.state !== 'string') throw new Error('The installer could not be reached.')
+  return install
+}
+
+const installerBusy = progress => progress.state === 'running' || progress.elsewhere || progress.worker_left
 const RESTART = 'Restart Hermes to finish.'
+const SLOW = 'The studio is taking longer to connect.'
 const stepPending = data => data.provider_decision === 'pending' || data.image_decision === 'pending'
 const opening = { state: 'checking' }
 let confirmed = null
@@ -92,6 +100,12 @@ export function useFirstRun(ctx) {
     }
   }, [])
   useEffect(() => {
+    const reads = new AbortController()
+    const status = async binding => {
+      const read = requestAt(binding, RPC_INSTALL, { action: 'status', progress_only: true })
+      const reply = await readWithin(read, DISCOVERY_WINDOW, 'The installer did not respond.', reads.signal)
+      return installProgress(reply)
+    }
     let mounted = true, timer, uncertainVerification, readyPaused = false, readyScheduled = false, lastReadySig = ''
     const publish = state => {
       if (!mounted) return
@@ -155,43 +169,19 @@ export function useFirstRun(ctx) {
     // Only the first read on remount can reuse a route. Periodic checks,
     // gateway reconnects and explicit retries rediscover the roster.
     let reopening = !snapshot && !lastOperation.current ? confirmed : null
-    async function prepareProfile(binding) {
-      const data = binding.data
-      const { operation } = data
-      publish({ state: 'profile', data })
-      let watching = true
-      const show = install => {
-        if (!watching || !mounted || !bindingCurrent(binding)) return
-        if (install?.run_id === operation) publish({ state: 'profile', data, progress: install })
-        if (!install || install.state === 'running') timer = setTimeout(observe, 1000)
-      }
-      async function observe() {
-        try {
-          show((await requestAt(binding, RPC_INSTALL, { action: 'status', progress_only: true })).install)
-        } catch {
-          show(null)
-        }
-      }
-      try {
-        return await startProfile(binding, show)
-      } finally {
-        watching = false
-        clearTimeout(timer)
-      }
-    }
     async function tick() {
       readyScheduled = false
       const previous = reopening
       reopening = null
-      let verifying = false, deferring = false, published = false, earlyError
+      let verifying = false, deferring = false, creating = false, published = false, earlyError
       try {
         // A probe may have committed before its reply was lost. Ask the same gateway what it saved.
         const fresh = begun.current
         begun.current = null
         let binding = uncertainVerification
-          ? { ...uncertainVerification, data: await requestAt(uncertainVerification, RPC_FIRST_RUN) }
+          ? { ...uncertainVerification, data: await readWithin(requestAt(uncertainVerification, RPC_FIRST_RUN), DISCOVERY_WINDOW, 'Hermes did not respond.', reads.signal) }
           : fresh && fresh.owner === owner && fresh.revision === revision && bindingCurrent(fresh)
-            ? fresh : await readFirstRun(owner, previous)
+            ? fresh : await readFirstRun(owner, previous, reads.signal)
         if (!mounted) return
         const before = binding.data
         if (!uncertainVerification && (before.state === 'recover' ||
@@ -199,7 +189,9 @@ export function useFirstRun(ctx) {
           confirmed = null
           live.current = binding
           workspace.current = before.prepare_tools ? studioWorkspace(binding) : null
-          const { created, admissionError } = await prepareProfile(binding)
+          creating = true
+          const { created, admissionError } = await prepareProfile(binding, publish, status, reads.signal)
+          creating = false
           earlyError = admissionError
           if (!mounted) return
           if (!sameOperation(before, created) || created.state !== 'installing' || created.profile_state !== 'owned' ||
@@ -231,8 +223,9 @@ export function useFirstRun(ctx) {
         const state = data.state
         // One gateway scan plus slack. A slow scan never stops downloads, retries installation
         // or invalidates the draft. Keep looking at a lower rate once only discovery remains.
-        if (data.studio_route || state !== 'installing' || data.completed) discovery.current = null
-        else if (!sameOperation(discovery.current, data)) discovery.current = { ...lastOperation.current, until: Date.now() + DISCOVERY_WINDOW }
+        if (data.studio_route || !['installing', 'connect', 'verify'].includes(state)) discovery.current = null
+        else if (!discovery.current || discovery.current.installation !== data.installation || discovery.current.session !== data.session ||
+            discovery.current.operation !== data.operation) discovery.current = { ...lastOperation.current, until: Date.now() + DISCOVERY_WINDOW }
         const discovering = discovery.current && Date.now() < discovery.current.until
         if (state !== 'ready' || !data.studio_route) confirmed = null
         if (state === 'ready' && data.studio_route) {
@@ -247,9 +240,9 @@ export function useFirstRun(ctx) {
         }
         if (!data.completed && data.session && data.provider_decision !== 'legacy') visited.current = data.session
         if (state === 'verify' || state === 'connect') {
-          if (binding.stale) {
-            publish({ data, state: 'error', error: RESTART })
-            later(1800)
+          if (binding.stale || (discovery.current && !discovering)) {
+            publish({ data, state: 'error', error: binding.stale ? RESTART : SLOW })
+            later(4000)
             return
           }
           publish({ data, state: 'connect' })
@@ -272,10 +265,9 @@ export function useFirstRun(ctx) {
             return { owner, revision, state, data }
           })
         }
-        let progress = (await requestAt(binding, RPC_INSTALL, { action: 'status', progress_only: true })).install
+        let progress = await status(binding)
         if (!mounted) return
-        if (!progress || typeof progress.state !== 'string') throw new Error('The installer could not be reached.')
-        const applying = progress.state === 'running' || progress.elsewhere || progress.worker_left
+        let applying = installerBusy(progress)
         const interrupted = progress.state === 'interrupted' && progress.resumable
         const network = progress.state === 'failed' && progress.code === 'NETWORK' && progress.retry_network &&
           sameOperation(reconnect.current, data) && window.navigator.onLine !== false
@@ -291,13 +283,18 @@ export function useFirstRun(ctx) {
         }
         if (!applying && state === 'installing' && (!data.admitted || progress.run_id !== data.operation)) {
           if (earlyError && !data.admitted) throw earlyError
-          progress = (await request('install')).install
+          progress = installProgress(await request('install'))
           if (!mounted) return
+          applying = installerBusy(progress)
+        }
+        if (!applying && progress.state !== 'done' && !terminal.has(progress.state)) {
+          throw new Error('The installer could not confirm progress.')
         }
         const retry = !applying && (terminal.has(progress.state) || state === 'repair')
-        if (!discovering && binding.stale && progress.state === 'done' && !applying && !retry && !stepPending(data)) {
-          publish({ data, state: 'error', error: RESTART })
-          later(1500)
+        if (discovery.current && !discovering && progress.state === 'done' && !applying && !retry) {
+          const error = binding.stale && !stepPending(data) ? RESTART : SLOW
+          publish({ data, state: stepPending(data) ? 'installing' : 'error', error, progress })
+          later(4000)
           return
         }
         publish({ data, state: 'installing', progress, retry, ...buildAccess(data) })
@@ -326,8 +323,7 @@ export function useFirstRun(ctx) {
           later(discovering ? 1500 : 4000)
         } else later(nextDelay(data, progress, burst.current))
       } catch (error) {
-        if (error.code === 'SETUP_CHANGED' || error.code === 'INSTALL_IN_PROGRESS') later(1500)
-        else if (mounted) {
+        if (mounted) {
           confirmed = null
           lastReadySig = ''
           const binding = live.current
@@ -339,7 +335,8 @@ export function useFirstRun(ctx) {
             data.profile_state === 'owned' && data.provider_decision === 'pending'
           publish({ state: picking ? 'installing' : 'error', error: error.message, data, ...access })
           if (verifying && (!error.answered || access.buildReady)) uncertainVerification = { ...binding, problem: error.message }
-          if (!verifying || uncertainVerification) later(4000)
+          if (error.code === 'SETUP_CHANGED' || error.code === 'INSTALL_IN_PROGRESS') later(1500)
+          else if (!creating && (!verifying || uncertainVerification)) later(4000)
         }
       }
     }
@@ -352,6 +349,7 @@ export function useFirstRun(ctx) {
     }
     return () => {
       mounted = false
+      reads.abort()
       clearTimeout(timer)
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
     }

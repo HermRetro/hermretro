@@ -264,6 +264,17 @@ await runScenarios([
         assert.equal(box().value, 'a frog who delivers mail across a flooded town, with boats')
       })
 
+      scenario.models = answered({ providers: [{ slug: 'relay', authenticated: true, models: [] }] })
+      await render()
+      check('an authenticated provider with no models keeps the draft and offers settings', () => {
+        const notice = doc.querySelector('.cs-b-provider')
+        assert.match(notice.textContent, /Connected · No models available/)
+        assert.doesNotMatch(notice.textContent, /signed in/)
+        assert.ok(button('Open provider settings'))
+        assert.equal(box().value, 'a frog who delivers mail across a flooded town, with boats')
+        assert.equal(doc.querySelector('.cs-b-new .cs-b-send').title, 'Choose an available model')
+      })
+
       // The hermretro profile lists providers, none signed in: say so, with the way there (no model is called to find out).
       scenario.models = answered({ providers: [{ slug: 'anthropic', name: 'Anthropic', authenticated: false, models: ['claude'] }] })
       await render()

@@ -375,8 +375,8 @@ def rpc_releases(ctx):
 def rpc_page_art(ctx):
     def answer(params, **_kwargs):
         try:
-            return page_art.page_art()
-        except OSError as error:
+            return page_art.page_art((params or {}).get("part"))
+        except (OSError, UnicodeError) as error:
             return {"ok": False, "code": "UNAVAILABLE", "error": str(error)}
 
     return answer
