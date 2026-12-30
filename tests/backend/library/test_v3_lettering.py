@@ -23,7 +23,7 @@ class Lettering(ComponentCase):
             self.assertEqual(list(result["matches"]), [KIT])
             self.assertEqual(result["reference"], "references/bare.md")
         self.assertEqual(self.call("search", query="2bpp")["inspect"], ["api:encode_tiles"])
-        files = ["art/gbart.py", "art/gbexport.py", "art/gbfont.py", "art/gbtiles.py"]
+        files = ["art/gbart.py", "art/gbatlas.py", "art/gbexport.py", "art/gbfont.py", "art/gbtiles.py"]
         self.assertEqual(self.call("inspect", name=KIT)["files"], files)
         self.assertEqual(self.call("validate", names=[KIT])["files"], files)
         self.call("add", names=[KIT, "new:local.wind"], ok=False)

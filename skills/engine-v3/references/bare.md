@@ -30,6 +30,24 @@ Fit 20 cells per line. Edit `art/gbfont.py` for extra glyphs. For custom art use
 `tiles(grid(rows))` from `art.gbtiles` and `art.gbart` on 8×8 blocks of dots or 0–3.
 Bit 7 is left. Pair low and high bytes **on every row**.
 
+For GBC maps use the same kit. It shares mirrored tiles and spills into VRAM bank 1.
+
+```python
+from pathlib import Path
+from art.gbatlas import label, pack
+from art.gbart import blank, blit
+
+pic = blank(160,144)
+blit(pic, label("SCORE 120"), 8, 8)
+bg = pack(pic, first=32)
+print(bg.counts)
+Path("src/bay.h").write_text(bg.header("bay"))
+```
+
+Include once after `<gb/gb.h>`. Call `draw_bay()` with the display off. Supply palette 0.
+IDs 0–31 stay free in both banks. Allow for sprite tiles sharing VRAM.
+Labels use capitals, digits and punctuation. For custom fonts pass `font=glyphs(rows,width=5)`.
+
 ## Routes
 
 Write play-routes.json in the game root. Build directly. Each step pairs held inputs with 1–8 integer expectations on visible globals.

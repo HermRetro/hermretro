@@ -7,8 +7,8 @@ from .shipped import Component, SHIPPED
 NAME = "kit:lettering"
 PARTS = (*SHIPPED[NAME].dependencies, NAME)
 SUMMARY = Component(
-    "Bare C bitmap fonts, 2bpp tiles and C arrays",
-    "Write art/labels.py as in engine-v3 references/bare.md. Run it with chromatic_project_script.",
+    "Bare C fonts, 2bpp tiles and two-bank GBC maps",
+    "Use art.gbatlas label and pack in chromatic_project_script. See engine-v3 references/bare.md.",
     "Offline only. Choose which data to include in the ROM.",
     keywords="glyphs lettering tilemap HUD pixel art tile packing",
 )
