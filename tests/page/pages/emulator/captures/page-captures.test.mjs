@@ -92,6 +92,46 @@ function painted(second, pixels, width) {
 }
 
 await runScenarios([
+  {
+    name: 'large capture gallery',
+    body: async helpers => {
+      const { act, check, click, dom, scenario, settle } = helpers
+      const { figure } = await strip(helpers, Array.from({ length: 85 }, (_, i) => 'clip-' + i + '.mp4'), { duration: 6, paint: painted })
+      const gallery = () => dom.window.document.querySelector('.cs-rp-caps')
+      const frame = dom.window.document.querySelector('.cs-rp-stage iframe').contentWindow
+      const commands = []
+      frame.postMessage = command => commands.push(command.type)
+      const saved = source => act(async () => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source, data: { cs: 'captured' } })))
+      const scans = () => scenario.invalidated.filter(key => key?.[1] === 'captures').length
+      const before = scans()
+      await saved(dom.window)
+      assert.equal(scans(), before)
+      await saved(frame)
+      check('one batch mounts and a write from the current frame refreshes it without polling', () => {
+        assert.equal(gallery().querySelectorAll('video').length, 8)
+        assert.ok(!figure('clip-8.mp4'))
+        assert.ok(!scenario.queries.filter(query => query.key === 'captures').some(query => query.refetchInterval))
+        assert.equal(scans(), before + 1)
+      })
+      const play = async name => act(async () => figure(name).querySelector('video').dispatchEvent(new dom.window.Event('play')))
+      await play('clip-0.mp4')
+      await act(async () => gallery().querySelector('button[aria-label="Older captures"]').click())
+      await settle()
+      check('playing a clip holds the game and paging away releases it', () => {
+        assert.deepEqual(commands.filter(type => ['hold', 'release'].includes(type)), ['hold', 'release'])
+        assert.ok(!figure('clip-0.mp4') && figure('clip-8.mp4'))
+        assert.equal(gallery().querySelectorAll('video').length, 8)
+      })
+      await play('clip-8.mp4')
+      await click('Captures')
+      await saved(frame)
+      check('closing the strip releases playback and stops refreshes', () => {
+        assert.ok(!gallery())
+        assert.equal(commands.at(-1), 'release')
+        assert.equal(scans(), before + 1)
+      })
+    }
+  },
   ...[{}, { instance: 'current-copy' }, { epoch: '' }].map(binding => ({
     name: `a gateway listing with ${Object.keys(binding)[0] ?? 'no export fields'}`,
     body: async helpers => {

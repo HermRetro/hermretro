@@ -61,7 +61,7 @@ function Starting({ game }) {
 
 const UNSEEN_MS = 8_000
 
-function useFrameShown(frameKey, ready) {
+function useSlowFrame(frameKey, ready) {
   const [late, setLate] = useState(null)
 
   useEffect(() => {
@@ -76,11 +76,11 @@ function useFrameShown(frameKey, ready) {
     return () => clearTimeout(timer)
   }, [frameKey, ready])
 
-  return ready || (frameKey !== null && late === frameKey)
+  return !ready && frameKey !== null && late === frameKey
 }
 
-export function PlayerStage({ game, gameError, player, visible, ready = false, frameRef, stageRef, frameKey, onLoad, ctx, query = '', over = null }) {
-  const shown = useFrameShown(frameKey ?? null, ready)
+export function PlayerStage({ game, gameError, player, visible, ready = false, retryFrame, frameRef, stageRef, frameKey, onLoad, ctx, query = '', over = null }) {
+  const slow = useSlowFrame(retryFrame === undefined ? null : frameKey ?? null, ready)
   let inner = null
 
   if (game) {
@@ -99,7 +99,14 @@ export function PlayerStage({ game, gameError, player, visible, ready = false, f
       })
     } else if (data?.url) {
       inner = [
-        shown ? null : jsx(Starting, { game }, 'starting'),
+        ready ? null : slow ? jsxs('div', {
+          className: 'cs-rp-msg cs-rp-starting',
+          role: 'status',
+          children: [
+            jsx('span', { children: 'Player is taking longer than expected' }),
+            jsx(Button, { disabled: !retryFrame, onClick: retryFrame, size: 'sm', variant: 'outline', children: 'Retry' })
+          ]
+        }, 'slow') : jsx(Starting, { game }, 'starting'),
         jsx(
           SandboxedFrame,
           { onLoad, ref: frameRef, sandbox: 'allow-scripts allow-downloads', src: query ? `${data.url}?${query}` : data.url, title: `${game.title} in ModRetro's Chromatic player` },
@@ -113,7 +120,7 @@ export function PlayerStage({ game, gameError, player, visible, ready = false, f
     inner = jsx('div', { className: 'cs-rp-msg', children: jsx(Working, { quiet: true, children: 'Reading your games…' }) })
   }
 
-  return jsxs('div', { 'aria-hidden': visible ? undefined : true, className: visible ? 'cs-rp-stage' : 'cs-rp-stage off', 'data-shown': shown || undefined, ref: stageRef, children: [inner, over] })
+  return jsxs('div', { 'aria-hidden': visible ? undefined : true, className: visible ? 'cs-rp-stage' : 'cs-rp-stage off', 'data-shown': ready || undefined, ref: stageRef, tabIndex: -1, children: [inner, over] })
 }
 
 export function PlayerAway({ where, onBring, stageRef, over = null }) {

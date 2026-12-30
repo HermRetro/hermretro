@@ -1,14 +1,8 @@
 import { atom, host, useEffect, useRef, useState, useValue } from '#sdk'
 import { saveCapture } from '#areas/player/index.js'
-import { checklist, withNote, withReport, withTick } from './checks.js'
+import { checklist } from './checks.js'
+import { rememberChecks, savedChecks } from './playtest-records.js'
 import { messageFor, promptFor } from './feedback.js'
-
-const KEY = 'playtest'
-const KEPT_GAMES = 40
-const readAll = ctx => {
-  const value = ctx.storage.get(KEY, null)
-  return value && typeof value === 'object' ? value : {}
-}
 
 // A send takes the inline frame out of the transcript before the gateway replies. Keep unsent
 // notes in memory across that handoff and closing/reopening the player. Never store frames on disk as drafts.
@@ -35,25 +29,6 @@ function sessionFor(key) {
   return session
 }
 
-function remember(ctx, gameId, build, answers) {
-  const all = readAll(ctx)
-  let saved = all[gameId] ?? {}
-
-  for (const { item, outcome } of answers) {
-    if (!item) continue
-    if (!outcome) {
-      saved = withNote(saved, build, item.key)
-      continue
-    }
-    saved = outcome === 'works'
-      ? withTick(saved, build, item.key, true)
-      : withReport(saved, build, item.key, item.text)
-  }
-
-  const others = Object.entries(all).filter(([id]) => id !== gameId)
-  ctx.storage.set(KEY, Object.fromEntries([...others.slice(-(KEPT_GAMES - 1)), [gameId, saved]]))
-}
-
 export function levelReport(card) {
   const prompts = card?.playtest
   if (!prompts?.length) return null
@@ -64,17 +39,17 @@ export function levelReport(card) {
   }
 }
 
-export function playtestChecks(ctx, gameId, build, report) {
-  const saved = build ? readAll(ctx)[gameId] : undefined
+export function playtestChecks(ctx, record, report) {
+  const saved = savedChecks(ctx, record)
   // Keep past drafts in Review when a revised report reuses the same check ID.
-  const items = checklist(report, build, saved).map(item => {
+  const items = checklist(report, record.n, saved).map(item => {
     const prompt = promptFor(item, report)
     return { ...item, prompt, draftKey: JSON.stringify([item.key, prompt]), level: report?.level }
   })
   return { items, pending: items.filter(item => ['fixed', 'failed', 'untested', 'review'].includes(item.state)) }
 }
 
-export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canUseBackend, frameRef }) {
+export function usePlaytest({ ctx, game, build, record, report, sessionKey, onSend, canUseBackend, frameRef }) {
   const [session] = useState(() => sessionFor(sessionKey))
   const { entries, sending } = useValue(session)
   const mounted = useRef(false)
@@ -83,7 +58,7 @@ export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canU
     return () => { mounted.current = false }
   }, [])
   const answers = entries.map(([, value]) => value).filter(value => value.text.trim())
-  const { items, pending } = playtestChecks(ctx, game.id, build, report)
+  const { items, pending } = playtestChecks(ctx, record, report)
   const update = (key, answer) => {
     const state = session.get()
     if (state.sending) return
@@ -119,7 +94,10 @@ export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canU
       if (build) {
         const currentKeys = new Set(items.map(item => item.draftKey))
         // Sending an answer closes the level's card, so a retry no longer finds its question listed.
-        remember(ctx, game.id, build, answers.filter(({ item }) => item?.level || currentKeys.has(item?.draftKey)))
+        const accepted = answers.filter(({ item }) => item?.level || currentKeys.has(item?.draftKey))
+        if (!rememberChecks(ctx, record, accepted)) {
+          host.notify({ kind: 'warning', message: 'Feedback sent. Could not save checkmarks.' })
+        }
       }
       return true
     } finally {

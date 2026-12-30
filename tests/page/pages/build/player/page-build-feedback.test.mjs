@@ -161,7 +161,7 @@ await runScenarios([
         assert.equal(prompts[0].session_id, 'rt-of-st-play')
         assert.match(prompts[0].text, /\/captures\/wings.png.*Frog Post.*Build #1.*1\. Can you hear the wings\?.*x=80, y=72.*Too quiet · After landing.*2\. Takeoff.*A neutral observation.*3\. Tail.*Works.*4\. Report issue.*The bird is stuck/s)
         assert.doesNotMatch(prompts[0].text, /Landing|Discard this edit/)
-        assert.deepEqual(scenario.storage.playtest[frog.id][1], { ticks: { '#tail': true }, reported: { sound: 'Sound' }, notes: { takeoff: true } })
+        assert.deepEqual(Object.values(scenario.storage.playtest)[0][0].answers, { ticks: { '#tail': true }, reported: { sound: 'Sound' }, notes: { takeoff: true } })
         assert.equal(composer().value, 'Keep this draft')
       })
       const finish = async () => {

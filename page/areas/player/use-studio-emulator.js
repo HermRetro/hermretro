@@ -43,6 +43,7 @@ export function useStudioEmulator({
   const [emuOpened, setEmuOpened] = useState(false)
   const [dismissed, setDismissed] = useState(null)
   const [capturesOpen, setCapturesOpen] = useState(false)
+  const [watchingClip, setWatchingClip] = useState(false)
   const pickedLibraryGame = Boolean(emu.id && emu.id !== DEMO_ID)
   const checkPicked = actionsReady && pickedLibraryGame
   const buildStatus = useQuery({
@@ -110,7 +111,7 @@ export function useStudioEmulator({
 
   useEffect(() => () => releaseLive('page'), [])
 
-  const { player, opened } = usePlayerQuery({
+  const { player, opened, retryFrame } = usePlayerQuery({
     id: game?.id ?? null,
     reload: emu.reload,
     game: current,
@@ -129,8 +130,8 @@ export function useStudioEmulator({
     : null
   const playerVisible = Boolean(showPlayerStage || frameKey) && pageLive && onEmulator
   const chromatic = useChromatic(game)
-  const visible = playerVisible && !optionsOpen && !chromatic
-  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data, canUseBackend), visible })
+  const visible = playerVisible && !optionsOpen && !chromatic && !watchingClip
+  const bridge = usePlayerBridge({ ctx, gameId: game?.id, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data, canUseBackend), visible })
   const { snap, saveForChat } = chromatic ?? bridge
   const ask = useCallback(() => askAboutGame(ctx, game, { snap, saveForChat }, canUseBackend), [ctx, game, snap, saveForChat, canUseBackend])
 
@@ -169,8 +170,10 @@ export function useStudioEmulator({
     player,
     playerVisible,
     rebuilt,
+    retryFrame,
     selected,
     setCapturesOpen,
+    setWatchingClip,
     setDismissed,
     setEmu,
     shelf,

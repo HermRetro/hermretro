@@ -52,6 +52,22 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
     assert.ok(conversation.node.querySelector('dialog.cs-ip[open]')); assert.ok(framePlay())
   })
   const playingFrame = inlineFrame()
+  const screen = conversation.node.querySelector('.cs-ip-screen')
+  const doc = dom.window.document
+  doc.fullscreenElement = screen
+  doc.exitFullscreen = async () => {
+    doc.fullscreenElement = null
+    doc.dispatchEvent(new dom.window.Event('fullscreenchange'))
+  }
+  await act(async () => {
+    screen.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  })
+  check('Escape leaves full screen with the same game still open in Build', () => {
+    assert.equal(doc.fullscreenElement, null)
+    assert.ok(inlineFrame() === playingFrame)
+  })
+  delete doc.exitFullscreen
+  delete doc.fullscreenElement
   scenario.games = answered({ games: [{ ...frog, webExport: false, web: null, session: { storedId: 'st-old' } }] })
   await conversation.rerender()
   check('the newest Build reply retains its active frame after a source edit', () => {

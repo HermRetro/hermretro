@@ -10,6 +10,7 @@ import {
   useState,
   useValue
 } from '#sdk'
+import { enterFullscreen } from '#shared/player/fullscreen.js'
 import { remember, stored } from '#shared/storage.js'
 import { claimLive } from '#shared/player/live.js'
 import { Footer } from '#shared/ui/page.js'
@@ -275,8 +276,9 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       focused: emulator.bridge.focused,
       rebuilt: emulator.rebuilt,
       capturesOpen: emulator.capturesOpen,
+      onPlayback: emulator.setWatchingClip,
       ask: emulator.ask,
-      fullScreen: () => void emulator.stageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
+      fullScreen: () => void enterFullscreen(emulator.stageRef.current),
       later: () => emulator.setDismissed(emulator.currentBuild),
       reload: () => emulator.setEmu(current => ({ id: emulator.game.id, reload: current.reload + 1 })),
       refresh: () => {
@@ -312,7 +314,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const stage =
     emulator.showPlayerStage || emulator.frameKey
       ? pageLive
-        ? jsx(PlayerStage, { ctx, frameKey: emulator.frameKey, frameRef, game: emulator.game, gameError: emulator.gameError, onLoad: emulator.onFrameLoad, player: emulator.player, ready: emulator.bridge.frame.ready, stageRef: emulator.stageRef, visible: emulator.playerVisible, over: playerOver }, 'player')
+        ? jsx(PlayerStage, { ctx, frameKey: emulator.frameKey, frameRef, game: emulator.game, gameError: emulator.gameError, onLoad: emulator.onFrameLoad, player: emulator.player, ready: emulator.bridge.frame.ready, retryFrame: emulator.retryFrame, stageRef: emulator.stageRef, visible: emulator.playerVisible, over: playerOver }, 'player')
         : emulator.onEmulator
           ? jsx(PlayerAway, { onBring: () => claimLive('page'), over: playerOver, stageRef: emulator.stageRef, where: 'Playing beside the chat' }, 'player')
           : null

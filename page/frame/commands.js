@@ -66,10 +66,14 @@ export function listenForCommands(annotate, saves, hold) {
 
   addEventListener('keydown', highlight, true)
   addEventListener('keyup', highlight, true)
-  addEventListener('blur', () => {
+  const clearKeys = () => {
     if (!held.size) return
     held.clear()
     publish()
+  }
+  addEventListener('blur', clearKeys)
+  document.addEventListener('hermretro-playback-change', () => {
+    if (document.hermretroPlaybackHeld) clearKeys()
   })
   addEventListener('focus', () => post({ cs: FROM_FRAME.FOCUS, value: true }))
   addEventListener('blur', () => post({ cs: FROM_FRAME.FOCUS, value: false }))

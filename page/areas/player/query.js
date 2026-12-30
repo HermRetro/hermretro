@@ -69,6 +69,7 @@ export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, prev
   const [loaded, setLoaded] = useState(null)
   const [last, setLast] = useState(() => ({ target, visit, id, reload, revision, enabled, empty: unavailable(game, null), key: ++nextRequest }))
   const [saved, setSaved] = useState(null)
+  const [retry, setRetry] = useState(null)
   const playing = loaded?.key === last.key ? loaded : null
   const empty = unavailable(game, playing)
   const build = followBuild && requestAllowed ? playableUpdate(game, playing) : null
@@ -76,26 +77,31 @@ export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, prev
   const changedVisit = last.visit !== visit && (!playing || (target === null && last.visit.connectionId !== visit.connectionId))
   // A swap flushed this frame before the change. It must never write against the new folder.
   const swapped = last.id === id && last.revision !== revision
-  const reopen = swapped || changedVisit || last.target !== target || last.id !== id || last.reload !== reload || last.enabled !== enabled || last.empty !== empty
+  const reopen = retry === last.key || swapped || changedVisit || last.target !== target || last.id !== id || last.reload !== reload || last.enabled !== enabled || last.empty !== empty
     || (build && build !== last.build)
   const replacing = reopen && !swapped && enabled && Boolean(playing) && saved !== last.key
-  const request = reopen && !replacing ? { target, visit, id, reload, revision, enabled, empty, build, key: ++nextRequest } : last
+  const boot = retry === last.key ? last.key : last.boot
+  const request = reopen && !replacing ? { target, visit, id, reload, revision, enabled, empty, build, boot, key: ++nextRequest } : last
 
   if (request !== last) {
     setLast(request)
   }
 
   useEffect(() => {
-    if (replacing) {
-      afterSaves(() => setSaved(last.key))
-    }
-  }, [replacing, last.key, target, id, reload, build])
+    if (!replacing) return
+    return afterSaves(() => setSaved(last.key), () => {
+      setRetry(null)
+      host.notify({ kind: 'warning', message: 'Could not save progress. The game stayed open.' })
+    })
+  }, [replacing, last.key, target, id, reload, build, retry])
 
   const queryKey = useMemo(() => [ID, 'player', ...(scope ? [scope] : []), request.id, request.reload, request.key], [scope, request])
   const queryResult = useQuery({
     queryKey,
     queryFn,
     enabled: enabled && requestAllowed,
+    // Opens are unique. No later visit can use a detached frame's URL.
+    gcTime: 0,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -120,5 +126,8 @@ export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, prev
     }
   }, [request.key, enabled, url, buildId, romSha256, builtAt])
 
-  return { player, opened: `${request.target}:${request.id}:${request.reload}:${request.revision ?? ''}` }
+  // The normal replacement path waits for the save before opening a fresh URL.
+  const retryFrame = enabled && requestAllowed && !replacing ? () => setRetry(request.key) : null
+  const opened = JSON.stringify([request.target, request.id, request.reload, request.revision, request.boot])
+  return { player, opened, retryFrame }
 }

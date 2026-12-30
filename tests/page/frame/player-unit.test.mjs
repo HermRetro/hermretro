@@ -139,6 +139,47 @@ await (async () => {
     assert.equal(context.state, 'running')
   })
 
+  test('restarting under a nested hold resumes only the final player and refreshes the controller', t => {
+    const { context, player, start, hold } = runtime(t)
+    const events = []
+    player.gamepad = {
+      gp: { apiID: 0 },
+      releaseGamepad() { events.push('release'); this.gp.apiID = undefined },
+      checkAlreadyConnected() { events.push('check'); this.gp.apiID = 1 }
+    }
+    const resume = player.resume
+    start()
+    hold('page', true)
+    hold('save', true)
+    hold('page', false)
+    assert.deepEqual(events, ['release'])
+    hold('save', false)
+    assert.deepEqual(events, ['release', 'check'])
+    hold('page', true)
+    start()
+    assert.equal(context.state, 'suspended')
+    assert.equal(player.isPaused, true)
+    hold('page', false)
+    assert.equal(player.resume, resume)
+    assert.equal(context.state, 'running')
+    assert.equal(player.isPaused, false)
+  })
+
+  test('loss of controller access while hidden still lets the game and audio resume', t => {
+    const { context, document, player, setHeld, start } = runtime(t)
+    player.gamepad = {
+      gp: { apiID: 0 },
+      releaseGamepad() { this.gp.apiID = undefined },
+      checkAlreadyConnected() { throw new DOMException('Denied', 'SecurityError') }
+    }
+    start()
+    setHeld(true)
+    setHeld(false)
+    assert.equal(document.hermretroPlaybackHeld, false)
+    assert.equal(player.isPaused, false)
+    assert.equal(context.state, 'running')
+  })
+
   test('a manual pause survives a visibility hold and release', t => {
     const { context, player, setHeld, start } = runtime(t)
 

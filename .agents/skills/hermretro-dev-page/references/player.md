@@ -204,6 +204,11 @@ oldest first, at most 20, only those with `t > since`. Written by `chromatic_pre
 Build passes `cursorOnly: true` to capture the selection time. This returns an empty list without opening the registry.
 
 ### `captures` → list
+
+The open strip shows eight items at a time. A successful frame upload posts {cs:'captured'} to
+its own bridge. The strip refreshes for that game, including after device captures, with no timer.
+Playing a video holds the game until the clip stops or leaves the strip.
+
 Params `{ "id": "…" }` → `{ "captures": [{ "path", "kind", "createdAt", "url" }] }` where `url` is the loopback media URL (frame-independent: `http://127.0.0.1:<port>/<token>/<id>/codex-captures/<cid>/media`).
 
 ## Page ↔ frame messages

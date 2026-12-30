@@ -3,14 +3,16 @@
 **Shows:** ModRetro's real player. The player itself is the shell's (it stays loaded while other pages are
 shown); this page's `Page` (`emulator-page.js`) adds the bar above it (`emulator-bar.js`) and the notice, and its `OverPlayer` what lies over the foot of the player's stage without moving it
 (`over-player.js`: the rebuilt banner, or the user's Chromatic over all of it, `#areas/chromatic`);
-the captures strip (`captures/captures.jsx`, shown while the bar's captures toggle is open, refetched
-every 5 s) lists the `captures` RPC (`backend/player/rpcs.py`, which reads `list_captures` in
+the captures strip (`captures/captures.jsx`, mounted only while the strip is visible,
+eight items per page, refreshed on open, request or a successful capture) lists the `captures` RPC (`backend/player/rpcs.py`, which reads `list_captures` in
 `backend/player/captures.py`: the game's `captures/` folder, newest first by `createdAt`). Under an MP4 or WebM the GIF
 button (`captures/gif-button.jsx`) takes up to six seconds from where that video stands. `captures/pictures.js` uses
 a separate player to read the frames and find the end of a WebM with no duration in its header.
 `captures/gif.js` fits the GIF under the 3 MB cover limit by reducing the scale from 3 to 1 and, only if needed,
 showing fewer pictures for the same duration. `capture_image` checks that the game still owns this folder
 and that no reset has cleared the captures since the page listed the video.
+Playing a clip holds the emulator until playback stops or the clip leaves the strip. The frame reports a
+successful capture upload to the parent without forwarding the media or its URL.
 The descriptor adds the row under it (`beside-chat/row.js`). `beside-chat/` is the emulator tab beside the chat that opens when
 the agent presents a game: a tab of the tool panel in Hermes's new layout, where it takes the game once it is on screen,
 a column of its own in the classic one. The nav segment carries a live dot while a game is loaded elsewhere, a red one while a Chromatic is recorded where nobody sees it (`Badge`).
@@ -47,7 +49,9 @@ Errors inside the player frame reach the app's developer console as `[Chromatic 
 (`page/shared/player/bridge.js`, forwarded by `page/frame/sandbox.js`). The stage (`page/areas/player/stage.js`)
 says what it is waiting for: "Starting the player for <game>…" while the `player` RPC runs, "The player could not
 start" with Refresh when that RPC failed, and with Build it in chat when the game has no playable build. If a frame
-loads but stays black, compare the game's `web.buildId` or `web.sha256` (`game_build_status`) with `buildId` or
+does not report ready within eight seconds, Retry requests a fresh frame after the current one
+keeps its save. A late ready signal reveals the original player and removes Retry. If the frame
+reports ready but stays black, compare the game's `web.buildId` or `web.sha256` (`game_build_status`) with `buildId` or
 `romSha256` (`player`). When they differ after a successful status check, the bar offers "Load the new build"
 (`emulator-bar.js`). More in
 [Common symptoms](../../../.agents/skills/hermretro-dev-debugging/references/debugging.md#common-symptoms).

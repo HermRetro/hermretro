@@ -88,6 +88,12 @@ export function installFetch() {
       input = new Request(input, { mode: 'cors', credentials: 'omit' })
     }
 
-    return realFetch(input, init)
+    const response = realFetch(input, init)
+    const method = init?.method ?? input?.method
+    if (method !== 'POST' || !/(?:^|\/)codex-captures(?:[?#]|$)/.test(input?.url ?? String(input))) return response
+    return response.then(result => {
+      if (result.ok) post({ cs: FROM_FRAME.CAPTURED })
+      return result
+    })
   }
 }

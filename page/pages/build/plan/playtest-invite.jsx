@@ -2,6 +2,7 @@ import { Codicon } from '#sdk'
 import { useGameImage } from '#areas/games/index.js'
 import { AssetImage } from '#pages/build/assets/images.js'
 import { canPlayInBuild } from '#pages/build/player/play-card.js'
+import { playtestRecord } from '#pages/build/player/playtest-records.js'
 import { levelReport, playtestChecks } from '#pages/build/player/use-playtest.js'
 
 export function PlaytestInvite({ ctx, game, builds, plan, played, onPlay, onSounds, approve, send, chat, change }) {
@@ -9,7 +10,7 @@ export function PlaytestInvite({ ctx, game, builds, plan, played, onPlay, onSoun
   const image = useGameImage(game, !build?.thumb)
   const preview = !image?.cover && image?.thumb
   const level = plan.cards.level
-  const { pending } = playtestChecks(ctx, game.id, build?.n, levelReport(level))
+  const { pending } = playtestChecks(ctx, playtestRecord(ctx, game, build), levelReport(level))
   const feedback = chat?.items?.some((item) => item.kind === 'user' && item.text?.startsWith('Playtest feedback · '))
   const playable = canPlayInBuild(game)
   const follow = feedback || pending.some((item) => item.state === 'fixed')

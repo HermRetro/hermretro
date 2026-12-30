@@ -126,3 +126,23 @@ test('a worker attachment exposes Saved states only while connected', async () =
   await tick()
   assert.deepEqual(posted.map(message => Boolean(message.history)), [false, true, false])
 })
+
+test('only a completed capture upload signals the gallery', async t => {
+  const { dom, posted } = frame('')
+  const { installFetch } = await import('#frame/sandbox.js')
+  const previous = globalThis.window
+  globalThis.window = dom.window
+  t.after(() => {
+    globalThis.window = previous
+    dom.window.close()
+  })
+  let ok = false
+  dom.window.fetch = async () => ({ ok })
+  installFetch()
+  await dom.window.fetch('./codex-captures', { method: 'POST' })
+  ok = true
+  await dom.window.fetch('./codex-captures')
+  await dom.window.fetch('./codex-save', { method: 'POST' })
+  await dom.window.fetch('./codex-captures', { method: 'POST' })
+  assert.deepEqual(posted.filter(event => event.cs === 'captured'), [{ cs: 'captured' }])
+})
