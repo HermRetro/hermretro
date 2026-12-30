@@ -60,6 +60,11 @@ def composed_schema(name, advertised, policy):
                 "runtime (default): edit assets/art/make.py, including C via g.helper and g.native. "
                 "bare: own the GBDK loop in src/main.c. Use kit:art for tiles and sprites."
             )
+        elif name == "chromatic_project_script":
+            result["description"] = (
+                "Run a game-relative Python helper or convert assets/art/make.py. Only successful edits return. For pixels use "
+                'chromatic_emulator_inspect {"view":"screen"}. ' + tool_hints.SCRIPT_LIMITS
+            )
         elif name == "chromatic_project_inspect":
             result["description"] = "Use {} for converted rooms, fields, checks and C sources."
         elif name == "chromatic_emulator_run" and "verify" in fields:

@@ -62,8 +62,29 @@ class GameQuality(unittest.TestCase):
                     "assets/art/make.py",
                 ):
                     self.assertEqual(tip in notice, foundation == "runtime", notice)
-                for tip in ("src/main.c", "play-routes.json", '["-:60",{"ready":1}]', "lo0,hi0", "bit 7 left"):
+                for tip in (
+                    "src/main.c",
+                    "play-routes.json",
+                    '["-:60",{"ready":1}]',
+                    "lo0,hi0",
+                    "bit 7 left",
+                    "bare.md",
+                ):
                     self.assertEqual(tip in notice, foundation == "bare", notice)
+
+    def test_only_v3_gets_text_screen_guidance_once_on_first_build(self):
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+            self.call("project_create", {"format": "c"}, {"template": "c", "select": True}, engine=engine)
+            data = {
+                "builder": "gbdk",
+                "success": True,
+                "rom": {"sha256": SHA, "path": "build/game.gbc"},
+                "budget": {"fixedRemaining": 72},
+            }
+            for first in (True, False):
+                notice = self.call("rom_build", data, engine=engine)["notice"]
+                self.assertIn("72 B", notice)
+                self.assertEqual('"view":"screen"' in notice, first and engine == engines.HERMRETRO_V3)
 
     def test_only_v2_opens_with_legacy_studio_game(self):
         for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):

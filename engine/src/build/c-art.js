@@ -34,20 +34,35 @@ function stale(file) {
   );
 }
 
+// Bare V3 games can have an unrelated Python art generator at the same path.
+// The converter package, plugin lock or any generated unit requires a valid index.
+function requiresIndex(name) {
+  return (
+    name === "assets/plugins.lock.json" ||
+    name.startsWith(ART + "hermretro/") ||
+    (name.startsWith(BAKED) && name !== INDEX)
+  );
+}
+
 // Compare the exact staged bytes. No project script runs implicitly at build time.
-// Removing the generator and its outputs together leaves an ordinary hand-written game.
 export async function checkArtwork(staging, files, settings = {}) {
   const legacy = settings.runtimeVersion === 3 && settings.converterVersion === 2;
   const composed = settings.runtimeVersion === 3 && !legacy;
   const input = (name) => name.startsWith(ART) || (composed && name.startsWith("assets/") && name !== PREVIEW);
   const hashes = new Map(files.map((file) => [file.path, file.sha256]));
+  const managed = composed
+    ? files.some(({ path }) => requiresIndex(path))
+    : legacy || hashes.has(ART + "make.py") || files.some(({ path }) => path.startsWith(BAKED));
   if (!hashes.has(INDEX)) {
-    if (legacy || hashes.has(ART + "make.py") || files.some((file) => file.path.startsWith(BAKED))) stale(INDEX);
+    if (managed) stale(INDEX);
     return;
   }
   let index;
   try {
-    index = JSON.parse(await readFile(path.join(staging, INDEX), "utf8"));
+    const text = await readFile(path.join(staging, INDEX), "utf8");
+    // A helper can clear a placeholder but cannot delete files from the game.
+    if (!managed && !text.length) return;
+    index = JSON.parse(text);
   } catch {
     stale(INDEX);
   }

@@ -106,6 +106,30 @@ test("V3 inspection stays compact and tolerates stale or invalid optional hints"
   assert.ok(broken.sources.some((name) => name.includes("baked")));
 });
 
+test("only unmanaged V3 art can omit the conversion index", async (t) => {
+  const { root, write } = await cStudio(t, "Hill", { ...meta, "hermretro/foundation": "bare" });
+  const index = "src/baked/index.json";
+  const custom = ["assets/art/make.py", "assets/art/dawn.png", "src/art.h"];
+  const v3 = { runtimeVersion: 3, converterVersion: 3 };
+  const check = (paths, settings = v3) =>
+    checkArtwork(root, paths.map((path) => ({ path, sha256: "staged" })), settings);
+  const stale = { code: "STALE_ARTWORK" };
+  await check(custom);
+  await assert.rejects(check(custom, { runtimeVersion: 2 }), stale);
+  await assert.rejects(check(custom, { ...v3, converterVersion: 2 }), stale);
+
+  await write(index, "");
+  await check([...custom, index]);
+  for (const managed of ["assets/plugins.lock.json", "assets/art/hermretro/game.py", "src/baked/art.c"]) {
+    await assert.rejects(check([...custom, managed]), stale);
+    await assert.rejects(check([...custom, managed, index]), stale);
+  }
+  for (const invalid of ["{", "{}", "null"]) {
+    await write(index, invalid);
+    await assert.rejects(check([...custom, index]), stale);
+  }
+});
+
 test("native ownership cannot excuse missing units, modified inputs or false paths", async (t) => {
   const { root, write } = await cStudio(t, "Cove", meta);
   const location = "src/baked/index.json";

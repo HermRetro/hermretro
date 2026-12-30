@@ -162,6 +162,17 @@ test("SDCC's implicit declaration warning points to the header even beside an ar
   assert.match(diagnostics[4].suggestedAction, /declared size/);
 });
 
+test("a successful link can still leave the display unreachable after a byte counter wraps", async () => {
+  const lines = [
+    "src/main.c:769: warning 94: comparison is always true due to limited range of data type",
+    "src/main.c:773: warning 126: unreachable code",
+  ];
+  const diagnostics = await cOutputDiagnostics({success:true, staged:["src/main.c"], stdout:"", stderr:lines.join("\n")});
+  assert.deepEqual(diagnostics.map(d => [d.severity, d.line]), [["warning", 769], ["warning", 773]]);
+  assert.match(diagnostics[0].suggestedAction, /wraps after 255.*uint16_t/);
+  assert.match(diagnostics[1].suggestedAction, /preceding branch or loop/);
+});
+
 test("what the compiler and linker print is read as the cause it is", async () => {
   const read = await cOutputDiagnostics({
     success: false,

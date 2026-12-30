@@ -2,6 +2,8 @@
 // audible output or a particular LCD state. Verify those on the actual ROM.
 const REGISTER = /\b(?:R_)?(NR5[012]|[BO]CP[SD]|(?:BG|OB)P[ID])(?:_REG)?\s*=(?!=)\s*([^;]+);/g;
 const SIMPLE = /^(0x[\da-f]+|\d+)[ul]*$/i;
+const FULL_MAP_COPY =
+  /\b(?:vram_copy|memcpy|set_data)\s*\(\s*(?:\([^()]{1,40}\)\s*)?0x9[8c]00u?\s*,\s*\w+\s*,\s*(?:360u?|20u?\s*\*\s*18u?)\s*\)/i;
 
 function literal(text) {
   const token = SIMPLE.exec(text.trim());
@@ -21,8 +23,18 @@ function fixedAddress(value) {
 
 export function registerChecks(warn) {
   let audioOff = false;
+  let mapReported = false;
   const palettes = new Map();
   return (text, line) => {
+    if (!mapReported && FULL_MAP_COPY.test(text)) {
+      mapReported = true;
+      warn(
+        line,
+        "C_TILEMAP_STRIDE",
+        "A contiguous 360-byte copy to the tilemap may scramble a 20×18 picture. VRAM rows are 32 tiles wide.",
+        "Use set_bkg_tiles(0, 0, 20, 18, ids) or copy 20 bytes per row to base + 32 * y. Apply the same stride to attributes.",
+      );
+    }
     // Only follow straight-line code in one block.
     if (/[{}]|\b(?:if|else|while|for|case|return|goto)\b|^\s*#/.test(text)) {
       audioOff = false;

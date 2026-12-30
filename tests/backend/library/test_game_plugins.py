@@ -13,6 +13,18 @@ from .plugin_fixture import ComponentCase
 
 
 class PluginTools(ComponentCase):
+    def test_an_empty_placeholder_does_not_block_a_bare_game_or_authorize_a_lock(self):
+        index = self.one / "src/baked/index.json"
+        index.parent.mkdir(parents=True, exist_ok=True)
+        index.write_bytes(b"")
+        self.assertEqual(self.call("list")["active"], [])
+        lock = self.one / "assets/plugins.lock.json"
+        lock.parent.mkdir(exist_ok=True)
+        lock.write_text('{"api":1,"plugins":{}}')
+        self.assertIn("conversion index", self.call("list", ok=False)["error"])
+        index.write_text("{")
+        self.assertIn("conversion index", self.call("list", ok=False)["error"])
+
     def test_batch_inspection_keeps_matches_and_suggests_only_available_packages(self):
         reply = self.call("inspect", names=["audio", "animations", "motion", "api:unknown"])
         self.assertEqual(list(reply["plugins"]), ["audio", "motion"])

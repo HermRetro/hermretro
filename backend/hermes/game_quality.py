@@ -210,7 +210,8 @@ def observe(state, tool, args, data, *, response=None):
             if args.get("foundation") == "bare":
                 return (
                     'Edit src/main.c. Test globals in play-routes.json, e.g. {"idle":[["-:60",{"ready":1}]]}. '
-                    "Raw tiles pair low then high bytes per row (lo0,hi0,…,lo7,hi7), bit 7 left."
+                    "See engine-v3 references/bare.md for palette fitting, sprites and fonts. "
+                    "Raw tiles pair lo0,hi0,…,lo7,hi7, bit 7 left."
                 )
             return (
                 "Keep hr_run(). In assets/art/make.py use `from hermretro import Game` and g.helper for custom C. "
@@ -259,7 +260,12 @@ def observe(state, tool, args, data, *, response=None):
         if state.pop("firstPlay", None) and data["rom"].get("path") and "quickCheck" not in args:
             if data.get("incremental") and data.get("routeChecks"):
                 return warning
-            if chosen.open_design:
+            if chosen.game_plugins:
+                tip = (
+                    'Use chromatic_emulator_run with romPath, then chromatic_emulator_step. '
+                    'Read pixels with chromatic_emulator_inspect {"view":"screen"}. Frame files stay outside scripts.'
+                )
+            elif chosen.open_design:
                 tip = 'Check the brief on the ROM with chromatic_emulator_run then chromatic_emulator_step. Idle with inputs:"-:60".'
             else:
                 tip = (

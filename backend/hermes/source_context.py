@@ -97,11 +97,18 @@ class SourceContext:
         self.edited = 0
         self.gap_offered = False
 
-    def prototype(self):
+    def prototype(self, path=None):
         if not self.offered and not self.prototype_offered:
             self.prototype_offered = True
             if self.composed:
-                return 'After editing assets/art/make.py use chromatic_rom_build {"convert":true}. Check verification.'
+                if path and "/assets/art/" in path and path.endswith(".py"):
+                    return (
+                        'Runtime assets/art/make.py: chromatic_rom_build {"convert":true}. '
+                        'Bare C: run the helper with chromatic_project_script, then chromatic_rom_build {}.'
+                    )
+                if path and path.endswith(".py") and ("/art/" in path or "/scratch/" in path):
+                    return "Run this helper with chromatic_project_script using its game-relative path."
+                return 'Build C with chromatic_rom_build {}. Use {"convert":true} for assets/art/make.py edits.'
             if self.studio:
                 return "If using assets/art/make.py, run chromatic_project_script after edits. " + OBSERVE
             return PROTOTYPE
@@ -122,7 +129,7 @@ class SourceContext:
         if written:
             self.lines[path] = dict(enumerate(text.split("\n"), 1))
         tips = []
-        if path.endswith(("/docs/game/TEST-PLAN.md", ".py")) and (tip := self.prototype()):
+        if path.endswith(("/docs/game/TEST-PLAN.md", ".py")) and (tip := self.prototype(path)):
             tips.append(tip)
         if path.endswith((".c", ".h")):
             self.edited += len(text)

@@ -39,6 +39,12 @@ async function located(line, staged, onDisk) {
 // SDCC also reports "too many parameters" when it has not seen the declaration.
 // Name a header only for known APIs and only on an implicit declaration warning.
 function warningAction(line) {
+  if (line.includes(": warning 94: comparison is always")) {
+    return "Check the comparison against the variable's range. A uint8_t counter wraps after 255. Use uint16_t to reach larger bounds.";
+  }
+  if (line.includes(": warning 126: unreachable code")) {
+    return "Check the preceding branch or loop, especially an always-true comparison. A constant feature switch can also exclude this code.";
+  }
   const name = /: warning 112: function '([A-Za-z_]\w*)' implicit declaration$/.exec(line)?.[1];
   if (name) {
     if (/^(set_(bkg|sprite)_palette(_entry)?|cpu_(slow|fast)|set_default_palette|cgb_compatibility)$/.test(name)) {

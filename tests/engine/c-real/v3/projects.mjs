@@ -72,6 +72,23 @@ void main(void) {
   assert.equal(next.routeChecks.results[0].status, "failed");
 });
 
+test("a bare V3 game builds hand-generated art without running a converter", { skip }, async (t) => {
+  const { call, write } = await cStudio(t, "Cable", { ...meta, "hermretro/foundation": "bare" });
+  await write("assets/art/make.py", 'raise RuntimeError("must never run during a C build")');
+  await write("src/art.h", "#define FIRST_STOP 3\n");
+  await write("src/main.c", `#include <gb/gb.h>
+#include "art.h"
+uint8_t stop;
+void main(void) { stop = FIRST_STOP; for (;;) vsync(); }`);
+  await write("play-routes.json", JSON.stringify({ opening: [["-:8", { stop: 3 }]] }));
+  const first = await call("rom_build");
+  assert.equal(first.verification, "passed");
+  await write("src/art.h", "#define FIRST_STOP 2\n");
+  const second = await call("rom_build");
+  assert.notEqual(second.rom.sha256, first.rom.sha256);
+  assert.equal(second.verification, "failed");
+});
+
 test("V3 runtime compiles and reuses the unchanged core", { skip }, async (t) => {
   const { call, write } = await cStudio(t, "Wind", meta);
   const result = await call("rom_build");

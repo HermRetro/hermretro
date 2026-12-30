@@ -345,6 +345,19 @@ class SourceFeedback(unittest.TestCase):
         self.assertIn("chromatic_project_script", v2[1]["content"])
         self.assertNotIn("convert", v2[1]["content"])
         self.assertIn('chromatic_rom_build {"convert":true}', json.loads(v3[1]["content"])["notice"])
+        self.assertIn("Bare C", json.loads(v3[1]["content"])["notice"])
+
+    def test_v3_art_and_scratch_helpers_do_not_trigger_runtime_conversion_advice(self):
+        for path in ("/game/art/make.py", "/game/scratch/probe.py"):
+            with self.subTest(path=path):
+                script = self.write("print(1)")
+                script[0]["tool_calls"][0]["function"]["arguments"]["path"] = path
+                script[1]["content"] = json.dumps({"verified": True, "files_modified": [path]})
+                rows = file_feedback.compact(script + script, studio=True, composed=True)
+                notice = json.loads(rows[1]["content"])["notice"]
+                self.assertIn("chromatic_project_script", notice)
+                self.assertNotIn("convert", notice)
+                self.assertNotIn("notice", rows[3]["content"])
 
     def test_prompt_before_bulk_scripts_and_after_generated_loop_only_once(self):
         script = self.write("print(1)")

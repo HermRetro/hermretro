@@ -4,6 +4,14 @@ import { nativeAdvice, nativeAudit } from "../../../engine/src/build/c-native.js
 
 const probe = (text) => nativeAdvice("src/main.c", text);
 
+test("a raw full-screen copy to a tilemap suggests the hardware stride once", () => {
+  const messages = probe('/* vram_copy(0x9800, map, 360); */\nvram_copy(0x9800u, map_shadow, 360u);\nvram_copy(0x9800u, attr, 360u);');
+  assert.deepEqual(messages.map(m => [m.code, m.line]), [["C_TILEMAP_STRIDE", 2]]);
+  assert.match(messages[0].suggestedAction, /32 \* y/);
+  assert.equal(probe("memcpy((uint8_t *)0x9C00, ids, 20 * 18);").length, 1);
+  assert.deepEqual(probe("memcpy(0x8000, tiles, 360); vram_copy(0x9800u, ids, 20); set_bkg_tiles(0,0,20,18,ids);"), []);
+});
+
 test("a long destination does not widen intermediate 16-bit pixel math", () => {
   const warnings = probe(`#define HALF_W 6
 #define BASE 104

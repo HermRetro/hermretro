@@ -4,6 +4,7 @@ Search a single installed header, e.g. `search_files {"path":"gbdk:gb.h","patter
 Use `gbdk:cgb.h` for palettes, `gbdk:hardware.h` for registers, `gbdk:metasprites.h` for groups.
 In C include `<gb/gb.h>` and `<gb/cgb.h>`. Count tiles in `set_bkg_data`, palettes in `set_bkg_palette`.
 Use `set_bkg_tiles(x,y,w,h,ids)` with w×h map bytes. Place sprites at `move_sprite(i,x+8,y+16)`.
+For 360 cells use a 16-bit counter. Raw VRAM maps and attributes have 32-byte rows, including 12 offscreen cells.
 Capture one press with `uint8_t down = joypad(), pressed = down & ~previous;` then store `previous = down;` each frame.
 
 Include `"coordinates.h"` in new V3 games. `hr_coord_t x=HR_Q4(159);` stores signed

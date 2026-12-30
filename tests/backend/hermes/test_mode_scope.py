@@ -501,6 +501,8 @@ class ModeScope(unittest.TestCase):
         for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3, engines.HERMRETRO, engines.SCRATCH):
             chat = self.start(engine, False)
             scoped = catalog.request({"tools": tools}, session_id=chat)["request"]["tools"]
+            helper = next((item for item in scoped if item["name"] == "chromatic_project_script"), {})
+            self.assertEqual('"view":"screen"' in helper.get("description", ""), engine == engines.HERMRETRO_V3)
             for hint in ("assets/art/make.py", "actors[2].state", "inspect and screens"):
                 self.assertEqual(
                     hint in json.dumps(scoped), engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3), (engine, hint)
