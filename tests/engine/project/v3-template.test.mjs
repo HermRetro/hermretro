@@ -118,13 +118,16 @@ test("only unmanaged V3 art can omit the conversion index", async (t) => {
   await assert.rejects(check(custom, { runtimeVersion: 2 }), stale);
   await assert.rejects(check(custom, { ...v3, converterVersion: 2 }), stale);
 
-  await write(index, "");
-  await check([...custom, index]);
-  for (const managed of ["assets/plugins.lock.json", "assets/art/hermretro/game.py", "src/baked/art.c"]) {
-    await assert.rejects(check([...custom, managed]), stale);
-    await assert.rejects(check([...custom, managed, index]), stale);
+  for (const empty of ["", "{}", "[ ]\n"]) {
+    await write(index, empty);
+    await check([...custom, index]);
+    for (const managed of ["assets/plugins.lock.json", "assets/art/hermretro/game.py", "src/baked/art.c"]) {
+      await assert.rejects(check([...custom, managed]), stale);
+      await assert.rejects(check([...custom, managed, index]), stale);
+    }
+    await assert.rejects(check([...custom, index], { runtimeVersion: 2 }), stale);
   }
-  for (const invalid of ["{", "{}", "null"]) {
+  for (const invalid of ["{", "null", "[0]", '{"outputs":{}}']) {
     await write(index, invalid);
     await assert.rejects(check([...custom, index]), stale);
   }

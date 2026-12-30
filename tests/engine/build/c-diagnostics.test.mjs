@@ -173,6 +173,28 @@ test("a successful link can still leave the display unreachable after a byte cou
   assert.match(diagnostics[1].suggestedAction, /preceding branch or loop/);
 });
 
+test("V3 combines consecutive unreachable statements without hiding source lines or other causes", async () => {
+  const unreachable = (file, n) => file + ":" + n + ": warning 126: unreachable code";
+  const main = "src/main.c", other = "src/art.c";
+  const lines = [
+    ...Array.from({length: 17}, (_, i) => unreachable(main, 100+i)),
+    unreachable(other, 8),
+    unreachable(other, 11),
+    other + ":12: error 101: too many parameters",
+    unreachable(other, 15),
+  ];
+  const args = {success:false, stdout:"", stderr:lines.join("\n"), staged:[main,other]};
+  const original = await cOutputDiagnostics(args);
+  assert.deepEqual(original.map(d => d.message), lines);
+  const compact = await cOutputDiagnostics({...args,groupWarnings:true});
+  assert.deepEqual(compact.map(d => d.line), [100,116,8,12,15]);
+  for(let i=100;i<116;i++) assert.ok(compact[0].message.includes(String(i)));
+  assert.equal(compact[1].message,lines[16]);
+  assert.equal(compact[2].message,lines[17]+" (also at 11)");
+  assert.equal(compact[3].severity,"error");
+  assert.equal(compact[4].message,lines.at(-1));
+});
+
 test("what the compiler and linker print is read as the cause it is", async () => {
   const read = await cOutputDiagnostics({
     success: false,

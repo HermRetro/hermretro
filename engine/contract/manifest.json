@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1313,
  "symlink_count": 0,
- "total_bytes": 41521337,
+ "total_bytes": 41522981,
  "suffix_counts": {
   ".js": 481,
   ".py": 288,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "00280f4805169429131894c53e4b947f3d82ab4a8e91914aeba0ba70d21a2e6a",
+ "aggregate_sha256": "70ec9e3448e3458ba2976b87551e484a34af7c769d0bc466abba1c07a83c3af3",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2055998,
+   "size": 2056483,
    "mode": "0o644",
-   "sha256": "9a5338a36a2d5068ec2a34bb26e05484de3254dc4b266762cac0026ad80e7789"
+   "sha256": "46a33155cb20c7d2b70e90bbe463cb9ea8089918795d38dde711a72317b310a1"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -4567,9 +4567,9 @@
   {
    "path": "src/build/c-art.js",
    "type": "file",
-   "size": 5566,
+   "size": 5744,
    "mode": "0o644",
-   "sha256": "4762e2423fcf87b9ac4100a432e41a9e952f25c3b24c3c243ea36821974e1506"
+   "sha256": "cbed5f4e61bebebeaae4f425123f82bb896ed4b794e451d721956e9604b320db"
   },
   {
    "path": "src/build/c-banks.js",
@@ -4581,9 +4581,9 @@
   {
    "path": "src/build/c-build.js",
    "type": "file",
-   "size": 16659,
+   "size": 16715,
    "mode": "0o644",
-   "sha256": "18bf7d6df795316b049546dd9aa0e4793b29d28f973d1d5bb4b5848b32aa32d4"
+   "sha256": "c9207ab624a296f6c36c0bbb3b4103d55ff467503e8824cefa8a9705e508c42e"
   },
   {
    "path": "src/build/c-cache.js",
@@ -4623,9 +4623,9 @@
   {
    "path": "src/build/c-diagnostics.js",
    "type": "file",
-   "size": 8109,
+   "size": 9034,
    "mode": "0o644",
-   "sha256": "a9eb91a5218b32960c14dc208fe91893de1acce439977937dd44f1194b56f5ce"
+   "sha256": "93dccb14e79058d6546009e7be41d407087deeb480e3d43dd40926b9a555f95f"
   },
   {
    "path": "src/build/c-footprint.js",

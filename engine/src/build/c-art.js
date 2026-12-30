@@ -60,9 +60,11 @@ export async function checkArtwork(staging, files, settings = {}) {
   let index;
   try {
     const text = await readFile(path.join(staging, INDEX), "utf8");
-    // A helper can clear a placeholder but cannot delete files from the game.
-    if (!managed && !text.length) return;
+    // Helpers can empty a placeholder but cannot remove a file from a game.
+    // Recognize only empty containers in a project with no managed artifacts.
+    if (!managed && !text.trim()) return;
     index = JSON.parse(text);
+    if (!managed && (Array.isArray(index) || isObject(index)) && !Object.keys(index).length) return;
   } catch {
     stale(INDEX);
   }

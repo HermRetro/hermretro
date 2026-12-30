@@ -148,13 +148,36 @@ async function lineDiagnostic(line, success, staged, onDisk) {
   };
 }
 
+// SDCC can emit one warning per statement after a single bad loop. Keep
+// distinct causes visible within the response limit. The build log stays raw.
+function groupUnreachable(items) {
+  const result = [];
+  const unreachable = (item) =>
+    item.code === "COMPILER_WARNING" && item.message.endsWith(": warning 126: unreachable code");
+  for (let i = 0; i < items.length; i++) {
+    const first = items[i];
+    const lines = [];
+    if (unreachable(first)) {
+      while (i + 1 < items.length && lines.length < 15) {
+        const next = items[i + 1];
+        if (next.resourcePath !== first.resourcePath || !unreachable(next)) break;
+        lines.push(next.line);
+        i++;
+      }
+    }
+    result.push(lines.length ? { ...first, message: first.message + " (also at " + lines.join(", ") + ")" } : first);
+  }
+  return result;
+}
+
 /** What a C build's commands printed, as diagnostics: errors, the link's refusals, and the compiler's warnings in the
  * game's files, the paths it staged (`staged`), which `onDisk` looks up in the staged copy; an error is located in
  * those files the same way. */
-export async function cOutputDiagnostics({ stdout, stderr, success, staged, onDisk }) {
+export async function cOutputDiagnostics({ stdout, stderr, success, staged, onDisk, groupWarnings = false }) {
   const lines = `${stderr}\n${stdout}`
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-  return (await Promise.all(lines.map((line) => lineDiagnostic(line, success, staged, onDisk)))).filter(Boolean);
+  const items = (await Promise.all(lines.map((line) => lineDiagnostic(line, success, staged, onDisk)))).filter(Boolean);
+  return groupWarnings ? groupUnreachable(items) : items;
 }

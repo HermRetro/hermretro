@@ -38,9 +38,12 @@ class GamePlugins:
         except FileNotFoundError:
             raw = None
         try:
-            index = json.loads(raw) if raw else {}
+            index = json.loads(raw) if raw and raw.strip() else {}
         except (ValueError, RecursionError):
             raise ValueError("Repair the game's conversion index.") from None
+        placeholder = raw is not None and index in ([], {})
+        if placeholder:
+            index = {}
         if not isinstance(index, dict) or not isinstance(index.get("inputs", {}), dict):
             raise ValueError("Repair the game's conversion index.")
         profile = index.get("profile")
@@ -54,7 +57,7 @@ class GamePlugins:
             if locked:
                 raise ValueError("Restore the missing plugin lock from the last conversion.") from None
             return {}
-        if raw == b"":
+        if placeholder:
             raise ValueError("Repair the game's conversion index before using the plugin lock.")
         if locked and sha256(data).hexdigest() != locked:
             raise ValueError("The plugin lock changed outside conversion. Restore it before proceeding.")

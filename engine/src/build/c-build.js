@@ -326,6 +326,7 @@ async function runCCompiler(project, options, { check, pairing } = {}) {
           stdout,
           stderr,
           success,
+          groupWarnings: settings.runtimeVersion === 3,
           staged: files.map((file) => file.path),
           onDisk: (name) => exists(path.join(staging, name)),
         })),
