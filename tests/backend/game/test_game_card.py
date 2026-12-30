@@ -259,6 +259,11 @@ class CardFile(unittest.TestCase):
             ({"genres": ["Arcade"] * 4}, "At most 3 genres."),
             ({"tags": ["x" * 30]}, "Each tag is 1 to 24 characters."),
             (
+                {"controls": {"A": "x" * 82, "B": "y" * 89}},
+                "Action for 'A' is 82 characters (max 60). Action for 'B' is 89 characters (max 60).",
+            ),
+            ({"controls": {"Z" * 24: "jump"}}, "Button 1 is 24 characters (max 20)."),
+            (
                 {"controls": {"A": ""}},
                 "Each control is a button name (up to 20 characters) and what it does (up to 60 characters).",
             ),

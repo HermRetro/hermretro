@@ -176,7 +176,9 @@ def _failure(code, output, engine):
                 "Possible resource limit (20s CPU, Linux 512 MiB). Split the work into smaller batches. "
                 "Return successfully to keep progress in scratch/. This run published nothing."
             )
-        elif "FileNotFoundError" in output and ("gbdk.json" in output or "build/" in output):
+        elif "FileNotFoundError" in output and (
+            "gbdk.json" in output or "build/" in output or engines.of(engine).game_plugins
+        ):
             hint = "Only editable project folders are staged. Pass needed values via args."
         elif "BlockingIOError" in output or "multiprocessing" in output:
             hint = "Use a single process. Save intermediate results in scratch/ on successful exit."
@@ -214,6 +216,8 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
                 and any(Path(name) in before for name in ART_FILES)
             )
             try:
+                if error_detail is None and engines.of(scope.engine).game_plugins:
+                    error_detail = "helper"
                 code, output = script_runner.run(work, str(script), params, prefer_art, runtime, error_detail)
             except subprocess.TimeoutExpired as error:
                 if not engines.of(scope.engine).authoring_helpers:

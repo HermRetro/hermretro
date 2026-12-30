@@ -31,7 +31,10 @@ if pillow:
 elif packages:
     sys.path.append(packages)
 prefer_art = sys.argv.pop(1) == "1"
-compact_errors = sys.argv.pop(1) == "1"
+detail = sys.argv.pop(1)
+if detail == "helper":
+    import traceback
+    workspace = os.getcwd()
 sys.argv = sys.argv[1:]
 sys.path.insert(0, os.getcwd())
 if prefer_art:
@@ -40,9 +43,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(sys.argv[0])))
 script = sys.argv[0]
 try:
     runpy.run_path(script, run_name="__main__")
-except (TypeError, ValueError) as error:
+except Exception as error:
     sys.stdout.flush()
-    if not compact_errors:
+    if detail == "helper" and error.__cause__ is None and error.__context__ is None:
+        # Keep the editable call site and failing expression, including assertions without a message.
+        frames = []
+        for frame in traceback.extract_tb(error.__traceback__):
+            if frame.filename.startswith("<"):
+                continue
+            file = os.path.relpath(frame.filename, workspace)
+            if not file.startswith("../"):
+                frames.append(f"{file}:{frame.lineno}: {(frame.line or '')[:180]}")
+        if frames:
+            diagnosis = "".join(traceback.format_exception_only(type(error), error)).strip()
+            raise SystemExit("\\n".join([*frames[-4:], diagnosis])) from None
+    if detail != "compact" or not isinstance(error, (TypeError, ValueError)):
         raise
     # Use the innermost call in the editable script, skipping library plumbing.
     frame = error.__traceback__
@@ -134,7 +149,7 @@ def run(
         command = _mac(work, python, runtime)
     else:
         raise OSError("Unsupported script sandbox.")
-    flags = [str(int(prefer_art)), str(int(error_detail == "compact"))]
+    flags = [str(int(prefer_art)), error_detail or ""]
     command.extend([str(python), "-ISB", "-c", _BOOT, packages, pillow, *flags, script, *args])
     with tempfile.TemporaryFile() as output:
         result = subprocess.run(
@@ -148,7 +163,7 @@ def run(
             close_fds=True,
         )
         # Retain the final diagnosis even if the converter logged a long progress report.
-        limit = ERROR_TAIL if error_detail == "compact" else OUTPUT_LIMIT
+        limit = ERROR_TAIL if error_detail in ("compact", "helper") else OUTPUT_LIMIT
         if error_detail and result.returncode and output.seek(0, 2) > limit:
             output.seek(-limit, 2)
             return result.returncode, "… " + output.read(limit).decode("utf-8", errors="replace")
