@@ -269,11 +269,9 @@ class Discovery(unittest.TestCase):
         self.assertEqual(result["calls"][0]["arguments"], {"symbol": "hp", "view": "memory"})
 
     def project_files(self, session, root):
-        from tools.calls import handle_function_call
-
         def call(name, args):
             def dispatch(effective):
-                return handle_function_call(name, effective, session_id=session, enabled_toolsets=["file"])
+                return json.dumps(bridge(name, effective, session, restricted=True))
 
             return json.loads(self.execute(name, args, session, dispatch))
 
