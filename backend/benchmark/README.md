@@ -234,8 +234,10 @@ Hermes's terminal and file tools are not hermretro's: as for every game, a shell
   The optional `metrics` cover all measured calls up to the event reader's 8 MiB limit. Earlier runs
   without facts omit them. Mixed, truncated or otherwise incomplete evidence marks the metrics partial.
   - `first` gives elapsed seconds at tool completion. Build requires positive compilation evidence.
-    Optional `mechanic` records a positive `quickCheck` or `tryInput` response versus neutral on the current build, separately
-    from recorded play. Missing evidence leaves it absent.
+    Optional `mechanic` records the first positive `quickCheck` or `tryInput` response versus neutral,
+    or a passing `.prove()` route whose checked state changed when one button was omitted.
+    This measures input response. Checking whether it matches the brief still takes a task-specific test.
+    Missing evidence leaves it absent.
     Playable requires a passed check on that build, either a retained playtest (all checks in that call
     passed), an explicit replay verdict or an asserted route in a matching recording. A saved route
     counts only when the executed steps include an expectation, even with a shorter prefix. Review means a

@@ -120,6 +120,28 @@ def positive_tap(trial):
     )
 
 
+def proved_input(routes):
+    """A passing .prove() replay changed a checked field when a single button was omitted."""
+    rows = routes.get("results")
+    if not isinstance(rows, list):
+        return False
+    for row in rows:
+        if not isinstance(row, dict) or row.get("status") != "passed":
+            continue
+        checks = row.get("comparisons")
+        if not isinstance(checks, list):
+            continue
+        for check in checks:
+            if (
+                isinstance(check, dict)
+                and check.get("without") in ("a", "b", "up", "down", "left", "right", "start", "select")
+                and isinstance(check.get("field"), str)
+                and check["field"]
+            ):
+                return True
+    return False
+
+
 def evidence(name, args, answer, failed):
     data = obj(answer.get("structuredContent"))
     failed = bool(
@@ -137,9 +159,11 @@ def evidence(name, args, answer, failed):
         facts["build"] = "failed" if failed else "built" if data.get("success") is True or rom else "unknown"
         if not failed and rom:
             facts["rom"] = rom
-            if args and obj(args.get("quickCheck")) and data.get("success") is True:
-                trial = obj(obj(data.get("routeChecks")).get("quickCheck"))
-                if trial.get("status") == "passed" and positive_tap(trial):
+            if data.get("success") is True:
+                routes = obj(data.get("routeChecks"))
+                trial = obj(routes.get("quickCheck"))
+                tap = args and obj(args.get("quickCheck")) and trial.get("status") == "passed" and positive_tap(trial)
+                if tap or proved_input(routes):
                     facts["mechanic"] = rom
     if failed:
         return facts
