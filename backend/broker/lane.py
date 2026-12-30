@@ -47,21 +47,6 @@ def canonical_descriptor(root: str | None, descriptor: str) -> str | None:
     return None
 
 
-def take_build_meta(result: dict) -> tuple[dict | None, str | None]:
-    """What a ``rom_build`` result carries for the library alone, taken out of its ``_meta``: the direct player's
-    receipt and the digest of the sources a C build compiled."""
-    from .. import game
-
-    meta = result.get("_meta")
-    if not isinstance(meta, dict):
-        return None, None
-    receipt = meta.pop(game.DIRECT_PLAYER_RECEIPT, None)
-    sources = meta.pop(game.BUILD_SOURCES, None)
-    if not meta:
-        del result["_meta"]
-    return receipt, sources if isinstance(sources, str) else None
-
-
 def confirmed_selection(result: dict | None, root: str | None, descriptor: str | None) -> dict | None:
     selected = result.get("structuredContent") if isinstance(result, dict) and not result.get("isError") else None
     if (
@@ -86,6 +71,7 @@ class Lane:
         self.key = hashlib.sha256("\0".join(owner).encode()).hexdigest()[:16]
         self.start_lock = threading.RLock()  # explicit project selection holds it through startup and selection
         self.engine: EngineProcess | None = None
+        self.upstream = False
         self.generation = 0
         self.selected_root: str | None = None
         self.selected_project_path: str | None = None
@@ -414,12 +400,16 @@ class LaneManager:
         select_bound: bool = False,
         explicit_selection: bool = False,
         allow_unselected: bool = False,
+        upstream: bool = False,
     ) -> EngineProcess:
         broker = self.broker
         with lane.start_lock:
             with self.lock:
                 if self.by_owner.get(lane.owner) is not lane:
                     raise Denied("NO_LANE", "This conversation's worker was closed. Try the call again.")
+                if lane.engine is not None and lane.upstream != upstream:
+                    raise Denied("ENGINE_MISMATCH", "This conversation already has a different engine.")
+                lane.upstream = upstream
                 diagnostics_inflight = lane.diagnostics_inflight
             if lane.engine is not None and lane.engine.alive() and lane.engine_workspace == lane.rom_workspace:
                 if (
@@ -462,16 +452,25 @@ class LaneManager:
             lane.engine = engine
             return engine
 
-    def _start_lane_engine(self, lane: Lane) -> EngineProcess:
-        broker = self.broker
-        engine = self.new_engine("chromatic-studio", lane.rom_workspace)
+    def authoring_engine(self, client: str, workspace: str | None, upstream: bool) -> EngineProcess:
+        """A private draft and its chat must run the same verified server."""
+        if upstream:
+            from . import original
+
+            return original.start(self.broker.node, workspace, client)
+        engine = self.new_engine(client, workspace)
         try:
             live, _pages = engine.list_tools()
-            if canonical_hash(live) != broker.pinned_hash:
+            if canonical_hash(live) != self.broker.pinned_hash:
                 raise Denied("ENGINE_PIN_MISMATCH", "Live engine contracts differ from the pinned baseline.")
         except Exception:
             engine.close()
             raise
+        return engine
+
+    def _start_lane_engine(self, lane: Lane) -> EngineProcess:
+        broker = self.broker
+        engine = self.authoring_engine("chromatic-studio", lane.rom_workspace, lane.upstream)
         lane.engine_workspace = lane.rom_workspace
         lane.generation += 1
         lane.recording_until = 0.0

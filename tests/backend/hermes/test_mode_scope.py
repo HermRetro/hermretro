@@ -86,7 +86,7 @@ class ModeScope(unittest.TestCase):
 
     def check_catalog(self, chat, engine, guided):
         names = [REVIEW, "chromatic_plan_progress", "chromatic_plan_ask", COMPONENT, SCENE, "chromatic_graphics_to_c"]
-        expected = {SCENE} if engine == engines.MODRETRO else {"chromatic_graphics_to_c"}
+        expected = {SCENE} if engines.of(engine).format == "gbstudio" else {"chromatic_graphics_to_c"}
         current = scope.current(chat).stages
         needs_brief = guided and "brief" not in current["approved"]
         if engine in (engines.HERMRETRO, engines.HERMRETRO_V2):
@@ -97,7 +97,7 @@ class ModeScope(unittest.TestCase):
                 expected.remove("chromatic_plan_progress")
                 if plan_stages.interview_pending(current):
                     expected.remove(REVIEW)
-        system = "\n".join([PLAN, *(f"hermretro:{e.guide}" for e in engines.ENGINES.values())])
+        system = "\n".join([PLAN, *dict.fromkeys(f"hermretro:{e.guide}" for e in engines.ENGINES.values())])
         raw = {"system": system, "tools": [{"name": name} for name in names]}
         filtered = catalog.request(raw, session_id=chat)["request"]
         self.assertEqual({item["name"] for item in filtered["tools"]}, expected)
@@ -152,7 +152,11 @@ class ModeScope(unittest.TestCase):
                                     "calls": [
                                         {
                                             "name": "chromatic_project_create",
-                                            "arguments": {"template": "starter" if engine == engines.MODRETRO else "c"},
+                                            "arguments": {
+                                                "template": "starter"
+                                                if engines.of(engine).format == "gbstudio"
+                                                else "c"
+                                            },
                                         }
                                     ]
                                 },
@@ -165,7 +169,7 @@ class ModeScope(unittest.TestCase):
                             json.loads(stage_tools.plan_ask_handler({"questions": ["Why?"]}, session_id=chat))["code"],
                             "NO_PLAN",
                         )
-                    game, _ = make_library_game(self.home, chat, c=engine != engines.MODRETRO)
+                    game, _ = make_library_game(self.home, chat, c=engines.of(engine).format == "gbdk")
                     self.registry.claim_pending(game, "studio", [chat])
                     rotated = chat + "-rotated"
                     hooks.follow_rotation(old_session_id=chat, session_id=rotated)
@@ -197,7 +201,7 @@ class ModeScope(unittest.TestCase):
                     skip=["art"],
                     rest=True,
                 )
-                game, root = make_library_game(self.home, chat, c=engine != engines.MODRETRO)
+                game, root = make_library_game(self.home, chat, c=engines.of(engine).format == "gbdk")
                 self.registry.claim_pending(game, "studio", [chat])
                 self.registry.present(str(root))
                 self.registry.unbind(game, chat, "studio")
@@ -551,7 +555,7 @@ class ModeScope(unittest.TestCase):
                 skip=["style"],
             )
             self.choose_pace(chat, find)
-            game, _ = make_library_game(self.home, chat, c=engine != engines.MODRETRO)
+            game, _ = make_library_game(self.home, chat, c=engines.of(engine).format == "gbdk")
             self.registry.claim_pending(game, "studio", [chat])
             while_waiting = json.loads(stage_tools.plan_review_handler({"stage": "art"}, session_id=chat))["nextStep"]
             shown = plan_stages.public(self.registry.get(game))
@@ -561,6 +565,10 @@ class ModeScope(unittest.TestCase):
             self.assertNotIn("chromatic_emulator_step", while_waiting)
             for text in (level, workflow.guided_build(engine)):
                 with self.subTest(engine=engine, text=text[:60]):
+                    if engines.of(engine).upstream:
+                        self.assertIn("buttons and frames", text)
+                        self.assertNotIn("emulator_step inputs", text)
+                        continue
                     self.assertEqual("recording:{}" in text, engine != engines.MODRETRO)
                     self.assertEqual("startX and startY" in text, engine == engines.MODRETRO)
                     self.assertEqual("one chromatic_emulator_step inputs" in text, engine == engines.MODRETRO)

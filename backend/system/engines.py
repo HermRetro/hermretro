@@ -12,7 +12,8 @@ from . import modretro
 PROJECT_SELECTORS = frozenset({"project_select", "project_create", "project_create_blank"})
 
 MODRETRO = "gbstudio"
-# Persisted only when a ModRetro chat creates a C game. Never a fourth settings choice.
+ORIGINAL = "original_modretro"
+# Persisted only when a ModRetro chat creates a C game. Never a settings choice.
 MODRETRO_C = "modretro_c"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"
@@ -39,6 +40,7 @@ class Engine:
     studio_tools: frozenset[str] = frozenset()
     # Build It delivers in ordinary chat, without the playtest and build report tools.
     native_chat: bool = False
+    upstream: bool = False
     authoring_helpers: bool = False
     runtime_version: int | None = None
     open_design: bool = False
@@ -305,6 +307,30 @@ ENGINES = {
         hidden=_C_HIDDEN,
     ),
 }
+# The original worker owns GB Studio projects. The studio still manages setup and hardware.
+ENGINES[ORIGINAL] = replace(
+    ENGINES[MODRETRO],
+    name="Original Modretro",
+    upstream=True,
+    tools=ENGINES[MODRETRO].tools
+    - {
+        "project_resource",
+        "graphics_grid",
+        "device",
+        "setup",
+        "flash",
+        "play",
+        "device_capture",
+        "studio_device_cli",
+        "toolchain_prepare",
+        "event_examples",
+    },
+    new_project='chromatic_project_create_blank or chromatic_project_create with template "starter"',
+    accepts=modretro.original_accepts,
+    worker_arguments=UNCHOSEN.worker_arguments,
+    hidden=frozenset(),
+    studio_tools=frozenset(),
+)
 ENGINES[HERMRETRO_V2] = replace(
     ENGINES[HERMRETRO],
     name="HermRetro V2",
@@ -400,4 +426,7 @@ def guide(engine: str | None, name: str) -> bool:
     if not name.startswith("hermretro:"):
         return False
     skill = name.partition(":")[2]
-    return skill in SHARED_SKILLS or skill == of(engine).guide
+    chosen = of(engine)
+    if chosen.upstream and skill in ("deployment", "setup"):
+        return False
+    return skill in SHARED_SKILLS or skill == chosen.guide

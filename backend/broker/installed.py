@@ -16,7 +16,8 @@ import os
 from pathlib import Path
 
 from .. import game, install
-from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, canonical_hash, take_build_meta
+from .engine import take_build_meta
+from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, canonical_hash
 
 # What a conversation of a game without its source may run, besides read-only tools and the hardware tools.
 ROM_ONLY_TOOLS = frozenset(

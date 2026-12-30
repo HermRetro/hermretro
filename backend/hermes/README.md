@@ -55,6 +55,17 @@ See [playtesting](../../.agents/skills/hermretro-dev-architecture/references/pla
 routes and [build checks](../../.agents/skills/hermretro-dev-architecture/references/build-workflow.md#c-compile-checks-and-bank-budgets)
 for conversions, compiler checks and reuse.
 
+### Original Modretro
+
+This private engine choice runs the local Codex Chromatic 1.0.35 server unchanged. Select **Original Modretro**
+for a new Build It chat and create a blank GB Studio game or the Workshop sample. The library saves
+`original_modretro` with the game. Existing games keep their engine when the choice changes.
+
+On first use the broker stages the pinned files from the local Codex plugin cache. Each launch checks
+the staged bytes and the entire published tool list. Missing or changed files stop that launch.
+HermRetro supplies the compiler and emulator, the game library, adapted guides and the Desktop player.
+The prototype excludes standalone C projects, hardware calls in chat and the fork's extra tools.
+
 ### ModRetro Chromatic compatibility
 
 The native catalog uses the 1.0.35 MCP `tools/list` snapshot in

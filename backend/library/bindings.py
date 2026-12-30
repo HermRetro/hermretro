@@ -168,7 +168,7 @@ def new_game_kind(pending: dict, *, creating: str | None = None) -> str:
 def _reserve_source(record: dict) -> None:
     """Reserve a unique source directory in this chat. Never create it just for a question."""
     choice = engines.of(engines.recorded(record))
-    if record["mode"] == modes.BUILD and choice.native_chat and choice.format == "gbstudio":
+    if record["mode"] == modes.BUILD and choice.native_chat and not choice.upstream and choice.format == "gbstudio":
         # A broker can outlive the gateway and have a different default games directory.
         root = paths.games_dir().resolve() / f"ModRetro-{uuid.uuid4().hex}"
         record["sourceWorkspace"] = str(root / "src")
@@ -180,7 +180,7 @@ def standalone_workspace(record: dict | None) -> Path | None:
         return None
     choice = engines.of(engines.recorded(record))
     value = record.get("sourceWorkspace")
-    if not choice.native_chat or choice.format != "gbstudio" or not isinstance(value, str):
+    if not choice.native_chat or choice.upstream or choice.format != "gbstudio" or not isinstance(value, str):
         return None
     source = Path(value)
     if source.name != "src" or not re.fullmatch(r"ModRetro-[0-9a-f]{32}", source.parent.name):

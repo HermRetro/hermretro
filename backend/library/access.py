@@ -32,7 +32,8 @@ class Access:
 
     @property
     def guided_inputs(self):
-        return self.mode == modes.GUIDED and engines.of(self.engine).native_chat
+        choice = engines.of(self.engine)
+        return self.mode == modes.GUIDED and choice.native_chat and not choice.upstream
 
     def permits(self, tool, args):
         """A single Guided call can carry ordered holds. Keep the published engine contract intact."""

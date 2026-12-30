@@ -95,6 +95,10 @@ class GuideAccess(unittest.TestCase):
                     self.subTest(engine=engine, installed=installed),
                     patch.object(guides.recorder, "available", return_value=installed),
                 ):
+                    if engines.of(engine).upstream:
+                        self.assertIn("error", self.view(engine, args, index))
+                        self.assertIn("error", self.view(engine, {**args, "file_path": capture}, {}))
+                        continue
                     show = installed and engines.of(engine).native_chat
                     entry = self.view(engine, args, index)
                     self.assertEqual(capture in entry["content"], show)
@@ -117,7 +121,7 @@ class GuideAccess(unittest.TestCase):
             page = (SKILLS / skill / "SKILL.md").read_text()
             banner = "[Bundle context: Sibling skills: " + ", ".join(prompt.SKILL_DESCRIPTIONS) + "]\n"
             for engine in engines.ENGINES:
-                studio = engine == engines.MODRETRO
+                studio = engines.of(engine).format == "gbstudio"
                 payload = {"content": banner + page, "linked_files": {"references": links}}
                 shown = self.view(engine, args, payload)
                 self.assertEqual(shown["linked_files"], {"references": [links[0 if studio else 1]]})

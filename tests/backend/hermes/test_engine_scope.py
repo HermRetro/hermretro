@@ -245,8 +245,11 @@ class EngineScope(unittest.TestCase):
 
     def test_guides_and_templates_are_per_engine(self):
         for engine in engines.ENGINES:
-            for key, other in engines.ENGINES.items():
-                self.assertEqual(scope.skill_allowed(engine, {"name": f"hermretro:{other.guide}"}), engine == key)
+            for other in engines.ENGINES.values():
+                self.assertEqual(
+                    scope.skill_allowed(engine, {"name": f"hermretro:{other.guide}"}),
+                    engines.of(engine).guide == other.guide,
+                )
             self.assertTrue(scope.skill_allowed(engine, {"name": "hermretro:game-design"}))
             self.assertFalse(
                 scope.skill_allowed(

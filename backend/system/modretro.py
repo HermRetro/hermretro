@@ -16,9 +16,21 @@ _FULL = {"asset_import", "rom_build", "emulator_step", "emulator_observe", "emul
 
 
 @cache
+def published():
+    return json.loads(Path(__file__).with_name("chromatic-1.0.35.json").read_text(encoding="utf-8"))
+
+
+def matches_original(live):
+    return [{key: tool.get(key) for key in ("name", "description", "inputSchema")} for tool in live] == published()
+
+
+@cache
 def tools():
-    rows = json.loads(Path(__file__).with_name("chromatic-1.0.35.json").read_text(encoding="utf-8"))
-    return {row["name"]: row for row in rows if row["name"] not in OMITTED}
+    return {row["name"]: row for row in published() if row["name"] not in OMITTED}
+
+
+def original_accepts(name, args):
+    return (name != "project_create" or args.get("template") == "starter") and accepts(name, args)
 
 
 def lacks(name, options):

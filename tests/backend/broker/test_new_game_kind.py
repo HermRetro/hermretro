@@ -172,14 +172,35 @@ class NewGameKind(BrokerCase):
             with self.subTest(engine):
                 chat = self.start(False, engine=engine)
                 call = {"conversation": chat, "tool": "toolchain_doctor", "arguments": {}}
-                self.broker.call({**call, "origin": {"studio": True}})
+                with mock.patch(
+                    "backend.broker.original.start",
+                    side_effect=lambda node, folder, client: self.new_engine(client, folder),
+                ) as original:
+                    self.broker.node = "node"
+                    self.broker.call({**call, "origin": {"studio": True}})
+                    self.assertEqual(original.called, engines.of(engine).upstream)
                 worker = self.engines[-1]
                 expected = {"hermretro/withheld": engines.withheld(engine, self.broker.tools)}
                 if engine == engines.MODRETRO:
                     expected["hermretro/modretro"] = True
-                self.assertEqual(worker.meta, expected, "an agent's call")
+                self.assertEqual(worker.meta, {} if engines.of(engine).upstream else expected, "an agent's call")
                 self.broker.call(call)
                 self.assertIsNone(worker.meta, "the page's call")
+
+    def test_original_game_keeps_its_server_when_a_page_opens_it_first(self):
+        chat = self.start(False, engine=engines.ORIGINAL)
+        self.assertNotIn("sourceWorkspace", self.binding(chat)[1])
+        self.selection.return_value = experiments.Selection(engine=engines.MODRETRO)
+        self.broker.node = "node"
+        with mock.patch(
+            "backend.broker.original.start", side_effect=lambda node, folder, client: self.new_engine(client, folder)
+        ) as original:
+            self.made(chat, CREATORS["gbstudio"][0], "gbstudio")
+            self.assertEqual(self.binding(chat)[1]["engine"], engines.ORIGINAL)
+            self.broker.lanes.by_owner.clear()
+            self.call(chat, "project_inspect")
+            self.assertEqual(original.call_count, 2)
+            self.assertEqual(len(self.engines), 2)
 
     def test_only_a_v2_chat_can_ask_for_the_runtime_at_creation_and_compile_time(self):
         for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):

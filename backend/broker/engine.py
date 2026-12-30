@@ -60,6 +60,21 @@ def sanitized_environment(extra: dict[str, str] | None = None) -> dict[str, str]
     return env
 
 
+def take_build_meta(result: dict) -> tuple[dict | None, str | None]:
+    """What a ``rom_build`` result carries for the library alone, taken out of its ``_meta``: the direct player's
+    receipt and the digest of the sources a C build compiled."""
+    from .. import game
+
+    meta = result.get("_meta")
+    if not isinstance(meta, dict):
+        return None, None
+    receipt = meta.pop(game.DIRECT_PLAYER_RECEIPT, None)
+    sources = meta.pop(game.BUILD_SOURCES, None)
+    if not meta:
+        del result["_meta"]
+    return receipt, sources if isinstance(sources, str) else None
+
+
 class EngineProcess:
     def __init__(
         self,
