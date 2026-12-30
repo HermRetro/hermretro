@@ -32,15 +32,14 @@ def composed_schema(name, advertised, policy):
                 else "file. Game root reads gbdk.json and lists entry files"
             )
             fields["path"]["description"] = (
-                f"Absolute game {target}. List sources with chromatic_project_inspect summary:true. "
-                "Read guides via skill_view."
+                f"Create or select a game first. Absolute game {target}. Use skill_view for guides. {tool_hints.HEADER_READS}"
             )
         return result
     descriptions = {
         "search": "Find V3 mechanics by query or plan:true. Inspect suggested names. Use next as offset, namesOnly for IDs.",
         "inspect": "Use name or batch names. Try motion, api:g.sprite, or recipe:platformer for playable code.",
         "list": "List plugins, or search files by inventory. For V3 resources use inventory:{folder:'game',query:'room:yard',references:true}.",
-        "add": "Use recipe:platformer on a fresh runtime or kit:lettering for bare C fonts and two-bank maps. Try id@version, new:local.wind, new:meter:local.energy.",
+        "add": "Use recipe:platformer for runtime or kit:art for bare C sprites, maps and fonts. Try id@version, new:local.wind, new:meter:local.energy.",
         "validate": "Preview a kit, recipe or plugin, or check active dependencies. Convert for hardware budgets.",
         "save": "Save a project plugin by name to the local library at its declared version.",
         "remove": "Remove an inactive custom plugin with a clean saved copy.",
@@ -59,7 +58,7 @@ def composed_schema(name, advertised, policy):
         if name == "chromatic_project_create" and "foundation" in fields:
             fields["foundation"]["description"] = (
                 "runtime (default): edit assets/art/make.py, including C via g.helper and g.native. "
-                "bare: own the GBDK loop in src/main.c."
+                "bare: own the GBDK loop in src/main.c. Use kit:art for tiles and sprites."
             )
         elif name == "chromatic_project_inspect":
             result["description"] = "Use {} for converted rooms, fields, checks and C sources."
@@ -72,13 +71,13 @@ def composed_schema(name, advertised, policy):
                 fields["debugMode"].update(enum=["rom"], description="Omit for C.")
         elif name == "chromatic_emulator_inspect" and "symbol" in fields:
             result["description"] = (
-                'Inspect OAM, VRAM or memory. List globals with view:symbols. Read {"view":"memory","symbol":"hp"}.'
+                'Inspect OAM, VRAM or memory. Text pixels via view:screen. List globals with view:symbols. Read {"view":"memory","symbol":"hp"}.'
             )
             fields["symbol"]["description"] = (
                 "Optional substring in symbols. Exact name in memory replaces region, offset and bank. Omit length for a compiled 8/16-bit scalar. Value is unsigned."
             )
             if "limit" in fields and "offset" in fields:
-                fields["limit"]["description"] = "OAM or symbols per page."
+                fields["limit"]["description"] = "1–40 OAM entries or symbols. More symbols via offset:next."
                 fields["offset"]["description"] = "Symbols page start (use next), or byte offset for memory and VRAM."
             if "length" in fields:
                 fields["length"]["description"] = "Required for raw bytes. With a symbol, 1–256 bytes."
@@ -88,9 +87,11 @@ def composed_schema(name, advertised, policy):
                 "Button ≤20 characters, action ≤60. Include timing."
             )
         elif name == "chromatic_build_report":
+            limits = engines.of(policy.engine).report
             result["description"] = (
                 result.get("description", "")
-                + " Keep changes and tested concise. Up to 8 each, 320 characters per line. Use plan IDs only for checks."
+                + f" Keep changes and tested concise. Up to {limits.results} each, {limits.tested} characters per line. "
+                "Use plan IDs only for checks."
             )
         return result
     result = deepcopy(advertised)

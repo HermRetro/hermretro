@@ -9,7 +9,7 @@ async function generate(t, script) {
   const studio = await cStudio(t, "Letters", { ...meta, "hermretro/foundation": "bare" });
   const {root, write} = studio;
   const source = new URL("../../../../skills/c-game-development/templates/art/", import.meta.url);
-  for (const file of ["gbart.py", "gbfont.py", "gbtiles.py", "gbexport.py", "gbatlas.py"]) {
+  for (const file of ["gbart.py", "gbfont.py", "gbtiles.py", "gbexport.py", "gbatlas.py", "gbactors.py"]) {
     await write("art/" + file, await readFile(new URL(file, source)));
   }
   await write("art/labels.py", script);
@@ -74,4 +74,41 @@ Path("src/map.h").write_text(bg.header("map"))
   assert.equal(page.symbols.points, "u16");
   const read = await studio.call("emulator_inspect", { view:"memory", symbol:"points" });
   assert.equal(read.value, 357);
+}
+
+export async function verifyBareActors(t, script) {
+  const studio = await generate(t, script + `
+from art.gbart import blank, blit
+from art.gbatlas import pack
+faces = []
+for n in range(129):
+    face = blank(8,8)
+    face[0][0] = 3
+    face[1] = [(n >> bit) & 1 for bit in range(8)]
+    faces.append(face)
+sheet = poses([*faces, faces[-1][::-1]])
+assert sheet.counts == (128, 1)
+Path("src/test.h").write_text(sheet.header("test"))
+Path("src/bg.h").write_text(pack(blank(160,144)).header("bg"))
+`);
+  await studio.write("src/main.c", cMain(
+    ['#include "actors.h"', '#include "test.h"', '#include "bg.h"', "const uint16_t colors[4]={0x7fff,0,0,0};"],
+    "set_bkg_palette(0,1,colors); set_sprite_palette(0,1,colors); draw_bg(); SPRITES_8x8; load_test(); " +
+    "show_test(0,129,120,32,0); show_test(1,128,-7,24,0); show_test(2,0,256,10,0);",
+  ));
+  const image = await shown(studio);
+  const dark = [];
+  for (let i = 0; i < 160 * 144; i++) if (image.data[4*i] < 128) dark.push([i % 160, Math.floor(i/160)]);
+  assert.deepEqual(dark, [[0,25],[127,38],[120,39]]);
+  const summary = await studio.call("emulator_inspect", {view:"screen"});
+  assert.equal(summary.colors, 2);
+  assert.equal(summary.density.length, 18);
+  assert.equal(summary.density[3], "1...................");
+  assert.equal(summary.density[4], "...............1....");
+  const rect = [120, 32, 8, 8];
+  const crop = await studio.call("emulator_inspect", {view:"screen", rect});
+  assert.equal(crop.frame, summary.frame);
+  assert.deepEqual(crop.rows, [...Array(6).fill("........"), ".......1", "1......."]);
+  assert.equal(crop.key["1"], image.data.subarray((39*160+120)*4,(39*160+120)*4+3).toString("hex"));
+  assert.equal((await studio.call("emulator_status")).frame, summary.frame);
 }

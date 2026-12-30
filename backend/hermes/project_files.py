@@ -41,6 +41,8 @@ def request(name, args, access):
     path = args.get("path", str(root) if name == "search_files" else None)
     if not isinstance(path, str):
         return args
+    if path.startswith("gbdk:") and (header := access.gbdk_header(path.removeprefix("gbdk:"))):
+        return {**args, "path": str(header)}
     if Path(path) == root:
         target = "src" if name == "search_files" else "gbdk.json"
         return {**args, "path": str(root / target)}

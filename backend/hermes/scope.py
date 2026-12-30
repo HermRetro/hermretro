@@ -8,7 +8,7 @@ from pathlib import Path
 from .. import library
 from ..build import plan_stages
 from ..system import engines, paths
-from . import host, image_access
+from . import host, image_access, tool_hints
 from .guides import allowed as skill_allowed, reference_hint
 
 
@@ -168,6 +168,13 @@ def _retry(access, name, args):
     if path is None or not path.is_relative_to(root) or ".." in path.parts:
         if path and name == "read_file" and (hint := reference_hint(path, access)):
             return hint
+        if (
+            path
+            and name != "write_file"
+            and engines.of(access.engine).game_plugins
+            and (value.startswith("gbdk:") or "gbdk" in path.parts)
+        ):
+            return f"SDK folders are private. {tool_hints.HEADER_READS}"
         retry = f"Use an absolute path inside {root} without '..'."
         source = access.studio_engine if name != "write_file" else None
         return f"{retry} GB Studio's own C is in {source}/src and {source}/include, to read only." if source else retry
@@ -190,6 +197,8 @@ def _retry(access, name, args):
         return "Write a regular source file or use scratch/ for temporary files. Avoid managed paths, links and nested games."
     if path == root or library.workspace.allowed(root, access.engine, value, directory=True):
         return "This path is a folder. Choose a file for read_file or use search_files on a readable subfolder."
+    if engines.of(access.engine).game_plugins and path == root / "README.md":
+        return 'No readable README.md here. Use chromatic_project_inspect {"summary":true} for sources and diagnostics.'
     return "Use an existing regular game file. Check spelling and avoid links and nested games."
 
 

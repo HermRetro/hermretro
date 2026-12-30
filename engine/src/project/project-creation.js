@@ -273,8 +273,16 @@ void game(void) BANKED {
 #endif
 `;
 
+const BARE_COLOR_GAME = `#include <gb/gb.h>
+#include <gb/cgb.h>
+
+void main(void) {
+    for (;;) vsync();
+}
+`;
+
 export async function creationTemplate(root, name, { blank, version, foundation }) {
-  // Bare projects share the same minimal loop. V3 also exposes its coordinate types.
+  // Bare projects share the starter files. V3 also includes the color API and coordinate types.
   const folder = version ? (foundation === "bare" ? "v2-bare" : `v${version}`) : name;
   const template = path.join(root, "examples", folder);
   let templateDetails;
@@ -300,5 +308,7 @@ export async function creationTemplate(root, name, { blank, version, foundation 
   const overrides = name === "starter" ? await starterOverrides(template, blank) : new Map();
   if (foundation === "runtime" && version === 2)
     overrides.set(path.join(template, "src", "main.c"), { bytes: Buffer.from(EMPTY_GAME) });
+  if (foundation === "bare" && version === 3)
+    overrides.set(path.join(template, "src", "main.c"), { bytes: Buffer.from(BARE_COLOR_GAME) });
   return { template, overrides };
 }

@@ -145,6 +145,23 @@ test("a map larger than the build's output budget, or not a regular file, is not
   assert.deepEqual(codes(await mapDiagnostics(big)), [{ code: "ROM_BANK_OVERFLOW", bank: 0 }]);
 });
 
+test("SDCC's implicit declaration warning points to the header even beside an arity error", async () => {
+  const lines = [
+    "src/main.c:29: error 101: too many parameters",
+    "src/main.c:29: warning 112: function 'set_bkg_palette' implicit declaration",
+    "src/main.c:30: warning 112: function 'move_metasprite_ex' implicit declaration",
+    "src/main.c:31: warning 112: function 'my_palette' implicit declaration",
+    "src/main.c:32: warning 147: excess elements in array initializer after 'bgpal'",
+  ];
+  const diagnostics = await cOutputDiagnostics({success:false, staged:["src/main.c"], stdout:"", stderr:lines.join("\n")});
+  assert.deepEqual(diagnostics.map(d => d.message), lines);
+  assert.equal(diagnostics[0].severity, "error");
+  assert.match(diagnostics[1].suggestedAction, /<gb\/cgb.h>/);
+  assert.match(diagnostics[2].suggestedAction, /<gb\/metasprites.h>/);
+  assert.match(diagnostics[3].suggestedAction, /Declare my_palette/);
+  assert.match(diagnostics[4].suggestedAction, /declared size/);
+});
+
 test("what the compiler and linker print is read as the cause it is", async () => {
   const read = await cOutputDiagnostics({
     success: false,

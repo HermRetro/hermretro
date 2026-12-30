@@ -16,6 +16,7 @@ __all__ = ["allowed", "draft_source", "project_paths", "read_route"]
 PRIVATE = frozenset({".hermretro", ".git", ".hg", ".svn"})
 MANAGED = frozenset({"build", "license", "game.json"})
 SCRIPT_FOLDERS = frozenset({"src", "art", "scratch", "assets", "docs", "plugins"})
+GBDK_HEADERS = frozenset({"gb.h", "cgb.h", "hardware.h", "metasprites.h"})
 
 
 def _single_file(info: os.stat_result) -> bool:
@@ -205,6 +206,20 @@ def searchable(root: Path, engine: str, value: str, *, root_stamp: list[int] | N
         return root.resolve() == root and all(file_identity.stamp(p.lstat()) == stamp for p, stamp in stamps.items())
     except OSError:
         return False
+
+
+def gbdk_header(name: str) -> Path | None:
+    """Resolve a public header by basename. Only the configured setup root may point to a cache."""
+    if name not in GBDK_HEADERS:
+        return None
+    try:
+        home = paths.setup_root().resolve(strict=True)
+        path = home / "toolchain/.local/gbdk/include/gb" / name
+        if path.resolve(strict=True) == path and ordinary(path):
+            return path
+    except (OSError, RuntimeError, ValueError):
+        pass
+    return None
 
 
 def _studio_entry(value: str, *, directory=False) -> bool:

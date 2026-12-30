@@ -113,18 +113,39 @@ def _listed(text, policy):
     return listed
 
 
+def _report_schema(schema, limits):
+    result = deepcopy(schema)
+    fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+    if "summary" in fields:
+        fields["summary"]["maxLength"] = limits.summary
+    for key, width in (("tested", limits.tested), ("untested", limits.untested)):
+        if "items" in fields.get(key, {}):
+            fields[key]["items"]["maxLength"] = width
+    if "tested" in fields:
+        fields["tested"]["maxItems"] = limits.results
+    for key, item, width in (("changes", "text", limits.change), ("questions", "check", limits.untested)):
+        entry = fields.get(key, {}).get("items", {}).get("properties", {}).get(item)
+        if entry is not None:
+            entry["maxLength"] = width
+    return result
+
+
 def _schema(name, schema, policy):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
     if name == "tool_search" and _scoped(policy):
         return {**schema, "description": _listed(schema.get("description", ""), policy)}
     if name == "chromatic_present_game":
         return _present_game(schema, policy)
+    if name == "chromatic_build_report":
+        schema = _report_schema(schema, engines.of(policy.engine).report)
     if name == "chromatic_emulator_inspect" and not engines.of(policy.engine).game_plugins:
         schema = deepcopy(schema)
         fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
         views = fields.get("view", {}).get("enum", [])
-        if "symbols" in views:
-            views.remove("symbols")
+        fields.pop("rect", None)
+        for view in ("symbols", "screen"):
+            if view in views:
+                views.remove(view)
     if name == "chromatic_game_publish" and not engines.of(policy.engine).game_plugins:
         schema = deepcopy(schema)
         fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})

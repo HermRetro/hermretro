@@ -10,6 +10,7 @@ from backend.hermes import host as hermes_host
 from backend.hermes import tool_args
 from backend.assets import versions as host_assets
 from backend.game import project
+from backend.system import engines
 from backend.build import plan_checks
 from backend.build.gateway import report_tools
 from backend.library.gateway import announce
@@ -57,10 +58,30 @@ class BuildReport(unittest.TestCase):
         line = "x" * 319 + "🧭"
         changes = [{"kind": "changed", "text": line}]
         tested = [line] * 8
-        answer = self.report({**GOOD, "changes": changes, "tested": tested})
+        untested = "x" * 159 + "🧭"
+        question = {"check": untested, "question": "Sound?", "works": "Yes", "issues": ["Quiet"]}
+        args = {
+            **GOOD,
+            "changes": changes,
+            "tested": tested,
+            "summary": "x" * 400,
+            "untested": [untested],
+            "questions": [question],
+        }
+        self.assertIn("at most 100", self.report(args)["error"])
+        with (
+            mock.patch.object(
+                type(hermes_host.registry()), "entry_for", return_value={"engine": engines.HERMRETRO_V3, "kind": "gbdk"}
+            ),
+            mock.patch.object(report_tools.pipeline, "gate", return_value=None),
+        ):
+            answer = self.report(args)
+            self.assertIn("at most 320", self.report({**args, "tested": [line + "x"]})["error"])
         self.assertTrue(answer["ok"], answer)
         self.assertEqual(answer["report"]["changes"], changes)
         self.assertEqual(answer["report"]["tested"], tested)
+        self.assertEqual(answer["report"]["questions"], [question])
+        self.assertEqual(answer["report"]["untested"], [untested])
 
     def test_a_good_report_is_trimmed_and_its_assets_resolved(self):
         answer = self.report(dict(GOOD))

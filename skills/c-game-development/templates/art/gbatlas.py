@@ -38,6 +38,21 @@ def _variants(tile):
     yield vertical.translate(_REVERSE), 0x60
 
 
+class TileIndex:
+    """Share 2bpp patterns across cells or poses, keeping the first orientation."""
+
+    def __init__(self):
+        self.unique = []
+        self._known = {}
+
+    def add(self, tile):
+        if tile not in self._known:
+            for variant, flip in _variants(tile):
+                self._known.setdefault(variant, (len(self.unique), flip))
+            self.unique.append(tile)
+        return self._known[tile]
+
+
 @dataclass(frozen=True)
 class Atlas:
     width: int
@@ -78,14 +93,9 @@ def pack(pixels, *, first=0, palette=0):
         raise ValueError("Split the map into pages of at most 32×32 tiles.")
     raw = tiles(pixels)
     capacity = 256 - first
-    known, unique, cells = {}, [], []
-    for i in range(0, len(raw), 16):
-        tile = raw[i:i + 16]
-        if tile not in known:
-            for variant, flip in _variants(tile):
-                known.setdefault(variant, (len(unique), flip))
-            unique.append(tile)
-        cells.append(known[tile])
+    index = TileIndex()
+    cells = [index.add(raw[i:i + 16]) for i in range(0, len(raw), 16)]
+    unique = index.unique
     if len(unique) > 2 * capacity:
         excess = len(unique) - 2 * capacity
         raise ValueError(

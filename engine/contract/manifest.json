@@ -2,11 +2,11 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1312,
+ "file_count": 1313,
  "symlink_count": 0,
- "total_bytes": 41510742,
+ "total_bytes": 41517786,
  "suffix_counts": {
-  ".js": 480,
+  ".js": 481,
   ".py": 288,
   ".c": 145,
   ".h": 138,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "8332bdce24cb3e84f1c5bc260be62d29cc73d354d686f7f340ae6dcf9a10d51a",
+ "aggregate_sha256": "ff4323619a6ebbec2cf3a1f3d6fa66581d70fbb7d011af20919c916f94830e9d",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2052256,
+   "size": 2054845,
    "mode": "0o644",
-   "sha256": "f90aaded64c74d8f89622e5dc4694d9da1f86e1ec268c1b225f9310b41ac0290"
+   "sha256": "6449cd548e204789910e8f71f3effc487ba8bd07bce9324e2f64c974fcd2e9d3"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -4623,9 +4623,9 @@
   {
    "path": "src/build/c-diagnostics.js",
    "type": "file",
-   "size": 6727,
+   "size": 7703,
    "mode": "0o644",
-   "sha256": "cd3df5b8b19ba06275265757d4d1e82e2256984859bd72786de9d21baf67642d"
+   "sha256": "f92586754f3edf2a3f01a274c5c5da3836bc39e31733caf681cc6650dccbf412"
   },
   {
    "path": "src/build/c-footprint.js",
@@ -4843,6 +4843,13 @@
    "size": 3121,
    "mode": "0o644",
    "sha256": "e5b738223f765fbb4ef53cdb305a37fc93e5effa702a0442644b4efb61d9e64b"
+  },
+  {
+   "path": "src/debug/screen.js",
+   "type": "file",
+   "size": 2728,
+   "mode": "0o644",
+   "sha256": "1f98dc4f977d2c89f26cfb1c22bb6c560621309a3d5936339c6da441d51ab14d"
   },
   {
    "path": "src/debug/source-debug-artifacts.js",
@@ -5687,9 +5694,9 @@
   {
    "path": "src/project/project-creation.js",
    "type": "file",
-   "size": 12204,
+   "size": 12470,
    "mode": "0o644",
-   "sha256": "45985c124e66030c684f93678035b57a8ae1cbcda499d525f39a67573190003b"
+   "sha256": "33058a5436a22a3c33a43eb844d6ab82250eef0d606e7a86034ec28036a57b16"
   },
   {
    "path": "src/project/project-descriptor.js",
@@ -5953,9 +5960,9 @@
   {
    "path": "src/tool-domains/emulator-schemas.js",
    "type": "file",
-   "size": 11786,
+   "size": 12043,
    "mode": "0o644",
-   "sha256": "36f4f77eeb4f5681c0a694ebccba9ebba25559b0a2828e2da38a1088d2910292"
+   "sha256": "e7d74c871c94623df12a1e84c5a49221a84ec9c478e26337262af8247ecf2d3d"
   },
   {
    "path": "src/tool-domains/emulator-smoke.js",
@@ -5967,9 +5974,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 27690,
+   "size": 27918,
    "mode": "0o644",
-   "sha256": "be846608268b380608099d78e26d1ef624fb18c3a1b3bca46c2bc95fd186d6cb"
+   "sha256": "3caa12c2e002ebeb66edaabc96132371d7e0e2bed34d010c5f2b17cf2fc8d3ea"
   },
   {
    "path": "src/tool-domains/game-goals.js",

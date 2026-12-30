@@ -95,6 +95,11 @@ class Access:
         source = paths.studio_engine()
         return source if source.is_dir() else None
 
+    def gbdk_header(self, name: str) -> Path | None:
+        if self.root and not self.workspace and engines.of(self.engine).game_plugins:
+            return workspace.gbdk_header(name)
+        return None
+
     def readable(self, path: str, *, search=False) -> bool:
         if self.workspace:
             return not search and workspace.draft_file(self.workspace, path)
@@ -109,6 +114,9 @@ class Access:
                 return True
         elif workspace.allowed(self.root, self.engine, path):
             return True
+        # Only an exact file can be searched. Never walk the SDK include directory.
+        if isinstance(path, str) and (header := self.gbdk_header(Path(path).name)):
+            return path == str(header)
         return bool(self.studio_engine) and workspace.studio_source(path, search=search)
 
     def writable(self, path: str, *, entry=False) -> bool:

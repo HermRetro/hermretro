@@ -13,7 +13,7 @@ from .shipped import Component, SHIPPED
 
 PIECES = paths.PLUGIN_ROOT / "skills/c-game-development/templates/pieces"
 GENERATORS = {
-    "kit:lettering": ("art/gbfont.py", "art/gbatlas.py"),
+    "kit:lettering": ("art/gbfont.py",),
     "kit:illustration": ("art/gbpaint.py",),
     "kit:sprite_sheet": ("art/gbsheet.py",),
     "kit:search_batches": ("art/gbbatch_search.py",),

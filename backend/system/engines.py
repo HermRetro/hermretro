@@ -21,6 +21,18 @@ HERMRETRO_V3 = "hermretro_v3"
 
 
 @dataclass(frozen=True)
+class ReportLimits:
+    summary: int = 280
+    change: int = 100
+    tested: int = 80
+    untested: int = 80
+    results: int = 6
+
+
+DETAILED_REPORT = ReportLimits(summary=400, change=320, tested=320, untested=160, results=8)
+
+
+@dataclass(frozen=True)
 class Engine:
     name: str
     format: str | None
@@ -43,6 +55,7 @@ class Engine:
     authoring_helpers: bool = False
     runtime_version: int | None = None
     open_design: bool = False
+    report: ReportLimits = ReportLimits()
 
     @property
     def suggest_components(self) -> bool:
@@ -231,7 +244,8 @@ def _v3_lacks(tool: str, options: Set[str]) -> Set[str]:
 
 
 def _c_lacks(tool: str, options: Set[str]) -> Set[str]:
-    return _v3_lacks(tool, options) | (options & {"pocket"} if tool == "rom_build" else set())
+    extra = {"rom_build": {"pocket"}, "emulator_inspect": {"rect"}}
+    return _v3_lacks(tool, options) | (options & extra.get(tool, set()))
 
 
 def _scratch_lacks(tool: str, options: Set[str]) -> Set[str]:
@@ -330,6 +344,7 @@ ENGINES[HERMRETRO_V3] = replace(
     guide="engine-v3",
     lacks=_v3_lacks,
     runtime_version=3,
+    report=DETAILED_REPORT,
     other_format=("MADE_IN_C", 'HermRetro V3 uses C with GBDK. Use chromatic_project_create, template "c".'),
 )
 
@@ -352,7 +367,11 @@ PROFILES = {
 
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     chosen = of(engine)
-    if tool == "emulator_inspect" and args.get("view") == "symbols" and not chosen.game_plugins:
+    if (
+        tool == "emulator_inspect"
+        and not chosen.game_plugins
+        and (args.get("view") in ("symbols", "screen") or "rect" in args)
+    ):
         return False
     if (
         tool == "project_create"

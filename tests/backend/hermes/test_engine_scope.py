@@ -130,6 +130,24 @@ class EngineScope(unittest.TestCase):
             self.assertEqual(engines.permits(engine, "emulator_trials", {}), expected)
             self.assertEqual(bool(list(catalog._tools([{"name": name}], scope.current(session)))), expected)
 
+    def test_report_capacity_tracks_the_chat_without_mutating_a_shared_schema(self):
+        tools = declare.collect("backend", FEATURES).tools
+        report = next(t for t in tools if t.name == "chromatic_build_report")
+        registered = {"name": report.name, **report.schema}
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3, engines.MODRETRO, engines.HERMRETRO_V3):
+            shown = catalog._schema(report.name, registered, catalog.Access(engine))
+            fields = shown["parameters"]["properties"]
+            expected = (320, 320, 8) if engine == engines.HERMRETRO_V3 else (100, 80, 6)
+            self.assertEqual(
+                (
+                    fields["changes"]["items"]["properties"]["text"]["maxLength"],
+                    fields["tested"]["items"]["maxLength"],
+                    fields["tested"]["maxItems"],
+                ),
+                expected,
+            )
+        self.assertEqual(registered["parameters"]["properties"]["tested"]["maxItems"], 8)
+
     def test_short_emulator_help_gives_a_complete_symbol_read_and_matching_limits(self):
         tools = [
             contracts.hermes_schema(t)
@@ -148,6 +166,11 @@ class EngineScope(unittest.TestCase):
                 self.assertEqual("view:symbols" in inspect, engine == engines.HERMRETRO_V3)
                 views = items["chromatic_emulator_inspect"]["parameters"]["properties"]["view"]["enum"]
                 self.assertEqual("symbols" in views, engine == engines.HERMRETRO_V3)
+                self.assertEqual("screen" in views, engine == engines.HERMRETRO_V3)
+                self.assertEqual(
+                    "rect" in items["chromatic_emulator_inspect"]["parameters"]["properties"], "screen" in views
+                )
+                self.assertEqual(engines.permits(engine, "emulator_inspect", {"view": "screen"}), "screen" in views)
                 self.assertEqual(engines.permits(engine, "emulator_inspect", {"view": "symbols"}), "symbols" in views)
                 step = items["chromatic_emulator_step"]
                 fields = step["parameters"]["properties"]

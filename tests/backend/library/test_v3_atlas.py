@@ -76,3 +76,45 @@ assert full.header("map").count("set_bkg_data(") == 4
 """
         )
         self.assertTrue(result.get("ok"), result)
+
+    def test_sprite_kit_extends_existing_letters_and_checks_both_budgets(self):
+        for query in ("GBDK sprites", "kit:art"):
+            result = self.call("search", query=query, limit=1)
+            self.assertEqual(list(result["matches"]), ["kit:art"])
+        missing = ["art/gbactors.py", "art/gbpaint.py"]
+        self.assertEqual(self.call("validate", names=["kit:art"])["files"], missing)
+        self.assertEqual(self.call("add", names=["kit:art"])["changed"], missing)
+        self.assertEqual(self.call("add", names=["kit:art"])["changed"], [])
+        result = self.script(
+            PATTERN
+            + """
+from art.gbactors import poses
+def cells(count):
+    sheet = unique(count)
+    for n in range(count):
+        x, y = (n % 32) * 8, (n // 32) * 8
+        yield [row[x:x+8] for row in sheet[y:y+8]]
+
+art = poses(cells(255))
+assert art.counts == (128,127)
+assert art.frames[128] == ((0,0,0,8),)
+assert art.slots == 1
+full = list(cells(256))
+assert poses([full[0], blank(8,8)]).frames[1] == ()
+assert poses([[a + b for a,b in zip(full[0],full[1])],*full[2:]]).counts == (128,128)
+for images, message in [
+    ([blank(88,8,1)], "10 objects"),
+    ([blank(64,48,2)], "40 total"),
+    ([blank(8,8)], "visible object"),
+    (list(cells(256)), "255 poses"),
+    ([[a + b + c for a,b,c in zip(*list(cells(3)))],*list(cells(257))[3:]], "256 unique"),
+]:
+    try:
+        poses(images)
+    except ValueError as error:
+        assert message in str(error), error
+    else:
+        raise AssertionError(message)
+"""
+        )
+        self.assertTrue(result.get("ok"), result)

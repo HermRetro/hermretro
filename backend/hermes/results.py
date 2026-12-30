@@ -14,6 +14,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from . import authoring, chat_state, image_access
+from ..system import engines
 from ..system.locks import file_lock
 from ..toolchain import recorder
 
@@ -276,6 +277,14 @@ def encode(
             if attach_images
             else "saved to the listed files; open them with a vision tool to see them"
         )
+        if (
+            not attach_images
+            and engines.of(response.get("engine")).game_plugins
+            and tool in ("chromatic_emulator_run", "chromatic_emulator_step", "chromatic_emulator_observe")
+        ):
+            payload["imageDelivery"] = (
+                "Saved outside the game. Use chromatic_emulator_inspect view:screen for the current frame in text."
+            )
     text_result = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     if "spriteFrame" in payload and response.get("spriteDelivery"):
         chat_state.picture_delivered(*response["spriteDelivery"])

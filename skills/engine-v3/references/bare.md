@@ -1,5 +1,11 @@
 # Bare C checks
 
+Search a single installed header, e.g. `search_files {"path":"gbdk:gb.h","pattern":"set_bkg_tiles"}`.
+Use `gbdk:cgb.h` for palettes, `gbdk:hardware.h` for registers, `gbdk:metasprites.h` for groups.
+In C include `<gb/gb.h>` and `<gb/cgb.h>`. Count tiles in `set_bkg_data`, palettes in `set_bkg_palette`.
+Use `set_bkg_tiles(x,y,w,h,ids)` with w×h map bytes. Place sprites at `move_sprite(i,x+8,y+16)`.
+Capture one press with `uint8_t down = joypad(), pressed = down & ~previous;` then store `previous = down;` each frame.
+
 Include `"coordinates.h"` in new V3 games. `hr_coord_t x=HR_Q4(159);` stores signed
 sixteenths from −2048 to just under 2048 pixels. Use `HR_PX4(x)` for drawing.
 For a large map use `hr_world_t x=HR_Q8(5000);` and `HR_PX8(x)`.
@@ -7,7 +13,8 @@ Keep the scale consistent when adding velocity. Check 127, 128, 159 and both off
 
 ## Labels and tiles
 
-For PNGs use `chromatic_graphics_to_c`. For offline art, add `chromatic_component_add {"names":["kit:lettering"]}`.
+For PNGs use `chromatic_graphics_to_c`. For offline art, add `chromatic_component_add {"names":["kit:art"]}`.
+This includes `kit:lettering`. Use the generators below instead of writing a tile encoder.
 Save this as `art/labels.py` and run `chromatic_project_script {"script":"art/labels.py"}`.
 
 ```python
@@ -47,6 +54,28 @@ Path("src/bay.h").write_text(bg.header("bay"))
 Include once after `<gb/gb.h>`. Call `draw_bay()` with the display off. Supply palette 0.
 IDs 0–31 stay free in both banks. Allow for sprite tiles sharing VRAM.
 Labels use capitals, digits and punctuation. For custom fonts pass `font=glyphs(rows,width=5)`.
+
+## Sprites
+
+Use one sheet for all actors. Each pose is a grid of 8×8 cells, 0 transparent, 1–3 ink.
+
+```python
+from pathlib import Path
+from art.gbart import grid
+from art.gbactors import poses
+
+gem = grid(["...11...", "..1221..", ".122221.", "12233221",
+            ".123321.", "..1221..", "...11...", "........"])
+sheet = poses([gem, gem[::-1]])
+print(sheet.counts, sheet.slots)
+Path("src/actors.h").write_text(sheet.header("actors"))
+```
+
+Include once after `<gb/gb.h>`. Set sprite palette 0. With display off use
+`SPRITES_8x8; load_actors(); SHOW_SPRITES;`. For screen pixels use
+`show_actors(0, pose, x, y, 0);` (first slot, pose index, left, top, palette).
+Reserve `actors_slots` slots per instance. Allow 40 total, 10 per scanline.
+Sprite IDs 0–127 per bank stay clear of the default background data. Counts are tiles, 16 bytes each.
 
 ## Routes
 

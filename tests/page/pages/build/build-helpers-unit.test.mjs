@@ -190,7 +190,11 @@ await (async () => {
     const text = 'x'.repeat(319) + '🧭'
     const tested = Array(8).fill(text)
     const changes = [{ kind: 'changed', text }]
-    const report = normalizeReport({ title: 'Compass', tested, changes })
+    const untested = ['a'.repeat(159) + '🧭']
+    const questions = [{ check: untested[0], question: 'Sound?', works: 'Yes', issues: ['Quiet'] }]
+    const report = normalizeReport({ title: 'Compass', tested, changes, untested, questions })
+    assert.deepEqual(report.untested, untested)
+    assert.deepEqual(report.questions, questions)
     assert.deepEqual(report.changes, changes.map(change => ({ ...change, asset: null })))
     assert.deepEqual(report.tested, tested)
     assert.deepEqual(normalizeReport({ title: 'Cap', tested: Array(9).fill(text + 'x') }).tested, tested)

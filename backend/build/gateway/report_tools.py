@@ -9,6 +9,7 @@ from ... import runs
 from ...hermes import host
 from ...hermes.declare import Tool
 from ...game import game_id
+from ...system import engines
 from .. import finish_run, pipeline, plan_checks, playtest, recordings
 from .report_plan import plan_problems, playtest_problems
 from ...library.gateway import announce
@@ -17,12 +18,13 @@ from ...hermes.tool_args import other_game_refusal, tool_error
 logger = host.logger
 
 
+# Register the widest contract. Each chat advertises and enforces its own limits.
 REPORT_LIMITS = {
     "title": 48,
-    "summary": 280,
-    "change": 320,
-    "tested": 320,
-    "untested": 80,
+    "summary": engines.DETAILED_REPORT.summary,
+    "change": engines.DETAILED_REPORT.change,
+    "tested": engines.DETAILED_REPORT.tested,
+    "untested": engines.DETAILED_REPORT.untested,
     "notes": 160,
     "suggestions": 40,
     "check": 80,
@@ -30,7 +32,7 @@ REPORT_LIMITS = {
 }
 REPORT_COUNTS = {
     "changes": 8,
-    "tested": 8,
+    "tested": engines.DETAILED_REPORT.results,
     "untested": 6,
     "notes": 3,
     "suggestions": 4,
@@ -126,7 +128,7 @@ BUILD_REPORT_TOOL = {
                     "additionalProperties": False,
                     "required": ["check", "question", "works", "issues"],
                     "properties": {
-                        "check": {"type": "string", "minLength": 1, "maxLength": 80},
+                        "check": {"type": "string", "minLength": 1, "maxLength": REPORT_LIMITS["untested"]},
                         "question": {"type": "string", "minLength": 1, "maxLength": 140},
                         "works": {"type": "string", "minLength": 1, "maxLength": 32},
                         "issues": {
@@ -288,7 +290,7 @@ def _report_checks(values, problems: list) -> list[dict]:
     return checks
 
 
-def _questions(values, report: dict, problems: list[str]) -> list[dict]:
+def _questions(values, report: dict, problems: list[str], check_width: int) -> list[dict]:
     if not isinstance(values, list) or len(values) > 6:
         problems.append("questions must be a list of at most 6 questions.")
         return []
@@ -299,7 +301,7 @@ def _questions(values, report: dict, problems: list[str]) -> list[dict]:
         if not isinstance(item, dict) or set(item) != {"check", "question", "works", "issues"}:
             problems.append(f"{where} needs check, question, works and issues.")
             continue
-        check = _report_text(item["check"], f"{where}.check", 80, problems)
+        check = _report_text(item["check"], f"{where}.check", check_width, problems)
         if not check or check not in available:
             problems.append(f"{where}.check must name a distinct untested line or check ID.")
             continue
@@ -352,13 +354,12 @@ def _shown(report: dict) -> dict[str, str]:
     return shown
 
 
-def _held(root: Path | None, shown: dict[str, str]) -> dict | None:
+def _held(root: Path | None, shown: dict[str, str], entry: dict | None) -> dict | None:
     """The pipeline gate's refusal for the report's game (``pipeline.gate``, the report's own evidence ``shown``
     counted), None when it may be reported. Nothing holds a chat with no project, or a folder the library does not
     know that has no ROM; a library game with no ROM is held like any other (a turn that built nothing says why)."""
     if root is None:
         return None
-    entry = host.registry().entry_for(str(root))
     if entry is None and finish_run.current_rom(root)[0] is None:
         return None
     return pipeline.gate("chromatic_build_report", root, (entry or {}).get("lastBuild"), list(shown))
@@ -366,12 +367,15 @@ def _held(root: Path | None, shown: dict[str, str]) -> dict | None:
 
 def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
     """The report as ``chromatic_build_report`` answers it, checked against the game ``root`` (None: no game)."""
+    entry = host.registry().entry_for(str(root)) if root is not None else None
+    limits = engines.of(engines.recorded(entry or {})).report
+    widths = {**REPORT_LIMITS, "summary": limits.summary, "tested": limits.tested, "untested": limits.untested}
     report: dict = {}
     for key in ("title", "summary"):
         if key not in args:
             problems.append(f"{key} is required.")
         else:
-            report[key] = _report_text(args[key], key, REPORT_LIMITS[key], problems)
+            report[key] = _report_text(args[key], key, widths[key], problems)
     warnings: list[str] = []
     changes = args.get("changes", [])
     report["changes"] = []
@@ -392,7 +396,7 @@ def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
                 problems.append(f"{where}.kind must be one of {', '.join(REPORT_KINDS)}.")
             item = {
                 "kind": change.get("kind"),
-                "text": _report_text(change.get("text"), f"{where}.text", REPORT_LIMITS["change"], problems),
+                "text": _report_text(change.get("text"), f"{where}.text", limits.change, problems),
             }
             asset = change.get("asset")
             if asset is not None:
@@ -407,19 +411,20 @@ def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
             report["changes"].append(item)
     for key in ("tested", "untested", "notes", "suggestions"):
         values = args.get(key, [])
+        count = limits.results if key == "tested" else REPORT_COUNTS[key]
+        width = widths[key]
         report[key] = []
         if not isinstance(values, list):
             problems.append(f"{key} must be a list of strings.")
-        elif len(values) > REPORT_COUNTS[key]:
-            problems.append(f"{key} has {len(values)} items; at most {REPORT_COUNTS[key]}.")
+        elif len(values) > count:
+            problems.append(f"{key} has {len(values)} items; at most {count}.")
         else:
             report[key] = [
-                _report_text(value, f"{key}[{index}]", REPORT_LIMITS[key], problems)
-                for index, value in enumerate(values, 1)
+                _report_text(value, f"{key}[{index}]", width, problems) for index, value in enumerate(values, 1)
             ]
     report["checks"] = _report_checks(args.get("checks", []), problems)
     if "questions" in args:
-        report["questions"] = _questions(args["questions"], report, problems)
+        report["questions"] = _questions(args["questions"], report, problems, limits.untested)
     report["difficulty"] = (
         _report_text(args["difficulty"], "difficulty", REPORT_LIMITS["difficulty"], problems)
         if "difficulty" in args
@@ -447,7 +452,7 @@ def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
     if why:
         problems.append(why)
     shown = _shown(report)
-    held = _held(root, shown)
+    held = _held(root, shown, entry)
     # A direct chat can report F1 without a plan. Its unfinished result still belongs on the card.
     if not held and not unfinished:
         for check in report["checks"]:

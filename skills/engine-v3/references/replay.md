@@ -1,5 +1,9 @@
 # Find or replay a path
 
+Without vision, use `chromatic_emulator_inspect {"view":"screen"}` for tile coverage and RGB counts.
+Add `"rect":[8,16,16,8]` for exact indexed pixels and their color key. The frame stays put.
+Project scripts cannot open emulator screenshots.
+
 ```python
 g.player(at=(8,48))
 g.pickup("gem",at=(40,48))

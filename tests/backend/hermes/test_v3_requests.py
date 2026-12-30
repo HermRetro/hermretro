@@ -36,6 +36,12 @@ class Requests(unittest.TestCase):
         for args in ({"region": "wram", "symbol": "hp"}, {"symbol": "hp", "view": "oam"}):
             self.check("emulator_inspect", args, args)
 
+    def test_symbols_page_without_dropping_the_filter_or_relaxing_other_limits(self):
+        page = {"view": "symbols", "offset": 40, "symbol": "score"}
+        self.check("emulator_inspect", {**page, "limit": 200}, {**page, "limit": 40})
+        for args in ({"view": "oam", "limit": 200}, {**page, "limit": 0}, {**page, "limit": "200"}):
+            self.check("emulator_inspect", args, args)
+
     def test_compact_inputs_and_observation_selectors(self):
         debug = {"variableNames": ["g_px", "g_py"]}
         options = {"debug": debug, "includeImages": False}

@@ -19,6 +19,7 @@ import { utf16Prefix } from "../shared/values.js";
 import { modretro } from "../shared/offered.js";
 import { replayVerdict } from "./replay-verdict.js";
 import { inspectCSymbols } from "../debug/c-symbols.js";
+import { inspectScreen } from "../debug/screen.js";
 
 const boundedPath = pathSchema();
 const MAX_REPLAY_EXPECTED_VARIABLES = 8;
@@ -513,6 +514,9 @@ export function registerEmulatorTools(server, context) {
     async (input, extra) =>
       safely(() =>
         emulator.perform(async () => {
+          if (input.view === "screen" || input.rect !== undefined) {
+            return inspectScreen(emulator.service, input, extra._meta?.["hermretro/runtime"]);
+          }
           if (input.symbol !== undefined || input.view === "symbols") {
             return inspectCSymbols(emulator.service, selectedProject, input, extra._meta?.["hermretro/runtime"]);
           }

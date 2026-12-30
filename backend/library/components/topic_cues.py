@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from . import lettering
+from . import art_kits
 
 
 @dataclass(frozen=True)
@@ -15,7 +15,7 @@ class Focus:
     page: str = ""
 
     def supported(self, guidance):
-        if self.topic == lettering.NAME:
+        if self.topic in art_kits.SUMMARIES:
             return True  # Bundled offline tools do not depend on a runtime conversion.
         calls = guidance.topic(self.topic).get("calls", [])
         if self.method is None:
@@ -46,8 +46,9 @@ class Focus:
 # checked against the active game's index. A related mechanic is still searchable
 # when an older game does not expose a particular call.
 FOCUS = (
+    Focus(art_kits.ART, None, ("bare sprites", "bare art", "kit art", "gbdk sprite", "bare metasprite"), page="bare"),
     Focus(
-        lettering.NAME,
+        art_kits.LETTERING,
         None,
         ("bare font", "bare glyph", "bare 2bpp", "gbdk font", "gbdk 2bpp", "offline lettering", "kit lettering"),
         page="bare",

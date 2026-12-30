@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 import test from "node:test";
 import { cStudio } from "../../c-game-fixture.mjs";
 import { meta, skip } from "./fixture.mjs";
@@ -46,7 +47,9 @@ uint8_t guess(uint8_t n) { return n+2; }`;
 });
 
 test("V3 bare C keeps typed checks, incremental builds and a recorded route", { skip }, async (t) => {
-  const { call, write, attempt } = await cStudio(t, "Tides", { ...meta, "hermretro/foundation": "bare" });
+  const { root, call, write, attempt } = await cStudio(t, "Tides", { ...meta, "hermretro/foundation": "bare" });
+  const starter = await readFile(path.join(root, "src/main.c"), "utf8");
+  assert.match(starter, /#include <gb\/cgb.h>/);
   const main = `#include <gb/gb.h>
 int16_t tide;
 void main(void) {

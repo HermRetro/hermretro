@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+HEADER_READS = "Read or search one header with gbdk:gb.h, gbdk:cgb.h, gbdk:hardware.h or gbdk:metasprites.h."
+
 SCRIPT_LIMITS = (
     "20s CPU, 30s wall, no subprocesses. Linux 512 MiB. Staged folders: art, scratch, assets, src, docs, plugins. "
     "No gbdk.json or build/. Save progress in scratch/ and exit successfully between batches."
@@ -67,7 +69,7 @@ def brief(name, schema):
         fields = dict(params["properties"])
         if tool == "emulator_inspect" and "symbols" in fields.get("view", {}).get("enum", ()):
             result["description"] = (
-                'List globals with view:symbols. Read a scalar with {"view":"memory","symbol":"hp"}.'
+                'Text pixels via view:screen. List globals with view:symbols. Read {"view":"memory","symbol":"hp"}.'
             )
         for field, text in _FIELDS.items():
             value = fields.get(field)

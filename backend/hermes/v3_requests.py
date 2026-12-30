@@ -17,6 +17,7 @@ TOOLS = frozenset(
 )
 _ROUTE_OPTIONS = {"route", "includeImages", "imageLayout", "scale", "colorCorrection", "detail"}
 _SYMBOL = re.compile(r"[a-zA-Z_][a-zA-Z_0-9]{0,255}")
+SYMBOL_PAGE = 40
 
 
 def _inputs(step):
@@ -70,8 +71,13 @@ def _canonical(name, args):
         return {"summary": True}
     if name == "chromatic_emulator_audio" and args == {"view": "channels"}:
         return {}
-    if name == "chromatic_emulator_inspect" and "symbol" in args and args.keys() <= {"symbol", "length"}:
-        return {"view": "memory", **args}
+    if name == "chromatic_emulator_inspect":
+        if "symbol" in args and args.keys() <= {"symbol", "length"}:
+            return {"view": "memory", **args}
+        # Symbol results always give the continuation offset. Other views have no such cursor.
+        limit = args.get("limit")
+        if args.get("view") == "symbols" and type(limit) is int and limit > SYMBOL_PAGE:
+            return {**args, "limit": SYMBOL_PAGE}
     if name == "chromatic_emulator_step":
         return _step(args)
     return args

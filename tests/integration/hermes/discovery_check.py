@@ -278,6 +278,11 @@ class Discovery(unittest.TestCase):
         descriptor = call("read_file", {"path": str(root)})
         self.assertIn(session, descriptor["content"])
         self.assertIn("src/main.c", descriptor["entryFiles"])
+        header = call("read_file", {"path": "gbdk:gb.h", "limit": 2})
+        self.assertIn("joypad", header["content"])
+        result = call("search_files", {"path": "gbdk:hardware.h", "pattern": "VBK_REG"})
+        self.assertIn("VBK_REG", json.dumps(result.get("matches", result)))
+        self.assertTrue(result["resolvedPath"].endswith("/gb/hardware.h"))
         for args in ({"pattern": "main"}, {"path": str(root), "target": "files", "pattern": "*.c"}):
             result = call("search_files", args)
             self.assertEqual(result["resolvedPath"], str(root / "src"))
@@ -475,6 +480,10 @@ def main():
         home = Path(tmp).resolve() / ".hermes/profiles/hermretro"
         (home / "plugins").mkdir(parents=True)
         (home / "plugins/hermretro").symlink_to(ROOT, target_is_directory=True)
+        headers = home.parents[1] / "hermretro/.cache/toolchain/toolchain/.local/gbdk/include/gb"
+        headers.mkdir(parents=True)
+        (headers / "gb.h").write_text("uint8_t joypad(void);\n")
+        (headers / "hardware.h").write_text("#define VBK_REG 0xff4f\n")
         (home / "config.yaml").write_text("plugins:\n  enabled: [hermretro]\nagent:\n  max_turns: 300\n")
         for phase in ("fresh", "resume"):
             print(f"Checking {phase} Studio discovery", flush=True)

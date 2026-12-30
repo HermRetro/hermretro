@@ -36,6 +36,25 @@ async function located(line, staged, onDisk) {
   return resourcePath ? { resourcePath, line: Number(match[2]) } : {};
 }
 
+// SDCC also reports "too many parameters" when it has not seen the declaration.
+// Name a header only for known APIs and only on an implicit declaration warning.
+function warningAction(line) {
+  const name = /: warning 112: function '([A-Za-z_]\w*)' implicit declaration$/.exec(line)?.[1];
+  if (name) {
+    if (/^(set_(bkg|sprite)_palette(_entry)?|cpu_(slow|fast)|set_default_palette|cgb_compatibility)$/.test(name)) {
+      return `Include <gb/cgb.h> before calling ${name}. Recheck the argument count after rebuilding.`;
+    }
+    if (/^(move_metasprite(_ex|_flip[xy]|_flipxy)?|hide_metasprite|hide_sprites_range)$/.test(name)) {
+      return `Include <gb/metasprites.h> before calling ${name}.`;
+    }
+    return `Declare ${name} or include its header before this call. Check the spelling.`;
+  }
+  if (line.includes(": warning 147: excess elements in array initializer")) {
+    return "The initializer has more values than the array holds. Check the declared size and remove any extra values.";
+  }
+  return "Check this line for an out-of-range value, missing return or other unintended behavior.";
+}
+
 async function warning(line, staged, onDisk) {
   const where = WARNING.test(line) ? await located(line, staged, onDisk) : {};
   return (
@@ -44,8 +63,7 @@ async function warning(line, staged, onDisk) {
       code: "COMPILER_WARNING",
       message: line,
       ...where,
-      suggestedAction:
-        "The compiler went on, but this line may not do what it says (a value that does not fit its type, a function that returns nothing): check it.",
+      suggestedAction: warningAction(line),
     }
   );
 }

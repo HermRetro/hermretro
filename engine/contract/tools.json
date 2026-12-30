@@ -3541,9 +3541,21 @@
               "oam",
               "memory",
               "vram",
-              "symbols"
+              "symbols",
+              "screen"
             ],
             "description": "oam reads hardware sprite objects; memory and vram read a bounded byte range."
+          },
+          "rect": {
+            "description": "V3 screen only. Exact pixels [x,y,width,height] up to 32×32. Omit for 20×18 density and top colors.",
+            "minItems": 4,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 159
+            }
           },
           "visibleOnly": {
             "description": "oam only: filter out objects not visible on screen.",

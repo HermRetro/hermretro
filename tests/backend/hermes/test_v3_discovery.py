@@ -8,7 +8,7 @@ from unittest.mock import patch
 from backend.build import modes
 from backend.hermes import catalog, guides, host, project_files, scope
 from backend.library import Access
-from backend.system import engines
+from backend.system import engines, paths
 from tests.support import isolated_home, make_c_game
 
 
@@ -21,6 +21,59 @@ class Discovery(unittest.TestCase):
         registry.bind(row["id"], "chat", host.profile_identity())
         self.access = scope.current("chat")
         self.assertEqual(self.access.root, self.root)
+
+    def test_header_shortcuts_resolve_only_named_read_only_files_for_a_bound_v3_game(self):
+        local = self.home.base / "tools"
+        folder = local / "toolchain/.local/gbdk/include/gb"
+        folder.mkdir(parents=True)
+        with patch.object(paths, "setup_root", return_value=local):
+            for name in ("gb.h", "hardware.h", "metasprites.h", "cgb.h"):
+                header = folder / name
+                header.write_text("const int KEY;")
+                for tool in ("read_file", "search_files"):
+                    args = {"path": f"gbdk:{name}"}
+                    sent = project_files.request(tool, args, self.access)
+                    self.assertEqual(sent, {"path": str(header)})
+                    self.assertTrue(scope.permitted(self.access, tool, sent))
+                    self.assertFalse(scope.permitted(self.access, "write_file", sent))
+                    self.assertFalse(scope.permitted(self.access, tool, {"path": str(folder)}))
+                    for other in (Access(engines.HERMRETRO_V2, self.root), Access(engines.HERMRETRO_V3)):
+                        self.assertEqual(project_files.request(tool, args, other), args)
+                        self.assertFalse(scope.permitted(other, tool, sent))
+
+    def test_rejected_lookups_name_the_narrower_tool_without_opening_a_folder(self):
+        for tool, path, suggestion in (
+            ("search_files", "/other/gbdk/include", "gbdk:gb.h"),
+            ("read_file", "gbdk:unknown.h", "gbdk:hardware.h"),
+            ("read_file", str(self.root / "README.md"), "chromatic_project_inspect"),
+        ):
+            blocked = scope.authorize(tool, {"path": path}, "chat", None)
+            self.assertEqual(blocked["action"], "block")
+            self.assertIn(suggestion, blocked["message"])
+            self.assertNotIn("/other/", blocked["message"])
+
+    def test_headers_reject_links_and_recheck_the_alias_before_dispatch(self):
+        local = self.home.base / "tools"
+        folder = local / "toolchain/.local/gbdk/include/gb"
+        folder.mkdir(parents=True)
+        source = folder / "gb.h"
+        source.write_text("old")
+        with patch.object(paths, "setup_root", return_value=local):
+            original = {"path": "gbdk:gb.h"}
+            sent = project_files.request("read_file", original, self.access)
+            self.assertEqual(sent["path"], str(source))
+            source.rename(folder / "other.h")
+            source.symlink_to(folder / "other.h")
+            os.link(folder / "other.h", folder / "cgb.h")
+            denied = project_files.response("read_file", sent, original, self.fail, self.access)
+            self.assertIn("error", json.loads(denied))
+            for entry in (source, folder / "cgb.h", folder / "other.h", folder / ".." / "gb/gb.h"):
+                self.assertFalse(self.access.readable(str(entry)))
+                self.assertFalse(self.access.readable(str(entry), search=True))
+            (folder / "hardware.h").write_text("private")
+            folder.rename(folder.with_name("redirected"))
+            folder.symlink_to(folder.with_name("redirected"), target_is_directory=True)
+            self.assertFalse(self.access.readable(str(folder / "hardware.h")))
 
     def test_narrow_before_dispatch_and_return_only_the_scoped_catalog(self):
         shown = "chromatic_rom_build"

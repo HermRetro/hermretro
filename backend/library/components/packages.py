@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ...system import capture_staging, paths
 from .. import source_files
-from . import lettering, plugin_events, recipes
+from . import art_kits, plugin_events, recipes
 from .guidance import Guidance, declarations
 from .plugin_contract import C_NAME, check_metadata, check_native, contract
 from .shipped import Component
@@ -310,8 +310,8 @@ class Packages:
         return {**meta, "source": source, "files": sorted(files), "versions": self.versions.get(name, [])}
 
     def describe(self, spec, *, short=False):
-        if spec == lettering.NAME:
-            return lettering.describe()
+        if spec in art_kits.SUMMARIES:
+            return art_kits.describe(spec)
         if isinstance(spec, str) and spec.startswith("recipe:"):
             return recipes.describe(spec, self.guidance)
         if isinstance(spec, str) and spec.startswith(("api:", "studio:")):
@@ -336,7 +336,7 @@ class Packages:
 
     def summaries(self):
         yield from self.guidance.summaries()
-        yield lettering.NAME, lettering.SUMMARY
+        yield from art_kits.SUMMARIES.items()
         installed = self.installed()
         for name in dict.fromkeys([*self.stock, *installed, *self.versions]):
             try:

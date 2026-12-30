@@ -238,8 +238,15 @@ export const emulatorSchemas = {
   emulatorInspect: z
     .object({
       view: z
-        .enum(["oam", "memory", "vram", "symbols"])
+        .enum(["oam", "memory", "vram", "symbols", "screen"])
         .describe("oam reads hardware sprite objects; memory and vram read a bounded byte range."),
+      rect: z
+        .array(z.number().int().min(0).max(159))
+        .length(4)
+        .optional()
+        .describe(
+          "V3 screen only. Exact pixels [x,y,width,height] up to 32×32. Omit for 20×18 density and top colors.",
+        ),
       visibleOnly: z.boolean().optional().describe("oam only: filter out objects not visible on screen."),
       limit: z
         .number()

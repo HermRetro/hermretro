@@ -1,8 +1,8 @@
 {
   "pinned_file": "engine/contract/tools.json",
-  "pinned_file_sha256": "8ac1be5f279e660dca67c8ff7c67f016210c7f47d5ebe70c9b7ec49c7876474e",
-  "pinned_tools_canonical_sha256": "2873dc02eee4a0d56d5bb599befbc54c9bf1f1efebd575f8a0ae9d662fbddb76",
-  "live_tools_canonical_sha256": "2873dc02eee4a0d56d5bb599befbc54c9bf1f1efebd575f8a0ae9d662fbddb76",
+  "pinned_file_sha256": "50773a250457b7d1a85f20b71713f3a9fc63e0fadcf841c4fa8fa5517e09610a",
+  "pinned_tools_canonical_sha256": "83f4055b4c154a5853ff140920d84757670a2dbb7dab4d21237c57ecb53044c7",
+  "live_tools_canonical_sha256": "83f4055b4c154a5853ff140920d84757670a2dbb7dab4d21237c57ecb53044c7",
   "live_server_info": {
     "name": "hermretro-engine",
     "title": "hermretro engine"
