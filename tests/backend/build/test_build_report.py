@@ -53,6 +53,15 @@ class BuildReport(unittest.TestCase):
     def report(self, args, **kwargs):
         return json.loads(report_tools.build_report_handler(args, **{"session_id": "s1", **kwargs}))
 
+    def test_eight_detailed_results_survive_without_losing_the_end_of_a_line(self):
+        line = "x" * 319 + "🧭"
+        changes = [{"kind": "changed", "text": line}]
+        tested = [line] * 8
+        answer = self.report({**GOOD, "changes": changes, "tested": tested})
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(answer["report"]["changes"], changes)
+        self.assertEqual(answer["report"]["tested"], tested)
+
     def test_a_good_report_is_trimmed_and_its_assets_resolved(self):
         answer = self.report(dict(GOOD))
         self.assertTrue(answer["ok"], answer)
@@ -244,7 +253,9 @@ class BuildReport(unittest.TestCase):
             {**GOOD, "changes": [{"kind": "added", "text": "x", "colour": "red"}]},
             {**GOOD, "changes": [{"kind": "added"}]},
             {**GOOD, "changes": [{"kind": "added", "text": "x"}] * 9},
-            {**GOOD, "tested": ["ok"] * 7},
+            {**GOOD, "tested": ["ok"] * 9},
+            {**GOOD, "tested": ["x" * 321]},
+            {**GOOD, "changes": [{"kind": "added", "text": "x" * 321}]},
             {**GOOD, "notes": ["n" * 161]},
             {**GOOD, "suggestions": ["Make it fly faster and also much higher"] * 2 + ["s" * 41]},
             {**GOOD, "suggestions": "Make it fly"},

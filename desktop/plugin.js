@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 9853f4f94a4049a119de1f0451337959b4bf9c0331038668ce6e91238fbdd307
- * body: sha256 f194e8f80de4c33c85a6a82956f62ea2ef7db7be307b1221adb01f73392a233a
+ * sources: sha256 6eb63cfc6424d0a96572b1adbe30730db76c6a3633620fbac9c0fc4757e2a553
+ * body: sha256 fdd8ae1f02ab11ad97c928aa660348e9b6e070a937ae55bb4b64ea4c055f59d9
  */
 import{atom as xe,Button as $,Codicon as P,CopyButton as kc,Dialog as vt,DialogContent as wt,DialogFooter as Lt,DialogHeader as pt,DialogTitle as mt,host as L,Input as xc,ListRow as Yg,MessageTextContent as Ta,
 PALETTE_AREA as Qg,randomUuid as fr,ROUTES_AREA as Ef,SandboxedFrame as Jg,ScrollArea as JD,SegmentedControl as Zg,SIDEBAR_NAV_AREA as Xg,Tip as Pt,ToolsetConfigPanel as eb,useQuery as Me,useQueryClient as $e,
@@ -510,7 +510,7 @@ ot save update progress."}}if(l&&l!==he())return{kind:"partial",error:"The activ
 offer??c?.offer,S=C.length>0,D=v.external??Yp(B,E.sha??c?.sha,c?c.expected:s);return y({result:"updated",restart:S,gateways:C,processes:w,at:Date.now(),...D}),{kind:"updated",restart:S}}async function Al({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await $v({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Te,process:d.process}:{kind:"failed",error:d.error}}var Xp="0.28.2:9853f4f94a4049a119de1f0451337959b4bf9c0331038668ce6e91238fbdd307";async function Hv(e,t,n){let r=he(),o=await zs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Te,process:d.process}:{kind:"failed",error:d.error}}var Xp="0.28.2:6eb63cfc6424d0a96572b1adbe30730db76c6a3633620fbac9c0fc4757e2a553";async function Hv(e,t,n){let r=he(),o=await zs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 Te?await zs({profile:Te},r):null;if(n&&e.profile!==Te&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([cu(o),s&&cu(s),a&&vl(o)]);if(r!==he())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,Te]),a){if(!u)return{restartFor:"manager"};if(Qp(t,u)){let h=Fv(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let y=h?.plugin;if(!h?.
@@ -994,16 +994,16 @@ let{rows:s}=Ke.get()[t].outbox,a={submission:Zs(),text:n,attachments:r};return p
 outbox?.rows??[]).filter(r=>!r.uncertain),n=t.findIndex(r=>r.retry);return n<0?t:t.slice(0,n)}function _w(e){let t=Ke.get()[e],n=Qs(t);if(!n||n.retry)return;let r=t.outbox.rows.map(o=>o===n?{...n,retry:!0}:
 o);po(e,r)||Ue(e,o=>({...o,outbox:{...o.outbox,rows:r}}))}function Pw(e,t){let n=Ke.get()[e];!t.uncertain||n?.delivering||!n?.outbox?.rows.includes(t)||po(e,n.outbox.rows.filter(r=>r!==t))}function Mw(e,t,n,r){
 let o=Ke.get()[e];o?.delivering===t&&(L.notify({kind:"error",message:r}),!(o.openId!==n.openId||o.starts!==n.starts||o.reply||o.items.at(-1)?.submission!==t.submission)&&Ue(e,s=>({...s,items:s.items.slice(
-0,-1),busy:!1,activity:null,turnStartedAt:null})))}var lR=new Set(["added","changed","removed"]),cR=new Set(["passed","failed","not run","blocked","needs review"]),uR=100,dR=9,fR=160,zn=(e,t)=>typeof e=="string"&&e.trim()?e.trim().slice(0,t):null,aa=(e,t,n)=>Array.
-isArray(e)?e.map(r=>zn(r,n)).filter(Boolean).slice(0,t):[];function Im(e,t,n=null){let r=zn(e,fR);return r?{reason:r,notVerified:aa(t,8,300),notCurrent:zn(n,300)}:null}function Dm(...e){let t=e.filter(
-Boolean);return t.length?{reason:t[0].reason,notVerified:[...new Set(t.flatMap(n=>n.notVerified))],notCurrent:t.find(n=>n.notCurrent)?.notCurrent??null}:null}function Om(e){if(!e||typeof e!="object")return null;
-let t=zn(e.title,60),n=zn(e.summary,400);if(!t&&!n)return null;let r=(Array.isArray(e.checks)?e.checks:[]).map(o=>({id:zn(o?.id,dR),text:zn(o?.text,100),result:cR.has(o?.result)?o.result:"not run"})).
-filter(o=>o.id&&o.text).slice(0,uR);return{title:t,summary:n,changes:(Array.isArray(e.changes)?e.changes:[]).map(o=>({kind:lR.has(o?.kind)?o.kind:"changed",text:zn(o?.text,140),asset:zn(o?.asset,4096)})).
-filter(o=>o.text).slice(0,8),questions:(Array.isArray(e.questions)?e.questions:[]).slice(0,6).map(o=>({check:zn(o?.check,80),question:zn(o?.question,140),works:zn(o?.works,32),issues:aa(o?.issues,2,32)})).
-filter(o=>o.check&&o.question&&o.works&&o.issues.length),tested:aa(e.tested,6,100),untested:aa(e.untested,6,100),checks:r,difficulty:zn(e.difficulty,240),notes:aa(e.notes,3,200),suggestions:aa(e.suggestions,
-4,60),unfinished:Im(e.unfinished,e.notVerified)}}var Xs=e=>`${e.id} · ${e.text}`;function Tw(e){let t=e?.checks??[],n=new Set(["passed","failed"]);return{tested:[...e?.tested??[],...t.filter(r=>r.result===
-"passed").map(Xs)],failed:t.filter(r=>r.result==="failed").map(Xs),untested:[...e?.untested??[],...t.filter(r=>!n.has(r.result)).map(r=>`${Xs(r)}${r.result==="not run"?"":` (${r.result})`}`)]}}var la=(e,t)=>String(
-e??"")===ru?Om(t):null;function ir(e){if(e&&typeof e=="object")return e._multimodal?ir(e.text_summary??e.content?.[0]?.text):e;if(typeof e=="string")try{let t=JSON.parse(e);return t&&typeof t=="object"?t:null}catch{return null}
+0,-1),busy:!1,activity:null,turnStartedAt:null})))}var lR=new Set(["added","changed","removed"]),cR=new Set(["passed","failed","not run","blocked","needs review"]),uR=100,dR=9,fR=160;function zn(e,t){let n=typeof e=="string"?e.trim():"";return n?n.length<=
+t?n:Array.from(n.slice(0,2*t)).slice(0,t).join(""):null}var aa=(e,t,n)=>Array.isArray(e)?e.map(r=>zn(r,n)).filter(Boolean).slice(0,t):[];function Im(e,t,n=null){let r=zn(e,fR);return r?{reason:r,notVerified:aa(
+t,8,300),notCurrent:zn(n,300)}:null}function Dm(...e){let t=e.filter(Boolean);return t.length?{reason:t[0].reason,notVerified:[...new Set(t.flatMap(n=>n.notVerified))],notCurrent:t.find(n=>n.notCurrent)?.
+notCurrent??null}:null}function Om(e){if(!e||typeof e!="object")return null;let t=zn(e.title,60),n=zn(e.summary,400);if(!t&&!n)return null;let r=(Array.isArray(e.checks)?e.checks:[]).map(o=>({id:zn(o?.
+id,dR),text:zn(o?.text,100),result:cR.has(o?.result)?o.result:"not run"})).filter(o=>o.id&&o.text).slice(0,uR);return{title:t,summary:n,changes:(Array.isArray(e.changes)?e.changes:[]).map(o=>({kind:lR.
+has(o?.kind)?o.kind:"changed",text:zn(o?.text,320),asset:zn(o?.asset,4096)})).filter(o=>o.text).slice(0,8),questions:(Array.isArray(e.questions)?e.questions:[]).slice(0,6).map(o=>({check:zn(o?.check,80),
+question:zn(o?.question,140),works:zn(o?.works,32),issues:aa(o?.issues,2,32)})).filter(o=>o.check&&o.question&&o.works&&o.issues.length),tested:aa(e.tested,8,320),untested:aa(e.untested,6,100),checks:r,
+difficulty:zn(e.difficulty,240),notes:aa(e.notes,3,200),suggestions:aa(e.suggestions,4,60),unfinished:Im(e.unfinished,e.notVerified)}}var Xs=e=>`${e.id} · ${e.text}`;function Tw(e){let t=e?.checks??[],
+n=new Set(["passed","failed"]);return{tested:[...e?.tested??[],...t.filter(r=>r.result==="passed").map(Xs)],failed:t.filter(r=>r.result==="failed").map(Xs),untested:[...e?.untested??[],...t.filter(r=>!n.
+has(r.result)).map(r=>`${Xs(r)}${r.result==="not run"?"":` (${r.result})`}`)]}}var la=(e,t)=>String(e??"")===ru?Om(t):null;function ir(e){if(e&&typeof e=="object")return e._multimodal?ir(e.text_summary??e.content?.[0]?.text):e;if(typeof e=="string")try{let t=JSON.parse(e);return t&&typeof t=="object"?t:null}catch{return null}
 return null}function Dw(e,t){let n=t?.truncated===!0?t.output:e;return typeof n=="string"&&n.startsWith(`<persisted-output>
 `)?n.split(/^Preview \(first [0-9]+ chars\):\n/m,2)[1]:t?.truncated===!0?n:null}function Ow(e,t){let n=Dw(e,t),r=/^\{\s*"buildRef"\s*:\s*"([0-9a-f]{32})"\s*(?:,\s*"gameBuild"\s*:\s*(true|false)\s*)?[,}]/.
 exec(n??""),o=typeof t?.buildRef=="string"&&t.buildRef?t.buildRef:r?.[1]??null,s=r?.[2]?r[2]==="true":t?.gameBuild;return{buildRef:o,...typeof s=="boolean"?{gameBuild:s}:{}}}function Gw(e){let t=ir(e);

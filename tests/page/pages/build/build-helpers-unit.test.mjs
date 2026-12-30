@@ -186,6 +186,16 @@ await (async () => {
 await (async () => {
   const { mergeUnfinished, normalizeReport, normalizeUnfinished, reportLines } = await import('#pages/build/chat/report.js')
 
+  test('the full server allowance for changed and tested lines survives the card', () => {
+    const text = 'x'.repeat(319) + '🧭'
+    const tested = Array(8).fill(text)
+    const changes = [{ kind: 'changed', text }]
+    const report = normalizeReport({ title: 'Compass', tested, changes })
+    assert.deepEqual(report.changes, changes.map(change => ({ ...change, asset: null })))
+    assert.deepEqual(report.tested, tested)
+    assert.deepEqual(normalizeReport({ title: 'Cap', tested: Array(9).fill(text + 'x') }).tested, tested)
+  })
+
   test('test-plan checks stay structured; the card lists passed, failed and untested ones apart', () => {
     const report = normalizeReport({
       title: 'Seeds and gates',

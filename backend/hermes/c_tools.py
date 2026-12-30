@@ -84,7 +84,8 @@ def composed_schema(name, advertised, policy):
             )
         elif name == "chromatic_build_report":
             result["description"] = (
-                result.get("description", "") + " Up to 8 changes (text ≤100 characters) and 6 tested lines (≤80 each)."
+                result.get("description", "")
+                + " Keep changes and tested concise. Up to 8 each, 320 characters per line. Use plan IDs only for checks."
             )
         return result
     result = deepcopy(advertised)

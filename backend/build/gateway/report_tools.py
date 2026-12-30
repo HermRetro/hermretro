@@ -20,8 +20,8 @@ logger = host.logger
 REPORT_LIMITS = {
     "title": 48,
     "summary": 280,
-    "change": 100,
-    "tested": 80,
+    "change": 320,
+    "tested": 320,
     "untested": 80,
     "notes": 160,
     "suggestions": 40,
@@ -30,7 +30,7 @@ REPORT_LIMITS = {
 }
 REPORT_COUNTS = {
     "changes": 8,
-    "tested": 6,
+    "tested": 8,
     "untested": 6,
     "notes": 3,
     "suggestions": 4,
