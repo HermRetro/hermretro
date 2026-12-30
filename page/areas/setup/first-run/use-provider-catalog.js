@@ -43,7 +43,7 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
     } finally {
       if (current()) {
         pending.current = null
-        if (read.again && bindingCurrent(binding)) void load(true)
+        if (read.again && bindingCurrent(binding)) void load(false)
         else setBusy(false)
       }
     }
@@ -51,7 +51,7 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
   // Focus and visibility can both signal the same return while the old catalog is in flight.
   useModelReturn(!paused && ready, () => {
     if (pending.current) pending.current.again = true
-    else void load(true)
+    else void load(false)
   })
   // The picker can outlive its studio route. Retire the old choices before the next paint.
   useLayoutEffect(() => {

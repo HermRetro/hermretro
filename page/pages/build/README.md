@@ -91,6 +91,7 @@ turn's key is its place among the turns (`deriveTurns`). A trace that opens or c
 (`transcript/fold-body.js`); one already there when its turn is drawn does not.
 
 **Drafts.** Build restores the selection and New Game idea once setup identifies the studio.
+During first-run preparation the same New Game composer accepts local edits. Its setup controls show profile progress and then the studio model picker. Sending and attaching a ROM wait for the connected Build page.
 A workspace follows the connection, studio profile, installation and setup session through tool repairs.
 `composer/draft.js` stores up to 20 unsent messages of up to 32,768 UTF-16 code units each in
 `buildDrafts`. Longer edits, attachments and game drafts without a stable game identity stay in memory. Binding moves an edit from its game to its

@@ -166,7 +166,7 @@ await runScenarios([
         reads.push(params)
         return answer
       }
-      const model = () => dom.window.document.querySelectorAll('.cs-fr-field select')[1]
+      const model = () => dom.window.document.querySelector('.cs-b-mp-chip')
       const unavailable = () => {
         assert.ok(!model())
         assert.ok(!button('Use for new games'))
@@ -174,7 +174,7 @@ await runScenarios([
       }
       await render()
       await settle()
-      assert.equal(model().value, 'one')
+      assert.equal(model().title, 'one · Relay')
       assert.equal(scenario.calls.filter(([method]) => method === 'profileRoutes').length, 1)
       assert.ok(!button('Use for new games').matches(':disabled'))
 
@@ -210,9 +210,11 @@ await runScenarios([
       })
       await act(async () => fresh.resolve(models('two')))
       await settle()
+      await click('Choose model')
       check('only the newly confirmed model is offered and the missing default is not replaced', () => {
-        assert.deepEqual([...model().options].map(option => option.value), ['', 'two'])
-        assert.equal(model().value, '')
+        const rows = [...dom.window.document.querySelectorAll('.cs-b-mp-row')]
+        assert.deepEqual(rows.map(row => row.title), ['two · Relay'])
+        assert.ok(rows.every(row => row.getAttribute('aria-selected') === 'false'))
         assert.ok(button('Use for new games').matches(':disabled'))
         assert.deepEqual(scenario.storage.buildModel, saved)
       })
@@ -267,7 +269,7 @@ await runScenarios([
       }
       await clock.fire()
       check('studio discovery during a skip keeps setup locked until the reply', () => {
-        shows('Relay')
+        assert.equal(dom.window.document.querySelector('.cs-b-mp-chip').title, 'one · Relay')
         assert.ok(button('Skip for now').matches(':disabled'))
       })
       await act(async () => pending.resolve({ ok: false, error: 'Could not save the decision' }))
@@ -287,7 +289,7 @@ await runScenarios([
       catalog = followUp.promise
       await act(async () => refresh.resolve({ providers: [] }))
       await settle()
-      assert.deepEqual(reads, [{}, { refresh: true }, { refresh: true }])
+      assert.deepEqual(reads, [{}, { refresh: true }, {}])
       await act(async () => button('Skip for now').click())
       await settle()
       check('a failed skip cannot make the old model selectable during the sign-out lookup', () => {

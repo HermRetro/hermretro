@@ -3,7 +3,7 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 ad1b4f41e00e5d7efc78131cd5785a4e4d905709966fc310261e7d580766b3bd
+ * sources: sha256 a4b2a24f84670443cd76675d68565846c664c15604175f08a72ecf6f76a0b86c
  * body: sha256 0dbad0a106140b85c34c9bcd1f2afadc8185761b2b1aca5f8851bb9c5eeab921
  */
 (() => {

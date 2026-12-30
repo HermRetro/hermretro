@@ -5,7 +5,7 @@ import { restartNeeded, RESTART_TO_LOAD } from './route.js'
 import { useProviderCatalog } from './use-provider-catalog.js'
 import { ProviderDefaults } from './provider-defaults.jsx'
 
-export function ProviderPicker({ ctx, binding, request, selectModel, onDone }) {
+export function ProviderPicker({ ctx, binding, request, selectModel, onDone, renderPicker }) {
   const [saving, setSaving] = useState(false)
   const [restart, setRestart] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -48,14 +48,14 @@ export function ProviderPicker({ ctx, binding, request, selectModel, onDone }) {
   }
 
   if (restart) return <p role="alert">{RESTART_TO_LOAD}</p>
-  return <section className="cs-fr-providers" onKeyDown={event => {
+  return <section className={renderPicker ? 'cs-fr-models' : 'cs-fr-providers'} onKeyDown={event => {
     if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation()
   }}>
-    <h2>Model defaults</h2>
+    <h2 className={renderPicker ? 'cs-sr' : undefined}>Model defaults</h2>
     {(saveError || error) && <p role="alert">{saveError || error}</p>}
-    {busy && <p role="status">Checking models…</p>}
+    {busy && !catalog && <p role="status">Checking models…</p>}
     {!busy && !error && !catalog && !binding.data.studio_route && <p role="status">Connecting to the studio…</p>}
-    <ProviderDefaults saved={savedDraftModel(ctx)} saving={saving} options={signedInProviders(catalog)} catalog={catalog} busy={busy}
+    <ProviderDefaults renderPicker={renderPicker} saved={savedDraftModel(ctx)} saving={saving} options={signedInProviders(catalog)} catalog={catalog} busy={busy}
       save={save} settings={settings} refresh={() => { setSaveError(''); refresh() }} manage={manage} />
   </section>
 }

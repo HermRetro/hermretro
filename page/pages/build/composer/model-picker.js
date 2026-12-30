@@ -60,7 +60,7 @@ function panelArea(node) {
 /** `pending` is a change not yet confirmed by Hermes (held for the turn's end, or on its way): the panel shows it, so
  *  every next choice (Fast, an arrow key) is judged against the model and effort it will run on. `waiting` says it is
  *  held until the turn ends. */
-function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = null, options, onPick, onEffort, onFast, onConfirm, onCancelConfirm, disabled = false, effortLocked = false, up = true, draft = false }) {
+function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = null, options, onPick, onEffort, onFast, onConfirm, onCancelConfirm, disabled = false, effortLocked = false, up = true, draft = false, manage, allowDefault }) {
   const [open, setOpen] = useState(false)
   const [stars, toggleStar] = useModelStars(ctx)
   const box = useRef(null)
@@ -103,12 +103,26 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
         return null
       }
 
-      const left = box.current.getBoundingClientRect().left
+      const anchor = box.current.getBoundingClientRect()
+      const left = anchor.left
       const { start, end, clip } = panelArea(box.current)
       const width = Math.min(PANEL, end - start - 24)
       const shift = Math.max(start + 12 - left, Math.min(0, end - 12 - left - width))
 
-      setPlace(last => (last && last.left === shift && last.width === width ? last : { left: shift, width }))
+      // During setup the composer sits in the middle of the studio. Fit the menu
+      // between the sticky navigation and the bottom of the host panel.
+      let above = up === true, maxHeight
+      if (up === 'auto') {
+        const viewport = box.current.closest('.cs-studio-scroll')
+        const top = viewport?.querySelector('.cs-top')?.getBoundingClientRect().bottom ?? 0
+        const bottom = viewport?.getBoundingClientRect().bottom ?? window.innerHeight
+        const before = anchor.top - top
+        const after = bottom - anchor.bottom
+        above = before > after
+        maxHeight = Math.max(120, Math.floor(Math.max(before, after)) - 20)
+      }
+      setPlace(last => last && last.left === shift && last.width === width && last.above === above && last.maxHeight === maxHeight
+        ? last : { left: shift, width, above, maxHeight })
 
       return clip
     }
@@ -121,7 +135,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
       stop?.()
       window.removeEventListener('resize', measure)
     }
-  }, [open])
+  }, [open, up])
 
   useDismiss(open, box, () => setOpen(false), { event: 'mousedown', capture: false, target: document, preventEscape: true })
 
@@ -154,6 +168,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
     }
   }
   const close = () => setOpen(false)
+  const connect = manage ? () => { close(); manage() } : connectProvider(close)
   return jsxs('div', {
     className: unavailable ? 'cs-b-mp recover' : 'cs-b-mp',
     ref: box,
@@ -186,9 +201,9 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
       open
         ? jsxs('div', {
             'aria-label': 'Model and effort',
-            className: `cs-b-mp-pop${up ? ' up' : ''}${narrow ? ' narrow' : ''}${tiny ? ' tiny' : ''}`,
+            className: `cs-b-mp-pop${(place?.above ?? up === true) ? ' up' : ''}${narrow ? ' narrow' : ''}${tiny ? ' tiny' : ''}`,
             role: 'dialog',
-            style: place ? { left: place.left, width: place.width } : undefined,
+            style: place ? { left: place.left, width: place.width, maxHeight: place.maxHeight } : undefined,
             children: [
               confirm
                 ? jsxs('div', {
@@ -211,7 +226,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
                     marks,
                     narrow,
                     onChoose: choose,
-                    onConnect: connectProvider(close),
+                    onConnect: connect,
                     onStar: toggleStar,
                     picked: row => row.model === shown.model && row.provider === slug,
                     providers,
@@ -220,10 +235,10 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
                     starredEmpty: 'Star a model with its \u2606 to keep it here.',
                     starredNote: 'from every provider'
                   }),
-                  jsx(EffortColumn, { caps, disabled: disabled || effortLocked, narrow, onEffort, shown })
+                  jsx(EffortColumn, { caps, allowDefault, disabled: disabled || effortLocked, narrow, onEffort, shown })
                 ]
               }),
-              jsx(SpeedBar, { disabled: disabled || Boolean(confirm), fast: shown.fast, held: waiting, narrow, onFast: on => onFast(on, { model: shown.model, provider: shown.provider }), onManage: connectProvider(close), speed })
+              jsx(SpeedBar, { disabled: disabled || Boolean(confirm), fast: shown.fast, held: waiting, narrow, onFast: on => onFast(on, { model: shown.model, provider: shown.provider }), onManage: connect, speed })
             ]
           })
         : null
@@ -253,10 +268,12 @@ export function ChatModelPicker({ ctx, stored, chat, disabled }) {
 }
 
 /** The pick is used when the conversation is made, and remembered for the next one. */
-export function DraftModelPicker({ ctx, pick, onPick, options, up = true, disabled = false }) {
+export function DraftModelPicker({ ctx, pick, onPick, options, up = true, disabled = false, manage, allowDefault }) {
   return jsx(ModelPicker, {
     ctx,
     draft: true,
+    manage,
+    allowDefault,
     disabled,
     effortLocked: !effortReady(pick, options),
     up,

@@ -60,7 +60,7 @@ export function installStopped(progress) {
 
 function statusLabel(flow, failed, percent, activity) {
   if (flow.state === 'offline') return 'Offline'
-  if (flow.state === 'error') return 'Check setup'
+  if (flow.state === 'error' || flow.error) return 'Check setup'
   const stopped = installStopped(flow.progress)
   if (stopped) return stopped
   if (flow.retry) {
@@ -68,12 +68,14 @@ function statusLabel(flow, failed, percent, activity) {
     return flow.progress.state === 'done' ? 'Repair needed' : 'Paused'
   }
   if (flow.progress?.state === 'done' && flow.data?.provider_decision === 'pending') return 'Tools ready'
+  if (!flow.progress && flow.state === 'profile') return 'Preparing'
+  if (!flow.progress && flow.state === 'installing') return 'Checking tools'
   if (!flow.progress || flow.progress.state === 'done') return 'Verifying'
   if (activity) return activity.label
   return percent === null ? 'Installing' : 'Installing ' + percent + '%'
 }
 
-export function InstallStatus({ flow, onBuild }) {
+export function InstallStatus({ flow, onBuild, inline = false }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -85,27 +87,29 @@ export function InstallStatus({ flow, onBuild }) {
   const blocked = flow.state === 'error' || flow.state === 'offline' || !!flow.error ||
     (!retry && !!installStopped(progress) && progress.state !== 'running')
   const label = statusLabel(flow, failed, percent, activity)
+  const showProgress = !!progress && progress.state === 'running' && percent !== null
   useDismiss(open, ref, () => setOpen(false), { capture: false, target: document, escape: false })
-  const act = async fn => {
+  const act = async (fn, reload) => {
     setBusy(true)
     setError('')
-    try { await fn(); flow.reload() } catch (err) { setError(err.message) } finally { setBusy(false) }
+    try { await fn(); if (reload) flow.reload() } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
-  const action = (text, fn, disabled = false) => jsx('button', { type: 'button', disabled: busy || disabled, title: busy ? 'Updating setup…' : disabled ? 'Pausing…' : undefined, onClick: () => void act(fn), children: text }, text)
+  const action = (text, fn, disabled = false, reload = true) => jsx('button', { type: 'button', disabled: busy || disabled, title: busy ? 'Updating setup…' : disabled ? 'Pausing…' : undefined, onClick: () => void act(fn, reload), children: text }, text)
   const paused = progress?.state === 'cancelled'
   const failure = failed && progress.run.components[failed].error
   const problem = error || flow.error || ((retry || blocked) && (failure || (!paused && progress?.error)))
   if (flow.state === 'ready' && onBuild) return jsx('button', { className: 'cs-fr-chip', onClick: onBuild, children: 'Open New Game' })
   return jsxs('div', { className: 'cs-fr-install', ref, onKeyDown: event => {
-    if (event.key === 'Escape') { setOpen(false); ref.current?.firstElementChild?.focus() }
+    if (!inline && event.key === 'Escape') { setOpen(false); ref.current?.firstElementChild?.focus() }
   }, children: [
-    jsxs('button', { className: 'cs-fr-chip', type: 'button', title: label, 'aria-label': label, 'aria-expanded': open, 'data-problem': !!(blocked || retry),
+    inline ? jsx('strong', { role: 'status', children: label }) : jsxs('button', { className: 'cs-fr-chip', type: 'button', title: label, 'aria-label': label, 'aria-expanded': open, 'data-problem': !!(blocked || retry),
+      style: showProgress ? { '--cs-fr-percent': percent + '%' } : undefined,
       onClick: () => setOpen(!open), children: [
         jsx(Codicon, { name: blocked || retry ? 'warning' : 'cloud-download', size: 14 }),
         jsx('span', { role: 'status', children: label }),
         jsx(Codicon, { name: open ? 'chevron-up' : 'chevron-down', size: 12 })
       ] }),
-    open && jsxs('section', { 'aria-label': 'Game tools', children: [
+    (open || inline) && jsxs('section', { 'aria-label': 'Game tools', children: [
       activity?.detail && jsx('span', { children: activity.detail }),
       jsx('progress', { max: 100, value: percent ?? undefined, 'aria-label': activity?.label ?? 'Game tools installed' }),
       ...Object.entries(component).map(([id, name]) => {
@@ -115,7 +119,7 @@ export function InstallStatus({ flow, onBuild }) {
       problem && jsx('p', { role: 'alert', children: problem }),
       blocked ? jsx('button', { type: 'button', onClick: flow.reload, children: 'Check again' }) : retry
         ? action(failed && !paused ? 'Retry ' + component[failed] : 'Resume install', () => flow.request('retry_install'))
-        : progress?.state === 'running' && progress.run_id === data.operation && action('Pause', flow.cancel, !!progress.cancel_requested_at),
+        : progress?.state === 'running' && progress.run_id === data.operation && action('Pause', flow.cancel, !!progress.cancel_requested_at, false),
       repairable(data) && action('Repair studio profile', () => flow.request('repair_profile', {}, 240_000))
     ] })
   ] })

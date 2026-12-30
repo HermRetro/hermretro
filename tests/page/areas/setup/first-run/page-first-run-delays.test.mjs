@@ -74,7 +74,7 @@ await runScenarios([
       const clock = holdTimers()
       let attempts = 0
       const activation = Promise.withResolvers()
-      const field = () => dom.window.document.querySelector('.cs-fr-idea textarea')
+      const field = () => dom.window.document.querySelector('.cs-fr-draft textarea')
       scenario.byMethod[first] = params => {
         if (params.action === 'profile') return ++attempts === 1 ? activation.promise : { ...studio, studio_route: false }
         if (attempts === 2) return studio
@@ -96,6 +96,72 @@ await runScenarios([
       await settle()
       assert.equal(attempts, 2)
       assert.equal(field().value, 'A moonlit fishing trip')
+    }
+  },
+  {
+    name: 'page-first-run-shared-composer',
+    body: async ({ scenario, render, check, click, key, typeInto, dom, settle, holdTimers }) => {
+      holdTimers()
+      const doc = dom.window.document
+      let confirmed = false
+      const model = 'gpt-5'
+      const provider = 'openai-api'
+      scenario.byMethod[first] = args => {
+        if (args.action === 'finish_models') confirmed = true
+        return confirmed ? { ...studio, provider_decision: 'skipped' } : studio
+      }
+      scenario.byMethod[installer] = { ok: true, install: { state: 'running', run_id: 'op' } }
+      scenario.byMethod['plugin.hermretro.status'] = { ok: true, restart_needed: false }
+      scenario.byMethod['model.options'] = { providers: [{ slug: provider, name: 'OpenAI', authenticated: true,
+        models: [model, 'lite'], capabilities: { [model]: { fast: true }, lite: { reasoning: false } } }] }
+      await render()
+      await settle()
+      const idea = doc.querySelector('.cs-b-new textarea')
+      await typeInto(idea, 'Midnight ferry')
+      await key('keydown', 'Enter', idea)
+      check('setup shares the real composer without enabling Build before verification', () => {
+        assert.ok(!doc.querySelector('.cs-b-send, [aria-label="Attach ROM"], .cs-fr-field'))
+        assert.ok(!scenario.calls.some(call => call.includes('session.create') || call.includes('prompt.submit')))
+        assert.ok(!confirmed)
+      })
+      const box = doc.querySelector('.cs-b-mp')
+      doc.querySelector('.cs-studio-scroll').getBoundingClientRect = () => ({ bottom: 680 })
+      doc.querySelector('.cs-top').getBoundingClientRect = () => ({ bottom: 60 })
+      box.getBoundingClientRect = () => ({ left: 80, top: 400, bottom: 430 })
+      await click('GPT-5')
+      const panel = () => doc.querySelector('.cs-b-mp-pop')
+      check('the picker fits above the composer without covering navigation', () => {
+        assert.ok(panel().classList.contains('up'))
+        assert.equal(panel().style.maxHeight, '320px')
+      })
+      await click('High', panel())
+      await click('Fast', panel())
+      await click('Lite', panel())
+      box.getBoundingClientRect = () => ({ left: 80, top: 200, bottom: 230 })
+      await click('Lite')
+      check('the picker opens below a high composer', () => {
+        assert.ok(!panel().classList.contains('up'))
+        assert.equal(panel().style.maxHeight, '430px')
+      })
+      check('changing models retires unsupported effort and speed without saving', () => {
+        assert.ok(!panel().querySelector('[aria-label="Speed"]'))
+        assert.ok([...panel().querySelectorAll('[aria-label="Effort"] button')].every(node => node.disabled))
+        assert.equal(scenario.storage.buildModel, undefined)
+      })
+      await click('GPT-5', panel())
+      await click('GPT-5')
+      await click('High', panel())
+      await click('Default', panel())
+      await click('Fast', panel())
+      await click('Use for new games')
+      await settle()
+      check('confirmation saves only supported choices and preserves the mounted draft', () => {
+        assert.ok(confirmed)
+        assert.deepEqual(scenario.storage.buildModel, { provider, model, fast: true })
+        assert.ok(doc.querySelector('.cs-b-new textarea') === idea)
+        assert.equal(idea.value, 'Midnight ferry')
+        assert.ok(doc.querySelector('.cs-b-send').disabled)
+      })
     }
   },
   {
@@ -128,7 +194,7 @@ await runScenarios([
     name: 'page-first-run-provider-roundtrip', liveQueries: ['setup-demo'],
     body: async ({ scenario, page, mount, check, shows, hides, click, typeInto, dom, settle, until, act }) => {
       const doc = dom.window.document
-      const field = () => doc.querySelector('.cs-fr-idea textarea')
+      const field = () => doc.querySelector('.cs-fr-draft textarea')
       const reads = []
       scenario.byMethod[first] = studio
       scenario.byMethod[installer] = { ok: true, install: { state: 'done', run_id: 'op' } }
@@ -149,28 +215,34 @@ await runScenarios([
       check('returning from Hermes bypasses the old catalog and keeps the idea', () => {
         assert.deepEqual(reads, [{}, { refresh: true }])
         assert.equal(field().value, 'Moon museum')
-        shows('Studio Relay')
+        assert.equal(doc.querySelector('.cs-b-mp-chip').title, 'one · Studio Relay')
       })
-      const models = () => doc.querySelectorAll('.cs-fr-field select')[1]
-      await act(async () => {
-        models().value = 'two'
-        models().dispatchEvent(new dom.window.Event('change', { bubbles: true }))
-      })
+      await click('One')
+      await click('Two')
       await click('Play demo')
       await until('loaded demo', () => doc.querySelector('iframe'))
       check('the setup background cannot cover the player', () => {
         assert.ok(!doc.querySelector('.cs-bg:not([hidden])'), 'setup background is hidden')
-        assert.ok(doc.querySelector('.cs-fr').hidden)
+        assert.ok(doc.querySelector('.cs-fr-draft').hidden)
         shows('Tools ready')
       })
       await click('Back to setup')
       await settle()
       check('a detour through the demo keeps the unsaved model and idea without submitting', () => {
         assert.ok(!doc.querySelector('iframe'))
-        assert.equal(models().value, 'two')
+        assert.equal(doc.querySelector('.cs-b-mp-chip').title, 'two · Studio Relay')
         assert.equal(field().value, 'Moon museum')
         assert.ok(!scenario.calls.some(call => call.includes('session.create')))
         hides('undefined')
+      })
+      await click('Two')
+      await click('Manage providers')
+      Object.defineProperty(doc, 'visibilityState', { value: 'visible' })
+      await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
+      await settle()
+      check('provider management refreshes the catalog once on return without a remount', () => {
+        assert.deepEqual(reads, [{}, { refresh: true }, { refresh: true }])
+        assert.equal(doc.querySelector('.cs-b-mp-chip').title, 'two · Studio Relay')
       })
     }
   }

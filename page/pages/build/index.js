@@ -8,7 +8,7 @@ import { BUILD_CSS, BUILD_GLASS_CSS, BUILD_RESPONSIVE_CSS, HEADER_CSS } from './
 import { Build } from './build-entry.js'
 import { watchBuildChats } from './chat/events.js'
 import { forgetDeletedChats, injectBuildDraft } from './chat/store.js'
-import { COMPOSER_CSS, MENTIONS_CSS } from './composer/composer.css.js'
+import { MENTIONS_CSS } from './composer/composer.css.js'
 import { PLAN_CSS } from './plan/plan.css.js'
 import { INLINE_PLAYER_CSS, PLAYTEST_CSS } from './player/player.css.js'
 import { BUILD_CARD_CSS, CARDS_CSS, HELPERS_CSS, TRANSCRIPT_CSS } from './transcript/transcript.css.js'
@@ -45,7 +45,6 @@ export const BUILD_PAGE = {
     VIEWER_CSS,
     INLINE_PLAYER_CSS,
     CARDS_CSS,
-    COMPOSER_CSS,
     BUILD_CARD_CSS,
     HEADER_CSS,
     MENTIONS_CSS,

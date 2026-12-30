@@ -19,7 +19,7 @@ await runScenarios([
       const status = { ok: true, restart_needed: false }
       const admission = Promise.withResolvers()
       const publication = Promise.withResolvers()
-      const idea = () => dom.window.document.querySelector('.cs-fr-idea textarea')
+      const idea = () => dom.window.document.querySelector('.cs-fr-draft textarea')
       let ready = false, modelReads = 0
       scenario.routesError = new Error('Roster unavailable')
       scenario.byMethod['plugin.hermretro.status'] = status
@@ -40,7 +40,11 @@ await runScenarios([
       await settle()
       check('the local idea is editable before the broker responds', () => {
         assert.deepEqual(actions, ['install', 'profile'])
-        assert.ok(idea())
+        assert.ok(idea() === draft(), 'setup uses the New Game field')
+        assert.ok(dom.window.document.querySelector('.cs-b-new .cs-title.cs-word .cs-accent'))
+        assert.ok(!dom.window.document.querySelector('.cs-b-send, .cs-b-mp-chip, [aria-label="Attach ROM"]'))
+        assert.ok(button('Play demo'))
+        assert.ok(button('Games').disabled)
         assert.ok(!button('Pause'))
         assert.ok(!button('Skip for now'))
       })
@@ -49,6 +53,7 @@ await runScenarios([
       await act(async () => admission.resolve(progress))
       await settle()
       const field = idea()
+      await click('Installing')
       check('the same operation downloads during Hermes activation', () => {
         assert.deepEqual(actions, ['install', 'profile'])
         assert.ok(button('Pause'))
@@ -61,7 +66,7 @@ await runScenarios([
       check('publication keeps the draft and starts discovery without a second download', () => {
         assert.deepEqual(actions, ['install', 'profile'])
         assert.ok(idea() === field, 'keep the focused field mounted')
-        assert.equal(button('Guided').getAttribute('aria-pressed'), 'true')
+        assert.equal(button('Guided').getAttribute('aria-checked'), 'true')
         assert.ok(scenario.calls.some(([name]) => name === 'profileRoutes'))
         assert.ok(button('Skip for now'))
       })
@@ -104,6 +109,7 @@ await runScenarios([
       })
       await click('Skip for now')
       await settle()
+      assert.ok(draft() === field, 'choosing Skip keeps the same input')
       assert.equal(draft().value, 'Moonlit ponds')
       assert.equal(dom.window.document.querySelector('[data-mode="plan"]').getAttribute('aria-checked'), 'true')
       progress.install.state = 'done'
@@ -131,7 +137,7 @@ await runScenarios([
   },
   {
     name: 'page-first-run-publication-before-admission',
-    body: async ({ scenario, render, check, settle, act, holdTimers, button }) => {
+    body: async ({ scenario, render, check, settle, act, holdTimers, button, click }) => {
       holdTimers(100)
       const admission = Promise.withResolvers()
       const record = { ok: true, state: 'installing', installation: 'fresh', session: 'new', operation: 'one',
@@ -152,6 +158,7 @@ await runScenarios([
       record.admitted = true
       await act(async () => admission.resolve(progress))
       await settle()
+      await click('Installing')
       check('a late broker claim is read back without a second admission', () => {
         assert.deepEqual(actions, ['install', 'profile'])
         assert.ok(button('Pause'))
@@ -189,12 +196,13 @@ await runScenarios([
       }
       scenario.byMethod['plugin.hermretro.status'] = { ok: true, restart_needed: false }
       await render()
-      const field = () => dom.window.document.querySelector('.cs-fr-idea textarea')
+      const field = () => dom.window.document.querySelector('.cs-fr-draft textarea')
       assert.ok(!field())
       await click('Setup HermRetro')
       await settle()
-      assert.ok(!dom.window.document.querySelector('.cs-fr-modes'))
+      assert.ok(!dom.window.document.querySelector('.cs-b-opts'))
       await typeInto(field(), 'A quiet valley')
+      await click('Installing 10%')
       await click('Pause')
       await clock.fire()
       check('pausing during activation keeps the local draft without restarting either task', () => {
@@ -270,13 +278,19 @@ await runScenarios([
       searchFails = false
       await click('Refresh models')
       await settle()
+      await click('Relay Model')
       shows('Studio Relay')
       await click('High')
       await click('Use for new games')
       await settle()
       await clock.fire()
       await settle()
-      check('early Build shows the model selected during this setup', () => shows('relay-model · high'))
+      check('early Build shows the model selected during this setup', () => {
+        const chip = dom.window.document.querySelector('.cs-b-mp-chip')
+        assert.ok(chip.disabled)
+        assert.match(chip.title, /relay-model/)
+        assert.equal(chip.querySelector('.cs-b-mp-effortname').textContent, 'High')
+      })
       install = 'done'
       await clock.fire()
       await settle()
@@ -690,19 +704,16 @@ await runScenarios([
       await render()
       await settle(30)
       check('provider selection does not wait for installer status or show speculative controls', () => {
-        shows('Example')
+        assert.match(doc.querySelector('.cs-b-mp-chip').title, /example-model · Example/)
         hides('Pause')
-        assert.ok(!doc.querySelector('.cs-fr-progress'), 'no controls before status')
+        assert.ok(!doc.querySelector('.cs-fr-install progress, .cs-b-send'), 'no controls before status')
       })
-      const model = () => doc.querySelectorAll('.cs-fr-field select')[1]
-      await act(async () => {
-        model().value = 'second'
-        model().dispatchEvent(new dom.window.Event('change', { bubbles: true }))
-      })
+      await click('Example Model')
+      await click('Second')
       await act(async () => progress.resolve({ok:true, install:{state:'idle'}}))
       await settle()
       check('refused admission keeps the selection and offers recovery', () => {
-        assert.equal(model().value, 'second')
+        assert.match(doc.querySelector('.cs-b-mp-chip').title, /second · Example/)
         shows('Insufficient space')
         shows('Check again')
         hides('Pause')
@@ -710,11 +721,13 @@ await runScenarios([
       assert.equal(attempts, 1)
       await click('Check again')
       await settle()
+      await click('Installing')
       check('Check again retries admission once on the same operation', () => {
         assert.equal(attempts, 2)
         hides('Insufficient space')
         shows('Pause')
       })
+      await click('Installing')
       await click('Skip for now')
       await settle()
       check('skipping the default has no storage side effects', () => {

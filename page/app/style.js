@@ -1,4 +1,5 @@
 import { BACKGROUNDS } from '#backgrounds/index.js'
+import { NEW_GAME_CSS } from '#shared/styles/new-game.css.js'
 import { BASE_CSS } from '#shared/styles/base.css.js'
 import { RESPONSIVE_CSS } from '#shared/styles/responsive.css.js'
 import { WORKING_CSS } from '#shared/ui/working.css.js'
@@ -17,6 +18,7 @@ export function splitStyles(pages) {
     before: [
       BASE_CSS,
       SHELL_CSS,
+      NEW_GAME_CSS,
       FIRST_RUN_CSS,
       RESET_CSS,
       UPDATE_CSS,

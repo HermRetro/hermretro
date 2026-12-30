@@ -14,7 +14,7 @@ const NEW_GAME_MODES = [
 
 /** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
  *  the idea; only then is the draft cleared. */
-export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, options, picker = null, updating = false, canAttachRom = false }) {
+export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, options, picker = null, setupControls = null, updating = false, canAttachRom = false }) {
   const { value, attachment, starting, edit, clear } = newGameDraft(ctx)
   const draft = useValue(value)
   const idea = draft.idea
@@ -28,7 +28,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
   const selected = useValue(attachment)
   const allowRom = canAttachRom && mode === 'build'
   const rom = allowRom && selected && sameStudio(selected) ? selected : null
-  const blocked = busy ? 'Starting…' : updating ? 'HermRetro is updating' : !onStart ? 'Installing game tools'
+  const blocked = busy ? 'Starting…' : updating ? 'hermretro is updating. You can start in a moment.' : !onStart ? 'Installing game tools'
     : options?.isPending || options?.isFetching ? 'Checking models…'
     : !modelReady ? 'Choose an available model' : !idea.trim() && !rom ? 'Enter a game idea' : ''
   const ready = !blocked
@@ -106,7 +106,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
             disabled: busy,
             onChange: event => setIdea(event.target.value),
             onKeyDown: event => {
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent?.isComposing) {
+              if (onStart && event.key === 'Enter' && !event.shiftKey && !event.nativeEvent?.isComposing) {
                 event.preventDefault()
                 void start()
               }
@@ -116,7 +116,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
             rows: 3,
             value: idea
           }),
-          jsxs('div', {
+          setupControls ?? jsxs('div', {
             className: 'cs-b-comp-row',
             children: [
               picker,
