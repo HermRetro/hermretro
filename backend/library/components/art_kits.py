@@ -7,7 +7,7 @@ from .shipped import Component
 LETTERING = "kit:lettering"
 ART = "kit:art"
 _LABELS = (*GENERATORS["pixel_art"], *GENERATORS[LETTERING], "art/gbatlas.py")
-_FILES = {LETTERING: _LABELS, ART: (*_LABELS, "art/gbactors.py", *GENERATORS["kit:illustration"])}
+_FILES = {LETTERING: _LABELS, ART: (*_LABELS, "art/gbactors.py", "art/gbpalette.py", *GENERATORS["kit:illustration"])}
 SUMMARIES = {
     LETTERING: Component(
         "Bare C fonts, 2bpp tiles and two-bank GBC maps",
@@ -17,7 +17,7 @@ SUMMARIES = {
     ),
     ART: Component(
         "Bare C sprites, maps, palettes and fonts",
-        "Use art.gbactors poses and art.gbatlas pack. See engine-v3 references/bare.md.",
+        "Use art.gbactors poses for sprites and art.gbpalette fit for multi-palette maps, conflicts and PNGs. See engine-v3 references/bare.md.",
         "Offline. Shares flipped tiles and keeps sprite data separate from backgrounds.",
         keywords="bare sprites actor poses 2bpp VRAM scene art kit",
     ),

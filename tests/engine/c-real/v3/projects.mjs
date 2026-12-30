@@ -142,7 +142,7 @@ void main(void) {
   const lastField = next.routeChecks.results[0];
   assert.equal(lastField.status, "failed");
   assert.equal(lastField.expected["cells[14]"], 99);
-  assert.equal(lastField.observed.variables.find(v => v.name === "cells[14]").value, 14);
+  assert.equal(lastField.observed.variables.find((v) => v.name === "cells[14]").value, 14);
   const miss = next.routeChecks.results[1];
   assert.equal(miss.step, 1);
   assert.deepEqual(miss.expected, { open: 1 });

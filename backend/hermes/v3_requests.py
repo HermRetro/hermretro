@@ -21,8 +21,12 @@ SYMBOL_PAGE = 40
 
 
 def _inputs(step):
-    """Join a list of individual tokens. The engine owns button names, durations and budgets."""
+    """Join recipe tokens. The engine owns button names, durations and budgets."""
     values = step.get("inputs")
+    if isinstance(values, str) and len(values) <= 4096 and "," in values:
+        parts = values.split(",")
+        if len(parts) <= 64 and all(part.strip() for part in parts):
+            return {**step, "inputs": " ".join(parts)}
     if (
         isinstance(values, list)
         and 1 <= len(values) <= 64

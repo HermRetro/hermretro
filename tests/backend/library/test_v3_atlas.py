@@ -77,11 +77,46 @@ assert full.header("map").count("set_bkg_data(") == 4
         )
         self.assertTrue(result.get("ok"), result)
 
+    def test_palette_conflicts_are_reported_together_and_approximations_require_opt_in(self):
+        self.call("add", names=["kit:art"])
+        result = self.script("""
+from art.gbart import blank
+from art.gbpalette import fit
+black, white = (0,0,0), (255,255,255)
+ramps = [[black, (255,0,0), (254,0,0), white],
+         [black, (0,0,255), (0,0,128), white]]
+scene = blank(24, 8)
+for row in scene:
+    row[:8] = [1]*7 + [5]
+    row[8:16] = [1] + [5]*7
+    row[16:] = [4,0,2,1,0,1,2,0]
+paint = fit(scene, ramps)
+assert paint.conflicts == {(0,0):8, (1,0):8}, paint.conflicts
+assert [a & 7 for a in paint.atlas.attributes] == [0,1,0]
+assert paint.pixels[0] == [1]*7+[0,4]+[5]*7+[0,0,1,1,0,1,1,0]
+assert scene[0][7] == 5
+try:
+    paint.header("map")
+except ValueError as exc:
+    assert "2 palette conflicts (16 pixels)" in str(exc)
+else:
+    raise AssertionError("a lossy export needs approval")
+assert "draw_map" in paint.header("map", approximate=True)
+assert paint.conflicts == fit(scene, ramps).conflicts
+for invalid in (blank(7,8), blank(8,8,8), blank(8,8,-1), []):
+    try:
+        fit(invalid, ramps)
+    except ValueError:
+        continue
+    raise AssertionError("invalid art accepted")
+""")
+        self.assertTrue(result.get("ok"), result)
+
     def test_sprite_kit_extends_existing_letters_and_checks_both_budgets(self):
-        for query in ("GBDK sprites", "bare sprites", "kit:art"):
+        for query in ("GBDK sprites", "bare sprites", "palette conflicts", "kit:art"):
             result = self.call("search", query=query, limit=1)
             self.assertEqual(list(result["matches"]), ["kit:art"])
-        missing = ["art/gbactors.py", "art/gbpaint.py"]
+        missing = ["art/gbactors.py", "art/gbpaint.py", "art/gbpalette.py"]
         self.assertEqual(self.call("validate", names=["kit:art"])["files"], missing)
         self.assertEqual(self.call("add", names=["kit:art"])["changed"], missing)
         self.assertEqual(self.call("add", names=["kit:art"])["changed"], [])

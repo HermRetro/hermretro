@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { guides } from "./guides.mjs";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
-import { verifyBareActors, verifyBareAtlas, verifyBareLabel } from "./bare-label.mjs";
+import { verifyBareActors, verifyBareAtlas, verifyBareLabel, verifyBarePalette } from "./bare-label.mjs";
 
 // Fill in the game-specific inputs omitted by a short reference fragment.
 const yard = `from PIL import Image
@@ -21,7 +21,7 @@ for track in ["port","chase","found"]:
 const cases = {
   bands: [`g.palette("sky","141934 99d4e1 5af5dd ffffff")
 clouds=["1"*8]*8`],
-  bare: [verifyBareLabel, verifyBareAtlas, verifyBareActors],
+  bare: [verifyBareLabel, verifyBareAtlas, verifyBareActors, verifyBarePalette],
   buffers: [""],
   canvas: [""],
   diagnostics: [`g.state(score=0)

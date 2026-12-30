@@ -39,7 +39,7 @@ def composed_schema(name, advertised, policy):
         "search": "Find V3 mechanics by query or plan:true. Inspect suggested names. Use next as offset, namesOnly for IDs.",
         "inspect": "Use name or batch names. Try motion, api:g.sprite, or recipe:platformer for playable code.",
         "list": "List plugins, or search files by inventory. For V3 resources use inventory:{folder:'game',query:'room:yard',references:true}.",
-        "add": "Use recipe:platformer for runtime or kit:art for bare C sprites, maps and fonts. Try id@version, new:local.wind, new:meter:local.energy.",
+        "add": "Use recipe:platformer for runtime or kit:art for bare C sprites, palette fitting and fonts. Try id@version, new:local.wind, new:meter:local.energy.",
         "validate": "Preview a kit, recipe or plugin, or check active dependencies. Convert for hardware budgets.",
         "save": "Save a project plugin by name to the local library at its declared version.",
         "remove": "Remove an inactive custom plugin with a clean saved copy.",
@@ -69,6 +69,12 @@ def composed_schema(name, advertised, policy):
             )
             if "debugMode" in fields:
                 fields["debugMode"].update(enum=["rom"], description="Omit for C.")
+        elif name == "chromatic_emulator_step" and "inputs" in fields:
+            fields["inputs"]["description"] = (
+                "Use full button names, e.g. start:2 -:30 right+a:4 select:2. Separate inputs with spaces or commas."
+            )
+            if "watch" in fields:
+                fields["watch"]["description"] = 'Changes over time, e.g. {"variableNames":["hp"]}. Up to 16 names.'
         elif name == "chromatic_emulator_inspect" and "symbol" in fields:
             result["description"] = (
                 'Inspect OAM, VRAM or memory. Text pixels via view:screen. List globals with view:symbols. Read {"view":"memory","symbol":"hp"}.'

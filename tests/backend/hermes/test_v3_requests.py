@@ -72,6 +72,14 @@ class Requests(unittest.TestCase):
         images = {"includeImages": True, "imageLayout": "contact-sheet", "detail": "compact"}
         self.check("emulator_step", {**images, "route": [step]}, {**images, **step})
 
+    def test_comma_delimited_presses_preserve_watches_and_empty_entries_are_refused(self):
+        watch = {"variableNames": ["dir_cw", "port_now", "gframe"]}
+        args = {"inputs": "-:2,b:2,-:2", "watch": watch, "includeImages": False}
+        self.check("emulator_step", args, {**args, "inputs": "-:2 b:2 -:2"})
+        for text in ("a:1,,b:2", "a:1,   ,b:2", "s:2", "a:1,", "a:1," * 64 + "a:1"):
+            args = {"inputs": text}
+            self.check("emulator_step", args, args)
+
     def test_never_drop_an_assertion_or_merge_incompatible_selectors(self):
         step = {"inputs": "a:1", "watch": {"variableNames": ["won"]}}
         for args in (

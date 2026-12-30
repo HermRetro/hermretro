@@ -77,6 +77,29 @@ Include once after `<gb/gb.h>`. Set sprite palette 0. With display off use
 Reserve `actors_slots` slots per instance. Allow 40 total, 10 per scanline.
 Sprite IDs 0–127 per bank stay clear of the default background data. Counts are tiles, 16 bytes each.
 
+## Mixed palettes
+
+With `kit:art`, draw freely with ink `4 * palette + shade`. Fit once after all layers. Each 8×8 cell gets the closest of your palettes in RGB555. Inspect changed pixel counts by tile and preview the result before allowing approximations.
+
+```python
+from pathlib import Path
+from art.gbart import blank
+from art.gbpaint import disc
+from art.gbpalette import fit
+
+night, snow = (0,0,0), (255,255,255)
+pic = blank(160,144)
+disc(pic, 47, 72, 15, 1)
+disc(pic, 112, 72, 15, 5)
+sky = fit(pic, [[night,(255,0,0),(128,0,0),snow],
+                [night,(0,0,255),(0,0,128),snow]])
+print(sky.conflicts)
+sky.preview("art/sky.png")
+Path("src/sky.h").write_text(sky.header("sky"))
+```
+
+Include after `<gb/cgb.h>` and call `draw_sky()` with display off. For conflicts, adjust the colors or pass `approximate=True` to `header` after review.
+
 ## Routes
 
 Write play-routes.json in the game root. Build directly. Each fixed step pairs held inputs with 1–16 integer expectations on visible globals. Search goals take 1–8.

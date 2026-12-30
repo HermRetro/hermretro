@@ -9,7 +9,7 @@ async function generate(t, script) {
   const studio = await cStudio(t, "Letters", { ...meta, "hermretro/foundation": "bare" });
   const {root, write} = studio;
   const source = new URL("../../../../skills/c-game-development/templates/art/", import.meta.url);
-  for (const file of ["gbart.py", "gbfont.py", "gbtiles.py", "gbexport.py", "gbatlas.py", "gbactors.py"]) {
+  for (const file of ["gbart.py", "gbfont.py", "gbtiles.py", "gbexport.py", "gbatlas.py", "gbactors.py", "gbpaint.py", "gbpalette.py"]) {
     await write("art/" + file, await readFile(new URL(file, source)));
   }
   await write("art/labels.py", script);
@@ -74,6 +74,21 @@ Path("src/map.h").write_text(bg.header("map"))
   assert.equal(page.symbols.points, "u16");
   const read = await studio.call("emulator_inspect", { view:"memory", symbol:"points" });
   assert.equal(read.value, 357);
+}
+
+export async function verifyBarePalette(t, script) {
+  const studio = await generate(t, script + "\nassert not sky.conflicts\n");
+  await studio.write("src/main.c", cMain(['#include "sky.h"'], "draw_sky();"));
+  const image = await shown(studio);
+  for (let i = 0; i < 160 * 144; i++) {
+    const x = i % 160;
+    const y = Math.floor(i / 160);
+    const red = (x - 47) ** 2 + (y - 72) ** 2 <= 225;
+    const blue = (x - 112) ** 2 + (y - 72) ** 2 <= 225;
+    assert.equal(image.data[4 * i] > 128, red);
+    assert.equal(image.data[4 * i + 1] > 128, false);
+    assert.equal(image.data[4 * i + 2] > 128, blue);
+  }
 }
 
 export async function verifyBareActors(t, script) {
