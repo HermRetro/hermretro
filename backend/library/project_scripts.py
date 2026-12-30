@@ -201,7 +201,7 @@ def _generator_hint(output):
         return "In kit:art use art.gbart.grid(rows) for dots and digits. Use pad=0 for short rows."
     if "cannot be interpreted as an integer" in output and "'bytes'" in output:
         return "Join tile blocks with b''.join(blocks). art.gbexport.c_array also accepts a list of byte blocks."
-    if "palette conflicts" in output or "mixed palettes" in output or "mixes palettes" in output:
+    if any(text in output for text in ("palette conflicts", "mixed palettes", "mixes palettes", "CONFLICTS:")):
         return "One 8×8 cell can use four colors. With free slots try art.gbpalette.fit(pic, palettes, slots=8). Check .conflicts."
     if "tiles exceed bank" in output or "atlas.counts[1]" in output:
         return "art.gbatlas.pack reuses flipped tiles across two VRAM banks. Use atlas.header(name) to load both."
@@ -250,6 +250,14 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
             work = Path(directory).resolve(strict=True)
             before = _stage(scope, work)
             if script not in before:
+                # A misspelled path never authorizes running a different helper.
+                if engines.of(scope.engine).game_plugins and re.fullmatch(r"[A-Za-z0-9_-]+\.py", script.name):
+                    alternate = script.with_name(script.name.replace("-", "_"))
+                    if alternate in before:
+                        raise ScriptError(
+                            f"Missing {script}. No script ran.",
+                            hint=f"Check the filename. This project contains {alternate}.",
+                        )
                 raise ValueError(
                     "The script is not an editable file in this project. Save it under scratch/ or art/ before running it."
                 )

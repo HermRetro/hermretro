@@ -32,6 +32,9 @@ REUSE = (
 )
 
 
+# Only flag concrete calls in the visible edit. Never evaluate an agent's script.
+_ROUTE_IO = re.compile(r"""\b(?:open|Path)\(\s*["'](?:\./)?play-routes\.json["']""")
+
 _HARDWARE = (
     (
         re.compile(r"\b(?:move_sprite|move_metasprite\w*|set_sprite_tile)\s*\("),
@@ -90,6 +93,7 @@ class SourceContext:
         self.offered = not hints
         self.reuse_offered = not hints
         self.prototype_offered = not hints
+        self.route_io_warned = not (hints and composed)
         self.hardware = set()
         self.built()
 
@@ -129,7 +133,13 @@ class SourceContext:
         if written:
             self.lines[path] = dict(enumerate(text.split("\n"), 1))
         tips = []
-        if path.endswith(("/docs/game/TEST-PLAN.md", ".py")) and (tip := self.prototype(path)):
+        if path.endswith(".py") and not self.route_io_warned and _ROUTE_IO.search(text):
+            self.route_io_warned = True
+            tips.append(
+                "The helper cannot access play-routes.json. Use read_file and patch for the game root. "
+                "Save generated routes under scratch/ first."
+            )
+        elif path.endswith(("/docs/game/TEST-PLAN.md", ".py")) and (tip := self.prototype(path)):
             tips.append(tip)
         if path.endswith((".c", ".h")):
             self.edited += len(text)

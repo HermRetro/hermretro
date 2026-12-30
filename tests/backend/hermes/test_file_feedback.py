@@ -430,6 +430,21 @@ class SourceFeedback(unittest.TestCase):
             messages = pair("chromatic_rom_build", json.dumps({"structuredContent": {**full, **fields}}))
             self.assertEqual(file_feedback.compact(messages, studio=True, composed=True), messages)
 
+    def test_v3_warns_before_a_helper_tries_to_access_routes(self):
+        self.path = "/game/scratch/update.py"
+        edit = self.write('from pathlib import Path\nPath("./play-routes.json").read_text()')
+        warning = "helper cannot access"
+        rows = file_feedback.compact(edit + edit, studio=True, composed=True)
+        self.assertIn(warning, rows[1]["content"])
+        self.assertNotIn(warning, rows[3]["content"])
+        for messages in (
+            file_feedback.compact(edit, studio=True),
+            file_feedback.compact(edit, composed=True, files=False),
+            file_feedback.compact(self.write('open("scratch/play-routes.json")'), composed=True),
+            file_feedback.compact(self.write('open("play-routes.json")', verified=False), composed=True),
+        ):
+            self.assertNotIn(warning, messages[-1]["content"])
+
     def test_hardware_hints_appear_on_relevant_verified_edits_only(self):
         for call, hint in (
             ("move_sprite(", "scanline"),

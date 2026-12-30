@@ -123,6 +123,13 @@ class ScriptDiagnostics(ComponentCase):
         self.assertIn("FileNotFoundError", result["error"])
         self.assertIn("editable project folders", result["nextStep"])
 
+    def test_suggest_a_staged_helper_without_running_a_different_script(self):
+        (self.scratch / "make_art.py").write_text("open('scratch/ran', 'w').close()")
+        answer = self.run_script("scratch/make-art.py")
+        self.assertIn("No script ran", answer["error"])
+        self.assertIn("scratch/make_art.py", answer["nextStep"])
+        self.assertFalse((self.scratch / "ran").exists())
+
     def test_a_script_cannot_appear_to_publish_routes_or_half_an_edit(self):
         routes = self.one / "play-routes.json"
         routes.write_text("{}")
