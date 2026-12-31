@@ -13,9 +13,9 @@ export const GAMES_CSS = `
 @container (width < 680px) {
   .cs-library-search { flex-basis: 100%; max-width: none; }
 }
-.cs-gcard[data-shelf-id] { scroll-margin: 76px 0 12px; }
+.cs-library-tools, .cs-gcard[data-shelf-id] { scroll-margin: 76px 0 12px; }
 .cs-gcard .cs-cart-space { aspect-ratio: 299 / 340; width: 100%; }
-.cs-gcard .cs-card-space { min-height: 63px; min-width: 0; }
+.cs-gcard .cs-card-space { min-height: var(--cs-caption-height, 62.8px); min-width: 0; }
 .cs-missing-games { overflow-wrap: anywhere; }
 .cs-gcard .cs-action-space { height: 34px; }
 .cs-dev { align-items: center; background: var(--ui-bg-quaternary); display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 11px 14px; }
@@ -74,6 +74,7 @@ export const GAMES_CSS = `
 }
 @container game-card (width < 200px) {
   .cs-split { flex-wrap: wrap; }
+  .cs-action-space[data-secondary] { height: 73px; }
   .cs-gprimary { flex-basis: 100%; }
   .cs-split .secondary { flex: 1; }
 }

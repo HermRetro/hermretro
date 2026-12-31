@@ -1,4 +1,4 @@
-import { Button, Codicon, jsx, jsxs, memo, useState } from '#sdk'
+import { Button, Codicon, jsx, jsxs, memo, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
 import { useDeviceSetup } from '#areas/setup/index.js'
 import { emit } from '#core/events.js'
 import { Art } from '#shared/ui/art.js'
@@ -7,7 +7,9 @@ import { LibraryTools, RefreshGames, useLibraryView } from './library-view.jsx'
 import { GamesFolder } from './games-folder.js'
 import { Lede } from '#shared/ui/text.jsx'
 import { Working } from '#shared/ui/working.js'
-import { COVER_PROMPT, GameCard } from './game-card.js'
+import { COVER_PROMPT } from './game-card.js'
+import { ShelfCard } from './shelf-card.jsx'
+import { ShareDialog } from './share/share-button.jsx'
 import { askDelete, DeleteDialog } from './delete/delete-dialog.js'
 import { FlashDialog } from './device/flash-dialog.js'
 import { installBlocked, startFlash } from './device/flash.js'
@@ -50,11 +52,11 @@ function DeviceChip({ hardwareOn, onSetUpDevice }) {
     : jsxs('button', { className: 'cs-hwchip', onClick: onSetUpDevice, type: 'button', children: [jsx('i', {}), 'Emulator only · Set up my Chromatic'] })
 }
 
-function FlashAnnouncer({ games, ops }) {
+const FlashAnnouncer = memo(function FlashAnnouncer({ games, ops }) {
   const said = games.map(game => [game, flashLabel(ops[game.id] ?? game.deviceOp)]).filter(([, label]) => label)
 
   return jsx('div', { 'aria-live': 'polite', className: 'cs-sr', children: said.map(([game, label]) => `${game.displayTitle || game.title}: ${label}`).join('. ') })
-}
+})
 
 function NewGameCard({ onNewGame }) {
   return jsxs('article', {
@@ -85,6 +87,23 @@ function NewGameCard({ onNewGame }) {
   })
 }
 
+// Device handlers close over the current setup and status. Let memoized cards call the
+// latest handlers without changing every card's props when a dialog or poll updates.
+function useCardActions(ctx, go, setup, device, open, share) {
+  const latest = useRef(null)
+  useLayoutEffect(() => { latest.current = { setup, device } })
+  return useMemo(() => ({
+    changes: { ...gameChanges(ctx, open), share },
+    onCheck: game => latest.current.device.check(game),
+    onInstall: game => latest.current.setup.start(game, target => startFlash(game, 'shelf', target)),
+    onDelete: askDelete,
+    onMakeCover: game => {
+      emit('games.coverRequested', { game, prompt: COVER_PROMPT })
+      go('build', game.id)
+    }
+  }), [ctx, go, open, share])
+}
+
 // Polls need every reply's askedAt, but the cards only need the resulting jobs and the current shell.
 const GamesPage = memo(function GamesPage({ shell, jobs }) {
   const { ctx, games, hardwareOn, play: onPlay } = shell
@@ -95,23 +114,32 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
   useUpdateCheck(shell.viaProfile, games.data?.games)
 
   const onNewGame = () => shell.go('build', 'new')
-  // Goes into that game's Build conversation (Build listens), not sent.
-  const onMakeCover = game => {
-    emit('games.coverRequested', { game, prompt: COVER_PROMPT })
-    shell.go('build', game.id)
-  }
   const setup = useDeviceSetup(ctx)
   const onSetUpDevice = () => void setup.start()
   const list = games.data?.games
-  const view = useLibraryView(shell.libraryVisit, list, unavailable)
   const refresh = jsx(RefreshGames, { games }, 'refresh')
   const folder = jsx(GamesFolder, { ctx, path: games.data?.gamesDir }, 'folder')
   const [dialog, open] = useState(null)
   const [reviewing, setReviewing] = useState(null)
-  const changes = gameChanges(ctx, open)
+  const [sharing, share] = useState(null)
+  const actions = useCardActions(ctx, shell.go, setup, device, open, share)
+  const pending = useMemo(() => Object.values(jobs).filter(job =>
+    job.kind === 'install' && running(job) && job.game !== reviewing), [jobs, reviewing])
+  const view = useLibraryView(shell.libraryVisit, list, unavailable, pending)
+
+  // A refresh can move the card out of the filter. Keep its dialog only for the same project.
+  const shared = sharing && list?.find(game => game.id === sharing.id && game.projectRoot === sharing.root && !game.install && !game.imported)
+  useLayoutEffect(() => {
+    if (!sharing) return
+    if (!shared) share(null)
+    else if (!sharing.opener.current?.isConnected) sharing.opener.current = view.root.current?.querySelector('input[type=search]')
+  }, [shared, sharing, view.root, view.mine])
+
+
   const addGame = jsxs(Button, { onClick: event => open({ opener: event.currentTarget }), size: 'sm', variant: 'outline', children: [jsx(Codicon, { name: 'cloud-download', size: 14 }), 'Add game'] }, 'add')
   const newGame = jsxs(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: [jsx(Codicon, { name: 'add', size: 14 }), 'New game'] }, 'new')
   const dialogs = [
+    shared ? jsx(ShareDialog, { ctx, game: shared, opener: sharing.opener, resume: sharing.resume, close: () => share(null) }, 'share') : null,
     dialog ? jsx(DownloadDialog, { ctx, initial: dialog, games: list ?? [], jobs, onPlay, onReview: setReviewing, close: () => { open(null); setReviewing(null) } }, 'download') : null,
     jsx(FlashDialog, { surface: 'shelf' }, 'flash'),
     setup.dialog,
@@ -119,22 +147,18 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
     jsx(FlashAnnouncer, { games: list ?? [], ops: device.ops }, 'announce')
   ]
   const card = game =>
-    jsx(GameCard, {
+    jsx(ShelfCard, {
       ctx,
       game,
-      deferred: view.shown.length > 32,
+      deferred: list.length > 32,
       job: jobFor(jobs, game),
-      changes,
+      ...actions,
       deviceOp: device.ops[game.id] ?? game.deviceOp ?? null,
       hardwareOn,
-      onCheck: device.check,
-      onDelete: askDelete,
-      onInstall: game => setup.start(game, target => startFlash(game, 'shelf', target)),
-      onMakeCover,
       onPlay
     }, game.id)
-  const mine = view.shown.filter(game => game.section !== 'downloaded')
-  const downloaded = jsx(Downloaded, { ctx, reviewing, cards: view.shown.filter(game => game.section === 'downloaded').map(card), games: list ?? [], jobs }, 'downloaded')
+  const { mine } = view
+  const downloaded = jsx(Downloaded, { ctx, installing: view.installing, cards: view.downloads.map(card), games: list ?? [], jobs }, 'downloaded')
 
   const notice = libraryError ? jsxs('div', {
     className: 'cs-actions',
@@ -145,30 +169,12 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
     ]
   }, 'err') : null
 
-  if (libraryError && !list?.length) {
-    return [
-      jsx(PageHead, { title: 'Your games' }, 'head'),
-      jsxs('div', {
-        className: 'cs-col',
-        style: { gap: 12, maxWidth: '72ch' },
-        children: [
-          notice,
-          jsx('div', { className: 'cs-actions', children: [addGame, newGame] }),
-          folder,
-          ...dialogs
-        ]
-      }, 'err')
-    ]
-  }
-
-  if (!list) {
-    return [jsx(PageHead, { title: 'Your games' }, 'head'), jsx(Working, { quiet: true, children: 'Reading your games…' }, 'wait')]
-  }
-
   const library = children => jsx('div', {
     className: 'cs-library',
     ref: view.root,
     onKeyDown: view.move,
+    onFocus: view.onFocus,
+    onBlur: view.onBlur,
     onDragOver: event => {
       if (event.dataTransfer.types.includes('Files')) event.preventDefault()
     },
@@ -180,7 +186,28 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
     children
   })
 
-  if (!list.length) {
+  if (libraryError && !list?.length) {
+    return library([
+      jsx(PageHead, { title: 'Your games' }, 'head'),
+      jsxs('div', {
+        className: 'cs-col',
+        style: { gap: 12, maxWidth: '72ch' },
+        children: [
+          notice,
+          jsx('div', { className: 'cs-actions', children: [addGame, newGame] }),
+          folder
+        ]
+      }, 'err'),
+      downloaded,
+      ...dialogs
+    ])
+  }
+
+  if (!list) {
+    return library([jsx(PageHead, { title: 'Your games' }, 'head'), jsx(Working, { quiet: true, children: 'Reading your games…' }, 'wait'), ...dialogs])
+  }
+
+  if (!list.length && !pending.length) {
     return library([
       jsx(DeviceStrip, { hardwareOn, onSetUpDevice }, 'dev'),
       jsxs(
@@ -215,9 +242,9 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
 
   return library([
     jsx(PageHead, { title: 'Your games', children: [jsx(DeviceChip, { hardwareOn, onSetUpDevice }, 'hw'), addGame, newGame] }, 'head'),
-    jsx(LibraryTools, { view, total: list.length, refresh: notice ? null : refresh }, 'tools'),
+    jsx(LibraryTools, { view, total: list.length + pending.length, refresh: notice ? null : refresh }, 'tools'),
     notice,
-    view.filtered && !view.shown.length ? jsx('h3', { className: 'cs-dl-title', children: 'No matching games' }, 'no-match') : null,
+    view.filtered && !view.count ? jsx('h3', { className: 'cs-dl-title', children: 'No matching games' }, 'no-match') : null,
     mine.length || !view.filtered ? jsxs('section', {
       'aria-label': 'My games',
       className: 'cs-mine',

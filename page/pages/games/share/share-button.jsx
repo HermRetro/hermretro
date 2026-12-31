@@ -15,7 +15,7 @@ import { ShareContent } from './share-content.jsx'
 import { setupProblem, useSetup } from './share-setup.js'
 import { useNotes } from './share-notes.js'
 
-export function ShareButton({ ctx, game, busy, shelf = false, conversation }) {
+export function ShareButton({ ctx, game, busy, shelf = false, conversation, onShare }) {
   const resume = useFix(ctx, game, conversation)
   const [open, setOpen] = useState(false)
   const opener = useRef(null)
@@ -23,20 +23,25 @@ export function ShareButton({ ctx, game, busy, shelf = false, conversation }) {
 
   function show(event) {
     opener.current = event.currentTarget
-    setOpen(true)
+    if (onShare) onShare({ id: game.id, root: game.projectRoot, opener, resume })
+    else setOpen(true)
   }
 
   const label = <><Codicon name="link-external" size={shelf ? 14 : 13} />{resume ? 'Return to checks' : 'Share'}</>
   return (
     <>
       {shelf
-        ? <button className="secondary" type="button" disabled={busy} onClick={show}>{label}</button>
+        ? <button className="secondary" data-shelf-action="share" type="button" disabled={busy} onClick={show}>{label}</button>
         : <Button variant="outline" size="sm" disabled={busy} onClick={show}>{label}</Button>}
-      {open && <Dialog open={open} onOpenChange={setOpen}>
-        <SharePanel opener={opener} key={game.id} ctx={ctx} game={game} resume={resume} close={() => setOpen(false)} />
-      </Dialog>}
+      {open && <ShareDialog opener={opener} ctx={ctx} game={game} resume={resume} close={() => setOpen(false)} />}
     </>
   )
+}
+
+export function ShareDialog(props) {
+  return <Dialog open onOpenChange={open => { if (!open) props.close() }}>
+    <SharePanel key={props.game.id} {...props} />
+  </Dialog>
 }
 
 function SharePanel({ ctx, game, close, opener, resume }) {

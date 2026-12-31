@@ -1,4 +1,4 @@
-import { host, jsx, jsxs } from '#sdk'
+import { host, jsx, jsxs, memo } from '#sdk'
 import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_UPDATE } from '#core/rpc.js'
 import { Cartridge } from '#areas/games/index.js'
 import { ChoiceDialog } from './choice.js'
@@ -37,17 +37,16 @@ function Installing({ job }) {
   })
 }
 
-function Announcer({ jobs, games }) {
+const Announcer = memo(function Announcer({ jobs, games }) {
   const titles = Object.fromEntries(games.map(game => [game.id, game.displayTitle || game.title]))
   const said = [...games.map(game => jobFor(jobs, game)), ...Object.values(jobs).filter(job => job.kind === 'install')]
     .filter(running)
     .map(job => `${titles[job.game] ?? job.title}: ${jobLabel(job)}`)
 
   return jsx('div', { 'aria-live': 'polite', className: 'cs-sr', children: [...new Set(said)].join('. ') })
-}
+})
 
-export function Downloaded({ ctx, cards = [], games, jobs, reviewing }) {
-  const installing = Object.values(jobs).filter(job => job.kind === 'install' && running(job) && job.game !== reviewing)
+export function Downloaded({ ctx, cards = [], games, jobs, installing }) {
 
   return jsxs('section', {
     'aria-label': 'Downloaded',

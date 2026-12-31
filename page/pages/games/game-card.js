@@ -5,12 +5,11 @@ import { buildPrompt, CartridgeButton, fixPrompt, gameMeta, useVisibleGameImage 
 import { useFlag } from '#core/feature-flags.js'
 import { AGENT } from '#core/ids.js'
 import { Slot } from '#core/slots.js'
-import { useOnScreen } from '#shared/ui/on-screen.js'
 import { revealOrCopy } from '#shared/ui/links.js'
 import { installBlocked } from './device/flash.js'
 import { flashLabel, writing } from './device/use-device-ops.js'
 import { jobLabel, running } from './install/use-jobs.js'
-import { fromDiscover, updateLabel } from './install/use-updates.js'
+import { fromDiscover, missingRom, updateLabel } from './install/use-updates.js'
 
 export const COVER_PROMPT =
   'Make this game\u2019s card: draw a 160x144 pixel-art cover in the game\u2019s own palette and write its tagline, description and genres, with chromatic_game_info.'
@@ -23,7 +22,21 @@ const GAME_STATUS = {
   romChanged: ['bad', 'ROM changed']
 }
 
-function primaryAction(ctx, game, onPlay) {
+function hasBuild(game) {
+  return !missingRom(game) && !['failed', 'unbuilt', 'romChanged'].includes(game.state)
+}
+
+function primaryAction(ctx, game, onPlay, changes, canUpdate) {
+  // Make a missing download recoverable from the card. Always show its existing review first.
+  const install = game.install
+  if (missingRom(game) && canUpdate && (install.local || install.origin?.startsWith('https://github.com/'))) {
+    return { icon: 'refresh', label: 'Reinstall', tone: 'outline', title: 'Missing ROM', run: () => changes.preview(game) }
+  }
+
+  if (missingRom(game) && ['ready', 'unchecked'].includes(game.state)) {
+    return { icon: 'play', label: 'Play', disabled: true, title: 'Missing ROM' }
+  }
+
   if (game.state === 'romChanged') {
     return { icon: 'play', label: 'Play', tone: 'outline', disabled: true, title: 'ROM changed since it was installed', run: () => null }
   }
@@ -116,8 +129,8 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
   const more = useRef(null)
   const wrap = useRef(null)
   const title = game.displayTitle || game.title
-  const action = primaryAction(ctx, game, onPlay)
-  const built = !['failed', 'unbuilt', 'romChanged'].includes(game.state)
+  const action = primaryAction(ctx, game, onPlay, changes, canUpdate)
+  const built = hasBuild(game)
   const card = game.card ?? null
   const cover = image?.cover ?? game.cover
   const complete = card?.complete && (game.imageVersion ? cover : true)
@@ -248,12 +261,13 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
       }),
       edit && !action.opensProject && jsxs('button', {
         className: 'secondary',
+        'data-shelf-action': 'edit',
         disabled: busy || pending,
         onClick: () => openGameChat(ctx, game),
         type: 'button',
         children: [jsx(Codicon, { name: 'edit', size: 14 }), 'Edit']
       }),
-      jsx(ShareButton, { ctx, game, busy: busy || pending, shelf: true })
+      jsx(ShareButton, { ctx, game, busy: busy || pending, shelf: true, onShare: changes.share })
     ]
   })
 }
@@ -294,6 +308,8 @@ function ChangeTag({ game, job, deviceOp, canUpdate }) {
     return tag('bad', flashed)
   }
 
+  if (missingRom(game)) return tag('bad', 'Missing ROM')
+
   if (canUpdate && game.install?.update?.available) {
     return tag('good', updateLabel(game.install.update))
   }
@@ -301,45 +317,15 @@ function ChangeTag({ game, job, deviceOp, canUpdate }) {
   return flashed ? tag(FLASH_TONE[deviceOp.outcome] ?? 'bad', flashed) : null
 }
 
-// Park distant controls and query observers without losing the grid position, a focused
-// action, or an open dialog. Keyboard navigation can bring any parked row into view.
-export function GameCard({ deferred, ...props }) {
-  const [ref, near] = useOnScreen(deferred, true)
-  const [focused, setFocused] = useState(false)
-  const active = !deferred || near || focused
-  useLayoutEffect(() => {
-    const node = ref.current
-    if (active && node === document.activeElement) {
-      node.querySelector('button:not(:disabled)')?.focus({ preventScroll: true })
-    }
-  }, [active])
-  return jsx('article', {
-    className: 'cs-gcard',
-    'data-shelf-id': props.game.id,
-    ref,
-    tabIndex: active ? -1 : 0,
-    onFocus: () => setFocused(true),
-    onBlur: () => setFocused(false),
-    children: active ? jsx(CardContents, props) : jsxs(Fragment, {
-      children: [
-        jsx('div', { className: 'cs-cart-space' }),
-        jsx('div', { className: 'cs-card-space', children: jsx('h3', { children: props.game.displayTitle || props.game.title }) }),
-        jsx('div', { className: 'cs-action-space' })
-      ]
-    })
-  })
-}
-
-function CardContents({ ctx, game, job = null, changes = null, deviceOp = null, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
+export function GameCard({ ctx, game, job = null, changes = null, deviceOp = null, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
   const canUpdate = useFlag('discover') || !fromDiscover(game.install)
   const [imageRef, image, pending] = useVisibleGameImage(game)
   const title = game.displayTitle || game.title
   const card = game.card ?? null
   const summary = card?.tagline || card?.description
   const busy = running(job) || writing(deviceOp)
-  const hasBuild = !['unbuilt', 'failed', 'romChanged'].includes(game.state)
-  const playable = hasBuild && !busy
-  const [tone, status] = GAME_STATUS[game.state] ?? (game.state === 'unchecked' ? [] : GAME_STATUS.unbuilt)
+  const playable = hasBuild(game) && !busy
+  const [tone, status] = missingRom(game) || game.state === 'unchecked' ? [] : GAME_STATUS[game.state] ?? GAME_STATUS.unbuilt
   const meta = status ? gameMeta(game, { kind: false }) : []
   const built = meta[meta.length - 1]
 
@@ -351,7 +337,7 @@ function CardContents({ ctx, game, job = null, changes = null, deviceOp = null, 
         imageRef,
         pending,
         label: playable ? `Play ${title}` : title,
-        note: hasBuild ? 'Title screen after first play' : 'No build yet',
+        note: missingRom(game) ? null : hasBuild(game) ? 'Title screen after first play' : 'No build yet',
         onClick: () => onPlay(game.id),
         play: playable,
         title
