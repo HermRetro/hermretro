@@ -179,6 +179,11 @@ export function checkInspection(options) {
   switch (options.view) {
     case "oam": {
       if (
+        options.offset !== undefined &&
+        (!Number.isSafeInteger(options.offset) || options.offset < 0 || options.offset >= MAX_EMULATOR_OAM_OBJECTS)
+      )
+        throw new EmulatorError(`OAM slot offsets must be integers from 0 to ${MAX_EMULATOR_OAM_OBJECTS - 1}.`);
+      if (
         options.limit !== undefined &&
         (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > MAX_EMULATOR_OAM_OBJECTS)
       ) {

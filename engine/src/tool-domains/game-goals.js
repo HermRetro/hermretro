@@ -11,12 +11,13 @@ import { expandInputs, playedSteps } from "./input-sequence.js";
 import { fixedFields, runStudy, selector, studyFrames, studySchema } from "./game-studies.js";
 import { planTrials } from "./trial-plan.js";
 import { proofFrames, proofSchema, ProofRun } from "./game-proofs.js";
+import { variableRecord } from "./schemas.js";
 
 const inputs = z.string().min(1).max(1500);
 const expected = (key, maximum) =>
-  z
-    .record(key, z.number().int().min(-32768).max(maximum))
-    .refine((fields) => Object.keys(fields).length >= 1 && Object.keys(fields).length <= 8);
+  variableRecord(key, z.number().int().min(-32768).max(maximum)).refine(
+    (fields) => Object.keys(fields).length >= 1 && Object.keys(fields).length <= 8,
+  );
 const expect = expected(z.string().regex(/^[A-Za-z]\w{0,39}$/), 32767);
 const step = z.object({ inputs, expect }).strict();
 const screen = z.boolean().default(false);

@@ -33,6 +33,28 @@ g.build()`,
   const initial = await call("emulator_inspect", read);
   const raw = { view: "vram", region: "vram", offset: 0, length: 20 };
   assert.equal((await attempt("emulator_inspect", { ...raw, limit: 15 })).isError, true);
+  for (const mixed of [
+    { ...raw, visibleOnly: true },
+    { ...raw, includeScanlineSummary: true },
+    { ...raw, view: "oam" },
+    { view: "oam", region: "wram" },
+    { view: "oam", offset: 40 },
+    { view: "oam", length: 2 },
+    { view: "oam", bank: 0 },
+    { ...read, limit: 1 },
+  ]) assert.equal((await attempt("emulator_inspect", mixed)).isError, true, JSON.stringify(mixed));
+  const oam = { view: "oam", limit: 1 };
+  assert.deepEqual(await call("emulator_inspect", { ...oam, region: "oam" }), await call("emulator_inspect", oam));
+  const first = await call("emulator_inspect", { ...oam, offset: 36, includeScanlineSummary: true });
+  const last = await call("emulator_inspect", { ...oam, offset: first.next, limit: 3, includeScanlineSummary: true });
+  assert.equal(first.objects[0].index, 36);
+  assert.deepEqual(last.objects.map((object) => object.index), [37, 38, 39]);
+  assert.equal(last.next, undefined);
+  assert.equal(last.truncated, false);
+  assert.equal(last.frame, first.frame);
+  assert.deepEqual(last.scanlineSummary, first.scanlineSummary);
+  const io = await attempt("emulator_inspect", { view: "memory", region: "hram", offset: 0xff40, length: 16 });
+  assert.match(io.structuredContent.error, /Hardware registers.*0xff80/);
   assert.equal((await call("emulator_inspect", raw)).hex.length, 40);
   assert.equal(initial.value, 300);
   assert.equal(initial.length, 2);
@@ -331,6 +353,9 @@ test("V3 neutral waits, sequence samples and route feedback preserve the actual 
   ];
   const debug = { variableNames: ["lit"] };
   for (const bad of [
+    { inputs: "a:4", debug: { variableNames: ["lit", "no_such_field"] } },
+    { frames: 4, debug: { variableNames: ["no_such_field"] } },
+    { route: [{ inputs: "a:4", expect: { variables: { lit: 1, "lit ": 0 } } }] },
     { route, debug: { variableNames: ["no_such_field"] } },
     { route, watch: { variableNames: ["no_such_field"] } },
     { route, buttons: [] },
@@ -420,4 +445,15 @@ test("V3 neutral waits, sequence samples and route feedback preserve the actual 
     assert.deepEqual([png.width, png.height], [160 * scale, 144 * scale]);
   }
   assert.equal((await call("emulator_status")).frame, tap.frame + 2);
+  const repeated = await call("emulator_step", {
+    inputs: [{ buttons: ["b"], frames: 4 }, { buttons: [], frames: 8 }],
+    route: [route[2]],
+    debug,
+    feedback: true,
+    includeImages: false,
+  });
+  assert.equal(repeated.frame, tap.frame + 14);
+  assert.equal(repeated.route.asserted, true);
+  assert.equal(repeated.debug.variables[0].value, 0);
+  assert.equal(repeated.route.steps[0].measuredFrames, 12);
 });

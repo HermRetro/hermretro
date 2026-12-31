@@ -10,7 +10,14 @@ import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js"
 import { emptyInput, identifier, pathSchema } from "./schemas.js";
 import { registerTrials } from "./trials.js";
 import { registerInputTest } from "./input-test.js";
-import { checkScale, emulatorSchemas, emulatorColorCorrection, recordingOptionsSchema } from "./emulator-schemas.js";
+import {
+  checkScale,
+  emulatorSchemas,
+  emulatorColorCorrection,
+  expectedValues,
+  inspectionOptions,
+  recordingOptionsSchema,
+} from "./emulator-schemas.js";
 import { changeSession, closeSession, readOnly, replaceSession } from "./annotations.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
 import { MAX_EMULATOR_BRANCH_ID_LENGTH, MAX_EMULATOR_OUTCOME_REASON_LENGTH } from "../emulator/emulator-limits.js";
@@ -44,8 +51,7 @@ const replayExpectSchema = z
     scene: utf16Max(z.string().trim().min(1), 256)
       .optional()
       .describe("The scene's name or symbol where the replay ends, read in source debug mode."),
-    variables: z
-      .record(utf16Max(z.string().trim().min(1), 256), z.number().int().min(-32_768).max(65_535))
+    variables: expectedValues
       .optional()
       .describe(
         `Up to ${MAX_REPLAY_EXPECTED_VARIABLES} variable names or symbols and their values where the replay ends, read in source debug mode.`,
@@ -514,35 +520,7 @@ export function registerEmulatorTools(server, context) {
           if (input.symbol !== undefined || input.view === "symbols") {
             return inspectCSymbols(emulator.service, selectedProject, input, extra._meta?.["hermretro/runtime"]);
           }
-          let inspection;
-          switch (input.view) {
-            case "oam":
-              inspection = {
-                view: "oam",
-                ...(input.visibleOnly === undefined ? {} : { visibleOnly: input.visibleOnly }),
-                ...(input.limit === undefined ? {} : { limit: input.limit }),
-                ...(input.includeScanlineSummary === undefined
-                  ? {}
-                  : { includeScanlineSummary: input.includeScanlineSummary }),
-              };
-              break;
-            case "memory":
-            case "vram":
-              if (extra._meta?.["hermretro/runtime"] === 3 && input.limit !== undefined && input.limit !== input.length)
-                throw new Error("For a byte range use length alone. Remove the conflicting limit.");
-              if (input.region === undefined || input.offset === undefined || input.length === undefined) {
-                throw new Error("Memory inspection requires a named region, offset, and bounded byte length.");
-              }
-              inspection = {
-                view: input.view,
-                region: input.region,
-                offset: input.offset,
-                length: input.length,
-                ...(input.bank === undefined ? {} : { bank: input.bank }),
-              };
-              break;
-          }
-          return emulator.service.inspect(inspection);
+          return emulator.service.inspect(inspectionOptions(input, extra._meta?.["hermretro/runtime"]));
         }),
       ),
   );

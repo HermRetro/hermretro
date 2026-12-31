@@ -2,6 +2,32 @@ import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 export const emptyInput = z.object({}).strict();
 export const identifier = utf16Max(z.string().trim().min(1), 256);
+
+// Zod skips __proto__ in records and identifiers trim surrounding whitespace.
+// Check the original keys so no assertion can disappear or overwrite another.
+export function variableRecord(selector, value) {
+  return z.preprocess(
+    (input, context) => {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+      const names = new Set();
+      for (const key of Object.keys(input)) {
+        const name = key.trim();
+        if (name === "__proto__" || names.has(name)) {
+          const message =
+            name === "__proto__"
+              ? "Unsupported variable name __proto__."
+              : "Use distinct variable names after trimming spaces.";
+          context.addIssue({ code: "custom", message, path: [key] });
+          return z.NEVER;
+        }
+        names.add(name);
+      }
+      return input;
+    },
+    z.record(selector, value),
+  );
+}
+
 /** A path's schema, made anew: a tool that takes two paths from separate instances writes each in full, not one as a $ref. */
 export function pathSchema() {
   return utf16Max(z.string().trim().min(1), 4_096).refine(

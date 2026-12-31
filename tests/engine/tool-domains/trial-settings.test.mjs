@@ -6,6 +6,15 @@ import { playStep } from "../../../engine/src/tool-domains/emulator-route.js";
 
 const plan = (input) => planTrials(trialsSchema.parse(input), {});
 
+test("a trial cannot silently lose a selector in its setup, release, targets or verdict", () => {
+  const fields = { hp: 2, ["__proto__"]: 1 };
+  for (const extra of [{ start: fields }, { release: fields }, { explore: { targets: [fields] } }, { expect: fields }]) {
+    const parsed = trialsSchema.safeParse({ inputs: "a:2", ...extra });
+    assert.equal(parsed.success, false);
+    assert.match(parsed.error.message, /Unsupported variable name/);
+  }
+});
+
 test("ranges and explicit settings produce identical cases, including omitted actions", () => {
   const run = (a, b) => plan({ inputs: ["a:$a -:$b", "right:$b"], vary: { a, b } });
   assert.deepEqual(run("0..6:2", "2..4"), run([0, 2, 4, 6], [2, 3, 4]));

@@ -2,8 +2,9 @@
 
 import unittest
 from collections import Counter
+from types import SimpleNamespace
 
-from engine.scripts.emulator_worker import frame_profile, input_test, quality
+from engine.scripts.emulator_worker import frame_profile, input_test, inspect_hw, quality
 from engine.scripts.emulator_worker.protocol import RequestValidationError
 
 
@@ -15,6 +16,38 @@ class InputWindow(unittest.TestCase):
         for offsets, within in ((1, 241), (2, 61), (1, 3)):
             with self.assertRaises(RequestValidationError):
                 input_test.validate({**options, "offsets": offsets, "within": within})
+
+
+class SpritePages(unittest.TestCase):
+    def setUp(self):
+        self.visible = [0, 3, 5, 16, 20, 21, 22, 35, 38]
+        sprites = [
+            SimpleNamespace(
+                x=8 if i in self.visible else -8, y=4, tile_identifier=i, shape=(8, 8), on_screen=i in self.visible
+            )
+            for i in range(40)
+        ]
+        emulator = SimpleNamespace(get_sprite=sprites.__getitem__, memory=bytearray(65536))
+        self.worker = SimpleNamespace(require_emulator=lambda: emulator, frame=72)
+
+    def test_every_slot_starts_before_filtering_and_pages_keep_whole_frame_counts(self):
+        for offset in range(40):
+            remaining = [index for index in self.visible if index >= offset]
+            for limit in (1, 4, 40):
+                result = inspect_hw.inspect_oam(
+                    self.worker, {"visibleOnly": True, "offset": offset, "limit": limit, "includeScanlineSummary": True}
+                )
+                self.assertEqual([sprite["index"] for sprite in result["objects"]], remaining[:limit])
+                self.assertEqual(result.get("next"), remaining[limit] if limit < len(remaining) else None)
+                self.assertEqual(result["truncated"], len(remaining) > limit)
+                self.assertEqual(result["matchedObjects"], len(self.visible))
+                self.assertEqual(result["scanlineSummary"]["peakObjects"], 40)
+                self.assertEqual(result["frame"], 72)
+
+    def test_bad_slots_fail_instead_of_wrapping_around(self):
+        for offset in (-1, True, 0.5, 40, "1"):
+            with self.assertRaisesRegex(ValueError, "offset"):
+                inspect_hw.inspect_oam(self.worker, {"offset": offset})
 
 
 class SpritePressure(unittest.TestCase):

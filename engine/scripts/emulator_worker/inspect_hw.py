@@ -18,10 +18,13 @@ def inspect_oam(self, params: dict[str, Any]) -> dict[str, Any]:
     visible_only = params.get("visibleOnly", False)
     include_scanlines = params.get("includeScanlineSummary", False)
     limit = params.get("limit", MAX_OAM_OBJECTS)
+    offset = params.get("offset", 0)
     if not isinstance(visible_only, bool) or not isinstance(include_scanlines, bool):
         raise ValueError("OAM inspection flags must be boolean values")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_OAM_OBJECTS:
         raise ValueError(f"OAM inspection limits must be between 1 and {MAX_OAM_OBJECTS}")
+    if type(offset) is not int or not 0 <= offset < MAX_OAM_OBJECTS:
+        raise ValueError(f"OAM slot offsets must be between 0 and {MAX_OAM_OBJECTS - 1}")
 
     objects: list[dict[str, Any]] = []
     visible_objects = 0
@@ -54,7 +57,10 @@ def inspect_oam(self, params: dict[str, Any]) -> dict[str, Any]:
         )
 
     matched_objects = len(objects)
-    sampled_objects = objects[:limit]
+    # Offset selects a hardware slot even when invisible objects are filtered.
+    # Counts and scanline pressure always describe the complete frame.
+    page = [sprite for sprite in objects if sprite["index"] >= offset]
+    sampled_objects = page[:limit]
     result: dict[str, Any] = {
         "view": "oam",
         "frame": self.frame,
@@ -62,9 +68,13 @@ def inspect_oam(self, params: dict[str, Any]) -> dict[str, Any]:
         "visibleObjects": visible_objects,
         "matchedObjects": matched_objects,
         "returnedObjects": len(sampled_objects),
-        "truncated": matched_objects > len(sampled_objects),
+        "truncated": len(page) > limit,
         "objects": sampled_objects,
     }
+    if "offset" in params:
+        result["offset"] = offset
+        if len(page) > limit:
+            result["next"] = page[limit]["index"]
 
     if include_scanlines:
         peak_objects = max(scanline_counts, default=0)

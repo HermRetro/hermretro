@@ -56,12 +56,14 @@ function distance(left, right) {
   return previous[right.length];
 }
 
-function nearest(variables, symbol) {
+function nearest(variables, symbol, runtime) {
   return [...variables]
     .filter(([, address]) => REGIONS.some((region) => address >= region.start && address <= region.end))
-    .map(([name]) => name)
-    .sort((left, right) => distance(symbol, left) - distance(symbol, right) || left.localeCompare(right))
-    .slice(0, SUGGESTIONS);
+    .map(([name]) => ({ name, edits: distance(symbol, name) }))
+    .filter(({ edits }) => runtime !== 3 || edits <= Math.max(1, Math.floor(symbol.length / 3)))
+    .sort((left, right) => left.edits - right.edits || left.name.localeCompare(right.name))
+    .slice(0, SUGGESTIONS)
+    .map(({ name }) => name);
 }
 
 /**
@@ -90,6 +92,13 @@ export async function inspectCSymbols(emulator, selectedProject, input, runtime)
     }
     return listCSymbols(await selectedProject(), emulator.romDigest, input);
   }
+  if (
+    runtime === 3 &&
+    (input.visibleOnly !== undefined ||
+      input.includeScanlineSummary !== undefined ||
+      (input.limit !== undefined && input.limit !== length))
+  )
+    throw new Error("Use symbol and optional byte length. Omit limit, visibleOnly and includeScanlineSummary.");
   if (
     view !== "memory" ||
     region !== undefined ||
@@ -223,7 +232,7 @@ export async function cSymbolTable(project, runningRomSha256) {
   function scalarWidth(symbol) {
     // variablePath defaults an untyped global to u8 for watches. A memory
     // read must never silently return just the first byte of a larger value.
-    if (runtime === 3 && !symbols.has(symbol)) locate(symbols, symbol, 1);
+    if (runtime === 3 && !symbols.has(symbol)) locate(symbols, symbol, 1, runtime);
     if (runtime !== 3 || !types || !Object.hasOwn(types, symbol)) {
       throw refused("INVALID_INPUT", "No compiled width for " + symbol + ". Specify length in bytes.");
     }
@@ -234,19 +243,25 @@ export async function cSymbolTable(project, runningRomSha256) {
       if (banks && Object.hasOwn(banks, symbol) && banks[symbol] !== 1) {
         throw refused("SYMBOL_NOT_READABLE", symbol + " uses a switched WRAM bank. Inspect a copy in fixed WRAM.");
       }
-      return locate(symbols, symbol, length);
+      return locate(symbols, symbol, length, runtime);
     },
     { describe, scalarWidth, runtime, checkedWorkRam: !!banks, frameEntry: symbols.get("hr_frame") },
   );
 }
 
-function locate(variables, symbol, length) {
+function locate(variables, symbol, length, runtime) {
   const address = variables.get(symbol);
   if (address === undefined) {
-    const near = nearest(variables, symbol);
+    if (runtime === 3 && /^_?[A-Z][A-Z0-9_]*_REG$/.test(symbol))
+      throw refused(
+        "SYMBOL_NOT_FOUND",
+        `No global named ${symbol}. For hardware registers, inspect a non-static WRAM copy kept by the game.`,
+      );
+    const near = nearest(variables, symbol, runtime);
+    const hint = runtime === 3 ? " List non-static globals with emulator_inspect view:symbols." : "";
     throw refused(
       "SYMBOL_NOT_FOUND",
-      `The build has no variable named ${symbol} (a static one has no symbol).${near.length > 0 ? ` Nearest: ${near.join(", ")}.` : ""}`,
+      `The build has no variable named ${symbol} (a static one has no symbol).${near.length > 0 ? ` Nearest: ${near.join(", ")}.` : ""}${hint}`,
     );
   }
   if (address > 0xffff) {

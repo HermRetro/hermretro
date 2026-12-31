@@ -62,6 +62,9 @@ test("V3 pages the running ROM's RAM globals and marks only known scalar widths"
   await assert.rejects(list({},2), /V3 symbols/);
   await refusal(list({},3,"b".repeat(64)), "SYMBOLS_DO_NOT_MATCH");
   await assert.rejects(list({view:"memory",symbol:"frams"}), /frames/);
+  await refusal(list({ view: "memory", symbol: "job", length: 1 }), "SYMBOL_NOT_FOUND", /non-static.*view:symbols/);
+  await refusal(list({ view: "memory", symbol: "_LCDC_REG" }), "SYMBOL_NOT_FOUND", /hardware registers.*WRAM/);
+  await refusal(list({ view: "memory", symbol: "LCDC_REG", length: 24 }), "SYMBOL_NOT_FOUND", /hardware registers/);
 });
 
 test("V3 symbol reads accept zero offset and bank only when consistent with the resolved address", async (t) => {
@@ -73,6 +76,8 @@ test("V3 symbol reads accept zero offset and bank only when consistent with the 
   assert.equal((await read({ bank: 0 })).value, 1);
   assert.equal((await read({ offset: 0 })).value, 1);
   for (const mixed of [{ offset: 1 }, { bank: 1 }, { region: "wram" }]) await assert.rejects(read(mixed));
+  for (const mixed of [{ limit: 1 }, { visibleOnly: true }, { includeScanlineSummary: true }])
+    await assert.rejects(read(mixed), /symbol and optional byte length/);
   for (const symbol of ["stack_top", "saved", "_current_bank"])
     await assert.rejects(read({ bank: 0, symbol }), /fixed work RAM/);
   await assert.rejects(read({ bank: 0 }, 2));

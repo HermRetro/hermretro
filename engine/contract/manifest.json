@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1313,
  "symlink_count": 0,
- "total_bytes": 41542274,
+ "total_bytes": 41548545,
  "suffix_counts": {
   ".js": 481,
   ".py": 288,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "40d7a0eb2ee86b38d05c703c436ddb5f2b94e723f37823e898e3179852801f0b",
+ "aggregate_sha256": "44d6da7e21b5643323a149abdab8c3eb8273f0edd4711742dc6e657bbd417c08",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2062034,
+   "size": 2063933,
    "mode": "0o600",
-   "sha256": "e872028022df95b410d090a714dfcde963890b9103758bfb8a0254b3eeb85742"
+   "sha256": "880f4ec4cf0295c274c94fe6d1cca034c3a05f098b9638d5cbe862070ac8f2a6"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -4105,9 +4105,9 @@
   {
    "path": "scripts/emulator_worker/inspect_hw.py",
    "type": "file",
-   "size": 9198,
+   "size": 9732,
    "mode": "0o644",
-   "sha256": "53a086d7280a0bebb71e66e35695f6c769671d4f85f949884e9f423e490c5568"
+   "sha256": "fc065937238795f653f2092d0d25b096be50ca0edabfb0ab572d0501bc3aa62c"
   },
   {
    "path": "scripts/emulator_worker/measurements.py",
@@ -4805,9 +4805,9 @@
   {
    "path": "src/debug/c-symbols.js",
    "type": "file",
-   "size": 13567,
+   "size": 14402,
    "mode": "0o644",
-   "sha256": "0e33f97304745c834c993d79b429d410ace0f192fef3eecfc20c860b8448cf84"
+   "sha256": "e6f601336afcbd44cc92043c424f6e061d7e257b6f7aa892989d9894deaf579e"
   },
   {
    "path": "src/debug/c-variable.js",
@@ -5295,9 +5295,9 @@
   {
    "path": "src/emulator/emulator-validation.js",
    "type": "file",
-   "size": 16935,
+   "size": 17223,
    "mode": "0o644",
-   "sha256": "7cd4ee79d52310e923bc9a3aac432aafb3d41c037e4fc41c8136bb0c1c4e97ad"
+   "sha256": "bc5fecef70c991db23b132e42dba0cd082df521d663e6c2a1d086a5e09e05404"
   },
   {
    "path": "src/emulator/emulator-worker.js",
@@ -5953,16 +5953,16 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 13242,
+   "size": 14442,
    "mode": "0o644",
-   "sha256": "1273269eecd2af93c8e4fa95df1407c4354374b6f122d0cefb03d28491660429"
+   "sha256": "4dd4c148c9710413e2c27b3e245bc871a06d0295aeac2ea70e750af08167e179"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",
    "type": "file",
-   "size": 13076,
+   "size": 14873,
    "mode": "0o644",
-   "sha256": "434780f79b71fe4ccee776668d56ffafc76e34026fc17447cdd1cfbf3860c9e2"
+   "sha256": "dc263970e0f28b0d47af9f49c60b085569c87d97f40781eac1d97e1db50ad479"
   },
   {
    "path": "src/tool-domains/emulator-smoke.js",
@@ -5974,16 +5974,16 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 27868,
+   "size": 26552,
    "mode": "0o644",
-   "sha256": "5641769028cce5e746f36dcb0538c9bdf034ddabb47c672c3981d5e78aa6aa3d"
+   "sha256": "bc6ae8ab292e6e13759116d730e99a3a294df9e866459a778b275cb4582c64c1"
   },
   {
    "path": "src/tool-domains/game-goals.js",
    "type": "file",
-   "size": 11097,
+   "size": 11149,
    "mode": "0o644",
-   "sha256": "d6cd0ad7190ec978eb543b99b72d06bc22358a1f0dc63357edc09d71633f02f5"
+   "sha256": "3eed654cc2d45225a2eccfddf3ef16a0b83533b376f38c4ec63ca94ad34bdc5b"
   },
   {
    "path": "src/tool-domains/game-milestones.js",
@@ -6002,9 +6002,9 @@
   {
    "path": "src/tool-domains/game-studies.js",
    "type": "file",
-   "size": 11632,
+   "size": 11691,
    "mode": "0o644",
-   "sha256": "d53bf10b9ae653daef6d721d89278970dfdfcfcf894926402dd62fff88c82329"
+   "sha256": "35bb75312bb665871f9a2eeb1c83127a6f4feeff37eb41e05ccf55f6d698bf5d"
   },
   {
    "path": "src/tool-domains/game-verification.js",
@@ -6107,9 +6107,9 @@
   {
    "path": "src/tool-domains/schemas.js",
    "type": "file",
-   "size": 2699,
+   "size": 3596,
    "mode": "0o644",
-   "sha256": "d7e96e65862e0fb29a33882fc50a02f4ca50e475e89229d71255e513a032ecac"
+   "sha256": "8678990016df8868f5e4552938a4d93b238c2d434da965bb7929cf6434b5bd35"
   },
   {
    "path": "src/tool-domains/screen-layout.js",
@@ -6156,9 +6156,9 @@
   {
    "path": "src/tool-domains/trial-plan.js",
    "type": "file",
-   "size": 12695,
+   "size": 12721,
    "mode": "0o644",
-   "sha256": "540f4b0d776ef6d74f6083a10596b8a6f3a534b78faeef8a5100647dbaafb197"
+   "sha256": "1e5a0d38a34840a1ce5438196f578767e5179e41fd2b67f74eb3cf022a4cfa2d"
   },
   {
    "path": "src/tool-domains/trial-report.js",

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { compileStepWatch } from "../debug/step-watch.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
 import { parseInput } from "./input-sequence.js";
-import { identifier } from "./schemas.js";
+import { identifier, variableRecord } from "./schemas.js";
 import { combinations, moveSettings } from "./trial-settings.js";
 import { screenLayout } from "./screen-layout.js";
 
@@ -52,12 +52,10 @@ export const trialsSchema = z
       .describe("Live copy by default. Other modes power on with empty, copied or damaged cartridge RAM."),
     bootFrames: z.number().int().min(0).max(3600).optional().describe("Cold boot frames before setup, default 120."),
     corruptByte: z.number().int().min(0).max(131071).optional().describe("Invert this save byte instead of all bytes."),
-    start: z
-      .record(variable, z.union([number, z.string().regex(/^\$[a-zA-Z]\w{0,31}$/)]))
+    start: variableRecord(variable, z.union([number, z.string().regex(/^\$[a-zA-Z]\w{0,31}$/)]))
       .optional()
       .describe("Temporary fixed WRAM globals on copies only."),
-    release: z
-      .record(variable, number)
+    release: variableRecord(variable, number)
       .optional()
       .describe("Verify normal start after fresh boot and setup, before inputs. Excludes start."),
     read: z
@@ -69,7 +67,7 @@ export const trialsSchema = z
     explore: z
       .object({
         targets: z
-          .array(z.record(variable, z.union([number, z.array(number).length(2)])))
+          .array(variableRecord(variable, z.union([number, z.array(number).length(2)])))
           .min(1)
           .max(8)
           .optional()
@@ -100,7 +98,7 @@ export const trialsSchema = z
       .describe("Chain moves on a copy to targets, until or both. No setup or writes. Returns replayable inputs."),
     guard: variable.optional().describe("Flag first decrease, e.g. hp during idle after spawn."),
     until: condition.optional().describe("Stop on a newly true comparison."),
-    expect: z.record(variable, number).optional().describe("Final values."),
+    expect: variableRecord(variable, number).optional().describe("Final values."),
     compare: variable.optional().describe("Compare neighboring settings for outcome changes and reversals."),
     hud: screenLayout.optional().describe("Native boxes. In text, {score:u16} expands to the widest sampled value."),
     detail: z.enum(["compact", "full"]).optional(),

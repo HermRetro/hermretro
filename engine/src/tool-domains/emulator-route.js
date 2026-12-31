@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { expandInputs } from "./input-sequence.js";
 import { strongerGap } from "./play-feedback.js";
 import { compileStepWatch, resolveStepScene } from "../debug/step-watch.js";
@@ -37,14 +38,21 @@ function combinedBudget(route, monitor, liveV3) {
   if (!liveV3) stepInputs({ inputs });
 }
 
-async function prepare(emulator, route, debug, watch) {
-  const symbols =
-    debug || watch || route.some(({ until, expect }) => until || expect) ? await emulator.stepSymbols() : undefined;
+async function preflightSymbols(emulator, debug) {
+  const symbols = await emulator.stepSymbols();
   if (debug) {
     if (Object.keys(debug).length !== 1 || !debug.variableNames?.length)
       throw new EmulatorError("Use debug.variableNames for final C values.");
     for (const name of debug.variableNames) symbols.variable(name);
   }
+  return symbols;
+}
+
+async function prepare(emulator, route, debug, watch) {
+  const symbols =
+    debug || watch || route.some(({ until, expect }) => until || expect)
+      ? await preflightSymbols(emulator, debug)
+      : undefined;
   return route.map(({ until, expect }) => {
     if (expect) symbols.validate?.(expect);
     if (expect?.scene === "changes")
@@ -235,6 +243,13 @@ export function stepReport(result, detail) {
   return { ...result, route: { ...result.route, steps } };
 }
 
+// An asserted step may repeat its recipe at the top level. Compare complete
+// actions, including timing and sample markers. A wait can shorten a recipe.
+function repeatedRecipe(steps, inputs, sampleCount) {
+  if (steps.length !== 1 || !steps[0].expect || steps[0].until || sampleCount > 1) return false;
+  return isDeepStrictEqual(expandInputs({ inputs }).inputs, steps[0].inputs);
+}
+
 // A route's assertions and recording span always cover all played steps. Only
 // thin the returned pictures, including the last one even on an early miss.
 async function liveRoute(
@@ -242,14 +257,17 @@ async function liveRoute(
   route,
   signal,
   probes,
-  { debug, watch, sampleCount = MAX_EMULATOR_STEP_SAMPLES, feedback },
+  { debug, watch, sampleCount, feedback, inputs, until, ...extra },
 ) {
-  if (
-    sampleCount !== undefined &&
-    (!Number.isInteger(sampleCount) || sampleCount < 1 || sampleCount > MAX_EMULATOR_STEP_SAMPLES)
-  )
+  const steps = route.map(expandInputs);
+  if (until || Object.keys(extra).length || (inputs !== undefined && !repeatedRecipe(steps, inputs, sampleCount)))
+    throw new EmulatorError(
+      "Put inputs and until inside each route step. Omit top-level inputs, buttons and frames. Nothing advanced.",
+    );
+  if (sampleCount === undefined) sampleCount = MAX_EMULATOR_STEP_SAMPLES;
+  if (!Number.isInteger(sampleCount) || sampleCount < 1 || sampleCount > MAX_EMULATOR_STEP_SAMPLES)
     throw new EmulatorError("Choose 1–8 samples from the route endpoints.");
-  const result = await playRoute(emulator, route.map(expandInputs), signal, probes, {
+  const result = await playRoute(emulator, steps, signal, probes, {
     debug,
     watch,
     feedback,
@@ -266,14 +284,27 @@ async function liveRoute(
   return result;
 }
 
+function liveInput({ feedback, ...request }) {
+  if (request.inputs === undefined) {
+    if (request.frames !== undefined && request.buttons === undefined) request.buttons = [];
+    return { feedback, request };
+  }
+  const { sampleCount, frames, ...sequence } = expandInputs(request);
+  // When both durations are present, never trim or extend a hold to make them agree.
+  if (frames !== undefined) {
+    const actual = stepInputs(sequence, sampleCount).frames;
+    if (actual !== frames)
+      throw new EmulatorError(
+        `Inputs total ${actual} frames, but frames is ${frames}. Use inputs alone or adjust the durations. Nothing advanced.`,
+      );
+  }
+  return { feedback, request: sequence, sequenceSamples: sampleCount };
+}
+
 export async function playStep(emulator, { debug, until, watch, route, ...options }, signal, probes, budget) {
   if (route) {
     if (budget?.v3 && !budget.perStep) {
-      if (until || Object.keys(options).some((k) => k !== "sampleCount" && k !== "feedback"))
-        throw new EmulatorError(
-          "Put inputs and until inside each route step. Omit top-level inputs, buttons and frames. Nothing advanced.",
-        );
-      return liveRoute(emulator, route, signal, probes, { debug, watch, ...options });
+      return liveRoute(emulator, route, signal, probes, { debug, watch, until, ...options });
     }
     if (probes?.monitor && (watch || debug))
       throw new EmulatorError(
@@ -283,26 +314,16 @@ export async function playStep(emulator, { debug, until, watch, route, ...option
       throw new EmulatorError("Use route alone with image options. Put conditions and assertions inside its steps.");
     return playRoute(emulator, route.map(expandInputs), signal, probes, budget);
   }
-  let sequenceSamples;
-  let feedback;
-  if (budget?.v3) {
-    if (debug && !until && !watch && options.frames === 0 && Object.keys(options).length === 1) {
-      await prepare(emulator, [], debug);
-      return { observation: await emulator.service.observe(), liveState: await emulator.stepLiveState(debug) };
-    }
-    feedback = options.feedback;
-    delete options.feedback;
-    if (options.inputs !== undefined) {
-      sequenceSamples = options.sampleCount;
-      delete options.sampleCount;
-    } else if (options.frames !== undefined && options.buttons === undefined) {
-      options.buttons = [];
-    }
-  }
-  const watched = until === undefined && watch === undefined ? undefined : await emulator.stepWatch({ until, watch });
+  const { request, feedback, sequenceSamples } = budget?.v3 ? liveInput(options) : { request: expandInputs(options) };
+  const symbols = budget?.v3 && debug ? await preflightSymbols(emulator, debug) : undefined;
+  if (symbols && !until && !watch && options.frames === 0 && Object.keys(options).length === 1)
+    return { observation: await emulator.service.observe(), liveState: await emulator.stepLiveState(debug) };
+  let watched;
+  if (until || watch)
+    watched = symbols ? compileStepWatch({ until, watch }, symbols) : await emulator.stepWatch({ until, watch });
   const previous = feedback ? (await emulator.service.observe()).samples.at(-1).sha256 : undefined;
   const { watch: answer, ...observation } = await emulator.service.playStep(
-    expandInputs(options),
+    request,
     signal,
     watched?.plan,
     feedback ? { ...probes, audioProof: true } : probes,

@@ -92,6 +92,7 @@ test("V3 compact routes are scoped to the editable V3 runtime and validate each 
   for (const pair of [
     ["a:2"], ["a:2", {}], ["a:2", many], ["a:2", { length: 65536 }], ["a:2", { length: 1.5 }],
     ["a:2", { "coil.": 1 }], ["a:2", variables, 3], [123, variables],
+    ["a:2", { turns: 1, ["__proto__"]: 0 }],
   ]) {
     await save([pair]);
     await assert.rejects(read(3), /twist at steps.0.*globals/);
