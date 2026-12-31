@@ -146,11 +146,12 @@ await runScenarios([
       scenario.storage.page = 'games'
       scenario.byMethod['plugin.hermretro.status'] = scenario.status.data
       const [first, second] = libraryGames(1000)
+      const recovery = '/games/.hermretro-installs/recovered/Orbit-20261229T190055Z'
       const all = Promise.withResolvers()
       const reads = []
       scenario.byMethod['plugin.hermretro.games'] = params => {
         reads.push(params)
-        return params.initial ? { ok: true, games: [first], partial: true } : all.promise
+        return params.initial ? { ok: true, games: [first], partial: true, recoveryFolders: [recovery] } : all.promise
       }
       const studio = await mount(page)
       await settle()
@@ -160,6 +161,11 @@ await runScenarios([
         assert.ok(titles().includes(first.title))
         assert.equal(studio.node.querySelector('.cs-library-count').getAttribute('aria-busy'), 'true')
       })
+      await click('Open recovery folder')
+      check('an interrupted update is recoverable while the rest of the catalog loads', () => {
+        assert.equal(scenario.revealed, recovery)
+        assert.equal(studio.node.querySelectorAll('.cs-gfolder[role="alert"]').length, 1)
+      })
       await click('Play', studio.node.querySelector('article.cs-gcard'))
       check('a game on the first shelf can launch before the rest of the library responds', () => {
         const player = scenario.queries.findLast(query => query.key === 'player')
@@ -167,10 +173,11 @@ await runScenarios([
         assert.equal(player.queryKey[2], first.id)
       })
       await tab('Games')
-      await act(async () => all.resolve({ ok: true, games: [first, second], unavailable: [] }))
+      await act(async () => all.resolve({ ok: true, games: [first, second], unavailable: [], recoveryFolders: [] }))
       await settle()
       check('the full shelf replaces the preview and supplies the count', () => {
         assert.ok(titles().includes(second.title))
+        assert.equal(studio.node.querySelector('.cs-gfolder[role="alert"]'), null)
         assert.equal(studio.node.querySelector('.cs-library-count').textContent, '2')
       })
       await studio.close()
@@ -242,7 +249,7 @@ await runScenarios([
   },
   {
     name: 'page-games-unavailable',
-    body: async ({ answered, buildScenario, check, hides, mount, page, scenario, shows, tab }) => {
+    body: async ({ answered, buildScenario, check, click, ctx, hides, mount, page, scenario, shows, tab }) => {
       const id = 'aaa111aaa111'
       const game = { id, state: 'ready', title: 'Comet Drift', source: true }
       const failure = 'Could not read the game library.'
@@ -327,10 +334,45 @@ await runScenarios([
         hides('No games yet')
       })
 
+      const recoveryFolders = ['/games/.hermretro-installs/recovered/Comet-1', '/games/.hermretro-installs/recovered/Orbit-20261229T190055Z-2']
+      scenario.games = answered({ ...partial, recoveryFolders })
+      await studio.rerender()
+      const folders = () => studio.node.querySelectorAll('.cs-gfolder[role="alert"]')
+      check('each interrupted change stays visible even on an unreadable shelf', () => {
+        assert.equal(folders().length, 2)
+        shows('Game recovery needed')
+        shows('Comet-1')
+        const time = new Date('2026-12-29T19:00:55Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
+        shows(`Orbit · ${time} (2)`)
+        assert.equal(folders()[1].querySelector('[title]').title, recoveryFolders[1])
+      })
+      await click('Open recovery folder', folders()[1])
+      check('the folder action targets the chosen recovery', () => {
+        assert.equal(scenario.revealed, recoveryFolders[1])
+      })
+      scenario.games = answered({ ...loaded, recoveryFolders: [recoveryFolders[0]] })
+      await studio.rerender()
+      const reveal = ctx.os.revealPath
+      ctx.os.revealPath = async () => false
+      await click('Open recovery folder')
+      ctx.os.revealPath = reveal
+      check('a remote shelf copies the full recovery path and still shows playable games', () => {
+        assert.equal(scenario.clipboard.at(-1), recoveryFolders[0])
+        shows('Comet Drift')
+        hides('Orbit · ')
+      })
+      scenario.games = answered({ ...loaded, games: [], recoveryFolders })
+      await studio.rerender()
+      check('an interrupted game alone does not look like a fresh library', () => {
+        assert.equal(folders().length, 2)
+        hides('No games yet')
+      })
+
       scenario.games = answered({ ok: true, games: [], unavailable: [], pending: [] })
       await studio.rerender()
       check('a successful empty library shows the empty state', () => {
         shows('No games yet')
+        hides('Game recovery needed')
         assert.equal(Boolean(studio.node.querySelector('.cs-empty')), true, 'in the layout that sets the instructions beside the artwork')
         hides(partialFailure)
       })

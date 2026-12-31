@@ -13,6 +13,7 @@ import re
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
+from ..game import game_id, saves
 from ..system import paths
 from ..system.errors import CodedError
 from ..system.locks import LockBusy, file_lock
@@ -83,10 +84,10 @@ def root_lock(library_id: str, *, shared: bool = False, create: bool = True):
 
 
 @contextmanager
-def games_lock(games: Path):
+def games_lock(games: Path, *, blocking: bool = True):
     folder = Path(games) / STATE
     folder.mkdir(exist_ok=True)
-    with file_lock(folder / "games.lock", create_parent=False):
+    with file_lock(folder / "games.lock", create_parent=False, blocking=blocking):
         yield
 
 
@@ -119,7 +120,7 @@ def _changes(shared: bool, busy: str, *, reentrant: bool = False):
 MAX_FOLDER_CHARS = 60
 
 
-def unique_folder(games: Path, title: str) -> Path:
+def unique_folder(games: Path, title: str, *, available=None) -> Path:
     """Letter case aside (a Mac's disk)."""
     name = (
         re.sub(r"[/\\:\x00-\x1f\x7f]", " ", title or "").strip().strip(".").strip()[:MAX_FOLDER_CHARS].strip() or "Game"
@@ -127,6 +128,17 @@ def unique_folder(games: Path, title: str) -> Path:
     taken = {entry.casefold() for entry in os.listdir(games)}
     for number in range(1000):
         candidate = name if number == 0 else f"{name} ({number})"
-        if candidate.casefold() not in taken:
+        if candidate.casefold() not in taken and (available is None or available(games / candidate)):
             return games / candidate
     raise SwapError("NO_FOLDER", f"There are too many games named {name}.")
+
+
+def fresh_folder(games: Path, title: str, registry) -> Path:
+    """Under games_lock, skip missing games and saves that still own a library id."""
+    entries = registry.load()["games"]
+
+    def available(folder):
+        identifier = game_id(folder)
+        return identifier not in entries and not saves.review(registry.directory, identifier)
+
+    return unique_folder(games, title, available=available)

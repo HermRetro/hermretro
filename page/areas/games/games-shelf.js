@@ -40,7 +40,7 @@ export function useGamesShelf({ enabled, returning, showingGames, usingShelf, ga
       // remove a selection or replace an already usable list during refresh.
       const signal = query?.signal
       if (signal?.aborted) return null
-      if (first.games.length) setPreview({ scope, data: first, signal })
+      if (first.games.length || first.recoveryFolders?.length) setPreview({ scope, data: first, signal })
       return read(query, request => readGamesShelf(request, { catalog: true }))
     }
   })

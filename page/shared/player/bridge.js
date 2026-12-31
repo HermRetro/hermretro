@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from '#sdk'
+import { host, useCallback, useEffect, useRef, useState } from '#sdk'
 import { backgroundOf } from '#shared/ui/background.js'
 import { captureSaved } from './capture-events.js'
 import { cleanImage, cleanMarks, cleanNote } from './frame-values.js'
 import { bindingsFor, gameKey } from './keys.js'
-import { savers } from './live.js'
+import { SAVE_RECOVERY, savers } from './live.js'
 import { CMD, FROM_FRAME, TO_FRAME } from './protocol.js'
 
 // Keys typed on the page (not inside the frame) still reach the game.
@@ -52,6 +52,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, gameId = null, onAnnot
   const [marks, setMarks] = useState([])
   const replies = useRef(new Map())
   const sequence = useRef(0)
+  const latestFlush = useRef(null)
   const latest = useRef({})
   const bindings = useRef()
   const armed = useRef(!scopeRef)
@@ -106,6 +107,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, gameId = null, onAnnot
     setMarks([])
     held.current.clear()
     keeps.current = false
+    latestFlush.current = null
 
     cancelReplies()
   }, [])
@@ -140,6 +142,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, gameId = null, onAnnot
       new Promise(resolve => {
         const id = ++sequence.current
 
+        if (type === CMD.FLUSH) latestFlush.current = id
         const cancel = ctx.setTimeout(() => {
           replies.current.delete(id)
           resolve(fallback)
@@ -181,7 +184,19 @@ export function usePlayerBridge({ ctx, frameRef, visible, gameId = null, onAnnot
       },
       [FROM_FRAME.MARKS]: data => setMarks(cleanMarks(data.marks)),
       [FROM_FRAME.TAKEN]: data => answer(data.id, { image: cleanImage(data.image), marks: cleanMarks(data.marks) }),
-      [FROM_FRAME.FLUSHED]: data => answer(data.id, data.kept === true),
+      [FROM_FRAME.FLUSHED]: data => {
+        if (latestFlush.current !== null && data.id === latestFlush.current) {
+          latestFlush.current = null
+          // A queued write may finish after the page gave up and resumed the game.
+          // Recheck the RAM for a pending build, never accept a late reply as a handoff.
+          if (!replies.current.has(data.id) && data.kept === true) SAVE_RECOVERY.set(SAVE_RECOVERY.get() + 1)
+        }
+        answer(data.id, data.kept === true)
+      },
+      [FROM_FRAME.SAVE_RECOVERED]: data => {
+        if (data.discarded === true) resetFrame()
+        SAVE_RECOVERY.set(SAVE_RECOVERY.get() + 1)
+      },
       [FROM_FRAME.NOTE]: data => void latest.current.onAnnotate?.(cleanNote(data)),
       [FROM_FRAME.LOG]: data => data.level === 'error' && console.warn('[Chromatic player]', String(data.text ?? '').slice(0, 500))
     }
@@ -280,7 +295,22 @@ export function usePlayerBridge({ ctx, frameRef, visible, gameId = null, onAnnot
   useEffect(syncVisibility, [visible, frameKey])
 
   useEffect(() => {
-    const save = () => (keeps.current ? { kept: ask(CMD.FLUSH, false), resume: () => send(CMD.RESUME) } : null)
+    const save = () => {
+      if (!keeps.current) return null
+      let dropped = false
+      const kept = ask(CMD.FLUSH, null).then(reply => {
+        // The recovery controls are in the player. A hidden or unresponsive frame can't show the failure.
+        if (!dropped && keeps.current && !reply && (reply === null || !latest.current.visible)) {
+          host.notify({ kind: 'error', message: reply === null ? 'The player did not confirm the save.' : 'Game progress is unsaved.' })
+        }
+        return reply === true
+      })
+      const resume = () => {
+        dropped = true
+        send(CMD.RESUME)
+      }
+      return { kept, resume }
+    }
 
     savers.add(save)
 

@@ -58,7 +58,7 @@ export function listenForCommands(annotate, saves, hold) {
     const key = gameKey(event.key, bindings)
     if (!key || event.repeat) return
     if (event.type === 'keydown') {
-      if (event.ctrlKey || event.altKey || event.metaKey || event.target?.closest?.('textarea,input,select,[contenteditable]')) return
+      if (event.ctrlKey || event.altKey || event.metaKey || event.target?.closest?.('textarea,input,select,[contenteditable],.hr-save')) return
       held.add(key)
     } else if (!held.delete(key)) return
     publish()

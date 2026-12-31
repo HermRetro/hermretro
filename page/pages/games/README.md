@@ -9,6 +9,10 @@ have state `unchecked`. They show Play and omit the build status. Their Play and
 selected build through the same backend calls as any other card.
 On first load the page can show the newest cards while a large library is being read.
 Only the complete catalog enters the shared query cache and supplies totals and no-match results.
+After an interrupted change, Games shows each unresolved folder from `recoveryFolders` above the cards,
+even if the rest of the shelf is empty or unreadable. The label shows the game's folder name, local time and
+any copy number. An unrecognized name appears unchanged. **Open recovery folder** reveals that folder
+or copies its full path when the folder is on a remote host.
 The cards read these fields from the shelf summary (every field: [the game object](../../../.agents/skills/hermretro-dev-architecture/references/game-data.md#the-game-object)):
 `id`, `title`, `displayTitle`, `state` (the status and the primary action; `romChanged`: a game without its source whose checked ROM changed, Play disabled), `error`,
 `imageVersion`, `card` (`tagline`, `description`, `genres`, `complete`), `layout`
@@ -79,11 +83,13 @@ The Downloaded shelf in `install/downloaded.js` includes running jobs after relo
 A matching package can restore a missing ROM while keeping edits. Go back asks before removing a project or
 a playable ROM. A reviewed update sends the existing holder to `game_install`. For the same game from another source (`conflict`), either install opens
 `install/conflict-dialog.js`: Overwrite, Rename or Skip. Overwrite reads the Delete plan of the game the user has
-(`game_delete`) and asks again with what it changes (Deleted: the files and its chats; Replaced; Added), then installs
+(`game_delete`). A changed `filesRevision` requires a fresh preview. The confirmation separates removed, replaced and
+added files from the records deleted and folders sent to Trash. The page installs
 with `conflict` `{ choice: 'overwrite', holder, revision }`; Rename asks the title, starting from the one `conflict.rename`
 suggests (the title of a game in its `taken` not deleted since, letter case aside, or one over 60 characters, turns Rename
 off), and installs with `{ choice: 'rename', holder, title }`; Skip installs
-nothing. An install that overwrote a game tells `games.removed` for it and shows a `warning` its result has. Every
+nothing. Play opens the replacement's new library id. A completed overwrite tells `games.removed` for the old id.
+If cleanup left both copies, the page resumes the original player and shows the result's `warning`. Every
 change is a job (`install/use-jobs.js`): its `requestId` is kept in `ctx.storage` (`gameJobs`, with what was sent) before it
 is asked, `plugin.hermretro.job` events (heard from `register`, for the plugin's whole life) and `game_jobs` (when the
 page opens, and every 2 s while one runs) follow it, a failure's sentence (a `RECOVERY_NEEDED` one names where the copy
@@ -120,11 +126,14 @@ and Check, on its card). After a successful install, Record opens the Chromatic 
 emulator, bringing it into view first if needed (`#areas/chromatic`). Disabled with `Build it
 first`, `Changed since its build`, `ROM changed`, `No checksum from its author` or `Busy`.
 
-**Delete** (`delete/delete-dialog.js`): the menu's Delete reads `game_delete plan` and asks `Delete <title>?` with the
-game's choices (`Delete`, or `Game`, `Source`, `Both`), each that cannot run disabled with its short reason (`No trash for
-this folder` for all of them; `Update Hermes to delete a game with chats` when this Hermes cannot read them), and
-Cancel; a choice is a job (`Deleting…` on the card, its failure told once). Its end emits `games.removed`, a failure
-that moved something too.
+**Delete** (`delete/delete-dialog.jsx`) reads `game_delete plan` and asks `Delete <title>?`. For a download with
+source, select ROM, Source or Everything to review that choice. The dialog starts on ROM. Only the separate
+Delete button starts a job. A blocked selection shows its reason and a busy game offers **Check again**.
+`delete/removals.jsx` separates files moved to Trash from permanently removed progress, history, image versions
+and eligible chats. Delete and Overwrite both settle the active save before reading the plan and hold the
+player again when confirmed. A failed save or a change of studio blocks the change. The job shows `Deleting…`
+on the card and reports a failure once. Its end emits
+`games.removed` when it moved something, even on a partial failure.
 
 **Tabs:** none.
 

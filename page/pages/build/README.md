@@ -122,7 +122,7 @@ so removing the first mark leaves the others in context.
 `tests/page/pages/build/player/page-build-player-flow.test.mjs` (presentations, binding, reconnects, game switches, speed, saves and artwork),
 `tests/page/pages/build/page-build-models.test.mjs` (model picker, routing, fallbacks, gateway switching, selected providers and logos),
 `tests/page/pages/build/page-build-plan.test.mjs` (Guided mode, cards, switching, contributions and plugin install),
-`tests/page/pages/build/page-build-history.test.mjs` (Builds menu, history restores, legacy snapshots and Undo redraw),
+`tests/page/pages/build/page-build-history.test.mjs` (Builds menu, missing and unbound snapshots, history restores and Undo redraw),
 `tests/page/pages/build/page-build-viewer.test.mjs` (art popup, asking for changes, Guided mode Art card and report images),
 `tests/page/areas/models/build-model-player-unit.test.mjs` (model catalog reads and player frame helpers),
 `tests/page/app/page-shell-return.test.mjs` (model/provider recovery and live reopen),

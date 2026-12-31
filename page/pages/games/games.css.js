@@ -95,5 +95,8 @@ button.cs-hwchip:hover { background: var(--ui-bg-quaternary); color: var(--ui-te
 .cs-empty > .cs-col { gap: 16px; }
 .cs-empty > .cs-art { max-width: 340px; }
 .cs-gfolder { align-items: center; display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; min-width: 0; }
+.cs-gfolder[role=alert] { border: 1px solid var(--ui-stroke-secondary); border-left: 3px solid var(--ui-yellow); gap: 8px 14px; padding: 10px 14px; }
+.cs-gfolder[role=alert] strong { display: flex; align-items: center; gap: 7px; color: var(--ui-yellow); }
+.cs-gfolder[role=alert] > .cs-mono { flex: 1 1 230px; white-space: normal; overflow-wrap: anywhere; }
 .cs-gfolder > .cs-mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 `

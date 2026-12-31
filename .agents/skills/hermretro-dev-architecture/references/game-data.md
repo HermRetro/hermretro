@@ -130,7 +130,7 @@ backup protected during a restore.
   fingerprints. A restore using a stale comparison returns `CHANGED` before making a backup
   or replacing files. Older callers can omit the comparison.
 - Under one per-game lock, `build_restore` verifies the supplied `buildRef` or historical `buildAt`
-  against the selected snapshot. An explicitly selected saved snapshot supplies its `id`. Either
+  against the selected snapshot. A dated build supplies its `id` and a recorded reference when available. Either
   selection checks the saved file count, byte total and fingerprint. The restore then
   rejects redirected project paths and verifies the backup's names and contents before publishing it.
   The `before-restore` snapshot's `from` field is the restored ID. When a restore reuses the newest
@@ -141,8 +141,8 @@ backup protected during a restore.
   file's identity and bytes against the backup. When restore removes a hard link, it records the change
   to that inode's stamp for verifying remaining links. A final scan verifies the resulting project
   paths and contents against the selected snapshot. An unexpected file is preserved and reported.
-  Incomplete restores include the verified backup ID, operation counts and up to 20 file problems.
-  The page uses `backupAt` to identify the backup. A complete restore requests a rebuild.
+  Incomplete restores include the verified backup ID, its time in milliseconds (`backupAt`),
+  operation counts and up to 20 file problems. A complete restore requests a rebuild.
 
 ## The game card (`game.json` + `cover.png`)
 

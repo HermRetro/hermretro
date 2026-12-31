@@ -30,7 +30,8 @@ export const FROM_FRAME = Object.freeze({
   STATE: 'state',
   MARKS: 'marks',
   TAKEN: 'marks-taken',
-  FLUSHED: 'flushed'
+  FLUSHED: 'flushed',
+  SAVE_RECOVERED: 'save-recovered'
 })
 
 export const VIEWS = Object.freeze(['full', 'screen', 'device'])

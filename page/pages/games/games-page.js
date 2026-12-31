@@ -10,7 +10,7 @@ import { Working } from '#shared/ui/working.js'
 import { COVER_PROMPT } from './game-card.js'
 import { ShelfCard } from './shelf-card.jsx'
 import { ShareDialog } from './share/share-button.jsx'
-import { askDelete, DeleteDialog } from './delete/delete-dialog.js'
+import { askDelete, DeleteDialog } from './delete/delete-dialog.jsx'
 import { FlashDialog } from './device/flash-dialog.js'
 import { installBlocked, startFlash } from './device/flash.js'
 import { flashLabel, useDeviceOps, writing } from './device/use-device-ops.js'
@@ -120,6 +120,9 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
   const list = games.data?.games
   const refresh = jsx(RefreshGames, { games }, 'refresh')
   const folder = jsx(GamesFolder, { ctx, path: games.data?.gamesDir }, 'folder')
+  const recovery = Array.isArray(games.data?.recoveryFolders)
+    ? games.data.recoveryFolders.map(path => jsx(GamesFolder, { ctx, path, recovery: true }, path))
+    : []
   const [dialog, open] = useState(null)
   const [reviewing, setReviewing] = useState(null)
   const [sharing, share] = useState(null)
@@ -195,6 +198,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
         style: { gap: 12, maxWidth: '72ch' },
         children: [
           notice,
+          ...recovery,
           jsx('div', { className: 'cs-actions', children: [addGame, newGame] }),
           folder
         ]
@@ -208,7 +212,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
     return library([jsx(PageHead, { title: 'Your games' }, 'head'), jsx(Working, { quiet: true, children: 'Reading your games…' }, 'wait'), ...dialogs])
   }
 
-  if (!list.length && !pending.length) {
+  if (!list.length && !pending.length && !recovery.length && !partial) {
     return library([
       jsx(DeviceStrip, { hardwareOn, onSetUpDevice }, 'dev'),
       jsxs(
@@ -245,6 +249,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
     jsx(PageHead, { title: 'Your games', children: [jsx(DeviceChip, { hardwareOn, onSetUpDevice }, 'hw'), addGame, newGame] }, 'head'),
     jsx(LibraryTools, { view, total: partial ? null : list.length + pending.length, refresh: notice ? null : refresh }, 'tools'),
     notice,
+    ...recovery,
     view.filtered && !view.count && !partial ? jsx('h3', { className: 'cs-dl-title', children: 'No matching games' }, 'no-match') : null,
     mine.length || !view.filtered ? jsxs('section', {
       'aria-label': 'My games',

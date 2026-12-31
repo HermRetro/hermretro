@@ -12,6 +12,7 @@ from . import install_source
 from . import install_stage
 from . import install_updates
 from .install_locks import SwapError
+from .install_recovery import recover
 
 __all__ = [
     "SwapError",
@@ -26,6 +27,7 @@ __all__ = [
     "install_source",
     "install_stage",
     "install_updates",
+    "recover",
 ]
 
 EVENTS: dict[str, str] = {}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { runScenarios } from '../../harness.mjs'
 
-const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, dom, emit, frameAnswersWait, intervals, plugin, render, scenario, tab, until }) => {
+const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, dom, emit, frameAnswersWait, intervals, plugin, render, scenario, tab, typeInto, until }) => {
   buildScenario()
   scenario.status.data.flags = ['discover']
   frameAnswersWait()
@@ -155,6 +155,66 @@ const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, d
   check('a failure after replacing the reviewed holder still refreshes the save', () => {
     assert.equal(count('flush'), 7)
     assert.deepEqual(opens, [id, id, id, id])
+  })
+
+  const retained = await listen()
+  const prior = starts.length
+  const plan = { ok: true, choices: [{ part: 'everything', ok: true }], trash: { ok: true }, chats: [], saves: true, revision: 'plan', filesRevision: 'files' }
+  let reads = 0
+  scenario.byMethod['plugin.hermretro.game_delete'] = params => {
+    if (params.action === 'delete') return start(params, 'delete', params.id)
+    reads++
+    return plan
+  }
+  await tab('Games')
+  await menu('Delete')
+  check('the delete plan waits for the active save', () => {
+    assert.equal(count('flush'), 8)
+    assert.equal(reads, 0)
+  })
+  await flushed(true)
+  assert.equal(reads, 1)
+  await click('Delete', doc.querySelector('.cs-delete'))
+  await flushed(false)
+  check('a failed final save blocks Delete and resumes the original game', () => {
+    assert.equal(count('flush'), 9)
+    assert.equal(starts.length, prior)
+    assert.ok(frame() === retained)
+    assert.ok(scenario.notices.some(note => note.kind === 'error' && /save the game/i.test(note.message)))
+  })
+
+  const identity = 'e'.repeat(32)
+  const holder = { id, title: game.title, filesRevision: 'files' }
+  scenario.byMethod['plugin.hermretro.game_inspect'] = () => ({
+    ok: true, id: identity, title: game.title, source: { url: 'https://github.com/pilot/comet', ref: 'main' }, commit: listing.commit, rom,
+    modes: { game: { ok: true, size: rom.size } }, alreadyInstalled: [{ ...holder, sameSource: false }],
+    conflict: { holder, changes: { game: { deleted: [], replaced: ['game.json'], added: [] } }, rename: { title: 'Comet (1)', taken: [] } }
+  })
+  scenario.byMethod['plugin.hermretro.game_install'] = params => start(params, 'install', params.identity)
+  const download = () => doc.querySelector('.cs-download')
+  const conflict = () => doc.querySelector('.cs-dl-conflict')
+  await click('Add game')
+  await click('Download from GitHub', download())
+  await typeInto(download().querySelector('input[aria-label="Game link"]'), 'pilot/comet')
+  await click('Preview', download())
+  await click('Download game', download())
+  await click('Overwrite', conflict())
+  await flushed(true)
+  const resumes = count('resume')
+  await click('Overwrite', conflict())
+  check('Overwrite holds the original player by the library id before starting', () => {
+    assert.equal(count('flush'), 11)
+    assert.equal(starts.length, prior)
+  })
+  await flushed(true)
+  assert.equal(starts.at(-1).params.conflict.holder, id)
+  assert.equal(count('resume'), resumes)
+  const warning = 'The original game was kept.'
+  await tell({ state: 'succeeded', result: { id: 'ddd444ddd444', changed: true, playable: true, warning } })
+  check('a replacement that kept both games also keeps the original frame and reports the warning', () => {
+    assert.equal(count('resume'), resumes + 1)
+    assert.ok(frame() === retained)
+    assert.ok(scenario.notices.some(note => note.kind === 'warning' && note.message === warning))
   })
 }
 

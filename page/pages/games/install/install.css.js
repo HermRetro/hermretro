@@ -8,9 +8,14 @@ export const INSTALL_CSS = `
 .cs-gline .cs-gst.change { line-height: 1.3; white-space: normal; }
 .cs-gline .cs-gst.change i { flex: none; }
 .cs-dl-conflict .cs-why { font-size: 11px; font-style: normal; margin-left: 8px; opacity: .8; }
-.cs-dl-changes { display: flex; flex-direction: column; gap: 12px; max-height: 50vh; overflow-y: auto; }
-.cs-dl-changes h4 { font: 700 11px/1 ${MONO}; letter-spacing: .08em; margin: 0 0 6px; text-transform: uppercase; }
-.cs-dl-changes ul { color: var(--ui-text-secondary); display: flex; flex-direction: column; font: 12px ${MONO}; gap: 2px; margin: 0; overflow-wrap: anywhere; padding-left: 16px; }
+.cs-delete .cs-share-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cs-delete .cs-share-options button { min-width: 0; padding: 8px 3px; letter-spacing: normal; }
+.cs-delete .cs-share-options button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.cs-dl-blocker { color: var(--ui-yellow); font-size: 13px; }
+.cs-dl-changes { display: flex; flex-direction: column; gap: 14px; max-height: min(50vh, max(96px, 100vh - 252px)); overflow-y: auto; overscroll-behavior: contain; }
+.cs-dl-changes h4 { align-items: center; display: flex; gap: 7px; font: 700 11px/1.3 ${MONO}; letter-spacing: .08em; margin: 0 0 4px; text-transform: uppercase; }
+.cs-dl-changes ul { font-size: 13px; line-height: 1.55; list-style: none; margin: 0; overflow-wrap: anywhere; padding-left: 21px; }
+.cs-dl-filelist ul { color: var(--ui-text-secondary); font: 12px/1.55 ${MONO}; }
 .cs-download .cs-share-body {font-size:14px;}
 .cs-download .cs-share-game {gap:24px; padding:22px 0;}
 .cs-download .cs-share-game .cs-cart {width:132px;flex:none;}

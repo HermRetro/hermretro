@@ -12,7 +12,7 @@ from unittest import mock
 
 from backend.install import install_build, install_updates
 from backend.install.gateway import install_swap, installs
-from backend.game import layout, layout_check, ownership, play, release
+from backend.game import layout, layout_check, ownership, play, release, saves, game_id
 from backend.library.games import Registry
 from backend.install.install_source import SourceError
 from backend.install.gateway.installs import InstallError
@@ -106,6 +106,20 @@ class Installing(Base):
         self.assertEqual(found["source"]["ref"], "main")
         self.assertTrue(found["cover"].startswith("data:image/png;base64,"))
         self.assertEqual(self.visible(), [])
+
+    def test_install_skips_a_missing_game_and_an_unclaimed_save(self):
+        _, link = make_game_repo(self.repos)
+        missing = self.games / "Space Game"
+        make_game_folder(missing, identifier="cd" * 16, source=True)
+        entry = self.registry.upsert(str(missing))
+        missing.rename(self.home.base / "away")
+        orphan = game_id(self.games / "Space Game (1)")
+        saves.restore_snapshot(self.registry.directory, orphan, b"other-game")
+        installed = self.install(link)
+        self.assertEqual(Path(installed["root"]), self.games / "Space Game (2)")
+        self.assertEqual(self.registry.get(entry["id"]), entry)
+        self.assertEqual(saves.battery_save(self.registry, installed["id"])[0], b"")
+        self.assertEqual(saves.snapshot(self.registry.directory, orphan), hashlib.sha256(b"other-game").hexdigest())
 
     def test_a_game_alone_installs_with_its_checked_rom(self):
         repo, link = make_game_repo(self.repos)
@@ -304,6 +318,16 @@ class Installing(Base):
         )
         _, other = make_game_repo(self.repos, name="other", identifier="cd" * 16)
         self.assertEqual(Path(self.install(other)["root"]).name, "Space Game (1)")
+
+    def test_a_refused_registration_never_claims_success_even_when_retrying_an_orphan(self):
+        _, link = make_game_repo(self.repos)
+        with mock.patch.object(self.registry, "upsert", return_value=None):
+            self.refused("IO_ERROR", lambda: self.install(link))
+            self.refused("IO_ERROR", lambda: self.install(link))
+        self.assertEqual(self.visible(), ["Space Game"])
+        self.assertEqual(self.registry.library(), [])
+        self.assertTrue(self.install(link)["playable"])
+        self.assertEqual(self.visible(), ["Space Game"])
 
     def test_an_install_that_stopped_before_registering_is_recovered_not_copied(self):
         _, link = make_game_repo(self.repos)

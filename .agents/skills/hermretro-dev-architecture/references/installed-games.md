@@ -43,8 +43,8 @@ its `needsChoice` gave. An install's `conflict` is `{ choice: "rename", holder, 
 holder, revision }` (`holder`: the library id of the game the user has; `title`: Rename's, 1 to 60 characters, and one
 another library game has is `TITLE_TAKEN`, none the suggested one; `revision`: its `game_delete` plan's, so a game that
 changed since is `CHANGED`); without one, the same game from another source is `ALREADY_HAVE`. Overwrite's `result`
-has `replaced` (`{ id, deleted }`: the game it replaced and the chats deleted with it) and, when Delete left
-something, `warning`. Each failure is `{ ok: false, code, error }`, and the page shows `error` as it is.
+has a fresh library id and folder. `replaced` names the original and chats deleted with it (`{ id, deleted }`).
+Incomplete cleanup returns `warning` and omits `replaced` if the original remains. Each failure is `{ ok: false, code, error }`, and the page shows `error` as it is.
 
 - **ROM inspection in Build** uses the same `game_inspect` transfer format for a single .gb or .gbc up to 8 MiB.
   A new ModRetro Build It chat sends `romChunk` with `storedId`, `requestId`, a zero-based `sequence` and
@@ -78,7 +78,7 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
   project file, `.gbsproj` or `gbdk.json`), each `REPORT` `{ ok, problems, size, files }`; `ok: false` (with `problems`)
   when the link holds no game this hermretro reads;
   each `alreadyInstalled` holder is `{ root, id, title, sameSource, repair, mode, ref, commit }`; `conflict`, for the same
-  game from another source (else null), is `{ holder: { id, title, root }, changes: { game: CHANGES | null,
+  game from another source (else null), is `{ holder: { id, title, root, filesRevision }, changes: { game: CHANGES | null,
   "game+source": CHANGES | null }, rename: { title, taken } }`, `CHANGES` `{ deleted, replaced, added }` (paths in
   the game, a folder with a trailing `/`): what Overwrite would do in that mode; `rename`: the title Rename suggests
   (`Title (1)`, …) and the library's games (`{ id, title }`), whose titles it refuses. `containsCode`: the source has plugins
@@ -119,12 +119,15 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
 
 `game_delete` (`backend/library/gateway/delete_rpcs.py`, the logic `backend/library/gateway/deletion.py`), studio profile only.
 - **`plan`** (synchronous, read only): `{ ok, choices: [{ part, ok, code? }], trash: { ok, code?, error? },
-  chats: [{ profile, ids, targets }], kept: [{ profile, ids, targets }], busy, revision }`. `part` is `everything` (My games,
+  chats: [{ profile, ids, targets }], kept: [{ profile, ids, targets }], busy, source, saves, previous, filesRevision, revision }`. `part` is `everything` (My games,
   a downloaded game alone) or `game`, `source` and `everything` (downloaded with its source); a choice that cannot run
   has its `code`: `OUTSIDE_GAMES`, `NESTED_GAME`, `NO_ROM_SHA`, `NO_CHECKED_ROM`. `trash` is `NO_TRASH` when a path
   cannot go to the system trash. `chats` are the game's conversations as Hermes deletes them
   (`targets`: every row), `kept` those that reach another game's chat (left whole); `busy` while one has what Hermes's
-  idle rule refuses (unfinished work, a live turn lease or compression lock) or its store cannot be read. `revision` digests the game, its install's commit and mode, and those chats.
+  idle rule refuses (unfinished work, a live turn lease or compression lock) or its store cannot be read.
+  `source`, `saves` and `previous` flag editable work, local progress including backups, and an owned Go back slot.
+  Overwrite compares `filesRevision` with the holder's before confirmation. `revision` covers game and slot file
+  metadata, the save files, the install, and the exact chat targets.
 - **`delete`**: a job (kind `delete`, `step` `checking`, `deleting`) that reserves the game, checks everything again
   (`CHANGED` when it is not the planned game now, `GAME_BUSY`, the codes above, `NO_TRASH`), marks the cached reviews
   for removal, moves the paths to the trash, removes the marked reviews, changes the records, then deletes the chats.
