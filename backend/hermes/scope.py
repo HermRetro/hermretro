@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from pathlib import Path
 
@@ -137,6 +138,31 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
     return True
 
 
+def _v3_read_hint(access, path):
+    """Distinguish a missing relative file from a folder without listing or opening either."""
+    root = access.root
+    target = root / path
+    if not target.is_relative_to(root) or ".." in path.parts:
+        return None
+    relative = target.relative_to(root)
+    if str(relative) in ("README.md", "play-routes.json"):
+        if relative.name in library.workspace.missing_optional(root, access.engine):
+            return f"No readable {relative.name} here. Use write_file to create it if needed or chromatic_project_inspect for sources."
+        return None
+    if not relative.parts or relative.parts[0] not in ("src", "art", "scratch", "assets", "docs", "build"):
+        return None
+    if any(part.startswith(".") for part in relative.parts) or access.readable(str(target)):
+        return None
+    if library.workspace.allowed(root, access.engine, str(target), directory=True):
+        if len(str(relative)) <= 96 and permitted(access, "search_files", {"path": str(target)}):
+            query = {"path": str(relative), "target": "files", "pattern": "*", "limit": 20}
+            return "This path is a folder. List files with search_files " + json.dumps(query, separators=(",", ":"))
+        return 'This path is a folder. Choose a file with chromatic_project_inspect {"summary":true}.'
+    if relative.parts[:2] in (("src", "baked"), ("assets", "art")) and access.readable(str(root / "src/main.c")):
+        return "No readable file there. A plain C game may have no generated art. Start with read_file on src/main.c."
+    return 'No readable file there. Check spelling and sources with chromatic_project_inspect {"summary":true}.'
+
+
 def _retry(access, name, args):
     """Explain a rejected argument without inspecting external paths or naming hidden tools."""
     if name == "tool_call":
@@ -180,13 +206,13 @@ def _retry(access, name, args):
         return "No game folder is bound. Check chromatic_session_status before using file tools."
     value = args.get("path")
     path = Path(value) if isinstance(value, str) else None
-    if name == "read_file" and path and engines.of(access.engine).game_plugins:
-        target = root / path
-        if target in (
-            root / "README.md",
-            root / "play-routes.json",
-        ) and target.name in library.workspace.missing_optional(root, access.engine):
-            return f"No readable {target.name} here. Use write_file to create it if needed or chromatic_project_inspect for sources."
+    if (
+        name == "read_file"
+        and path
+        and engines.of(access.engine).game_plugins
+        and (hint := _v3_read_hint(access, path))
+    ):
+        return hint
     if path is None or not path.is_relative_to(root) or ".." in path.parts:
         if path and name == "read_file" and (hint := reference_hint(path, access)):
             return hint
@@ -197,6 +223,8 @@ def _retry(access, name, args):
             and (value.startswith("gbdk:") or "gbdk" in path.parts)
         ):
             return f"SDK folders are private. {tool_hints.HEADER_READS}"
+        if name == "search_files" and engines.of(access.engine).game_plugins:
+            return "Search inside the selected game. Omit path to search src/ or give a game-relative subfolder."
         retry = f"Use an absolute path inside {root} without '..'."
         source = access.studio_engine if name != "write_file" else None
         return f"{retry} GB Studio's own C is in {source}/src and {source}/include, to read only." if source else retry

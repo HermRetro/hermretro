@@ -59,14 +59,37 @@ class ProjectFiles(unittest.TestCase):
         result = v3_requests.request("tool_call", request, "chat", None)
         self.assertEqual(result["calls"][0]["arguments"], expected)
         self.assertNotIn("arguments", request["calls"][0])
-        for option in ({"restart": True}, {"verify": "check"}, {"romPath": "build/other.gb"}):
+        restart = {"restart": True, "initialFrames": 0, "includeImages": True}
+        for options in ({"restart": True}, restart, {**restart, "initialFrames": 3600}, {**restart, "scale": 4}):
+            self.assertEqual(v3_requests.request(name, options, "chat", None), {**expected, **options})
+            wrapped = {"calls": [{"name": name, "arguments": options}]}
+            sent = v3_requests.request("tool_call", wrapped, "chat", None)
+            self.assertEqual(sent["calls"][0]["arguments"], {**expected, **options})
+            self.assertIsNone(scope.authorize("tool_call", sent, "chat", None))
+        for option in (
+            {"restart": False},
+            {"restart": 1},
+            {"verify": "check"},
+            {"romPath": "build/other.gb"},
+            {**restart, "verify": "check"},
+            {**restart, "recording": {}},
+            {**restart, "includeImages": 1},
+            {**restart, "initialFrames": True},
+            {**restart, "initialFrames": -1},
+            {**restart, "initialFrames": 3601},
+            {**restart, "scale": 5},
+            {"restart": True, "scale": 2},
+            {**restart, "romPath": ""},
+        ):
             self.assertIs(v3_requests.request(name, option, "chat", None), option)
         second = build / "game.gb"
         second.write_bytes(rom.read_bytes())
         self.assertEqual(v3_requests.request(name, {}, "chat", None), {})
+        self.assertIs(v3_requests.request(name, restart, "chat", None), restart)
         second.rename(build / "other.gb")
         os.link(rom, build / "copy.gbc")
         self.assertEqual(v3_requests.request(name, {}, "chat", None), {})
+        self.assertIs(v3_requests.request(name, restart, "chat", None), restart)
 
     def test_compiler_log_shorthand_is_read_only_and_bound_to_the_current_project(self):
         path = self.root / "build" / "logs" / "game.gbc.log"
@@ -192,6 +215,50 @@ class ProjectFiles(unittest.TestCase):
         (self.root / "play-routes.json").rename(self.root / "old.json")
         response["engine"] = engines.HERMRETRO_V2
         self.assertIsNone(report())
+
+    def test_descriptor_guidance_distinguishes_absent_optional_files_from_existing_or_linked_files(self):
+        original = {"path": "."}
+        sent = project_files.request("read_file", original, self.access)
+        native = Mock(return_value='{"content":"{}"}')
+
+        def read():
+            return json.loads(project_files.response("read_file", sent, original, native, self.access))
+
+        self.assertEqual(read()["absentOptionalFiles"], ["README.md", "play-routes.json"])
+        (self.root / "README.md").symlink_to("missing")
+        (self.root / "play-routes.json").touch()
+        self.assertNotIn("absentOptionalFiles", read())
+        native.return_value = '{"error":"Denied"}'
+        self.assertEqual(read(), {"error": "Denied"})
+
+    def test_reading_a_folder_returns_a_permitted_file_search_without_listing_or_opening_it(self):
+        (self.root / "art").mkdir()
+        for folder in ("art", "build", "src", "build/game.gbc.debug"):
+            for path in (folder, str(self.root / folder)):
+                blocked = scope.authorize("read_file", {"path": path}, "chat", None)
+                self.assertEqual(blocked["action"], "block")
+                query = json.loads(blocked["message"].split("search_files ", 1)[1])
+                self.assertEqual(query, {"path": folder, "target": "files", "pattern": "*", "limit": 20})
+                effective = project_files.request("search_files", query, scope.current("chat"))
+                self.assertIsNone(scope.authorize("search_files", effective, "chat", None))
+        (self.root / "art/private").symlink_to(self.home.base)
+        for path in ("art", "../art", str(self.home.base), str(self.root / "art")):
+            blocked = scope.authorize("read_file", {"path": path}, "chat", None)
+            self.assertNotIn("search_files", blocked["message"])
+            self.assertNotIn("private", blocked["message"])
+
+    def test_a_missing_art_path_does_not_prompt_another_read_with_an_absolute_path(self):
+        for path in ("assets/art", "assets/art/make.py", "src/baked", "src/baked/index.json"):
+            for value in (path, str(self.root / path)):
+                blocked = scope.authorize("read_file", {"path": value}, "chat", None)
+                self.assertEqual(blocked["action"], "block")
+                self.assertIn("src/main.c", blocked["message"])
+                self.assertNotIn("absolute", blocked["message"])
+        os.link(self.root / "src/main.c", self.root / "alias.c")
+        self.assertNotIn("src/main.c", scope.authorize("read_file", {"path": "src/baked"}, "chat", None)["message"])
+        wrong = scope.authorize("search_files", {"path": str(self.home.base)}, "chat", None)
+        self.assertIn("Omit path", wrong["message"])
+        self.assertNotIn(str(self.home.base), wrong["message"])
 
     def test_only_name_recognition_changes_and_dangerous_or_ambiguous_paths_stay_blocked(self):
         other = make_c_game(self.home.base, "Other")

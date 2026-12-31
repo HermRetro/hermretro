@@ -116,4 +116,6 @@ def response(name, args, original, next_call, access):
     result = {"resolvedPath": args["path"]}
     if name == "read_file" and Path(args["path"]) == access.root / "gbdk.json":
         result["entryFiles"] = [file for file in _ENTRY_FILES if access.readable(str(access.root / file))]
+        if missing := library.workspace.missing_optional(access.root, access.engine):
+            result["absentOptionalFiles"] = missing
     return json.dumps({**result, **data}, ensure_ascii=False, separators=(",", ":"))

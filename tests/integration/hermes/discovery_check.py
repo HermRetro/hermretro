@@ -289,8 +289,8 @@ class Discovery(unittest.TestCase):
         self.assertNotIn("skill_dir", entry)
 
     def agent_requests(self, session):
-        def effective(name, args):
-            return json.loads(self.execute(name, args, session, json.dumps))
+        def effective(name, args, chat=session):
+            return json.loads(self.execute(name, args, chat, json.dumps))
 
         self.assertEqual(effective("chromatic_project_inspect", {}), {"summary": True})
         self.assertEqual(effective("chromatic_emulator_audio", {"view": "channels"}), {})
@@ -302,6 +302,38 @@ class Discovery(unittest.TestCase):
         call = {"name": "chromatic_build_report", "arguments": report}
         result = effective("tool_call", {"calls": [call]})
         self.assertEqual(result["calls"][0]["arguments"]["changes"], [{"kind": "changed", "text": "Fixed retry."}])
+        # Hermes probes a recognized deferred target *before* tool_request middleware.
+        for tool, args, expected in (
+            ("graphics_analyze", {"path": "art/cover.png"}, {"assetPath": "art/cover.png"}),
+            ("project_script", {"path": "art/draw.py"}, {"script": "art/draw.py"}),
+            ("emulator_inspect", {"sprites": True}, {"view": "oam"}),
+            ("emulator_inspect", {"symbol": "hp"}, {"view": "memory", "symbol": "hp"}),
+            (
+                "emulator_step",
+                {"route": [{"inputs": "-:180", "until": {"ready": 1}}]},
+                {"route": [{"inputs": "-:180", "until": {"variable": "ready", "equals": 1}}]},
+            ),
+        ):
+            name = "chromatic_" + tool
+            with self.subTest(probe=name):
+                self.assertEqual(effective(name, args), expected)
+                self.assertEqual(effective(name, args, "saved-v2"), args)
+                # Without V3 normalization the final SDK model or the studio guard must refuse.
+                for form in (args, expected):
+                    call = {"name": name, "arguments": form}
+                    refused = bridge("tool_call", {"calls": [call]}, "probe-only")
+                    self.assertRegex(
+                        refused.get("error", ""), "Invalid final tool arguments|unavailable for the selected engine"
+                    )
+        call = {"name": "chromatic_project_script", "arguments": {"path": "art/absent.py"}}
+        missing = bridge("tool_call", {"calls": [call]}, session)
+        self.assertIn("not an editable file", missing.get("error", ""), missing)
+        call = {"name": "chromatic_emulator_step", "arguments": {"inputs": "a:2 -:57", "includeImages": False}}
+        args = {"calls": json.dumps([call]) + "}"}
+        seen = []
+        self.execute("tool_call", args, session, lambda payload: seen.append(payload) or "{}")
+        self.assertEqual(seen, [{"calls": [call]}])
+        self.assertEqual(effective("tool_call", args, "saved-v2"), args)
 
     def project_files(self, session, root):
         def call(name, args):
@@ -322,6 +354,14 @@ class Discovery(unittest.TestCase):
         result = call("patch", {"patch": body})
         self.assertEqual(result.get("files_modified"), [str(target)], result)
         self.assertEqual(target.read_text().strip(), "value = 3")
+        moved = target.with_name("renamed-" + target.name)
+        change = (
+            f"*** Begin Patch\n*** Update File: {path}\n*** Move to: {moved}\n@@\n-value = 3\n+value = 4\n*** End Patch"
+        )
+        result = call("patch", {"patch": change})
+        self.assertNotIn("error", result)
+        self.assertFalse(target.exists())
+        self.assertEqual(moved.read_text().strip(), "value = 4")
         descriptor = call("read_file", {"path": str(root)})
         self.assertIn(session, descriptor["content"])
         self.assertIn("src/main.c", descriptor["entryFiles"])

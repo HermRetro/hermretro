@@ -34,6 +34,11 @@ def guard_patch(tool_name=None, args=None, conversation_id=None, session_id=None
     try:
         ids = [str(value) for value in (conversation_id, session_id) if value]
         scope = access.resolve(host.registry(), host.profile_identity(), ids)
+        if engines.of(scope.engine).game_plugins and file_guard.unsupported_move(args):
+            return {
+                "action": "block",
+                "message": "Use *** Move File: /absolute/source -> /absolute/destination inside this game.",
+            }
         named = file_guard.targets(args)
         if named and all(scope.writable(path, entry=entry) for path, entry in named):
             return None

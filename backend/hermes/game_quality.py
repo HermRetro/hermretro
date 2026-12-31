@@ -210,9 +210,9 @@ def observe(state, tool, args, data, *, response=None):
             start = "README.md and play-routes.json are absent. Write directly if needed. "
             if args.get("foundation") == "bare":
                 return (
-                    start + 'Edit src/main.c. Test globals in play-routes.json, e.g. {"idle":[["-:60",{"ready":1}]]}. '
-                    "See engine-v3 references/bare.md for palette fitting, sprites and fonts. "
-                    "Raw tiles pair lo0,hi0,…,lo7,hi7, bit 7 left."
+                    start + 'Edit src/main.c. Create routes like {"idle":[["-:60",{"ready":1}]]}. '
+                    "Bare starts without art/, assets/art/ or src/baked/. See engine-v3 references/bare.md for kit:art. "
+                    "Tiles pair lo0,hi0,…,lo7,hi7, bit 7 left."
                 )
             return (
                 start
@@ -259,6 +259,10 @@ def observe(state, tool, args, data, *, response=None):
         else:
             review.tight = tight
         warning = _space(tight)
+        live = state.get("emulator") or {}
+        if chosen.game_plugins and live.get("sha256") and live["sha256"] != sha:
+            tip = "The emulator still has a different ROM. Use chromatic_emulator_run with the new romPath before live checks."
+            return f"{warning} {tip}" if warning else tip
         if state.pop("firstPlay", None) and data["rom"].get("path") and "quickCheck" not in args:
             if data.get("incremental") and data.get("routeChecks"):
                 return warning

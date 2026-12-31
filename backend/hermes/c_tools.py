@@ -24,9 +24,9 @@ _ADAPTED = frozenset(
 def composed_schema(name, advertised, policy):
     if name in ("write_file", "patch"):
         tip = (
-            "Write new files directly. Before replacing an existing file, read it fully this turn. Prefer patch for edits."
+            "Write new files directly. Read existing files including play-routes.json fully this turn before replacing. Prefer patch for edits."
             if name == "write_file"
-            else "Use game-relative paths for updates and adds, absolute paths for moves or deletes. Give each @@ hunk a unique neighboring line, e.g. a route name."
+            else "Use game-relative paths for updates and adds, absolute paths for moves or deletes. Anchor each @@ hunk with unique lines such as a route name. A brace alone may repeat."
         )
         return {**advertised, "description": tip + " " + advertised.get("description", "")}
     if name in ("read_file", "search_files"):
@@ -36,7 +36,7 @@ def composed_schema(name, advertised, policy):
             target = (
                 "file or readable subfolder. Omitted path or game root searches src/ only"
                 if name == "search_files"
-                else "file. Game root reads gbdk.json and lists entry files"
+                else "text file. Game root lists entry files. Use search_files target:files for folders, chromatic_graphics_analyze for PNGs"
             )
             fields["path"]["description"] = (
                 f"Selected game {target}. Game-relative paths work. Use skill_view for guides. {tool_hints.HEADER_READS}"
@@ -77,7 +77,7 @@ def composed_schema(name, advertised, policy):
             result["description"] = "Use {} for converted rooms, fields, checks and C sources."
         elif name == "chromatic_emulator_run" and "verify" in fields:
             result["description"] = (
-                "Use {} for the only standard game build. With options provide romPath. includeImages returns its frame. tryInput probes a copy. "
+                "Boot the only standard build with {} or restart:true after rebuilding. includeImages:true allows scale 1–4. tryInput probes a copy. "
                 "Use recording:{} for a fresh recording. Omit outputPath. Use verify with romPath alone for a named check."
             )
             if "recording" in fields:
@@ -94,14 +94,14 @@ def composed_schema(name, advertised, policy):
             if "sampleCount" in fields:
                 fields["sampleCount"]["minimum"] = 1
             result["description"] = (
-                "Use frames, inputs or route with expect.variables. Omit frames with inputs. Optional feedback for screen and audio. "
+                "Use frames, inputs or route with expect.variables. Omit frames with inputs. Max 8 samples including final. Optional feedback. "
                 "Watch 16 globals or debug 32 final values, e.g. actors[2].state. Use non-static names from inspect view:symbols. "
                 "Skip images with includeImages:false. Scale 1–4, up to 6 for one frame."
             )
             for key, text in {
                 "frames": "Omit buttons for neutral. Use 0 with debug alone to read current values.",
                 "sampleCount": "1–8 evenly spaced frames across inputs, or a subset of route endpoints. Omit with sample:true.",
-                "route": "16 steps, 64 inputs per step, 128 inputs and 3600 frames total. expect.variables stops on a miss. Optional final debug and watch.",
+                "route": "16 steps, 64 inputs per step, 128 inputs and 3600 frames total. until:{ready:1} stops early. expect.variables stops on a miss. Optional final debug and watch.",
                 "feedback": "Compare screens and count frames with changing audio for the step or each route leg.",
             }.items():
                 if key in fields:

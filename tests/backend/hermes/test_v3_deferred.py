@@ -174,6 +174,8 @@ class DeferredTools(unittest.TestCase):
         for action, bad, hint in (
             ("run", "debug, frames, scale", "initialFrames"),
             ("step", "name, startFrame", "expect.variables"),
+            ("step", "romPath", "chromatic_emulator_run"),
+            ("step", "button", "at least one frame"),
             ("status", "actions, checkOnly", "{}"),
             ("observe", "length", "current frame"),
             ("inspect", "heartbeat", "view:symbols"),

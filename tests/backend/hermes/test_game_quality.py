@@ -69,6 +69,8 @@ class GameQuality(unittest.TestCase):
                     "lo0,hi0",
                     "bit 7 left",
                     "bare.md",
+                    "src/baked/",
+                    "kit:art",
                 ):
                     self.assertEqual(tip in notice, foundation == "bare", notice)
 
@@ -94,6 +96,21 @@ class GameQuality(unittest.TestCase):
                 notice = created.get("notice", "")
                 for tip in ("studio.Game", "g.check", "assets/art/make.py"):
                     self.assertEqual(tip in notice, engine == engines.HERMRETRO_V2, notice)
+
+    def test_changed_rom_warns_before_testing_the_previous_session_and_keeps_space_notice(self):
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+            with self.subTest(engine=engine):
+                self.call("emulator_run", {"romSha256": SHA}, engine=engine)
+                build = {"builder": "gbdk", "success": True, "budget": {"fixedRemaining": 72}}
+                for digest in (SHA, OTHER):
+                    data = {**build, "rom": {"sha256": digest, "path": "build/game.gbc"}}
+                    notice = self.call("rom_build", data, engine=engine)["notice"]
+                    self.assertIn("72 B", notice)
+                    self.assertEqual(
+                        "chromatic_emulator_run" in notice, digest == OTHER and engine == engines.HERMRETRO_V3
+                    )
+                self.call("emulator_run", {"romSha256": OTHER}, engine=engine)
+                self.assertNotIn("chromatic_emulator_run", self.call("rom_build", data, engine=engine)["notice"])
 
     def test_v2_idle_play_keeps_the_measurement_without_prescribing_controls(self):
         def send(tool, data, args=None):

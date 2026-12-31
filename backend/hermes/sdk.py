@@ -12,7 +12,7 @@ from hermes_sdk import ToolCall, ToolParams, hooks, middleware
 from pydantic import Field, StrictBool, create_model
 
 from ..system import fingerprint, paths, profiles
-from . import api, declare, dispatch
+from . import api, declare, deferred_forms, dispatch
 from .rpc_index import RPC_FACTORIES, STARTUP_MODULES
 
 _HOOKS = (
@@ -53,7 +53,7 @@ def _params(tool):
             kind = kind | None
         definitions[f"arg_{index}"] = kind, Field(default, alias=name, description=spec.get("description"))
     model = create_model(tool.name, __base__=Parameters, **definitions)
-    model.wire_schema = schema
+    model.wire_schema = deferred_forms.probe(tool.name, schema)
     return model
 
 

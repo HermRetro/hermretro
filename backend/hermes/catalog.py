@@ -13,6 +13,7 @@ from ..library import Access
 from ..build import modes, pipeline, plan_stages
 from . import (
     deferred,
+    deferred_forms,
     iteration,
     tool_hints,
     api,
@@ -80,7 +81,10 @@ def _present_game(schema, policy):
             subject = "working sample" if engines.of(policy.engine).open_design else "first playable level"
             description = f"Reason for the {subject} review."
         if engines.of(policy.engine).game_plugins and (limit := fields["unfinished"].get("maxLength")):
-            result["description"] = result.get("description", "") + f" Keep unfinished within {limit} characters."
+            result["description"] = (
+                result.get("description", "")
+                + f" For previews pass unfinished as a reason string ≤{limit} characters. Omit for delivery."
+            )
         fields["unfinished"]["description"] = description
     return result
 
@@ -180,6 +184,7 @@ def _legacy_schema(name, schema, engine):
 
 def _schema(name, schema, policy):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
+    schema = deferred_forms.canonical(name, schema)
     if name in ("tool_search", "tool_describe", "tool_call") and engines.of(policy.engine).game_plugins:
         schema = deferred.schema(name, schema)
     if name == "tool_search" and _scoped(policy):

@@ -5,7 +5,7 @@ import re
 from copy import deepcopy
 
 from ..system import engines
-from . import tool_hints
+from . import deferred_forms, tool_hints
 
 _TOOL = re.compile(r"tool_call to '(chromatic_\w+)' ")
 _PARAMETERS = "Parameters schema: "
@@ -16,7 +16,7 @@ _UNKNOWN = re.compile(
 )
 _EMULATOR_RETRY = {
     "chromatic_emulator_status": "Use {} for the current ROM, frame and recording.",
-    "chromatic_emulator_run": "Boot with romPath and optional initialFrames. Send debug, feedback and scale to chromatic_emulator_step separately.",
+    "chromatic_emulator_run": "Boot with romPath and optional initialFrames. For scale use includeImages:true. Send debug and feedback to chromatic_emulator_step.",
     "chromatic_emulator_inspect": "Use view:screen for pixels, view:symbols for globals or view:memory with symbol or region, offset and length.",
     "chromatic_emulator_step": "Use frames, inputs or route. Put expect.variables in a route step. Check the current frame with chromatic_emulator_status {}.",
     "chromatic_emulator_observe": "Use {} for the current frame. Send timed input to chromatic_emulator_step.",
@@ -24,6 +24,14 @@ _EMULATOR_RETRY = {
 _MISSING = {
     "chromatic_build_report": (["title", "summary"], tool_hints.REPORT_FIELDS),
     "chromatic_graphics_analyze": (["assetPath"], "Set assetPath to the game image to inspect."),
+    "chromatic_graphics_reduce": (
+        ["sourcePath", "outputPath"],
+        "Pass sourcePath and a new outputPath under art/. For analysis only use chromatic_graphics_analyze with assetPath.",
+    ),
+    "chromatic_emulator_inspect": (
+        ["view"],
+        "Use view:oam for sprites, view:screen for pixels or view:symbols for globals.",
+    ),
     "chromatic_project_script": (["script"], 'Pass the saved helper, e.g. {"script":"scratch/draw.py"}.'),
 }
 SEARCH_LIMIT = 7
@@ -31,7 +39,11 @@ DESCRIBE_LIMIT = 10
 _BATCHES = {
     "tool_search": ("queries", SEARCH_LIMIT, "One query per capability. For exact names use tool_describe."),
     "tool_describe": ("names", DESCRIBE_LIMIT, "Exact tool names. One name returns the full schema."),
-    "tool_call": ("calls", 1, "Exactly one {name, arguments} per call. Call tool_describe and tool_search directly."),
+    "tool_call": (
+        "calls",
+        1,
+        'Exactly one call. Use {"calls":[{"name":"TOOL","arguments":{}}]} without string encoding. Call tool_describe and tool_search directly.',
+    ),
 }
 _FILE_LOOKUPS = {
     "chromatic_project_files": "chromatic_project_inspect",
@@ -123,7 +135,13 @@ def validation(raw, policy, schema):
                 return _compact({"error": engines.REFUSAL})
             if name not in _EMULATOR_RETRY or len(fields) > 128:
                 return raw
-            body["error"] = f"{name} did not run. Unsupported fields: {fields}. " + _EMULATOR_RETRY[name]
+            advice = _EMULATOR_RETRY[name]
+            if name == "chromatic_emulator_step":
+                if "romPath" in fields.split(", "):
+                    advice = "Boot romPath with chromatic_emulator_run first. Then step the loaded ROM with inputs."
+                elif "button" in fields.split(", "):
+                    advice = 'Use inputs like "b:2 -:4". A press needs at least one frame. Use emulator_observe for no input.'
+            body["error"] = f"{name} did not run. Unsupported fields: {fields}. " + advice
             return _reply(outer, body)
         match = _TOOL.match(error)
         if not match:
@@ -138,11 +156,15 @@ def validation(raw, policy, schema):
             return raw
         if not policy.visible(name):
             return _compact({"error": engines.REFUSAL})
+        canonical = deferred_forms.canonical(name, {"parameters": shared})["parameters"]
         if (
             v3
             and name in _MISSING
-            and "is missing required argument(s)" in reason
-            and shared.get("required") == _MISSING[name][0]
+            and (
+                "is missing required argument(s)" in reason
+                or "failed argument validation at arguments (oneOf)" in reason
+            )
+            and canonical.get("required") == _MISSING[name][0]
         ):
             body.pop("parameters", None)
             body["error"] = f"{name} did not run. " + _MISSING[name][1]

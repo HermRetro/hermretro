@@ -7,11 +7,11 @@ import re
 
 from ..system import engines
 from . import project_files, scope
+from .deferred_forms import PATH_FIELDS
 
-_PATH_FIELDS = {"chromatic_graphics_analyze": "assetPath", "chromatic_project_script": "script"}
 TOOLS = frozenset(
     {
-        *_PATH_FIELDS,
+        *PATH_FIELDS,
         "chromatic_build_report",
         "chromatic_project_inspect",
         "chromatic_emulator_run",
@@ -24,6 +24,8 @@ TOOLS = frozenset(
 _ROUTE_PROBES = {"feedback", "debug", "sampleCount", "watch"}
 _ROUTE_OPTIONS = _ROUTE_PROBES | {"route", "includeImages", "imageLayout", "scale", "colorCorrection", "detail"}
 _SYMBOL = re.compile(r"[a-zA-Z_][a-zA-Z_0-9]{0,255}")
+_RESERVED = {"scene", "variables", "__proto__", "constructor", "prototype"}
+_WAIT_KEYS = _RESERVED | {"player", "dialogue", "variable", "equals", "notEquals", "below", "above", "changes"}
 SYMBOL_PAGE = 40
 _MEMORY_WINDOWS = {
     "vram": (0x8000, 0xA000),
@@ -33,13 +35,55 @@ _MEMORY_WINDOWS = {
 }
 
 
+def _unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate JSON field")
+    return obj
+
+
+def _encoded_step(args):
+    """Recover a single compact controller request before authorization. Never dispatch or retry it here."""
+    raw = args.get("calls") if isinstance(args, dict) else None
+    if not isinstance(raw, str) or len(raw) > 8192 or args.keys() != {"calls"}:
+        return None
+    text = raw.strip()
+    try:
+        calls, end = json.JSONDecoder(object_pairs_hook=_unique).raw_decode(text)
+    except (ValueError, RecursionError):
+        return None
+    # Some providers put the enclosing object's final brace inside the string.
+    if text[end:].strip() not in ("", "}") or not isinstance(calls, list) or len(calls) != 1:
+        return None
+    call = calls[0]
+    if not isinstance(call, dict) or call.keys() != {"name", "arguments"} or call["name"] != "chromatic_emulator_step":
+        return None
+    options = call["arguments"]
+    if not isinstance(options, dict) or options.keys() - {"inputs", "debug", "includeImages"}:
+        return None
+    inputs = options.get("inputs")
+    if not isinstance(inputs, str) or not re.fullmatch(r"[a-z0-9+: -]{1,4096}", inputs):
+        return None
+    if type(options.get("includeImages", False)) is not bool:
+        return None
+    if "debug" in options:
+        debug = options["debug"]
+        if not isinstance(debug, dict) or debug.keys() != {"variableNames"}:
+            return None
+        names = debug["variableNames"]
+        if not isinstance(names, list) or not 1 <= len(names) <= 32:
+            return None
+        if not all(isinstance(key, str) and _SYMBOL.fullmatch(key) and key not in _RESERVED for key in names):
+            return None
+    return {"calls": calls}
+
+
 def _input_object(pairs):
     """Do not let JSON decoding choose between duplicate actions or pass nested data to the broker."""
-    action = dict(pairs)
+    action = _unique(pairs)
     buttons = action.get("buttons")
     if (
-        len(action) != len(pairs)
-        or action.keys() - {"buttons", "frames", "sample"}
+        action.keys() - {"buttons", "frames", "sample"}
         or not isinstance(buttons, list)
         or not all(isinstance(button, str) for button in buttons)
         or type(action.get("frames")) is not int
@@ -78,12 +122,23 @@ def _inputs(step):
     return step
 
 
-def _expect(step):
+def _checkpoint(step):
+    stop = step.get("until")
+    if isinstance(stop, dict) and len(stop) == 1:
+        key, value = next(iter(stop.items()))
+        if (
+            isinstance(key, str)
+            and _SYMBOL.fullmatch(key)
+            and key not in _WAIT_KEYS
+            and type(value) is int
+            and -32768 <= value <= 32767
+        ):
+            step = {**step, "until": {"variable": key, "equals": value}}
     expected = step.get("expect")
     if (
         isinstance(expected, dict)
         and 1 <= len(expected) <= 16
-        and not expected.keys() & {"scene", "variables", "__proto__", "constructor", "prototype"}
+        and not expected.keys() & _RESERVED
         and all(isinstance(k, str) and _SYMBOL.fullmatch(k) and type(v) is int for k, v in expected.items())
     ):
         return {**step, "expect": {"variables": expected}}
@@ -98,7 +153,7 @@ def _step(args):
         if {"inputs", "expect"} <= args.keys() <= _ROUTE_OPTIONS | {"inputs", "expect"}:
             step = {"inputs": args["inputs"], "expect": args["expect"]}
             options = {key: value for key, value in args.items() if key not in step}
-            return {**options, "route": [_expect(_inputs(step))]}
+            return {**options, "route": [_checkpoint(_inputs(step))]}
         return _inputs(args)
     steps = args["route"]
     if (
@@ -114,11 +169,13 @@ def _step(args):
         watch = first["watch"]
         if isinstance(watch, dict) and watch.keys() == {"variableNames"}:
             return {**{k: v for k, v in args.items() if k != "route"}, **_inputs(first)}
-    return {**args, "route": [_expect(_inputs(step)) for step in steps]}
+    return {**args, "route": [_checkpoint(_inputs(step)) for step in steps]}
 
 
 def _inspect(args):
     view = args.get("view")
+    if args.keys() == {"sprites"} and args["sprites"] is True:
+        return {"view": "oam"}
     if args == {"view": "screen", "detail": "full"}:
         return {"view": "screen", "rect": [0, 0, 160, 144]}
     if "symbol" in args and args.keys() <= {"symbol", "length"}:
@@ -160,7 +217,7 @@ def _canonical(name, args):
         return args
     if name == "chromatic_project_inspect" and not args:
         return {"summary": True}
-    path_field = _PATH_FIELDS.get(name)
+    path_field = PATH_FIELDS.get(name)
     if path_field and "path" in args and path_field not in args:
         return {**{k: v for k, v in args.items() if k != "path"}, path_field: args["path"]}
     if name == "chromatic_emulator_audio" and args == {"view": "channels"}:
@@ -177,11 +234,37 @@ def _canonical(name, args):
     return args
 
 
+def _standard_boot(options):
+    if not options:
+        return True
+    frames = options.get("initialFrames", 0)
+    scale = options.get("scale", 1)
+    return (
+        options.keys() <= {"restart", "initialFrames", "includeImages", "scale"}
+        and options.get("restart") is True
+        and type(options.get("includeImages", False)) is bool
+        and type(frames) is int
+        and 0 <= frames <= 3600
+        and type(scale) is int
+        and 1 <= scale <= 4
+        and ("scale" not in options or options.get("includeImages") is True)
+    )
+
+
 def request(name, args, session_id, conversation_id):
     """Keep the single-call envelope intact. Every effective call still goes through the normal guards."""
     if name == "tool_call":
         target = scope.wrapped(args)
         if not target:
+            if decoded := _encoded_step(args):
+                access = scope.current(session_id, conversation_id)
+                if (
+                    access.root
+                    and not access.child
+                    and engines.of(access.engine).game_plugins
+                    and scope.permitted(access, name, decoded, session_id)
+                ):
+                    return decoded
             return args
         name, options = target
     else:
@@ -189,7 +272,7 @@ def request(name, args, session_id, conversation_id):
     if not isinstance(name, str) or name not in TOOLS or not isinstance(options, dict):
         return args
     effective = _canonical(name, options)
-    boot = name == "chromatic_emulator_run" and not options
+    boot = name == "chromatic_emulator_run" and _standard_boot(options)
     if not boot and effective == options:
         return args
     access = scope.current(session_id, conversation_id)
@@ -199,7 +282,7 @@ def request(name, args, session_id, conversation_id):
         rom = project_files.game_rom(access)
         if not rom:
             return args
-        effective = {"romPath": str(rom)}
+        effective = {**options, "romPath": str(rom)}
     if options is args:
         return effective
     return {**args, "calls": [{**args["calls"][0], "arguments": effective}]}

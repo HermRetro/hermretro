@@ -1,10 +1,10 @@
 # Bare C
 
-Read `src/main.c`. Test one action against idle with `chromatic_rom_build {"quickCheck":{"button":"a","variable":"knots"}}` using your global, or `{}` to compile. Keep generators in `art/` and reserve `src/baked/`.
+Read `src/main.c`. Compare your global to idle with `chromatic_rom_build {"quickCheck":{"button":"a","variable":"knots"}}` or build with `{}`. Keep generators in `art/`, headers in `src/`.
 
 ## ROM checks
 
-Create `play-routes.json` with `write_file`. Read before patching by route name. Scripts cannot see root files. Check 1–16 non-static integer globals per step from boot. Read `verification`.
+Create `play-routes.json` with `write_file`. Read before editing. Anchor patches on route names. Scripts cannot see root files. Check 1–16 non-static integers per step. Read `verification`.
 
 ```json
 {
@@ -16,7 +16,7 @@ Create `play-routes.json` with `write_file`. Read before patching by route name.
 
 Up to eight steps and two zero-based screens per route. [Pixel checks and search](bare-routes.md) · [Inspect and replay](replay.md)
 
-Boot with `chromatic_emulator_run` and `romPath`. Step with `frames`, `inputs` or an asserted `route`.
+After rebuilding use `chromatic_emulator_run {"restart":true}` before live checks. Step with `frames`, `inputs` or `route`.
 
 `chromatic_emulator_step {"route":[{"inputs":"a:4 -:8","expect":{"variables":{"knots":1}}},{"inputs":"a:4 -:8","expect":{"variables":{"knots":2}}}],"feedback":true,"debug":{"variableNames":["knots"]}}`
 
@@ -47,7 +47,7 @@ Path("src/label.h").write_text(c_array("letters",data) + c_array("label",ids))
 
 Include `label.h` once. Use `set_bkg_data(32,sizeof letters/16,letters)` then `set_bkg_tiles(0,0,sizeof label,1,label)`. Reserve IDs. Repeats share tiles. Fit 20 cells. Extend `art/gbfont.py` for extra glyphs. For 8×8 grids call `tiles(grid(rows))` from `art.gbtiles` and `art.gbart`. Bit 7 is left. Pair low and high bytes per row.
 
-`pack` fits `2*(256-first)` GBC tiles after mirror reuse. Split larger scenes.
+`pack` fits `2*(256-first)` tiles with flips. Get tile IDs and attributes via `bg.region(x,y,w,h)` in tiles.
 
 ```python
 from pathlib import Path
@@ -65,7 +65,7 @@ After `<gb/gb.h>` include `bay.h`. Display off, set palette 0 and call `draw_bay
 
 ## Sprites
 
-One sheet, whole 8×8 cells. Dots transparent, 1–3 ink. Pass `pad=0` for short rows.
+Use whole 8×8 cells. Dots transparent, 1–3 ink. Pad short rows with `grid(rows,size=(24,24),pad=0)`.
 
 ```python
 from pathlib import Path
@@ -83,7 +83,7 @@ After `<gb/gb.h>`, set sprite palette 0. With display off use `SPRITES_8x8; load
 
 ## Mixed palettes
 
-Use ink `4 * palette + shade`. Fit the final layers once per 8×8 cell in RGB555.
+Ink = `4 * palette + shade`. Check 8×8 cells and tile budgets with `art.gbpalette.preflight(pic,palettes)`.
 
 ```python
 from pathlib import Path

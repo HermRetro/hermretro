@@ -43,6 +43,35 @@ class Requests(unittest.TestCase):
         for args in ({"region": "wram", "symbol": "hp"}, {"symbol": "hp", "view": "oam"}):
             self.check("emulator_inspect", args, args)
 
+    def test_only_an_explicit_sprite_request_means_oam(self):
+        self.check("emulator_inspect", {"sprites": True}, {"view": "oam"})
+        for args in ({"sprites": 1}, {"sprites": False}, {"sprites": True, "view": "screen"}):
+            self.check("emulator_inspect", args, args)
+
+    def test_route_wait_keeps_the_time_bound_and_any_final_checks(self):
+        for key, value in (("ready", 1), ("state", 0), ("speed", -1)):
+            leg = {"inputs": "-:180", "expect": {"variables": {"won": 1}}}
+            args = {"route": [{**leg, "until": {key: value}}], "scale": 4}
+            expected = {**leg, "until": {"variable": key, "equals": value}}
+            self.check("emulator_step", args, {"route": [expected], "scale": 4})
+        for stop in (
+            {"ready": True},
+            {"ready": "1"},
+            {"ready": 1, "lost": 0},
+            {"__proto__": 1},
+            {"a b": 1},
+            {"scene": 1},
+            {"player": 1},
+            {"below": 1},
+            {"variable": 1},
+            {"changes": 1},
+            {"variable": "ready", "equals": 1},
+            None,
+            [],
+        ):
+            args = {"route": [{"inputs": "-:180", "until": stop}]}
+            self.check("emulator_step", args, args)
+
     def test_graphics_analysis_uses_the_requested_asset_only(self):
         self.check("graphics_analyze", {"path": "art/cover.png"}, {"assetPath": "art/cover.png"})
         args = {"path": "art/cover.png", "assetPath": "art/tiles.png"}

@@ -14,8 +14,8 @@ SCRIPT_LIMITS = (
 # Keep the same schema, including required fields, alternatives and validation constraints.
 _SUMMARIES = {
     "project_inspect": "Inspect this project. Start with summary:true for sources and diagnostics.",
-    "graphics_analyze": "Check image and tile budgets before conversion.",
-    "graphics_reduce": "Reduce a local image to Game Boy palettes and tiles.",
+    "graphics_analyze": "Check tile budgets with assetPath.",
+    "graphics_reduce": "Fit sourcePath to a new PNG outputPath.",
     "graphics_to_c": "Convert PNG to editable GBDK C and header in src/. Sprites use three colors plus transparency.",
     "c_check": 'Check banks without replacing ROM. Compile alone via {"files":["src/player.c"]}.',
     "rom_inspect": "Check the ROM header and cartridge configuration.",
