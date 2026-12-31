@@ -1,33 +1,44 @@
 import { callStudioOnly } from '#core/backend.js'
 import { RPC_BUILDS } from '#core/rpc.js'
 
-export async function requestBuildHistory(game, stored) {
-  const answer = await callStudioOnly(RPC_BUILDS, { game, stored }, 20_000)
-
-  return answer?.ok && Array.isArray(answer.builds) ? answer : null
+export async function requestBuildHistory(game, stored, checkRef = null) {
+  const params = checkRef ? { game, checkRef } : { game, stored }
+  const answer = await callStudioOnly(RPC_BUILDS, params, 20_000)
+  // Earlier gateways ignore checkRef and send the full list.
+  return answer?.ok && (Array.isArray(answer.builds) || (checkRef && typeof answer.kept === 'boolean')) ? answer : null
 }
 
 export async function requestBuildSnapshots(game, stored) {
-  return (await requestBuildHistory(game, stored))?.builds ?? false
+  const answer = await callStudioOnly(RPC_BUILDS, { game, stored, evidenceOnly: true }, 20_000)
+  return answer?.ok && Array.isArray(answer.builds) ? answer.builds : false
 }
 
-/** An exact result reference, or a stored call ID and timestamp corroborated by the backend. */
-export function snapshotFor(build, snapshots) {
-  if (!Array.isArray(snapshots)) {
-    return null
+// An ambiguous reference or compact result cannot safely select a snapshot.
+function unique(map, key, value) {
+  map.set(key, map.has(key) ? null : value)
+}
+
+/** Index each exact match once, even if thousands of builds reused one set of files. */
+export function snapshotLookup(snapshots) {
+  const byRef = new Map()
+  const byCall = new Map()
+  for (const snap of Array.isArray(snapshots) ? snapshots : []) {
+    const id = String(snap.id)
+    const refs = new Set(Array.isArray(snap.buildRefs) ? snap.buildRefs : [])
+    for (const buildRef of refs) unique(byRef, buildRef, { id, buildRef })
+    for (const { id: callId, ref, timestamp } of Array.isArray(snap.buildCalls) ? snap.buildCalls : []) {
+      if (!callId || !refs.has(ref) || !Number.isFinite(timestamp)) continue
+      if (!byCall.has(callId)) byCall.set(callId, new Map())
+      unique(byCall.get(callId), timestamp, { id, buildRef: ref })
+    }
   }
+  return ({ buildRef, resultCall }) => buildRef
+    ? byRef.get(buildRef) ?? null
+    : byCall.get(resultCall?.id)?.get(resultCall?.timestamp) ?? null
+}
 
-  const matches = snapshots.flatMap(snap => {
-    const refs = Array.isArray(snap.buildRefs) ? snap.buildRefs : []
-    const calls = Array.isArray(snap.buildCalls) ? snap.buildCalls : []
-    const candidates = build.buildRef
-      ? [build.buildRef]
-      : calls.filter(call => build.resultCall && build.resultCall.id === call.id && build.resultCall.timestamp === call.timestamp).map(call => call.ref)
-
-    return candidates.filter(ref => refs.includes(ref)).map(buildRef => ({ id: String(snap.id), buildRef }))
-  })
-
-  return matches.length === 1 ? matches[0] : null
+export function snapshotFor(build, snapshots) {
+  return snapshotLookup(snapshots)(build)
 }
 
 const snapshotDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
@@ -89,25 +100,37 @@ export function datedSnapshots(snapshots, rows) {
   return manual
 }
 
+export function verifiedNumber(builds, game, current) {
+  if (!current?.ref || !current.sha256 || game.rom?.sha256 !== current.sha256 ||
+    (game.web && game.web.sha256 !== current.sha256)) return null
+  const matches = builds.filter(build => build.state === 'built' && build.buildRef === current.ref &&
+    (!build.romSha256 || build.romSha256 === current.sha256))
+  return matches.length === 1 ? matches[0].n : null
+}
+
 // Matching the newest successful chat message is insufficient. A different conversation
 // can have built the same game, or the browser may still have an older playable export.
 export function historyRows(builds, snapshots, game) {
-  const rows = builds.toReversed().map(build => ({ build, key: build.key, snapshot: snapshotFor(build, snapshots) }))
+  const lookup = snapshotLookup(snapshots)
+  const rows = builds.toReversed().map(build => ({ build, key: build.key, snapshot: lookup(build) }))
   rows.push(...datedSnapshots(snapshots, rows))
-  const copies = new Map((snapshots || []).map(copy => [String(copy.id), copy]))
+  const previews = new Map()
+  for (const copy of snapshots || []) {
+    if (copy.previews?.length) previews.set(String(copy.id), new Map(copy.previews.map(item => [item.ref, item])))
+  }
   const playable = game.web?.sha256 ?? game.rom?.sha256
   for (const row of rows) {
-    const copy = copies.get(row.snapshot?.id)
-    const preview = copy?.previews?.find(item => item.ref === row.snapshot.buildRef)
+    const preview = previews.get(row.snapshot?.id)?.get(row.snapshot?.buildRef)
     if (preview) {
       row.preview = preview.sha256
       row.live = preview.live
     }
     row.matches = Boolean(playable && (row.preview ?? row.build?.romSha256) === playable)
   }
-  const matched = rows.filter(row => row.matches && row.live !== false)
-  const exact = matched.filter(row => row.live)
-  const candidates = exact.length ? exact : matched
+  // Legacy listings have no file stamps. Never fall back to an unstamped chat
+  // result when a stamped output has since been replaced or the request failed.
+  const stamped = rows.some(row => row.live !== undefined)
+  const candidates = rows.filter(row => row.matches && row.snapshot && (!stamped || row.live))
   if (candidates.length === 1 && game.state === 'ready' && (!game.rom || game.rom.sha256 === playable)) {
     candidates[0].current = true
   }

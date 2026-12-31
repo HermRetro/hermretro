@@ -34,6 +34,11 @@ including after a chat is removed or replaced. Listing checks the metadata's gam
 Selecting a dated copy restores by ID through the same validation and backup steps. For a build snapshot
 with a reference the page also sends that reference for verification.
 
+The closed Builds menu asks `builds` for one `checkRef`. It receives whether a single restore
+point matches and the reference and digest of the unique live output, if known. This reads snapshot
+metadata and the preview index without loading a ROM or querying chat history. Compact resumes use
+`evidenceOnly` to skip the preview index. Only unresolved compact calls need a conversation lookup.
+
 `previews.py` keeps the verified ROM for up to 200 build references per game in a separate
 32 MiB cache. The game's `previews.json` links each reference to the snapshot and ROM digest.
 Different binaries can share a source snapshot. Identical binaries share space. The menu reads only

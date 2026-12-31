@@ -48,7 +48,7 @@ export function useDismiss(open, root, onClose, { event = 'pointerdown', capture
   }, [open, event, capture, target, escape, stopEscape, preventEscape])
 }
 
-export function usePop() {
+export function usePop(onEscape = null) {
   const [open, setOpen] = useState(false)
   const root = useRef(null)
   const closings = useRef(0)
@@ -57,7 +57,7 @@ export function usePop() {
     root.current?.querySelector('button')?.focus()
   }
 
-  useDismiss(open, root, () => setOpen(false), { stopEscape: true, onEscape: close })
+  useDismiss(open, root, () => setOpen(false), { stopEscape: true, onEscape: onEscape ?? close })
 
   useEffect(() => {
     if (!open) {

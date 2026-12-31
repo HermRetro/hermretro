@@ -72,6 +72,11 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
   latest.current = reply
   const sendFromTurn = (text, shown, attachments, options) => latest.current(text, attachments ?? [], shown ?? text, options)
   const contributions = useContributions(ctx, !elsewhere && backendReady && !updating ? game : null, shownStored, shownChat?.busy)
+  const [buildCheck, setBuildCheck] = useState(null)
+  const historyScope = JSON.stringify([routingVisit().id, studioConnection(), game?.id, game?.gameIdentity])
+  const checkKey = JSON.stringify([historyScope, shownStored, builds.at(-1)?.key, builds.at(-1)?.buildRef,
+    game?.rom?.sha256, game?.rom?.builtAt, game?.web?.sha256])
+  const checked = buildCheck?.key === checkKey ? buildCheck : null
   const header =
     selected === 'new'
       ? jsx('header', { className: 'cs-b-head', children: switcher })
@@ -80,12 +85,12 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
           children: [
             switcher,
             contributions.header,
-            plan ? plan.track : jsx(BuildPill, { builds, chat: shownChat, game }),
+            plan ? plan.track : jsx(BuildPill, { builds, chat: shownChat, game, checked }),
             plan ? null : jsx('span', { className: 'cs-grow' }),
             game && !elsewhere ? jsx(Slot, { name: 'build.gameActions', props: { ctx, game, busy: updating, conversation: conv } }) : null,
             game && !elsewhere
               ? jsx(BuildsMenu, {
-                  ctx, builds,
+                  ctx, builds, checked, checkKey, onChecked: setBuildCheck,
                   busy: Boolean(shownChat?.busy || shownChat?.opening || shownChat?.missing || shownChat?.failure || startingGame || updating),
                   game,
                   stored: shownStored,
@@ -94,7 +99,7 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
                     game.id, snapshot, target, buildTitle, rebuild, onLibraryChanged
                   ),
                   onShow: key => setFocusTurn({ key, stored: shownStored })
-                }, JSON.stringify([routingVisit().id, studioConnection(), game.id, game.gameIdentity]))
+                }, historyScope)
               : null,
             pendingItem && !shownChat?.busy
               ? jsx(Button, { onClick: () => void discard(pendingItem), size: 'sm', variant: 'ghost', children: 'Discard' })

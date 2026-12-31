@@ -262,7 +262,9 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   saved snapshot by reference. Compact result rows use the call ID and exact result timestamp
   confirmed for that reference. Current requires an up-to-date game and matching ROM digest.
   A file stamp distinguishes identical rebuilds. Dated entries include builds from other chats, legacy snapshots and backups.
-  Preview runs a verified saved ROM in the guest player without using the game's battery save.
+  The closed header checks one reference. Show more expands numbered and dated builds separately.
+  Preview runs a verified saved ROM in a guest player without using the game's battery save. Leaving
+  releases the guest. Escape returns to the selected row from Preview or a restore confirmation.
   Restore and Undo restore request file counts with `build_review`. Confirming sends the comparison
   to `build_restore`, which checks for intervening edits and backs up the project. The newest backup
   offers Undo restore. A complete restore submits a rebuild and opens a conversation when needed.

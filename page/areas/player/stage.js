@@ -61,7 +61,7 @@ function Starting({ game }) {
 
 const UNSEEN_MS = 8_000
 
-function useFrameShown(frameKey, ready) {
+function useFrameShown(frameKey, ready, onTimeout) {
   const [late, setLate] = useState(null)
 
   useEffect(() => {
@@ -71,16 +71,16 @@ function useFrameShown(frameKey, ready) {
       return undefined
     }
 
-    const timer = setTimeout(() => setLate(frameKey), UNSEEN_MS)
+    const timer = setTimeout(onTimeout ?? (() => setLate(frameKey)), UNSEEN_MS)
 
     return () => clearTimeout(timer)
-  }, [frameKey, ready])
+  }, [frameKey, ready, onTimeout])
 
   return ready || (frameKey !== null && late === frameKey)
 }
 
-export function PlayerStage({ game, gameError, player, visible, ready = false, frameRef, stageRef, frameKey, onLoad, ctx, query = '', over = null }) {
-  const shown = useFrameShown(frameKey ?? null, ready)
+export function PlayerStage({ game, gameError, player, visible, ready = false, frameRef, stageRef, frameKey, onLoad, onTimeout, ctx, query = '', over = null }) {
+  const shown = useFrameShown(frameKey ?? null, ready, onTimeout)
   let inner = null
 
   if (game) {

@@ -28,7 +28,6 @@ export function useRestoreReview(game, choice) {
 
 /** A complete or incomplete restore already acted on the project. */
 export async function restoreProjectBuild(game, snapshot, target, title, rebuild, onLibraryChanged) {
-  const label = target[0].toUpperCase() + target.slice(1)
   let answer
 
   try {
@@ -70,19 +69,20 @@ export async function restoreProjectBuild(game, snapshot, target, title, rebuild
     `I restored the game to ${description} in the hermretro Builds menu. The previous files are saved. Please build it again and check that it still works.`,
     title ? `Restore ${target} · ${title}` : `Restore ${target}`
   ]
-  try {
-    const sent = await rebuild(...request)
+  const label = target[0].toUpperCase() + target.slice(1)
+  return await requestRebuild(rebuild, request, label) || { request, label }
+}
 
-    if (sent) {
-      return true
-    }
+export async function requestRebuild(rebuild, request, label) {
+  try {
+    if (await rebuild(...request)) return true
   } catch (error) {
     host.notify({ kind: 'error', message: `${label} was restored, but the rebuild request failed: ${describeRequestError(error).message}` })
 
-    return { request }
+    return false
   }
 
   host.notify({ kind: 'error', message: `${label} was restored. The rebuild request could not be confirmed.` })
 
-  return { request }
+  return false
 }

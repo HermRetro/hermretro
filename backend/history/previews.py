@@ -107,16 +107,33 @@ def remember(folder: Path, root: Path, identifier: str, ref: str, sha: str) -> N
                 path.unlink(missing_ok=True)
 
 
+def status(folder: Path, root: Path, library_id: str, identity: str | None, ref: str) -> dict:
+    """The closed header needs one restore check and the exact live output, never chat evidence."""
+    records = _records(folder)
+    stamp = _stamp(root, game.layout.game_rom(root)) if records else None
+    live = [r for r in records if stamp and r.get("stamp") == stamp]
+    kept = 0
+    current = []
+    for identifier, meta in snapshots.listing(folder, library_id, identity):
+        refs = snapshots.build_history(meta, "buildRefs")
+        kept += ref in refs
+        for record in live:
+            if record["id"] == identifier and record["ref"] in refs:
+                current.append({"ref": record["ref"], "sha256": record["sha256"]})
+    return {"ok": True, "kept": kept == 1, "current": current[0] if len(current) == 1 else None}
+
+
 def attach(folder: Path, root: Path, listed: list[dict]) -> None:
     """One small index read for the menu, no ROM reads or player sessions."""
     records = _records(folder)
     if not records:
         return
     by_id = {row["id"]: row for row in listed}
+    refs = {key: {r for r in row.get("buildRefs", []) if isinstance(r, str)} for key, row in by_id.items()}
     stamp = _stamp(root, game.layout.game_rom(root))
     for record in records:
         row = by_id.get(record["id"])
-        if row and record["ref"] in row.get("buildRefs", []):
+        if row and record["ref"] in refs[record["id"]]:
             preview = {k: record[k] for k in ("ref", "at", "sha256")}
             if "stamp" in record:
                 preview["live"] = stamp is not None and record["stamp"] == stamp

@@ -1,5 +1,6 @@
-import { Button, jsx, jsxs, useEffect, useLayoutEffect, useRef, useState, useValue } from '#sdk'
+import { Button, jsx, jsxs, useCallback, useEffect, useLayoutEffect, useRef, useState, useValue } from '#sdk'
 import { callStudioOnly } from '#core/backend.js'
+import { routingVisit, studioConnection } from '#core/routing.js'
 import { RPC_BUILD_PREVIEW } from '#core/rpc.js'
 import { PlayerStage } from '#areas/player/index.js'
 import { usePlayerBridge } from '#shared/player/bridge.js'
@@ -16,9 +17,9 @@ export function BuildPreview({ ctx, game, selected, back }) {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState(null)
   const [failed, setFailed] = useState(null)
-  const data = live && result?.attempt === attempt ? result.data : null
+  const data = live && !failed && result?.attempt === attempt ? result.data : null
   const frameKey = data?.url ?? null
-  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, visible: live })
+  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, visible: live && !failed })
   const ready = bridge.frame.ready
 
   useLayoutEffect(() => {
@@ -32,23 +33,36 @@ export function BuildPreview({ ctx, game, selected, back }) {
       if (had.current) back()
       return undefined
     }
+    if (failed) return undefined
     had.current = true
+    const visit = routingVisit()
+    const connection = studioConnection()
     let active = true
+    let handle
+    const release = () => {
+      if (handle && visit === routingVisit() && connection === studioConnection()) {
+        void callStudioOnly(RPC_BUILD_PREVIEW, { release: handle }, 5_000).catch(() => {})
+      }
+      handle = null
+    }
     callStudioOnly(RPC_BUILD_PREVIEW, { game: game.id, ...snapshot }, 20_000)
       .catch(() => null)
       .then(answer => {
-        if (!active) return
-        if (answer?.ok && answer.url && answer.romSha256 === sha256) setResult({ attempt, data: answer })
-        else setFailed('Preview unavailable')
+        handle = answer?.release
+        if (!active || !answer?.ok || !answer.url || answer.romSha256 !== sha256) {
+          release()
+          if (active) setFailed('Preview unavailable')
+          return
+        }
+        setResult({ attempt, data: answer })
       })
-    return () => { active = false }
-  }, [live, attempt])
+    return () => {
+      active = false
+      release()
+    }
+  }, [live, attempt, failed])
 
-  useEffect(() => {
-    if (!frameKey || ready) return undefined
-    const timer = setTimeout(() => setFailed('Preview didn’t start'), 8_000)
-    return () => clearTimeout(timer)
-  }, [frameKey, ready])
+  const onTimeout = useCallback(() => setFailed('Preview didn’t start'), [])
 
   return jsxs('div', {
     className: 'cs-b-preview',
@@ -65,7 +79,7 @@ export function BuildPreview({ ctx, game, selected, back }) {
           if (!live) claimLive(surface, () => setFailed('Couldn’t save the running game'))
         }, children: 'Retry' })
       ] }) : jsx(PlayerStage, {
-        ctx, game: { id: surface, title }, player: { data }, frameKey, frameRef, ready, visible: live
+        ctx, game: { id: surface, title }, player: { data }, frameKey, frameRef, ready, visible: live, onTimeout
       })
     ]
   })

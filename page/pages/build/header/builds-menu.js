@@ -1,16 +1,15 @@
 import { Button, Codicon, jsx, jsxs, useEffect, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
 import { Elapsed } from '#shared/ui/time.js'
+import { moveFocus } from '#shared/ui/arrow-keys.js'
 import { usePop } from '#shared/ui/pop.js'
 import { BuildHistory } from './build-history.jsx'
 import { BuildPreview } from './build-preview.js'
-import { useRestoreReview } from './build-restore.js'
-import { historyRows, requestBuildHistory, snapshotFor } from './build-snapshots.js'
+import { requestRebuild, useRestoreReview } from './build-restore.js'
+import { historyRows, requestBuildHistory, verifiedNumber } from './build-snapshots.js'
 
-export function BuildPill({ builds, chat, game }) {
-  const last = builds[builds.length - 1] ?? null
-  const matching = game?.rom?.sha256 && (!game.web || game.web.sha256 === game.rom.sha256)
-    ? builds.filter(build => build.state === 'built' && build.romSha256 === game.rom.sha256) : []
-  const good = matching.length === 1 ? matching[0] : null
+export function BuildPill({ builds, chat, game, checked }) {
+  const last = builds.at(-1)
+  const good = checked?.number
   let tone = 'quiet'
   let label
 
@@ -30,10 +29,10 @@ export function BuildPill({ builds, chat, game }) {
     label = `Build #${last.n} · outcome unknown`
   } else if (game.state === 'changed') {
     tone = 'warn'
-    label = good ? `Edited since build #${good.n}` : 'Edited since the last build'
+    label = good ? `Edited since build #${good}` : 'Edited since the last build'
   } else if (good && game.state === 'ready') {
     tone = 'good'
-    label = `Build #${good.n} · up to date`
+    label = `Build #${good} · up to date`
   } else if (game.state === 'ready') {
     tone = 'good'
     label = 'Built · up to date'
@@ -47,13 +46,11 @@ export function BuildPill({ builds, chat, game }) {
   return jsxs('span', { className: `cs-b-pill ${tone}`, children: [tone === 'quiet' ? null : jsx('i', { className: 'cs-b-pill-dot' }), label] })
 }
 
-export function BuildsMenu({ ctx, builds, busy, game, stored, onShow, onRestore, onRebuild }) {
-  const { open, root, toggle, close, opening } = usePop()
+export function BuildsMenu({ ctx, builds, busy, game, stored, checked, checkKey, onChecked, onShow, onRestore, onRebuild }) {
   const [snapshots, setSnapshots] = useState(null)
   const [canReview, setCanReview] = useState(false)
   const [preview, setPreview] = useState(null)
   const [rebuild, setRebuild] = useState(null)
-  const [checked, setChecked] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [working, setWorking] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -61,20 +58,30 @@ export function BuildsMenu({ ctx, builds, busy, game, stored, onShow, onRestore,
   const panel = useRef(null)
   const returnTo = useRef(null)
   const back = () => setPreview(null)
-  useEffect(() => {
+  const focusRow = useRef(null)
+  const pending = useRef(false)
+  const cancel = () => {
+    if (pending.current) return
+    focusRow.current = panel.current?.querySelector('[data-confirming]')
+    setConfirm(null)
+  }
+  const { open, root, toggle, close, opening } = usePop(preview ? back : confirm ? cancel : null)
+  useLayoutEffect(() => {
+    if (!open) returnTo.current = null
     if (!preview && open && returnTo.current) {
-      returnTo.current.focus({ preventScroll: true })
+      const { button, list, top } = returnTo.current
+      list.scrollTop = top
+      const target = button.isConnected ? button : panel.current
+      target?.focus({ preventScroll: true })
       returnTo.current = null
     }
   }, [preview, open])
-  const focusRow = useRef(null)
-  const newest = builds[builds.length - 1] ?? null
-  const buildRef = !busy && newest?.state === 'built' ? newest.buildRef : null
-  // Check each new ROM result once after the turn finishes. Only the open menu needs chat evidence.
-  const verified = buildRef && checked?.buildRef === buildRef && checked.stored === stored
-  const lookup = open ? builds : verified ? null : buildRef
-  const warning = verified && checked.missing ? `Build #${newest.n} · no restore point` : null
 
+  const newest = builds.at(-1)
+  const buildRef = !busy && newest?.state === 'built' ? newest.buildRef : null
+  const lookup = open ? 'menu' : buildRef && !checked ? 'status' : null
+  const warning = buildRef && checked?.missing ? `Build #${newest.n} · no restore point` : null
+  const needsCalls = useMemo(() => open && builds.some(build => !build.buildRef && build.resultCall), [open, builds])
   const selectRow = (event, choice) => {
     focusRow.current = event.currentTarget.closest('.cs-b-brow')
     setConfirm(choice)
@@ -91,31 +98,39 @@ export function BuildsMenu({ ctx, builds, busy, game, stored, onShow, onRestore,
 
   useEffect(() => {
     setSnapshots(null)
+    setCanReview(false)
     setPreview(null)
     setConfirm(null)
     if (!lookup) return undefined
 
     let live = true
-
-    requestBuildHistory(game.id, open ? stored : null)
-      .catch(() => false)
+    requestBuildHistory(game.id, needsCalls ? stored : null, open ? null : buildRef)
+      .catch(() => null)
       .then(result => {
         if (!live) return
-        const answer = result?.builds ?? false
         if (open) {
-          setSnapshots(answer)
+          setSnapshots(result?.builds ?? false)
           setCanReview(result?.canReview === true)
+        } else if (Array.isArray(result?.builds)) {
+          // Backward compatibility with an older gateway.
+          const legacy = historyRows(builds, result.builds, game)
+          onChecked({ key: checkKey, missing: !legacy[0]?.snapshot, number: legacy.find(row => row.current)?.build?.n })
+        } else {
+          onChecked({ key: checkKey, missing: result?.kept === false, number: verifiedNumber(builds, game, result?.current) })
         }
-        if (buildRef) setChecked({ stored, buildRef, missing: Array.isArray(answer) && !snapshotFor({ buildRef }, answer) })
       })
+    return () => { live = false }
+  }, [open, checkKey, lookup, needsCalls, retry])
 
-    return () => {
-      live = false
-    }
-  }, [open, game.id, stored, lookup, buildRef, retry])
-
-  const rows = useMemo(() => open ? historyRows(builds, snapshots, game) : [],
+  const rows = useMemo(() => open && snapshots !== null ? historyRows(builds, snapshots, game) : [],
     [open, builds, snapshots, game.state, game.rom?.sha256, game.web?.sha256])
+  useEffect(() => {
+    if (!open || !snapshots) return
+    const current = rows.filter(row => row.current || (game.state === 'changed' && row.matches && row.live))
+    const number = current.length === 1 ? current[0].build?.n : null
+    const missing = Boolean(buildRef && !rows[0]?.snapshot)
+    if (!checked || checked.number !== number || checked.missing !== missing) onChecked({ key: checkKey, number, missing })
+  }, [open, rows, snapshots, buildRef, checkKey, game.state])
   const retryBuild = rebuild && rebuild.stored === stored && rebuild.newest === newest?.key
   const active = useRef(null)
   useLayoutEffect(() => {
@@ -124,6 +139,8 @@ export function BuildsMenu({ ctx, builds, busy, game, stored, onShow, onRestore,
   }, [stored])
 
   const restore = async (snapshot, target, title) => {
+    if (pending.current || busy || !snapshot || review.blocked || !confirm) return
+    pending.current = true
     const stillOpen = opening()
     const session = active.current
     setWorking(true)
@@ -131,27 +148,34 @@ export function BuildsMenu({ ctx, builds, busy, game, stored, onShow, onRestore,
       const selection = review.revision ? { ...snapshot, review: review.revision } : snapshot
       const result = await onRestore(selection, target, title, (...args) => active.current === session && onRebuild(...args))
       if (result?.changed) {
-        if (stillOpen()) setConfirm(null)
+        if (stillOpen()) {
+          focusRow.current = panel.current?.querySelector('[data-confirming]')
+          setConfirm(null)
+        }
       } else if (result) {
         if (active.current && (!stored || active.current === session)) {
-          setRebuild(result.request ? { request: result.request, stored: active.current.stored, newest: newest?.key } : null)
+          setRebuild(result.request ? { request: result.request, label: result.label, stored: active.current.stored, newest: newest?.key } : null)
         }
         if (stillOpen()) close()
       }
     } finally {
+      pending.current = false
       setWorking(false)
     }
   }
 
   const retryRebuild = async () => {
+    if (pending.current || busy || !retryBuild) return
+    pending.current = true
     const stillOpen = opening()
     setWorking(true)
     try {
-      if (await onRebuild(...rebuild.request)) {
+      if (await requestRebuild(onRebuild, rebuild.request, rebuild.label)) {
         setRebuild(null)
         if (stillOpen()) close()
       }
     } finally {
+      pending.current = false
       setWorking(false)
     }
   }
@@ -185,6 +209,16 @@ export function BuildsMenu({ ctx, builds, busy, game, stored, onShow, onRestore,
             tabIndex: -1,
             'aria-label': 'Builds',
             'aria-busy': snapshots === null,
+            onKeyDown: event => {
+              if (preview || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+              if (event.target === panel.current && ['ArrowUp', 'ArrowLeft'].includes(event.key)) {
+                const last = panel.current.querySelectorAll('button:enabled')
+                last[last.length - 1]?.focus()
+                event.preventDefault()
+              } else {
+                moveFocus(event, panel.current, 'button')
+              }
+            },
             children: [
               preview ? jsx(BuildPreview, { ctx, game, selected: preview, back }) : null,
               jsx(BuildHistory, {
@@ -196,11 +230,13 @@ export function BuildsMenu({ ctx, builds, busy, game, stored, onShow, onRestore,
                 onRestore: restore,
                 onShow: key => { close(); onShow(key) },
                 onPreview: (event, selected) => {
-                  returnTo.current = event.currentTarget
+                  const button = event.currentTarget
+                  const list = button.closest('.cs-b-sw-list')
+                  returnTo.current = { button, list, top: list.scrollTop }
                   setConfirm(null)
                   setPreview(selected)
                 }
-              })
+              }, stored ?? 'fresh')
             ]
           })
         : null

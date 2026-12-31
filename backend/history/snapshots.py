@@ -174,15 +174,16 @@ def _listing_meta(folder: Path) -> dict | None:
     return _read_meta(folder)
 
 
-def list_snapshots(base: Path, game: str, *, stored: str | None = None, identity: str | None = None) -> list[dict]:
-    folder = game_dir(base, game)
-    listed = []
+def listing(folder: Path, game: str, identity: str | None):
     for identifier in _ids(folder):
         meta = _listing_meta(folder / identifier)
         if meta is None or meta.get("game") != game or meta.get("reason") not in REASONS or other_game(meta, identity):
             continue
-        listed.append(public_snapshot(meta, identifier, stored))
-    return listed
+        yield identifier, meta
+
+
+def list_snapshots(base: Path, game: str, *, stored: str | None = None, identity: str | None = None) -> list[dict]:
+    return [public_snapshot(m, i, stored) for i, m in listing(game_dir(base, game), game, identity)]
 
 
 def _prune(folder: Path, keep: int, protect=()) -> None:

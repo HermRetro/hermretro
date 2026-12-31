@@ -46,6 +46,38 @@ class SavedBuilds(unittest.TestCase):
         )
         return {"game": self.identifier, "id": self.history()["builds"][0]["id"], "buildRef": ref}
 
+    def test_header_checks_only_metadata_and_never_uses_the_last_chat_as_proof(self):
+        first = self.build(1)
+        second = self.build(2)
+        params = {"game": self.identifier, "checkRef": first["buildRef"], "stored": "not-needed"}
+        rpc = rpcs.rpc_builds(None)
+        with (
+            mock.patch.object(snapshots, "public_snapshot", side_effect=AssertionError),
+            mock.patch.object(previews, "_read", side_effect=AssertionError),
+            mock.patch.object(rpcs.host, "bound_game", side_effect=AssertionError),
+        ):
+            self.assertEqual(
+                rpc(params),
+                {
+                    "ok": True,
+                    "kept": True,
+                    "current": {"ref": second["buildRef"], "sha256": hashlib.sha256(make_rom(fill=2)).hexdigest()},
+                },
+            )
+            self.assertFalse(rpc({**params, "checkRef": "missing"})["kept"])
+            self.rom.write_bytes(make_rom(fill=3))
+            self.assertIsNone(rpc(params)["current"])
+        with mock.patch.object(previews, "attach", side_effect=AssertionError):
+            self.assertTrue(rpc({"game": self.identifier, "evidenceOnly": True})["builds"])
+
+    def test_preview_close_is_independent_of_the_game_and_idempotent(self):
+        close = {"release": "f" * 32}
+        with mock.patch.object(player, "release_preview") as release, mock.patch.object(rpcs.host, "game_root") as root:
+            self.assertTrue(self.preview(close)["ok"])
+            self.assertTrue(self.preview({"release": []})["ok"])
+            root.assert_not_called()
+            release.assert_called_once_with(close["release"])
+
     def test_preview_uses_verified_guest_bytes_even_after_another_build_of_the_same_source(self):
         first = self.build(1)
         second = self.build(2)

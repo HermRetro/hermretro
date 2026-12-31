@@ -66,6 +66,7 @@ def public_snapshot(meta: dict, identifier: str, stored: str | None = None) -> d
     if refs:
         answer["buildRefs"] = refs
     if stored:
+        known = {ref for ref in refs if isinstance(ref, str)}
         calls = [
             {"id": call["id"], "ref": call["ref"]}
             for call in build_history(meta, "buildCalls")
@@ -73,7 +74,7 @@ def public_snapshot(meta: dict, identifier: str, stored: str | None = None) -> d
             and call.get("stored") == stored
             and isinstance(call.get("id"), str)
             and isinstance(call.get("ref"), str)
-            and call["ref"] in refs
+            and call["ref"] in known
         ]
         if calls:
             answer["buildCalls"] = calls

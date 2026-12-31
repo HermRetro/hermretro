@@ -236,7 +236,7 @@ Their styles are in `build.css.js` (`HEADER_CSS`; narrow-window and reduced-moti
 `build-page.js` is near the size limit (`tests/repo/test_layout.py`: a warning above 400 lines, a failure above 600),
 so a new header part goes in its own file in `header/`, with a row in the table above.
 
-`snapshotFor` (`header/build-snapshots.js`) matches ROM builds using the result's `buildRef`. When the compact
+`snapshotLookup` (`header/build-snapshots.js`) indexes ROM builds once per listing by the result's `buildRef`. When the compact
 transcript omits the result body, it requires the call ID and exact tool-result timestamp confirmed
 by the `builds` RPC for the bound conversation. A later single-file probe in the same turn leaves
 the confirmed game build and its restore point in place. A turn containing only probes shows the
@@ -245,7 +245,11 @@ show an unknown outcome. A raw validation error from a single wrapped tool call 
 its outer call ID. When Hermes rejects a batch, the trace shows the error once on its first visible
 step. Each member keeps its failed state for build history. Optimistic follow-ups in a running turn share the original request's work and build.
 Dated rows include other chats' saved builds and before-restore backups. Current compares the ready game's
-ROM digest and file revision. `header/build-preview.js` runs a saved binary in a guest player.
+ROM digest and file revision. The closed header checks one reference. The open menu initially mounts
+up to 24 rows, reserving room for dated copies and the latest Undo restore. Show more expands each
+group independently. Arrow keys, Home and End move between actions. Escape steps back from a preview
+or cancels confirmation before closing the menu. `header/build-preview.js` releases its guest when
+closed, on a timeout or mismatch, or when a cancelled request eventually answers.
 `header/build-restore.js` requests a comparison when selecting Restore or Undo restore. Confirmation
 sends the comparison back to detect intervening edits. A complete restore requests a rebuild.
 Retry rebuild resends only that request. An incomplete restore reports the backup time.

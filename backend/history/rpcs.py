@@ -24,16 +24,20 @@ def rpc_builds(ctx):
             root = host.game_root(library_id)
             if root is None:
                 return {"ok": False, "code": "NO_GAME", "error": "Only a game in your library has builds."}
+            identity = game.layout.game_identity(root)
+            ref = params.get("checkRef")
+            if isinstance(ref, str) and ref:
+                return previews.status(_snapshots_dir() / library_id, root, library_id, identity, ref)
             stored = params.get("stored")
             bound = host.bound_game(stored, None) if isinstance(stored, str) and stored else None
             if not bound or bound["id"] != library_id or bound["session"]["storedId"] != stored:
                 stored = None
-            identity = game.layout.game_identity(root)
             listed = snapshots.list_snapshots(_snapshots_dir(), library_id, stored=stored, identity=identity)
             if stored:
                 confirm_build_calls(host.profile_home() / "state.db", stored, listed)
             if listed:
-                previews.attach(_snapshots_dir() / library_id, root, listed)
+                if not params.get("evidenceOnly"):
+                    previews.attach(_snapshots_dir() / library_id, root, listed)
                 return {"ok": True, "builds": listed, "canReview": True}
             return {"ok": True, "builds": []}
         except Exception as error:
@@ -105,6 +109,11 @@ def rpc_build_review(ctx):
 def rpc_build_preview(ctx):
     def build_preview(params, **_kwargs):
         params = params if isinstance(params, dict) else {}
+        if "release" in params:
+            handle = params["release"]
+            if isinstance(handle, str) and handle.isascii() and len(handle) == 32:
+                player.release_preview(handle)
+            return {"ok": True}
         library_id = str(params.get("game") or "")
         root = host.game_root(library_id)
         if root is None or not game.ownership.chat_allowed(root):
@@ -121,7 +130,7 @@ def rpc_build_preview(ctx):
                     str(params.get("buildRef") or ""),
                 )
             if data and (info := game.cartridge.check_bytes(data))["ok"]:
-                return {"ok": True, **player.guest_url(data, info["colour"], info["title"])}
+                return {"ok": True, **player.guest_url(data, info["colour"], info["title"], preview=True)}
         except (OSError, RuntimeError, player.PlayerError):
             logger.warning("hermretro: could not open the saved build", exc_info=True)
         return {"ok": False, "code": "UNAVAILABLE", "error": "Preview unavailable."}
