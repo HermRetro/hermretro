@@ -216,7 +216,8 @@ class Probe(unittest.TestCase):
 
         handler = unittest.mock.Mock(return_value="simulated")
         approval = sdk.dispatch.Approvals()
-        activation = SimpleNamespace(approvals=approval, guarded=lambda *_: True, tools={item.name: handler})
+        resolve = unittest.mock.Mock(return_value=handler)
+        activation = SimpleNamespace(approvals=approval, guarded=lambda *_: True, tool=resolve)
         invoke = sdk._tool(lambda _: activation, item)
         call = SimpleNamespace(session_id="test", conversation_id=None, task_id=None, user_task=None)
         for duration in (60, 1.5):
@@ -230,11 +231,16 @@ class Probe(unittest.TestCase):
                 durationSeconds=duration,
             )
             event = SimpleNamespace(session_id="test", tool_call_id="demo", tool_name=item.name, args=args)
+            arguments = invoke.__annotations__["arguments"](**args)
+            self.assertEqual(invoke(call, arguments), sdk.dispatch.changed())
+            resolve.assert_not_called()
             approval.proposed(event)
             with approval.executing(event) as allowed:
                 self.assertTrue(allowed)
                 with patch("backend.hermes.scope.authorize", return_value=None):
-                    self.assertEqual(invoke(call, invoke.__annotations__["arguments"](**args)), "simulated")
+                    self.assertEqual(invoke(call, arguments), "simulated")
+                resolve.assert_called_once_with(item)
+                resolve.reset_mock()
                 self.assertIs(type(handler.call_args.args[0]["durationSeconds"]), type(duration))
 
     def check_shared_process(self, root, status, get_plugin_manager, registry):
