@@ -15,7 +15,7 @@ export { createBuildChat, openBuildChat, reopenBuildChat } from './session.js'
 // A first message with a missing receipt belongs to the reserved chat.
 // Other mustLand senders keep their own drafts until Hermes takes them.
 export async function sendBuildChat(stored, text, shown = text, attachments = [], options = {}) {
-  const { ctx, retry, fromTurn, firstMessage = false, mustLand = false, assetChange = null,
+  const { ctx, rebuild, fromTurn, firstMessage = false, mustLand = false, assetChange = null,
     retryInPlayer = false, queuedReply = null, afterTurn = null, onAccepted } = options
   // An update is swapping and reloading the plugin: no new turn starts until it is done.
   if (isUpdating()) {
@@ -41,6 +41,11 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
   const chat = BUILD_CHATS.get()[stored]
 
   if (before?.runtime && (chat?.runtime !== before.runtime || chat.openId !== before.openId)) return false
+  // A restore may finish after another task has started. Never queue its rebuild behind that work.
+  if (rebuild && (!buildChatIdle(chat) || chat.outbox?.rows.length || chat.heldPick)) return false
+  if (rebuild && (chat.admissions?.includes(rebuild) || chat.historyReceipts?.has(rebuild))) return true
+  const failedRequest = chat?.failedTurn?.[1]?.resend
+  const retry = rebuild && failedRequest?.submission === rebuild ? failedRequest : options.retry
   if (retry && (chat?.failedTurn?.[1]?.resend !== retry || chat.busy || chat.stopping ||
       chat.queueHeld || chat.delivering || chat.lost?.length || chat.queued?.length)) return false
   if (fromTurn && (chat?.busy || chat?.submitting || chat?.items.at(-1) !== fromTurn)) return false
@@ -61,7 +66,7 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
     kind: 'user',
     text: shown,
     at: now,
-    submission: queuedReply?.submission ?? retry?.submission ?? playerRetry?.submission ?? newId(),
+    submission: queuedReply?.submission ?? retry?.submission ?? playerRetry?.submission ?? rebuild ?? newId(),
     followup: Boolean(chat?.busy),
     ...(assetChange ? { assetChange } : {}),
     ...(chat?.info?.model ? { model: chat.info.model, effort: chat.info.effort ?? '' } : {}),
@@ -70,7 +75,7 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
 
   const resend = { submission: user.submission, text, shown, attachments }
   const direct = !behindTurn && !queuedReply
-  const forget = direct && (onAccepted || firstMessage || retry) ? keepDelivery(ctx, stored, resend) : null
+  const forget = direct && (onAccepted || firstMessage || retry || rebuild) ? keepDelivery(ctx, stored, resend) : null
   patchChat(stored, current => ({
     ...current,
     ...(!behindTurn ? {

@@ -51,12 +51,16 @@ test('a failed read leaves the other conversations intact', () => {
 
 test('only the remaining marks share a frame header when sent', async () => {
   const { markAttachments, feedbackFrames } = await import('#pages/build/player/feedback.js')
-  const { messageWithAttachments } = await import('#pages/build/chat/attachments.js')
+  const { attachmentRefs, messageWithAttachments } = await import('#pages/build/chat/attachments.js')
   const marks = [1, 2, 3].map(n => ({ n, name: 'Star ' + n, role: 'game-sprite',
     metadata: { Hardware: n + ',8 8x8px', Build: 'ROM SHA-256 abc; frame 90' } }))
   const attachments = markAttachments(marks, '/captures/one.png', 4)
   const next = markAttachments([marks[0]], '/captures/two.png', 5)
   const sent = messageWithAttachments('Move the stars', [...attachments.slice(1), ...next])
+  const refs = attachmentRefs([...attachments.slice(1), ...next].map(item => ({ ...item, image: 'data:image/png;base64,abc' })))
+  assert.equal(messageWithAttachments('Move the stars', JSON.parse(JSON.stringify(refs))), sent)
+  assert.ok(refs.every(item => !('image' in item)))
+  assert.equal(attachmentRefs([{ ...refs[0], frameDetail: 'blob:preview' }]), null)
   assert.equal(sent.split('ROM SHA-256').length, 3)
   assert.equal(sent.split('/captures/one.png').length, 2)
   assert.match(sent, /Build #4.*one.png\nMark 2: Star 2.*2,8 8x8px.*\nMark 3: Star 3.*\nBuild #5.*two.png\nMark 1: Star 1.*\nMove the stars/)

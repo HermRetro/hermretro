@@ -16,7 +16,7 @@ const claims = new Map()
 /** `change` replaces or removes the live player's frame: it runs once that frame's battery save is kept, the game held
  *  meanwhile. A frame whose save failed or did not answer is kept, its game running on, and `failed` runs. While the
  *  save is pending it returns `drop`: the change is no longer wanted, and the frame's game runs on. */
-export function afterSaves(change, failed = saveFailed) {
+export function afterSaves(change, failed = () => {}) {
   const saving = [...savers].map(save => save()).filter(Boolean)
   const resume = () => saving.forEach(save => save.resume())
 
@@ -49,7 +49,7 @@ export function afterSaves(change, failed = saveFailed) {
 }
 
 /** `surface` takes the player once the frame it replaces kept its save; `failed` runs when that save failed. */
-export const claimLive = (surface, failed = saveFailed) => {
+export const claimLive = (surface, failed = () => {}) => {
   if (LIVE_PLAYER.get() !== surface && !claims.has(surface)) {
     const settled = then => () => {
       claims.delete(surface)

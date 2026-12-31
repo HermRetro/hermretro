@@ -66,7 +66,10 @@ test('the game goes to another player once the frame that keeps its battery save
   const says = data => act(async () => window.dispatchEvent(new window.MessageEvent('message', { source: frame.contentWindow, data })))
 
   function Host() {
-    usePlayerBridge({ ctx: { setTimeout: callback => timers.push(callback) }, frameKey: 'one', frameRef, visible: true })
+    usePlayerBridge({ ctx: { setTimeout: callback => {
+      timers.push(callback)
+      return () => timers.splice(timers.indexOf(callback), 1)
+    } }, frameKey: 'one', frameRef, visible: true })
     return null
   }
 
@@ -86,8 +89,9 @@ test('the game goes to another player once the frame that keeps its battery save
   await says({ cs: 'flushed', id: flushes[0], kept: false })
   assert.deepEqual([LIVE_PLAYER.get(), resumed.length], ['side:demo', 1], 'a save that failed keeps the frame')
 
+  assert.equal(timers.length, 0, 'a save reply cancels its timeout')
   await act(async () => claimLive('page'))
-  await act(async () => timers.at(-1)())
+  await act(async () => timers.pop()())
   const before = SAVE_RECOVERY.get()
   await says({ cs: 'flushed', id: flushes[1], kept: true })
   assert.equal(SAVE_RECOVERY.get(), before + 1, 'a delayed success lets pending builds ask for a new save')

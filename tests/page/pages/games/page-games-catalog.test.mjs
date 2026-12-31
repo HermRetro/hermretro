@@ -183,6 +183,55 @@ await runScenarios([
       await studio.close()
     }
   },
+  ...['cards', 'recovery only'].map(view => ({
+    name: 'page-games-failed-catalog ' + view, liveQueries: ['games'],
+    body: async ({ act, buildScenario, check, click, mount, page, scenario, settle }) => {
+      buildScenario()
+      scenario.storage.page = 'games'
+      scenario.byMethod['plugin.hermretro.status'] = scenario.status.data
+      const [first, second] = libraryGames(1000)
+      const games = view === 'cards' ? [first] : []
+      const recovery = '/games/.hermretro-installs/recovered/Orbit-20261229T190055Z'
+      const retry = Promise.withResolvers()
+      const reads = []
+      scenario.byMethod['plugin.hermretro.games'] = params => {
+        reads.push(params)
+        if (params.initial) return { ok: true, games, partial: true, recoveryFolders: [recovery] }
+        if (reads.length === 2) return { ok: false, error: 'Catalog unavailable' }
+        return retry.promise
+      }
+      const studio = await mount(page)
+      await settle()
+      const folder = () => studio.node.querySelector('.cs-gfolder[role="alert"]')
+      const firstCard = () => studio.node.querySelector('[data-shelf-id="' + first.id + '"]')
+      check('a failed complete read keeps the local preview without publishing a partial catalog', () => {
+        assert.match(studio.node.textContent, /Catalog unavailable/)
+        assert.doesNotMatch(studio.node.textContent, /No games yet/)
+        assert.equal(Boolean(firstCard()), games.length > 0)
+        assert.ok(folder())
+        const cached = scenario.queryClient.getQueriesData({ queryKey: ['hermretro', 'games'] })
+        assert.ok(cached.length && cached.every(([, data]) => data === undefined))
+      })
+      await click('Open recovery folder')
+      assert.equal(scenario.revealed, recovery)
+      await click('Retry')
+      await settle()
+      check('Retry keeps the recovery action available and requests only the complete shelf', () => {
+        assert.ok(folder())
+        assert.equal(Boolean(firstCard()), games.length > 0)
+        assert.deepEqual(reads.map(params => Boolean(params.initial)), [true, false, false])
+      })
+      await act(async () => retry.resolve({ ok: true, games: [second], recoveryFolders: [] }))
+      await settle()
+      check('a successful retry replaces the preview and clears resolved recovery folders', () => {
+        assert.equal(firstCard(), null)
+        assert.equal(folder(), null)
+        assert.equal(studio.node.querySelector('.cs-library-count').textContent, '1')
+        assert.doesNotMatch(studio.node.textContent, /Catalog unavailable/)
+      })
+      await studio.close()
+    }
+  })),
   {
     name: 'page-games-removed',
     body: async ({ act, answered, buildScenario, check, complete, emit, mount, page, scenario, settle, tab }) => {

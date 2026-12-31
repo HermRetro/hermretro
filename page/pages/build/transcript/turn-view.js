@@ -1,13 +1,12 @@
 import { isRetry } from '#pages/build/chat/tool-markup.js'
-import { Button, host, Codicon, jsx, jsxs, memo, useCallback, useContext, useRef } from '#sdk'
+import { Button, Codicon, jsx, jsxs, memo, useCallback, useContext, useRef } from '#sdk'
 import { AssetHold } from '#pages/build/assets/cache.js'
 import { attachmentKey } from '#pages/build/chat/attachments.js'
 import { AttachmentChip } from '#pages/build/composer/attachment-chip.js'
-import { effortLabel, modelName } from '#areas/models/index.js'
+import { connectProvider, effortLabel, modelName } from '#areas/models/index.js'
 import { InlinePlayer } from '#pages/build/player/inline-player.js'
 import { canPlayInBuild, PlayCard } from '#pages/build/player/play-card.js'
-import { ambientConnection } from '#core/routing.js'
-import { AGENT, providerSettings } from '#core/ids.js'
+import { AGENT } from '#core/ids.js'
 import { BuildCard, buildCardArt, NextSteps, Unfinished } from './build-card.js'
 import { FrameReplay } from './frame-replay.js'
 import { withoutHelperSteps } from './helpers/helper-groups.js'
@@ -171,7 +170,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
                       jsxs('div', { className: 'cs-row', children: [jsx(Codicon, { name: 'error', size: 14 }), jsx('b', { children: 'Something went wrong' })] }),
                       jsx('p', { className: 'cs-small', children: item.text }),
                       isLast && !chatBusy && /(?:sign in again|authentication (?:failed|required|expired)|invalid api key|oauth.{0,25}expired)/i.test(item.text) &&
-                        jsx(Button, { size: 'sm', variant: 'outline', onClick: () => host.navigate(providerSettings(/api key/i.test(item.text) ? 'keys' : 'accounts', undefined, ambientConnection())), children: 'Reconnect provider' }),
+                        jsx(Button, { size: 'sm', variant: 'outline', onClick: connectProvider(null, undefined, /api key/i.test(item.text) ? 'keys' : 'accounts'), children: 'Reconnect provider' }),
                       isLast && !chatBusy && item.resend
                         ? jsx('div', { className: 'cs-row', children: jsx(Button, { onClick: () => onSend(item.resend.text, item.resend.shown, item.resend.attachments ?? [], { retry: item.resend }), size: 'sm', variant: 'outline', children: 'Try again' }) })
                         : null

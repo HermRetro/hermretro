@@ -1,6 +1,7 @@
 import { host, useEffect, useState } from '#sdk'
 import { callStudioOnly, describeRequestError } from '#core/backend.js'
 import { RPC_BUILD_RESTORE, RPC_BUILD_REVIEW } from '#core/rpc.js'
+import { newId } from '#pages/build/chat/store.js'
 import { snapshotTime } from './build-snapshots.js'
 
 // Ask for file counts only for a selected restore. An older studio has no review capability.
@@ -65,17 +66,19 @@ export async function restoreProjectBuild(game, snapshot, target, title, rebuild
 
   onLibraryChanged()
   const description = title ? `${target} ("${title}")` : `the ${target}`
-  const request = [
-    `I restored the game to ${description} in the hermretro Builds menu. The previous files are saved. Please build it again and check that it still works.`,
-    title ? `Restore ${target} · ${title}` : `Restore ${target}`
-  ]
+  // A lost acknowledgement can be retried from either the menu or the transcript.
+  const request = {
+    submission: newId(),
+    text: `I restored the game to ${description} in the hermretro Builds menu. The previous files are saved. Please build it again and check that it still works.`,
+    shown: title ? `Restore ${target} · ${title}` : `Restore ${target}`
+  }
   const label = target[0].toUpperCase() + target.slice(1)
   return await requestRebuild(rebuild, request, label) || { request, label }
 }
 
 export async function requestRebuild(rebuild, request, label) {
   try {
-    if (await rebuild(...request)) return true
+    if (await rebuild(request)) return true
   } catch (error) {
     host.notify({ kind: 'error', message: `${label} was restored, but the rebuild request failed: ${describeRequestError(error).message}` })
 

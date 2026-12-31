@@ -73,15 +73,22 @@ export function usePlaytest({ ctx, game, build, record, items, sessionKey, onSen
     const frame = frameRef.current
     const current = () => mounted.current && frame && frameRef.current === frame && canUseBackend()
     const attachments = []
+    // Saving again gives the frame a different path and changes the prompt. Keep successful
+    // captures with this draft until it is edited or accepted, including across a player remount.
+    const paths = new Map(session.get().paths)
     session.set({ entries, sending: true })
     try {
       for (const { image, items: numbers } of feedbackFrames(answers)) {
         if (!current()) return false
-        const { path, failure } = await saveCapture(game, image)
-        if (!path) {
-          host.notify({ kind: 'warning', message: 'Could not attach frame: ' + failure })
-          return false
+        if (!paths.has(image)) {
+          const { path, failure } = await saveCapture(game, image)
+          if (!path) {
+            host.notify({ kind: 'warning', message: 'Could not attach frame: ' + failure })
+            return false
+          }
+          paths.set(image, path)
         }
+        const path = paths.get(image)
         const name = 'Frame ' + numbers[0]
         const detail = 'Frame for ' + (numbers.length > 1 ? 'items ' : 'item ') + numbers.join(', ') + ': ' + path
         attachments.push({ path, name, image, detail })
@@ -102,7 +109,7 @@ export function usePlaytest({ ctx, game, build, record, items, sessionKey, onSen
       }
       return true
     } finally {
-      if (session.get().sending) session.set({ entries, sending: false })
+      if (session.get().sending) session.set({ entries, sending: false, paths })
     }
   }
 

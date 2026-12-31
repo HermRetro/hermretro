@@ -7,6 +7,7 @@ import { ID } from '#core/ids.js'
 import { bindingCurrent, studioBinding } from '#core/binding.js'
 import { routingVisit, StudioProfileMissing } from '#core/routing.js'
 import { RPC_GAME_DELETE, RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP, RPC_GAME_UPDATE } from '#core/rpc.js'
+import { remember } from '#shared/storage.js'
 import { revealOrCopy } from '#shared/ui/links.js'
 import { finishSwap, holdForSwap, restoreSwap } from '#areas/player/index.js'
 import { sameJob, useJobReader, watchPendingJobs } from './job-reader.js'
@@ -41,14 +42,14 @@ export function watchJobs(ctx) {
 
   // An update survives a Desktop restart. Block a cold open until the gateway reconciles it,
   // including when no page observing the Games list is mounted.
-  for (const [requestId, job] of Object.entries(ctx.storage?.get?.(STARTED, {}) ?? {})) {
+  for (const [requestId, job] of Object.entries(OURS.get() ?? savedJobs(ctx) ?? {})) {
     const known = JOBS.get()[requestId]
     if (known && !running(known)) continue
     const id = swapTarget(job?.method, job?.params ?? {})
     if (id && restoreSwap(id, requestId)) swaps.set(requestId, id)
   }
 
-  const pending = () => Object.entries(OURS.get() ?? ctx.storage?.get?.(STARTED, {}) ?? {})
+  const pending = () => Object.entries(OURS.get() ?? savedJobs(ctx) ?? {})
     .filter(([id, entry]) => !SENDING.has(id) && (swaps.has(id) || sharing(entry.method)))
     .map(([id]) => id)
   const update = watchPendingJobs(ctx, registration, pending,
@@ -183,16 +184,20 @@ export function useSharing({ id, gameIdentity }) {
   }, [id, gameIdentity])
 }
 
-function started(ctx) {
-  if (OURS.get() === null) {
-    OURS.set(ctx.storage.get(STARTED, {}) ?? {})
-  }
+// A failed read is not an empty queue. Leave it unloaded so a retry can recover existing jobs.
+function savedJobs(ctx) {
+  try { return ctx.storage.get(STARTED, {}) ?? {} } catch { return null }
+}
 
-  return OURS.get()
+function started(ctx) {
+  if (OURS.get() === null) OURS.set(savedJobs(ctx))
+  return OURS.get() ?? {}
 }
 
 function keep(ctx, next) {
-  ctx.storage.set(STARTED, next)
+  if (OURS.get() === null) return
+  // An admitted job must still settle in memory if storage becomes read-only.
+  remember(ctx, STARTED, next)
   OURS.set(next)
 }
 
@@ -205,7 +210,7 @@ export function forget(ctx, requestId) {
 
 export function useStarted(ctx) {
   started(ctx)
-  return useValue(OURS)
+  return useValue(OURS) ?? {}
 }
 
 function swapTarget(method, params) {
@@ -259,8 +264,13 @@ export async function startJob(ctx, method, params, progress) {
   }
 
   // Optional display details stay local when a dialog is reopened. Only params go to the gateway.
+  const next = { ...started(ctx), [requestId]: { method, params, ...(progress && { progress }) } }
+  if (OURS.get() === null || !remember(ctx, STARTED, next)) {
+    endSwap(requestId, false)
+    return { error: 'Could not save the request. Try again.' }
+  }
   SENDING.add(requestId)
-  keep(ctx, { ...started(ctx), [requestId]: { method, params, ...(progress && { progress }) } })
+  OURS.set(next)
 
   let answer
 

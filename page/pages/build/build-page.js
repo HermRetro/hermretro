@@ -10,7 +10,7 @@ import { restoreProjectBuild } from './header/build-restore.js'
 import { BuildPill, BuildsMenu } from './header/builds-menu.js'
 import { CartShelf } from './new-game/cart-shelf.js'
 import { openInFullChat, reopenBuildChat, stopBuildChat } from './chat/actions.js'
-import { activeWork, BUILD_HELPER_PANEL } from './chat/store.js'
+import { activeWork, BUILD_HELPER_PANEL, buildChatIdle } from './chat/store.js'
 import { useContributions } from './header/contributions.jsx'
 import { BuildComposer } from './composer/composer.js'
 import { ChatModelPicker, DraftModelPicker } from './composer/model-picker.js'
@@ -90,10 +90,11 @@ export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendin
             game && !elsewhere
               ? jsx(BuildsMenu, {
                   ctx, builds, checked, checkKey, onChecked: setBuildCheck,
-                  busy: Boolean(shownChat?.busy || shownChat?.opening || shownChat?.missing || shownChat?.failure || startingGame || updating),
+                  busy: Boolean(startingGame || updating || opening || (shownChat &&
+                    (!buildChatIdle(shownChat) || shownChat.heldPick || shownChat.outbox?.rows.length || shownChat.missing || shownChat.failure))),
                   game,
                   stored: shownStored,
-                  onRebuild: (text, shown) => !refuseWhileUpdating() && send(text, [], shown, { mustLand: true }),
+                  onRebuild: ({ text, shown, submission }) => !refuseWhileUpdating() && send(text, [], shown, { mustLand: true, rebuild: submission }),
                   onRestore: (snapshot, target, buildTitle, rebuild) => !refuseWhileUpdating() && restoreProjectBuild(
                     game.id, snapshot, target, buildTitle, rebuild, onLibraryChanged
                   ),

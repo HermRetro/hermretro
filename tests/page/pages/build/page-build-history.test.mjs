@@ -580,7 +580,8 @@ await runScenarios([
       await click('Retry rebuild', view.node.querySelector('.cs-b-builds'))
       await settle(25)
       check('retrying rebuild sends the original request without restoring the project twice', () => {
-        assert.equal(prompts[0].text, prompts[1].text)
+        assert.ok(prompts[0].submission_id)
+        assert.deepEqual(prompts[0], prompts[1])
         assert.equal(asks.length, 3)
         assert.equal(prompts.length, 2)
         assert.equal(scenario.notices.length, notices)

@@ -94,6 +94,40 @@ await runScenarios([
     }
   },
   {
+    name: 'page-wizard-remembered-emulator', liveQueries: ['player'],
+    body: async harness => {
+      const { scenario, render, settle, dom, check, click, tab, currentTab, until } = harness
+      const { progress, clock, gated } = installing(harness)
+      scenario.storage.page = 'emulator'
+      const launches = []
+      scenario.byMethod['plugin.hermretro.player'] = ({ id }) => {
+        launches.push(id)
+        return { url: 'http://127.0.0.1:4567/demo/index.html' }
+      }
+      await render()
+      await settle()
+      await click('Studio Relay')
+      await click('Continue')
+      gated()
+      progress.state = 'done'
+      await clock.fire()
+      await until('arrived at New Game', () => dom.window.document.querySelector('.cs-b-new textarea'))
+      check('completing setup skips the remembered Emulator without starting a hidden game', () => {
+        assert.equal(currentTab(), 'Build')
+        assert.deepEqual(launches, [])
+        assert.ok(!dom.window.document.querySelector('iframe'))
+      })
+      await tab('Emulator')
+      await until('player opened', () => dom.window.document.querySelector('.cs-rp-stage iframe'))
+      await clock.fire(150_000)
+      check('visiting the Emulator after setup starts the player once', () => {
+        assert.equal(currentTab(), 'Emulator')
+        assert.deepEqual(launches, ['demo'])
+        assert.ok(dom.window.document.querySelector('.cs-rp-stage iframe'))
+      })
+    }
+  },
+  {
     name: 'page-wizard-catalog',
     body: async harness => {
       const { scenario, render, settle, check, button, click, shows, act, dom } = harness

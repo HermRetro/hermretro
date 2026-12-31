@@ -149,7 +149,7 @@ export function BuildsMenu({ ctx, builds, busy, game, stored, checked, checkKey,
     setWorking(true)
     try {
       const selection = review.revision ? { ...snapshot, review: review.revision } : snapshot
-      const result = await onRestore(selection, target, title, (...args) => active.current === session && onRebuild(...args))
+      const result = await onRestore(selection, target, title, request => active.current === session && onRebuild(request))
       if (result?.changed) {
         if (stillOpen()) {
           focusRow.current = panel.current?.querySelector('[data-confirming]')

@@ -127,9 +127,9 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
     assert.equal(element('textarea').value, 'What does its header say?')
     assert.doesNotMatch(JSON.stringify(scenario.storage), /Private name/)
   })
-  const retry = element('.cs-b-chips .cs-v-b')
-  assert.equal(retry.textContent, 'Retry')
-  await press(retry)
+  const retryUpload = element('.cs-b-chips .cs-v-b')
+  assert.equal(retryUpload.textContent, 'Retry')
+  await press(retryUpload)
   await settle()
   check('a rejected first message releases its completed handle before canceling the chat', () => {
     assert.equal(messages.length, 1)

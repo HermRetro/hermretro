@@ -183,6 +183,24 @@ const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, d
     assert.ok(scenario.notices.some(note => note.kind === 'error' && /save the game/i.test(note.message)))
   })
 
+  await menu('Delete')
+  await flushed(true)
+  const resumed = count('resume')
+  const store = ctx.storage.set
+  ctx.storage.set = (key, value) => {
+    if (key === 'gameJobs') throw new Error('Storage full')
+    store(key, value)
+  }
+  await click('Delete', doc.querySelector('.cs-delete'))
+  await flushed(true)
+  ctx.storage.set = store
+  check('an unrecorded Delete never reaches the gateway and releases the saved game for the next change', () => {
+    assert.equal(starts.length, prior)
+    assert.equal(count('resume'), resumed + 1)
+    assert.ok(frame() === retained)
+    assert.match(scenario.notices.at(-1).message, /Could not save the request/)
+  })
+
   const identity = 'e'.repeat(32)
   const holder = { id, title: game.title, filesRevision: 'files' }
   scenario.byMethod['plugin.hermretro.game_inspect'] = () => ({
@@ -203,7 +221,7 @@ const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, d
   const resumes = count('resume')
   await click('Overwrite', conflict())
   check('Overwrite holds the original player by the library id before starting', () => {
-    assert.equal(count('flush'), 11)
+    assert.equal(count('flush'), 13)
     assert.equal(starts.length, prior)
   })
   await flushed(true)
@@ -224,6 +242,53 @@ const gameJobs = {
   background: { method: 'plugin.hermretro.game_share', params: { kind: 'export', id: 'bbb222bbb222' }, sentAt: 1 }
 }
 await runScenarios([{ name: 'active player', liveQueries: ['player'], body: activePlayer }, {
+  name: 'job storage becomes available after the shelf opens',
+  async body({ act, answered, buildScenario, check, click, ctx, dom, emit, render, scenario }) {
+    buildScenario()
+    const game = { id, title: 'Comet Drift', state: 'ready', webExport: true, install: { mode: 'game', previous: { version: '1' } } }
+    const existing = { background: gameJobs.background }
+    Object.assign(scenario.storage, { page: 'games', gameJobs: existing })
+    scenario.games = answered({ ok: true, games: [game], unavailable: [], pending: [] })
+    scenario.gameJobs = answered({ ok: true, jobs: [] })
+    const { get, set } = ctx.storage
+    ctx.storage.get = (key, fallback) => {
+      if (key === 'gameJobs') throw new Error('Storage unavailable')
+      return get(key, fallback)
+    }
+    let job
+    scenario.byMethod['plugin.hermretro.game_go_back'] = params => {
+      job = { id: params.requestId, game: id, kind: 'go_back', state: 'running' }
+      ctx.storage.set = (key, value) => {
+        if (key === 'gameJobs') throw new Error('Storage read-only')
+        set(key, value)
+      }
+      return { ok: true, job }
+    }
+    const doc = dom.window.document
+    const back = async () => {
+      await act(async () => doc.querySelector('button[aria-label="More for Comet Drift"]').click())
+      await click('Go back to 1', doc.querySelector('.cs-gmenu'))
+    }
+    await render()
+    await back()
+    check('a failed job read cannot overwrite a saved transfer', () => {
+      assert.equal(job, undefined)
+      assert.deepEqual(scenario.storage.gameJobs, existing)
+    })
+    ctx.storage.get = get
+    await back()
+    check('retry records the new change alongside the interrupted transfer', () => {
+      assert.ok(scenario.storage.gameJobs[job.id])
+      assert.deepEqual(scenario.storage.gameJobs.background, existing.background)
+    })
+    await act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, state: 'failed', error: { error: 'Game changed.' } } }))
+    ctx.storage.set = set
+    check('a read-only receipt does not prevent the admitted job from settling', () => {
+      assert.equal(scenario.notices.at(-1).message, 'Game changed.')
+      assert.equal(doc.querySelector('button[aria-label="More for Comet Drift"]').disabled, false)
+    })
+  }
+}, {
   name: 'reopen on Emulator during a pending update',
   initialStorage: { gameJobs },
   liveQueries: ['player'],

@@ -140,7 +140,13 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
 
   // Initial answers have arrived; only changes after this are worth announcing.
   const settled = running && (Boolean(doctor.data || doctor.verified) || doctor.isError)
-  const arriving = flow.arrived && backend === 'checking'
+  // Keep the remembered page inactive until the one-time handoff to New Game.
+  // Cached status can otherwise start the Emulator in the same render that finishes setup.
+  const [landed, setLanded] = useState(null)
+  const handoffKey = flow.arrived ? 'buildHandoff:' + flow.data.installation : null
+  const session = flow.data?.session
+  const handoff = handoffKey && landed !== handoffKey + session && stored(ctx, handoffKey) !== session
+  const arriving = flow.arrived && (handoff || backend === 'checking')
   const gated = arriving || (flow.state !== 'ready' && !flow.reconciling)
 
   const toolchainStep = steps.find(step => step.id === 'toolchain')
@@ -184,18 +190,13 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const go = useCallback((id, selection = null) => goRef.current(id, selection), [])
   useEffect(() => lendGo(go), [go])
 
-  // A completed setup lands on New Game once. Respect later game selections across visits.
-  const landed = useRef(null)
   useLayoutEffect(() => {
-    if (!flow.arrived) return
-    const key = 'buildHandoff:' + flow.data.installation
-    const session = flow.data.session
-    if (landed.current === key + session || stored(ctx, key) === session) return
-    landed.current = key + session
+    if (!handoff) return
+    setLanded(handoffKey + session)
     remember(ctx, workspaceKey(buildCtx, 'buildSelected'), 'new')
-    remember(ctx, key, session)
+    remember(ctx, handoffKey, session)
     goRef.current('build', 'new')
-  }, [ctx, flow.arrived, flow.data?.installation, flow.data?.session])
+  }, [ctx, handoff, handoffKey, session])
 
   const refresh = () => refreshStudio(queryClient, status, isCurrentGateway)
   const gamesChanged = useCallback(() => void queryClient.invalidateQueries({ queryKey: [ID, 'games'] }), [queryClient])
@@ -220,7 +221,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     go: leaveOptions,
     isCurrentGateway,
     optionsOpen,
-    page,
+    page: gated ? null : page,
     running
   })
   const retainingPage = retainingBuild || (!running && emulator.playerVisible)

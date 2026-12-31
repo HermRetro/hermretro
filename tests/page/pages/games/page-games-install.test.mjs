@@ -539,6 +539,14 @@ await runScenarios([
       scenario.gameJobs = answered({ ok: true, jobs: [prompt('update'), prompt('install'), {
         ...prompt('back'), kind: 'go_back', expect: { baseline, previous: 'b'.repeat(40), saveWarning: 'restore' }
       }] })
+      const full = scenario.games
+      scenario.games = answered({ ok: true, partial: true, games: [{ id: 'abc123abc123', title: 'Early game', state: 'ready' }] })
+      await render()
+      check('a partial shelf keeps unanswered save decisions for games outside the first page', () => {
+        assert.equal(dialog(), null)
+        assert.ok(scenario.storage.gameJobs.update)
+      })
+      scenario.games = full
       await render()
       assert.match(dialog().textContent, /Update anyway/)
       scenario.status.data.flags = []

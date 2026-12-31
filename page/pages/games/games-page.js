@@ -162,7 +162,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
       onPlay
     }, game.id)
   const { mine } = view
-  const downloaded = jsx(Downloaded, { ctx, installing: view.installing, cards: view.downloads.map(card), games: list ?? [], jobs }, 'downloaded')
+  const downloaded = jsx(Downloaded, { ctx, complete: !partial && !libraryError, installing: view.installing, cards: view.downloads.map(card), games: list ?? [], jobs }, 'downloaded')
 
   const notice = libraryError ? jsxs('div', {
     className: 'cs-actions',
