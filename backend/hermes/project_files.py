@@ -49,7 +49,9 @@ def _relative_target(name, path, access):
     if not parts or relative.is_absolute() or ".." in parts or "\\" in path or any(ord(c) < 32 for c in path):
         return None
     names = _READABLE_FILES if name in READS else _ROOT_FILES
-    if str(relative) not in names and parts[0] not in _FOLDERS:
+    # Search the build tree only when the same absolute query passes the full subtree check.
+    build_search = name == "search_files" and parts[0] == "build"
+    if not build_search and str(relative) not in names and parts[0] not in _FOLDERS:
         return None
     if name != "search_files" and (path.endswith("/") or len(parts) == 1 and parts[0] in _FOLDERS):
         return None

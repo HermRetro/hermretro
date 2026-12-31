@@ -22,6 +22,7 @@ HERMRETRO_V3 = "hermretro_v3"
 
 @dataclass(frozen=True)
 class ReportLimits:
+    title: int = 48
     summary: int = 280
     change: int = 100
     tested: int = 80
@@ -30,7 +31,7 @@ class ReportLimits:
     notes: int = 160
 
 
-DETAILED_REPORT = ReportLimits(summary=400, change=320, tested=320, untested=320, results=8, notes=320)
+DETAILED_REPORT = ReportLimits(title=80, summary=512, change=320, tested=320, untested=320, results=8, notes=320)
 
 
 @dataclass(frozen=True)

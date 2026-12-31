@@ -119,8 +119,9 @@ def _listed(text, policy):
 def _report_schema(schema, limits):
     result = deepcopy(schema)
     fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
-    if "summary" in fields:
-        fields["summary"]["maxLength"] = limits.summary
+    for key, width in (("title", limits.title), ("summary", limits.summary)):
+        if key in fields:
+            fields[key]["maxLength"] = width
     for key, width in (("tested", limits.tested), ("untested", limits.untested), ("notes", limits.notes)):
         if "items" in fields.get(key, {}):
             fields[key]["items"]["maxLength"] = width

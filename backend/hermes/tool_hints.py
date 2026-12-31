@@ -25,7 +25,7 @@ _SUMMARIES = {
     "emulator_recording": "Manage recordings. Stop ends play. Keep recordingPath and branchId for replay.",
     "emulator_clip": "Export retained frames as GIF. Choose one interval or cuts.",
     "emulator_inspect": 'Read a byte with {"view":"memory","symbol":"hp","length":1}.',
-    "emulator_status": "Read the current ROM, frame and recording state.",
+    "emulator_status": "Use {} for the current ROM, frame and recording state.",
     "emulator_close": "End the current emulator session.",
 }
 _FIELDS = {
@@ -54,6 +54,15 @@ _CONCISE = set(_SUMMARIES) | {
     "playtest",
     "rom_build",
 }
+
+
+def report(description, limits):
+    """Expose the delivery limits even in a multi-tool lookup without field definitions."""
+    return (
+        f"{REPORT_FIELDS} Title ≤{limits.title}, summary ≤{limits.summary}. "
+        f"Changes and tested ≤{limits.results} each, untested ≤6, notes ≤3. Each line ≤{limits.tested} characters. "
+        f"Questions ≤140 characters. Use plan IDs only for checks. {description}"
+    ).rstrip()
 
 
 def brief(name, schema):

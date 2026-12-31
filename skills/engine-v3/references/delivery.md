@@ -1,10 +1,10 @@
 # Deliver the tested ROM
 
-In the main chat verify the full brief on the latest ROM. Fix defects. If a build fails, explain why and withhold stale builds. Mark preview and report `unfinished` for unverified requirements. F1 applies only to planned or requested continuous runs.
+Verify the brief on the latest ROM in the main chat. Fix defects. Explain failures and withhold stale builds. Mark preview and report `unfinished` for unverified requirements. Reserve F1 for agreed continuous runs.
 
-1. Set `chromatic_game_info` with title, tagline, description, verified controls (120 characters per action with timing and chords) and 1–3 genres. Use `controls:{}` without input. Set `genresFromUser` only for user choices. Keep user docs and covers unless asked. Draw a distinct title image in `art/cover.png` outside `assets/` (opaque noninterlaced 160×144 PNG, 3–32 colors, ≤512 KiB). Edits can skip new art.
-2. Write README.md if `readme` says missing. Read before editing and replace only a starter. Include any cover.png, a download link to `build/game.gbc` or `build/game.gb`, gameplay and controls. Omit internal plans.
-3. Call `chromatic_present_game` even for incomplete cards. Benchmarks require complete cards including cover. Send one `chromatic_build_report`. If replay errors need evidence or F1 passed unbound, report first. Present that ROM after acceptance. Follow refusal guidance.
-4. Include changed asset paths. Use `tested` for ROM checks and routes (8 lines), `untested` for gaps (6), `notes` for compromises (3). Limit each line to 320 characters. Reserve `checks` for open TEST-PLAN IDs, each once. Each question’s `check` must match a distinct ID or exact `untested` line. Images alone cannot establish gameplay. Reply in one or two sentences.
+1. Set `chromatic_game_info` with title, tagline, description, verified controls (≤160 characters per action including timing and chords) and 1–3 genres. Use `controls:{}` without input. Set `genresFromUser` only for user choices. Keep user docs and covers unless asked. Draw a distinct title image in `art/cover.png` outside `assets/` (opaque noninterlaced 160×144 PNG, 3–32 colors, ≤512 KiB). Edits can skip new art.
+2. Create missing README.md. Read before editing and replace only starters. Include any cover.png, a link to `build/game.gbc` or `build/game.gb`, gameplay and controls. Omit internal plans.
+3. Call `chromatic_present_game` even for incomplete cards. Benchmarks require a complete card with cover. Send one `chromatic_build_report`. For replay evidence or unbound F1 passes, report first and present that ROM after acceptance.
+4. Give a short title (≤80), summary (≤512) and changed asset paths. Use ≤320 characters per line for `tested` ROM checks (8 lines), `untested` gaps (6) and `notes` (3). Reserve `checks` for open TEST-PLAN IDs, each once. Each question’s `check` needs a distinct ID or exact `untested` line. Images alone cannot prove gameplay. Reply in one or two sentences.
 
 Keep local unless sharing was requested. For sharing follow hermretro:hermretro-game-uploading. Leave marketplace screenshot choices, rights and submission to the user.

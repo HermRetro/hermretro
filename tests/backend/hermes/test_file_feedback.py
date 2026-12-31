@@ -439,6 +439,23 @@ class SourceFeedback(unittest.TestCase):
         generated[1]["content"] = '{"ok":false,"changed":["assets/cover.png"]}'
         self.assertEqual(file_feedback.compact(generated, studio=True, composed=True), generated)
 
+    def test_v3_warns_once_before_a_helper_writes_a_managed_cover(self):
+        self.path = "/game/art/cover.py"
+        for code in ('png("cover.png", pic, rgb)', "im.save('./cover.png')", "out = Path('cover.png')"):
+            edit = self.write(code)
+            rows = file_feedback.compact(edit + edit, studio=True, composed=True)
+            self.assertIn("art/cover.png", rows[1]["content"])
+            self.assertNotIn("art/cover.png", rows[3]["content"])
+            self.assertNotIn("art/cover.png", file_feedback.compact(edit, studio=True)[1]["content"])
+        for code in (
+            'print("cover.png")',
+            'im.save("art/cover.png")',
+            'png("scratch/cover.png", pic, rgb)',
+            'png("cover.png" if False else "art/cover.png", pic, rgb)',
+        ):
+            rows = file_feedback.compact(self.write(code), studio=True, composed=True)
+            self.assertNotIn("studio manages", rows[1]["content"])
+
     def test_v3_warns_before_a_helper_tries_to_access_routes(self):
         self.path = "/game/scratch/update.py"
         edit = self.write('from pathlib import Path\nPath("./play-routes.json").read_text()')
@@ -453,6 +470,18 @@ class SourceFeedback(unittest.TestCase):
             file_feedback.compact(self.write('open("play-routes.json")', verified=False), composed=True),
         ):
             self.assertNotIn(warning, messages[-1]["content"])
+
+    def test_v3_flags_the_gbdk_reset_conflict_before_building(self):
+        self.path = "/game/src/main.c"
+        edit = self.write("static void reset(void) { score = 0; }")
+        rows = file_feedback.compact(edit + edit, studio=True, composed=True)
+        warning = "GBDK declares reset()"
+        self.assertIn(warning, rows[1]["content"])
+        self.assertNotIn(warning, rows[3]["content"])
+        self.assertNotIn(warning, file_feedback.compact(edit, studio=True)[1]["content"])
+        for code in ("reset();", "static void reset_game(void);", "// static void reset(void)"):
+            rows = file_feedback.compact(self.write(code), studio=True, composed=True)
+            self.assertNotIn(warning, rows[1]["content"])
 
     def test_hardware_hints_appear_on_relevant_verified_edits_only(self):
         for call, hint in (

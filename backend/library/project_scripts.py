@@ -57,9 +57,10 @@ def _files(base: Path):
 
 def _stage(scope, work: Path) -> dict:
     before = {}
-    # A new game's scratch folder may be empty. Stage it even before the first preview.
+    # A helper can produce the first preview or cover before either folder has files.
     if engines.of(scope.engine).game_plugins:
         (work / "scratch").mkdir()
+        (work / "art").mkdir()
     for relative in _files(scope.root):
         source = scope.root / relative
         if not workspace.allowed(scope.root, scope.engine, str(source)):
@@ -140,11 +141,18 @@ def _verify_inputs(scope, before):
 
 
 def _publish(scope, work, before, registry, profile, ids, *, artwork=False):
-    if engines.of(scope.engine).game_plugins and os.path.lexists(work / "play-routes.json"):
-        raise ScriptError(
-            "The script created play-routes.json outside its editable folders. No changes kept.",
-            hint="Save the generated file under scratch/ and use file tools to update play-routes.json.",
-        )
+    if engines.of(scope.engine).game_plugins:
+        for name, hint in (
+            (
+                "play-routes.json",
+                "Save the generated file under scratch/ and use file tools to update play-routes.json.",
+            ),
+            ("cover.png", "Save art/cover.png instead and pass that path to chromatic_game_info."),
+        ):
+            if os.path.lexists(work / name):
+                raise ScriptError(
+                    f"The script created {name} outside its editable folders. No changes kept.", hint=hint
+                )
     changes = {}
     originals = {}
     for relative in _files(work):
@@ -215,10 +223,11 @@ def _generator_hint(output):
         "atlas.counts[1]",
         "too many unique tiles",
         "tile bank overflow",
+        "tile budget exceeded",
         "tile ids exceed",
     )
     if any(text in output.lower() for text in overflow) or re.search(
-        r"assert\s+len\((?:bg_)?tiles\)\s*<=?\s*(?:128|255|256)\b", output, re.IGNORECASE
+        r"assert\s+len\((?:bg_)?tiles\)\s*<=?\s*(?:128|255|256|512)\b", output, re.IGNORECASE
     ):
         return (
             "For a CGB background try atlas = art.gbatlas.pack(pic, first=0). It shares flips across two VRAM banks. "

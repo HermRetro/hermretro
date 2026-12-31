@@ -96,9 +96,9 @@ class Discovery(unittest.TestCase):
         for name, tips in (
             ("emulator_run", ("recording:{}", "Omit outputPath")),
             ("emulator_step", ("feedback", "expect.variables", "16 globals")),
-            ("game_info", ("400", "120", "32")),
+            ("game_info", ("400", "160", "32")),
             ("present_game", ("160",)),
-            ("build_report", ("title", "summary", "kind", "140", "notes ≤3", "320")),
+            ("build_report", ("title", "Title ≤80", "summary ≤512", "kind", "140", "notes ≤3", "320")),
         ):
             with self.subTest(name=name):
                 tool = "chromatic_" + name
@@ -109,13 +109,17 @@ class Discovery(unittest.TestCase):
                     self.assertIn(tip, compact["description"])
                 self.assertEqual(json.dumps(tools[tool]), original)
 
-    def test_note_width_is_scoped_to_the_engine_and_keeps_three_items(self):
+    def test_report_widths_are_scoped_to_the_engine_and_keep_three_notes(self):
         name = "chromatic_build_report"
         original = next(item.schema for item in declare.collect("backend", FEATURES).tools if item.name == name)
         for engine in engines.PROFILES:
             with self.subTest(engine=engine):
                 schema = catalog._schema(name, original, Access(engine))
-                notes = schema["parameters"]["properties"]["notes"]
+                fields = schema["parameters"]["properties"]
+                title, summary = (80, 512) if engine == engines.HERMRETRO_V3 else (48, 280)
+                self.assertEqual(fields["title"]["maxLength"], title)
+                self.assertEqual(fields["summary"]["maxLength"], summary)
+                notes = fields["notes"]
                 self.assertEqual(notes["maxItems"], 3)
                 self.assertEqual(notes["items"]["maxLength"], 320 if engine == engines.HERMRETRO_V3 else 160)
         self.assertEqual(original["parameters"]["properties"]["notes"]["items"]["maxLength"], 320)

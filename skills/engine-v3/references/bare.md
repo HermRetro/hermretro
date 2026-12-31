@@ -1,10 +1,10 @@
 # Bare C
 
-Read `src/main.c`. Build one interaction. Compare A to idle with `chromatic_rom_build {"quickCheck":{"button":"a","variable":"knots"}}` using your global, or `{}` to compile. Generators go in `art/`. The converter owns `src/baked/`.
+Read `src/main.c`. Test one action against idle with `chromatic_rom_build {"quickCheck":{"button":"a","variable":"knots"}}` using your global, or `{}` to compile. Keep generators in `art/` and reserve `src/baked/`.
 
 ## ROM checks
 
-Create `play-routes.json` with `write_file`. For edits read it and anchor each patch on a unique route name. Scripts cannot see root files. Builds check 1–16 visible integer globals per step from boot. Read `verification`.
+Use `write_file` for new `play-routes.json`. Read before patching by route name. Scripts cannot see root files. Builds check 1–16 integer globals per step from boot. Read `verification`.
 
 ```json
 {
@@ -16,13 +16,13 @@ Create `play-routes.json` with `write_file`. For edits read it and anchor each p
 
 Up to eight steps and two zero-based screens per route. [Pixel checks and search](bare-routes.md) · [Inspect and replay](replay.md)
 
-After `chromatic_emulator_run`, batch input, feedback and final globals.
+Batch after `chromatic_emulator_run`.
 
 `chromatic_emulator_step {"route":[{"inputs":"a:4 -:8","expect":{"variables":{"knots":1}}},{"inputs":"a:4 -:8","expect":{"variables":{"knots":2}}}],"feedback":true,"debug":{"variableNames":["knots"]}}`
 
 ## GBDK
 
-* `search_files {"path":"gbdk:gb.h","pattern":"set_bkg_tiles"}`. Also `gbdk:cgb.h`, `gbdk:hardware.h` and `gbdk:metasprites.h`. Include `<gb/gb.h>` and `<gb/cgb.h>`. Add `<gb/metasprites.h>` for `hide_sprites_range`. GBDK declares `reset()`. Name yours `game_reset()`.
+* `search_files {"path":"gbdk:gb.h","pattern":"set_bkg_tiles"}`. Also `gbdk:cgb.h`, `gbdk:hardware.h`, `gbdk:metasprites.h`. Include `<gb/gb.h>`, `<gb/cgb.h>`, and `<gb/metasprites.h>` for `hide_sprites_range`. GBDK owns `reset()`. Use `game_reset()`.
 * `set_bkg_data` counts tiles, `set_bkg_palette` palettes. `set_bkg_tiles(x,y,w,h,ids)` takes w×h bytes. Use 16-bit counters for 360 cells. Raw map and attribute rows span 32 bytes.
 * `uint8_t down=joypad(), pressed=down & ~previous; previous=down;` once per frame.
 * New games include `"coordinates.h"`. `hr_coord_t x=HR_Q4(159);` stores signed sixteenths (−2048 to <2048 px). Draw with `HR_PX4(x)`. Large maps use `hr_world_t x=HR_Q8(5000);` and `HR_PX8(x)`. Match velocity scale. Test 127, 128, 159 and both edges.
@@ -47,7 +47,7 @@ Path("src/label.h").write_text(c_array("letters",data) + c_array("label",ids))
 
 Include `label.h` once. Use `set_bkg_data(32,sizeof letters/16,letters)` then `set_bkg_tiles(0,0,sizeof label,1,label)`. Reserve IDs. Repeats share tiles. Fit 20 cells. Extend `art/gbfont.py` for extra glyphs. For 8×8 grids call `tiles(grid(rows))` from `art.gbtiles` and `art.gbart`. Bit 7 is left. Pair low and high bytes per row.
 
-For large GBC backgrounds use `pack` to reuse mirrors and span both VRAM banks.
+`pack` fits `2*(256-first)` GBC tiles after mirror reuse. Split larger scenes.
 
 ```python
 from pathlib import Path
@@ -61,7 +61,7 @@ print(bg.counts)
 Path("src/bay.h").write_text(bg.header("bay"))
 ```
 
-Include after `<gb/gb.h>`. Set palette 0. Call `draw_bay()` with display off. Both banks keep IDs 0–31 free. Budget sprite VRAM too. Use capitals, digits and punctuation or `font=glyphs(rows,width=5)`.
+After `<gb/gb.h>` include `bay.h`. Display off, set palette 0 and call `draw_bay()`. IDs 0–31 stay free per bank. Use capitals, digits and punctuation or `font=glyphs(rows,width=5)`.
 
 ## Sprites
 
@@ -102,4 +102,4 @@ sky.preview("art/sky.png")
 Path("src/sky.h").write_text(sky.header("sky"))
 ```
 
-Include after `<gb/cgb.h>` and call `draw_sky()` with display off. With eight available slots use `fit(pic, palettes, slots=8)` for exact combinations. Review changed pixel counts per tile and preview before `approximate=True`.
+Include after `<gb/cgb.h>`. Call `draw_sky()` with display off. Try `slots=8` if free. Check `.conflicts` before `.header()`. Review pixel changes before `approximate=True`.

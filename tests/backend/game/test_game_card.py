@@ -252,7 +252,7 @@ class CardFile(unittest.TestCase):
         self.assertIn("must be exactly 160x144", cover(strict=False)["problem"])
 
     def test_control_timing_round_trips_at_the_limit_without_changing_the_card_format(self):
-        controls = {"A": "x" * 119 + "🧭", "B": "Hold to block"}
+        controls = {"A": "x" * 159 + "🧭", "B": "Hold to block"}
         result = game_card.update(self.root, {"controls": controls})
         self.assertTrue(result["ok"], result)
         self.assertEqual(game_card.load(self.root)["controls"], controls)
@@ -266,13 +266,13 @@ class CardFile(unittest.TestCase):
             ({"genres": ["Arcade"] * 4}, "At most 3 genres."),
             ({"tags": ["x" * 30]}, "Each tag is 1 to 24 characters."),
             (
-                {"controls": {"A": "x" * 121, "B": "y" * 129}},
-                "Action for 'A' is 121 characters (max 120). Action for 'B' is 129 characters (max 120).",
+                {"controls": {"A": "x" * 161, "B": "y" * 169}},
+                "Action for 'A' is 161 characters (max 160). Action for 'B' is 169 characters (max 160).",
             ),
             ({"controls": {"Z" * 24: "jump"}}, "Button 1 is 24 characters (max 20)."),
             (
                 {"controls": {"A": ""}},
-                "Each control is a button name (up to 20 characters) and what it does (up to 120 characters).",
+                "Each control is a button name (up to 20 characters) and what it does (up to 160 characters).",
             ),
         )
         for fields, problem in rows:

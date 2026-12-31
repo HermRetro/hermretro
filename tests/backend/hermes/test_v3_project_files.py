@@ -21,6 +21,18 @@ class ProjectFiles(unittest.TestCase):
         registry.bind(row["id"], "chat", host.profile_identity())
         self.access = scope.current("chat")
 
+    def test_an_unavailable_managed_cover_points_to_the_editable_source(self):
+        target = "chromatic_game_info"
+        for path in ("cover.png", str(self.root / "cover.png"), (self.root / "cover.png").as_uri()):
+            args = {"cover": path}
+            wrapped = {"calls": [{"name": target, "arguments": args}]}
+            for name, options in ((target, args), ("tool_call", wrapped)):
+                refusal = scope.authorize(name, options, "chat", None)
+                self.assertEqual(refusal["action"], "block")
+                self.assertIn("art/cover.png", refusal["message"])
+        self.assertFalse((self.root / "cover.png").exists())
+        self.assertEqual(scope.authorize(target, {"cover": "../cover.png"}, "chat", None)["message"], engines.REFUSAL)
+
     def test_file_schemas_distinguish_new_files_and_patch_paths(self):
         for name, tip in [
             ("write_file", "Write new files directly"),
@@ -61,6 +73,23 @@ class ProjectFiles(unittest.TestCase):
         self.assertIs(project_files.request("write_file", args, self.access), args)
         os.link(path, path.with_suffix(".copy"))
         self.assertIs(project_files.request("read_file", args, self.access), args)
+
+    def test_build_search_rechecks_the_tree_and_never_allows_writes(self):
+        build = self.root / "build"
+        symbols = build / "game.gbc.debug" / "game.sym"
+        symbols.write_text("score")
+        for path in ("build", "./build/", "build/game.gbc.debug", "build/game.gbc.debug/game.sym"):
+            args = {"path": path, "pattern": "score"}
+            target = {**args, "path": str(self.root / path)}
+            self.assertEqual(project_files.request("search_files", args, self.access), target)
+            for name in ("read_file", "write_file", "patch"):
+                self.assertIs(project_files.request(name, args, self.access), args)
+        args = {"path": "build", "pattern": "*.sym"}
+        active = project_files.request("search_files", args, self.access)
+        os.link(symbols, build / "alias.sym")
+        self.assertIs(project_files.request("search_files", args, self.access), args)
+        result = project_files.response("search_files", active, args, self.fail, self.access)
+        self.assertIn("error", json.loads(result))
 
     def test_short_writes_and_single_file_patches_keep_the_native_request_and_its_result(self):
         for name, fields in [

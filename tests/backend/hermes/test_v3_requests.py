@@ -32,6 +32,9 @@ class Requests(unittest.TestCase):
         self.check("project_inspect", {}, {"summary": True})
         self.check("project_inspect", {"summary": False}, {"summary": False})
         self.check("emulator_audio", {"view": "channels"}, {})
+        self.check("emulator_status", {"action": "status"}, {})
+        for options in ({"actions": ["status", "doctor"], "checkOnly": True}, {"action": "status", "restart": True}):
+            self.check("emulator_status", options, options)
         self.check("emulator_inspect", {"symbol": "x"}, {"view": "memory", "symbol": "x"})
         vram = {"view": "vram", "offset": 0, "length": 64}
         self.check("emulator_inspect", vram, {**vram, "region": "vram"})
@@ -86,6 +89,15 @@ class Requests(unittest.TestCase):
                 self.check("emulator_inspect", args, args)
             banked = {**raw, "bank": 1, "offset": start}
             self.check("emulator_inspect", banked, banked)
+
+    def test_redundant_step_name_never_changes_the_target_or_removes_other_options(self):
+        name = "chromatic_emulator_step"
+        step = {"inputs": "right:4 -:6", "debug": {"variableNames": ["cursor"]}}
+        self.check("emulator_step", {**step, "name": name}, step)
+        invalid = {**step, "startFrame": 0}
+        self.check("emulator_step", {**invalid, "name": name}, invalid)
+        for args in ({"name": name}, {**step, "name": "chromatic_emulator_run"}, {**step, "name": ["tap"]}):
+            self.check("emulator_step", args, args)
 
     def test_single_assertion_keeps_all_inputs_images_and_probes(self):
         inputs = [{"buttons": ["b"], "frames": 4}, {"buttons": [], "frames": 8}]

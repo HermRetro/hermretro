@@ -70,7 +70,7 @@ def composed_schema(name, advertised, policy):
         elif name == "chromatic_project_script":
             result["description"] = (
                 "Run a saved Python helper or convert assets/art/make.py. Only successful edits return. "
-                "Edit play-routes.json via file tools outside the script. For pixels use "
+                "Save art/cover.png. Edit play-routes.json via file tools. For pixels use "
                 'chromatic_emulator_inspect {"view":"screen"}. ' + tool_hints.SCRIPT_LIMITS
             )
         elif name == "chromatic_project_inspect":
@@ -136,7 +136,7 @@ def composed_schema(name, advertised, policy):
                     "Required for raw memory. VRAM example {view:vram,offset:0,length:64}."
                 )
         elif name == "chromatic_game_info" and "controls" in fields:
-            width = fields["controls"].get("additionalProperties", {}).get("maxLength", 120)
+            width = fields["controls"].get("additionalProperties", {}).get("maxLength", 160)
             result["description"] = (
                 result.get("description", "")
                 + f" Description ≤400 characters, action ≤{width}, original cover art/cover.png outside assets/ ≤32 colors."
@@ -148,12 +148,7 @@ def composed_schema(name, advertised, policy):
                 f"Button ≤20 characters, action ≤{width}. Include timing."
             )
         elif name == "chromatic_build_report":
-            limits = engines.of(policy.engine).report
-            result["description"] = (
-                tool_hints.REPORT_FIELDS + " " + result.get("description", "") + " "
-                f"Changes and tested ≤{limits.results} each, untested ≤6, notes ≤3. Each line ≤{limits.tested} characters. "
-                "Questions ≤140 characters. Use plan IDs only for checks."
-            )
+            result["description"] = tool_hints.report(result.get("description", ""), engines.of(policy.engine).report)
         return result
     result = deepcopy(advertised)
     result["description"] = descriptions[action]

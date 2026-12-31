@@ -144,6 +144,10 @@ def _retry(access, name, args):
         return reason
     if name == "chromatic_emulator_run" and "verify" in args and engines.of(access.engine).game_plugins:
         return "For normal play omit verify. To verify, send only romPath and verify set to a passing check name."
+    if name == "chromatic_game_info" and access.root and engines.of(access.engine).game_plugins:
+        cover = args.get("cover")
+        if isinstance(cover, str) and access.root / cover.removeprefix("file://") == access.root / "cover.png":
+            return "The studio manages cover.png. Save a distinct PNG under art/ and pass its path, e.g. art/cover.png."
     if name == "tool_describe":
         names = args.get("names")
         if isinstance(names, list):

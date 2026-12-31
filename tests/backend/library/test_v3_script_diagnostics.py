@@ -142,6 +142,24 @@ class ScriptDiagnostics(ComponentCase):
         self.assertEqual(routes.read_text(), "{}")
         self.assertFalse((self.scratch / "partial.h").exists())
 
+    def test_managed_cover_output_fails_atomically_and_gives_a_working_path(self):
+        cover = self.one / "cover.png"
+        cover.write_bytes(b"existing")
+        script = self.scratch / "draw.py"
+        source = "open('scratch/partial.h', 'w').close()\nopen('cover.png','wb').write(b'new')\n"
+        script.write_text(source)
+        result = self.run_script("scratch/draw.py")
+        self.assertIn("cover.png", result["error"])
+        self.assertIn("art/cover.png", result["nextStep"])
+        self.assertIn("chromatic_game_info", result["nextStep"])
+        self.assertFalse((self.scratch / "partial.h").exists())
+        script.write_text(source.replace("cover.png", "art/cover.png"))
+        fixed = self.run_script("scratch/draw.py")
+        self.assertTrue(fixed.get("ok"), fixed)
+        self.assertCountEqual(fixed["changed"], ["art/cover.png", "scratch/partial.h"])
+        self.assertEqual((self.one / "art/cover.png").read_bytes(), b"new")
+        self.assertEqual(cover.read_bytes(), b"existing")
+
     def test_corrections_keep_the_actual_exception_and_do_not_stage_game_root_files(self):
         (self.one / "play-routes.json").write_text("{}")
         for code, error, help_text in (
@@ -153,6 +171,8 @@ class ScriptDiagnostics(ComponentCase):
             ("bg_tiles = range(144)\nassert len(bg_tiles) <= 128", "AssertionError", "gbatlas"),
             ("TILES = range(257)\nassert len(TILES)<256", "AssertionError", "gbatlas"),
             ("assert False, 'Tile bank overflow: 365'", "AssertionError", "gbatlas"),
+            ("raise ValueError('tile budget exceeded (512)')", "ValueError", "gbatlas"),
+            ("tiles=range(513)\nassert len(tiles) <= 512", "AssertionError", "gbatlas"),
             ("print('palette conflicts {}')\nraise ValueError('Tile IDs exceed 255')", "ValueError", "gbatlas"),
             ("assert False, '264 tiles exceed bank 0'", "AssertionError", "gbatlas"),
             ("tiles=range(297)\nassert len(tiles)<256", "AssertionError", "gbatlas"),

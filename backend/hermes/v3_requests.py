@@ -16,6 +16,7 @@ TOOLS = frozenset(
         "chromatic_emulator_run",
         "chromatic_emulator_step",
         "chromatic_emulator_inspect",
+        "chromatic_emulator_status",
         "chromatic_emulator_audio",
     }
 )
@@ -161,9 +162,14 @@ def _canonical(name, args):
         return {**{k: v for k, v in args.items() if k != "path"}, "assetPath": args["path"]}
     if name == "chromatic_emulator_audio" and args == {"view": "channels"}:
         return {}
+    if name == "chromatic_emulator_status" and args == {"action": "status"}:
+        return {}
     if name == "chromatic_emulator_inspect":
         return _inspect(args)
     if name == "chromatic_emulator_step":
+        # Some clients repeat the tool name inside its arguments. Never infer a different target.
+        if args.get("name") == name and args.keys() & {"inputs", "frames", "route"}:
+            args = {key: value for key, value in args.items() if key != "name"}
         return _step(args)
     return args
 

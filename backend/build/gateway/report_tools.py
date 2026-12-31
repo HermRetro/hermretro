@@ -20,7 +20,7 @@ logger = host.logger
 
 # Register the widest contract. Each chat advertises and enforces its own limits.
 REPORT_LIMITS = {
-    "title": 48,
+    "title": engines.DETAILED_REPORT.title,
     "summary": engines.DETAILED_REPORT.summary,
     "change": engines.DETAILED_REPORT.change,
     "tested": engines.DETAILED_REPORT.tested,
@@ -371,6 +371,7 @@ def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
     limits = engines.of(engines.recorded(entry or {})).report
     widths = {
         **REPORT_LIMITS,
+        "title": limits.title,
         "summary": limits.summary,
         "tested": limits.tested,
         "untested": limits.untested,

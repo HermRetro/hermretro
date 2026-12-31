@@ -65,12 +65,15 @@ class BuildReport(unittest.TestCase):
             **GOOD,
             "changes": changes,
             "tested": tested,
-            "summary": "x" * 400,
+            "title": "x" * 79 + "🧭",
+            "summary": "x" * 511 + "🧭",
             "untested": [untested],
             "notes": notes,
             "questions": [question],
         }
-        self.assertIn("at most 100", self.report(args)["error"])
+        rejected = self.report(args)["error"]
+        for limit in (48, 280, 100):
+            self.assertIn(f"at most {limit}", rejected)
         with (
             mock.patch.object(
                 type(hermes_host.registry()), "entry_for", return_value={"engine": engines.HERMRETRO_V3, "kind": "gbdk"}
@@ -78,11 +81,16 @@ class BuildReport(unittest.TestCase):
             mock.patch.object(report_tools.pipeline, "gate", return_value=None),
         ):
             answer = self.report(args)
+            for field, limit in (("title", 80), ("summary", 512)):
+                too_long = {**args, field: args[field] + "x"}
+                self.assertIn(f"at most {limit}", self.report(too_long)["error"])
             self.assertIn("at most 320", self.report({**args, "tested": [line + "x"]})["error"])
             self.assertIn("at most 320", self.report({**args, "untested": [untested + "x"]})["error"])
             self.assertIn("at most 320", self.report({**args, "notes": [line + "x"]})["error"])
             self.assertIn("at most 3", self.report({**args, "notes": [*notes, "extra"]})["error"])
         self.assertTrue(answer["ok"], answer)
+        for field in ("title", "summary"):
+            self.assertEqual(answer["report"][field], args[field])
         self.assertEqual(answer["report"]["changes"], changes)
         self.assertEqual(answer["report"]["tested"], tested)
         self.assertEqual(answer["report"]["questions"], [question])

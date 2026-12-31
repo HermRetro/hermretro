@@ -7,6 +7,7 @@ import re
 from .. import library
 
 _LOOP = re.compile(r"\b(?:main|game_loop|vsync|wait_vbl_done)\s*\(")
+_GBDK_RESET = re.compile(r"^\s*static\s+void\s+reset\s*\(", re.MULTILINE)
 _NUMBERED = re.compile(r"([1-9][0-9]{0,8})\|(.*)")
 EARLY_BUILD = (
     'Try chromatic_rom_build {"quickCheck":{"button":"right","variable":"x:i16"}} with your button and global '
@@ -34,6 +35,7 @@ REUSE = (
 
 # Only flag concrete calls in the visible edit. Never evaluate an agent's script.
 _ROUTE_IO = re.compile(r"""\b(?:open|Path)\(\s*["'](?:\./)?play-routes\.json["']""")
+_ROOT_COVER = re.compile(r"""\b(?:png|save|open|Path)\(\s*["'](?:\./)?cover\.png["']\s*[,)]""")
 
 _HARDWARE = (
     (
@@ -94,8 +96,10 @@ class SourceContext:
         self.reuse_offered = not hints
         self.prototype_offered = not hints
         self.route_io_warned = not (hints and composed)
+        self.root_cover_warned = not (hints and composed)
         self.cover_warned = not (hints and composed)
         self.hardware = set()
+        self.reset_warned = not (hints and composed)
         self.built()
 
     def built(self):
@@ -146,10 +150,18 @@ class SourceContext:
                 "The helper cannot access play-routes.json. Use read_file and patch for the game root. "
                 "Save generated routes under scratch/ first."
             )
-        elif path.endswith(("/docs/game/TEST-PLAN.md", ".py")) and (tip := self.prototype(path)):
+        if path.endswith(".py") and not self.root_cover_warned and _ROOT_COVER.search(text):
+            self.root_cover_warned = True
+            tips.append("The studio manages cover.png. Save art/cover.png and pass that path to chromatic_game_info.")
+        if not tips and path.endswith(("/docs/game/TEST-PLAN.md", ".py")) and (tip := self.prototype(path)):
             tips.append(tip)
         if path.endswith((".c", ".h")):
             self.edited += len(text)
+            if not self.reset_warned and _GBDK_RESET.search(text):
+                self.reset_warned = True
+                tips.append(
+                    "GBDK declares reset(). Rename your static function and its calls to game_reset() before building."
+                )
             if not self.offered and path.endswith(".c") and _LOOP.search(text):
                 self.offered = True
                 tips.append(OBSERVE if self.studio else EARLY_BUILD)
