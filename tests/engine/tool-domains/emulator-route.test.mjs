@@ -183,6 +183,12 @@ test("live V3 routes check up to 16 endpoints and keep the final sample within t
   assert.equal(observation.recordingSpan.toActionIndex, 16);
 });
 
+test("V3 rejects two input sources before interpreting debug options", async () => {
+  const step = { inputs: "a:4 -:8" };
+  const options = { ...step, route: [step], debug: { variableNames: ["hits"] }, feedback: true };
+  await assert.rejects(playStep({}, options, undefined, {monitor:{}}, {v3:true}), /Omit top-level inputs.*Nothing advanced/);
+});
+
 test("only V3 live routes allow 128 inputs across separately validated controller steps", async () => {
   const batch = { inputs: "-:1 ".repeat(64) };
   for (const probes of [undefined, { monitor: {} }]) {

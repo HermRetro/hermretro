@@ -147,7 +147,13 @@ class ScriptDiagnostics(ComponentCase):
         for code, error, help_text in (
             ("open('play-routes.json')", "FileNotFoundError", "patch"),
             ("int('.')", "ValueError", "grid"),
+            (r"int('\n')", "ValueError", "grid"),
+            ("def encode_2bpp(row): return len(row)\nencode_2bpp(3)", "TypeError", "tiles(pixels)"),
             ("bytes([b'abc'])", "TypeError", "join"),
+            ("bg_tiles = range(144)\nassert len(bg_tiles) <= 128", "AssertionError", "gbatlas"),
+            ("TILES = range(257)\nassert len(TILES)<256", "AssertionError", "gbatlas"),
+            ("assert False, 'Tile bank overflow: 365'", "AssertionError", "gbatlas"),
+            ("print('palette conflicts {}')\nraise ValueError('Tile IDs exceed 255')", "ValueError", "gbatlas"),
             ("assert False, '264 tiles exceed bank 0'", "AssertionError", "gbatlas"),
             ("tiles=range(297)\nassert len(tiles)<256", "AssertionError", "gbatlas"),
             ("raise ValueError('too many unique tiles (257)')", "ValueError", "gbatlas"),

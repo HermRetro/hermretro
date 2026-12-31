@@ -14,20 +14,29 @@ EDITS = ("write_file", "patch")
 TOOLS = READS + EDITS
 _FOLDERS = frozenset({"src", "art", "scratch", "assets", "docs"})
 _ROOT_FILES = frozenset({"gbdk.json", "play-routes.json", "README.md"})
-_READABLE_ROOT_FILES = _ROOT_FILES | {"game.json", "cover.png"}
+_READABLE_FILES = _ROOT_FILES | {"game.json", "cover.png", "build/logs/game.gb.log", "build/logs/game.gbc.log"}
 _ENTRY_FILES = ("src/main.c", "assets/art/make.py")
+
+
+def game_rom(access):
+    """Return the only readable standard build of this game. Never choose by modification time."""
+    if not access.root or access.workspace:
+        return None
+    build = access.root / "build"
+    roms = [build / name for name in ("game.gb", "game.gbc") if access.readable(str(build / name))]
+    return roms[0] if len(roms) == 1 else None
 
 
 def _symbol_file(access):
     """Use the conventional symbol shorthand only for one unambiguous ROM with debug output."""
-    build = access.root / "build"
-    roms = [name for name in ("game.gb", "game.gbc") if access.readable(str(build / name))]
-    if len(roms) != 1:
+    rom = game_rom(access)
+    if not rom:
         return None
+    build = rom.parent
     try:
         (build / "game.sym").lstat()
     except FileNotFoundError:
-        symbols = build / (roms[0] + ".debug") / "game.sym"
+        symbols = build / (rom.name + ".debug") / "game.sym"
         if access.readable(str(symbols)):
             return symbols
     return None
@@ -39,7 +48,7 @@ def _relative_target(name, path, access):
     parts = relative.parts
     if not parts or relative.is_absolute() or ".." in parts or "\\" in path or any(ord(c) < 32 for c in path):
         return None
-    names = _READABLE_ROOT_FILES if name in READS else _ROOT_FILES
+    names = _READABLE_FILES if name in READS else _ROOT_FILES
     if str(relative) not in names and parts[0] not in _FOLDERS:
         return None
     if name != "search_files" and (path.endswith("/") or len(parts) == 1 and parts[0] in _FOLDERS):

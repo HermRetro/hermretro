@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1313,
  "symlink_count": 0,
- "total_bytes": 41541273,
+ "total_bytes": 41542274,
  "suffix_counts": {
   ".js": 481,
   ".py": 288,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "d52c418481c7522f45ddc1376da2d3627bbe205c348bbb16179b14e9d1be5369",
+ "aggregate_sha256": "40d7a0eb2ee86b38d05c703c436ddb5f2b94e723f37823e898e3179852801f0b",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2061752,
+   "size": 2062034,
    "mode": "0o600",
-   "sha256": "2ef5e23f501fc5be995915f023774d4ae3d2fc19bb62c5bbca37ba869a2a96e2"
+   "sha256": "e872028022df95b410d090a714dfcde963890b9103758bfb8a0254b3eeb85742"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -4098,9 +4098,9 @@
   {
    "path": "scripts/emulator_worker/input_test.py",
    "type": "file",
-   "size": 5941,
+   "size": 6291,
    "mode": "0o644",
-   "sha256": "c8e0df055172b48b30d7c8ff389a2efd43ff8237e2e113b9ae33b0caa354fc96"
+   "sha256": "0fb6e8de05e21e0ace78bf9a0ed0240af1d36946439958bfba57a2a8f48457ea"
   },
   {
    "path": "scripts/emulator_worker/inspect_hw.py",
@@ -5953,9 +5953,9 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 13095,
+   "size": 13242,
    "mode": "0o644",
-   "sha256": "09b2922bd27ec2abceee1a288b2705ccaa889a62e0f77eb5ff46aa061a9e565a"
+   "sha256": "1273269eecd2af93c8e4fa95df1407c4354374b6f122d0cefb03d28491660429"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",
@@ -5974,9 +5974,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 27646,
+   "size": 27868,
    "mode": "0o644",
-   "sha256": "7c94ac70d2d1b8e06d0c0f214cd5b2bf01760dedd5a2b0d5532f6b3b8dc905c7"
+   "sha256": "5641769028cce5e746f36dcb0538c9bdf034ddabb47c672c3981d5e78aa6aa3d"
   },
   {
    "path": "src/tool-domains/game-goals.js",

@@ -1,4 +1,4 @@
-"""Pack 8×8 GBC sprite objects for use alongside a full two-bank background."""
+"""Pack 8×8 or 8×16 GBC objects alongside a two-bank background."""
 
 from dataclasses import dataclass
 
@@ -11,9 +11,11 @@ from .gbtiles import tiles
 class Poses:
     banks: tuple
     frames: tuple
+    height: int = 8
 
     @property
     def counts(self):
+        """GBDK loads 16-byte tiles, including both halves of a tall object."""
         return tuple(len(data) // 16 for data in self.banks)
 
     @property
@@ -52,7 +54,7 @@ void show_{name}(uint8_t slot, uint8_t pose, int16_t x, int16_t y, uint8_t pal) 
     count = *part++;
     while (count--) {{
         if (x <= -8 - (int16_t)part[0] || x >= 160 - (int16_t)part[0] ||
-            y <= -8 - (int16_t)part[1] || y >= 144 - (int16_t)part[1]) {{
+            y <= -{self.height} - (int16_t)part[1] || y >= 144 - (int16_t)part[1]) {{
             hide_sprite(slot);
         }} else {{
             set_sprite_tile(slot, part[2]);
@@ -67,8 +69,15 @@ void show_{name}(uint8_t slot, uint8_t pose, int16_t x, int16_t y, uint8_t pal) 
 """
 
 
-def poses(images):
-    """One sheet for all actors. Index 0 is transparent. Tile IDs 128–255 stay free for backgrounds."""
+def poses(images, *, tall=False):
+    """Use tall=True with SPRITES_8x16. Object pairs stay in one bank at even tile IDs."""
+    if type(tall) is not bool:
+        raise ValueError("Choose tall=True for 8×16 objects or omit it for 8×8.")
+    tiles_per_object = 2 if tall else 1
+    height = 8 * tiles_per_object
+    stride = 16 * tiles_per_object
+    # Reserve tile IDs 128–255 in each bank for the default background.
+    capacity = 128 // tiles_per_object
     index = TileIndex()
     frames = []
     for n, pixels in enumerate(images):
@@ -76,24 +85,25 @@ def poses(images):
             raise ValueError("Split sheets longer than 255 poses.")
         if len(pixels) > 144 or any(len(row) > 160 for row in pixels):
             raise ValueError(f"Pose {n} exceeds the 160×144 screen.")
-        raw = tiles(pixels)
+        raw = tiles(pixels, tall=tall)
         columns = len(pixels[0]) // 8
         frame = []
         row_counts = {}
-        for start in range(0, len(raw), 16):
-            tile = raw[start:start + 16]
+        for start in range(0, len(raw), stride):
+            tile = raw[start:start + stride]
             if not any(tile):
                 continue
-            row, col = divmod(start // 16, columns)
+            row, col = divmod(start // stride, columns)
             row_counts[row] = row_counts.get(row, 0) + 1
             if row_counts[row] > 10 or len(frame) >= 40:
                 raise ValueError(f"Pose {n}, tile row {row}: allow 10 objects per scanline and 40 total.")
             number, flip = index.add(tile)
-            if number >= 256:
+            if number >= 2 * capacity:
                 raise ValueError(f"Pose {n} exceeds 256 unique sprite tiles after flips. Load a separate sheet.")
-            frame.append((col * 8, row * 8, number % 128, flip | (8 if number >= 128 else 0)))
+            bank, slot = divmod(number, capacity)
+            frame.append((col * 8, row * height, slot * tiles_per_object, flip | (bank << 3)))
         frames.append(tuple(frame))
     if not index.unique:
         raise ValueError("Supply at least one visible object. Use indices 1–3 for ink.")
-    banks = b"".join(index.unique[:128]), b"".join(index.unique[128:])
-    return Poses(banks, tuple(frames))
+    banks = b"".join(index.unique[:capacity]), b"".join(index.unique[capacity:])
+    return Poses(banks, tuple(frames), height)

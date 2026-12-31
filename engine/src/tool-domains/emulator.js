@@ -528,6 +528,8 @@ export function registerEmulatorTools(server, context) {
               break;
             case "memory":
             case "vram":
+              if (extra._meta?.["hermretro/runtime"] === 3 && input.limit !== undefined && input.limit !== input.length)
+                throw new Error("For a byte range use length alone. Remove the conflicting limit.");
               if (input.region === undefined || input.offset === undefined || input.length === undefined) {
                 throw new Error("Memory inspection requires a named region, offset, and bounded byte length.");
               }

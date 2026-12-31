@@ -6,12 +6,14 @@ import json
 import re
 
 from ..system import engines
-from . import scope
+from . import project_files, scope
 
 TOOLS = frozenset(
     {
         "chromatic_build_report",
         "chromatic_project_inspect",
+        "chromatic_graphics_analyze",
+        "chromatic_emulator_run",
         "chromatic_emulator_step",
         "chromatic_emulator_inspect",
         "chromatic_emulator_audio",
@@ -21,6 +23,12 @@ _ROUTE_PROBES = {"feedback", "debug", "sampleCount", "watch"}
 _ROUTE_OPTIONS = _ROUTE_PROBES | {"route", "includeImages", "imageLayout", "scale", "colorCorrection", "detail"}
 _SYMBOL = re.compile(r"[a-zA-Z_][a-zA-Z_0-9]{0,255}")
 SYMBOL_PAGE = 40
+_MEMORY_WINDOWS = {
+    "vram": (0x8000, 0xA000),
+    "wram": (0xC000, 0xE000),
+    "oam": (0xFE00, 0xFEA0),
+    "hram": (0xFF80, 0xFFFF),
+}
 
 
 def _input_object(pairs):
@@ -83,6 +91,11 @@ def _step(args):
     if args.keys() & {"find", "savedRoute", "trialPath", "routePath", "routeSteps"}:
         return args
     if "route" not in args:
+        # A single asserted sequence uses the same checkpoint machinery as a longer route.
+        if {"inputs", "expect"} <= args.keys() <= _ROUTE_OPTIONS | {"inputs", "expect"}:
+            step = {"inputs": args["inputs"], "expect": args["expect"]}
+            options = {key: value for key, value in args.items() if key not in step}
+            return {**options, "route": [_expect(_inputs(step))]}
         return _inputs(args)
     steps = args["route"]
     if (
@@ -101,6 +114,37 @@ def _step(args):
     return {**args, "route": [_expect(_inputs(step)) for step in steps]}
 
 
+def _inspect(args):
+    view = args.get("view")
+    if args == {"view": "screen", "detail": "full"}:
+        return {"view": "screen", "rect": [0, 0, 160, 144]}
+    if "symbol" in args and args.keys() <= {"symbol", "length"}:
+        return {"view": "memory", **args}
+    # Symbols have a continuation offset. A byte range must never be silently shortened.
+    limit = args.get("limit")
+    if view == "symbols" and type(limit) is int and limit > SYMBOL_PAGE:
+        return {**args, "limit": SYMBOL_PAGE}
+    if view in ("vram", "wram", "hram"):
+        if args.get("region", view) != view:
+            return args
+        args = {**args, "view": "vram" if view == "vram" else "memory", "region": view}
+    if args.get("view") not in ("memory", "vram") or "offset" not in args or "symbol" in args:
+        return args
+    region, offset = args.get("region"), args["offset"]
+    if not isinstance(region, str) or region not in _MEMORY_WINDOWS:
+        return args
+    # CPU addresses and relative offsets never overlap. Require the exact named
+    # window and leave banked offsets and range validation to the engine.
+    start, end = _MEMORY_WINDOWS[region]
+    if "bank" not in args and type(offset) is int and start <= offset < end:
+        args = {**args, "offset": offset - start}
+    length = args.get("length", limit)
+    if type(limit) is type(length) is int and length == limit:
+        # In a raw byte query there is only one count. Normal length and bank checks still apply.
+        return {**{k: v for k, v in args.items() if k != "limit"}, "length": limit}
+    return args
+
+
 def _canonical(name, args):
     if name == "chromatic_build_report":
         changes = args.get("changes")
@@ -113,19 +157,12 @@ def _canonical(name, args):
         return args
     if name == "chromatic_project_inspect" and not args:
         return {"summary": True}
+    if name == "chromatic_graphics_analyze" and "path" in args and "assetPath" not in args:
+        return {**{k: v for k, v in args.items() if k != "path"}, "assetPath": args["path"]}
     if name == "chromatic_emulator_audio" and args == {"view": "channels"}:
         return {}
     if name == "chromatic_emulator_inspect":
-        if args.get("view") == "vram" and "region" not in args:
-            return {**args, "region": "vram"}
-        if args == {"view": "screen", "detail": "full"}:
-            return {"view": "screen", "rect": [0, 0, 160, 144]}
-        if "symbol" in args and args.keys() <= {"symbol", "length"}:
-            return {"view": "memory", **args}
-        # Symbol results always give the continuation offset. Other views have no such cursor.
-        limit = args.get("limit")
-        if args.get("view") == "symbols" and type(limit) is int and limit > SYMBOL_PAGE:
-            return {**args, "limit": SYMBOL_PAGE}
+        return _inspect(args)
     if name == "chromatic_emulator_step":
         return _step(args)
     return args
@@ -143,11 +180,17 @@ def request(name, args, session_id, conversation_id):
     if name not in TOOLS or not isinstance(options, dict):
         return args
     effective = _canonical(name, options)
-    if effective == options:
+    boot = name == "chromatic_emulator_run" and not options
+    if not boot and effective == options:
         return args
     access = scope.current(session_id, conversation_id)
     if not engines.of(access.engine).game_plugins or not access.visible(name) or access.refusal(name):
         return args
+    if boot:
+        rom = project_files.game_rom(access)
+        if not rom:
+            return args
+        effective = {"romPath": str(rom)}
     if options is args:
         return effective
     return {**args, "calls": [{**args["calls"][0], "arguments": effective}]}

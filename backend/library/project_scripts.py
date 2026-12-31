@@ -202,21 +202,30 @@ def _generator_hint(output):
         )
     if "FileNotFoundError" in output and "/frames/" in output and ".png" in output:
         return 'Use chromatic_emulator_inspect with {"view":"screen","rect":[0,0,16,8]} for pixels. Pass values to the script via args.'
-    if "invalid literal for int()" in output and "'.'" in output:
-        return "In kit:art use art.gbart.grid(rows) for dots and digits. Use pad=0 for short rows."
+    if "invalid literal for int()" in output and any(text in output for text in ("'.'", r"'\n'", "' '")):
+        return "In kit:art use art.gbart.grid(rows) for multiline art with dots, spaces and digits. Use pad=0 for short rows."
+    if "object of type 'int' has no len()" in output and "2bpp" in output.lower():
+        return "Pass a grid of rows to art.gbtiles.tiles(pixels). For ASCII rows use tiles(art.gbart.grid(rows))."
     if "cannot be interpreted as an integer" in output and "'bytes'" in output:
         return "Join tile blocks with b''.join(blocks). art.gbexport.c_array also accepts a list of byte blocks."
     if "palette conflicts" in output and "Inspect .conflicts" in output:
         return "Save .preview('scratch/atlas.png') and exit successfully before calling .header() to keep the preview."
-    if any(text in output for text in ("palette conflicts", "mixed palettes", "mixes palettes", "CONFLICTS:")):
-        return "One 8×8 cell can use four colors. With free slots try art.gbpalette.fit(pic, palettes, slots=8). Check .conflicts."
-    if any(text in output for text in ("tiles exceed bank", "atlas.counts[1]", "too many unique tiles")) or re.search(
-        r"assert\s+len\(tiles\)\s*<=?\s*25[56]\b", output
+    overflow = (
+        "tiles exceed bank",
+        "atlas.counts[1]",
+        "too many unique tiles",
+        "tile bank overflow",
+        "tile ids exceed",
+    )
+    if any(text in output.lower() for text in overflow) or re.search(
+        r"assert\s+len\((?:bg_)?tiles\)\s*<=?\s*(?:128|255|256)\b", output, re.IGNORECASE
     ):
         return (
-            "For a CGB background use art.gbatlas.pack to share flipped tiles across two VRAM banks. "
-            "Use atlas.header(name) to load both, or split backgrounds above 512 tiles."
+            "For a CGB background try atlas = art.gbatlas.pack(pic, first=0). It shares flips across two VRAM banks. "
+            "Check atlas.counts against sprite use. Load both with atlas.header(name) or split maps over 512 tiles."
         )
+    if any(text in output for text in ("palette conflicts", "mixed palettes", "mixes palettes", "CONFLICTS:")):
+        return "One 8×8 cell can use four colors. With free slots try art.gbpalette.fit(pic, palettes, slots=8). Check .conflicts."
     return None
 
 

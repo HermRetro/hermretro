@@ -44,7 +44,7 @@ def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
             raise RequestValidationError("Monitor one input at a time")
         validate(params)
         frame_profile.validate(params["offsets"], hooks)
-    if worker.active_buttons or worker.sampled_buttons or worker.controller_dirty:
+    if worker.controller_dirty or (not profiling and (worker.active_buttons or worker.sampled_buttons)):
         raise RequestValidationError("Step one frame with buttons:[] before testing taps")
     snapshot = io.BytesIO()
     worker.require_emulator().save_state(snapshot)
@@ -52,7 +52,11 @@ def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
     try:
         candidate.set_emulation_speed(0)
         if profiling:
-            return {"profile": frame_profile.measure(candidate, snapshot, worker.cancel_event, **params)}
+            # Release held buttons on the private copy at frame zero. Tap trials still
+            # need a neutral starting point for the comparison against idle.
+            neutral = [{"buttons": set(), "frames": params["frames"]}]
+            held = worker.active_buttons | worker.sampled_buttons
+            return {"profile": frame_profile.measure(candidate, snapshot, worker.cancel_event, inputs=neutral, held=held, **params)}
         sprites = Sprites(sprite_rows=monitor == "spriteRows") if monitor else None
         result = measure(candidate, snapshot, worker.cancel_event, cgb=worker.cgb, sprites=sprites, start=worker.frame if monitor else 0, **params)
         if sprites and sprites.over:

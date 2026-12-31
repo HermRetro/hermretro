@@ -17,6 +17,39 @@ async function generate(t, script) {
   return studio;
 }
 
+export async function verifyTallActors(t) {
+  const studio = await generate(t, `
+from pathlib import Path
+from art.gbart import blank
+from art.gbactors import poses
+from art.gbatlas import pack
+images = []
+for n in range(65):
+    cell = blank(8, 16)
+    cell[0][0] = 3
+    cell[1] = [(n >> bit) & 1 for bit in range(8)]
+    cell[13][2] = 2
+    images.append(cell)
+sheet = poses([*images, images[-1][::-1]], tall=True)
+assert sheet.counts == (128, 2)
+Path("src/wings.h").write_text(sheet.header("wings"))
+Path("src/bg.h").write_text(pack(blank(160,144)).header("bg"))
+`);
+  await studio.write("src/main.c", cMain(
+    ['#include "wings.h"', '#include "bg.h"', "const uint16_t colors[4]={0x7fff,0,0,0};"],
+    "set_bkg_palette(0,1,colors); set_sprite_palette(0,1,colors); draw_bg(); SPRITES_8x16; load_wings(); " +
+    "show_wings(0,63,8,8,0); show_wings(1,64,24,8,0); show_wings(2,65,40,-8,0);",
+  ));
+  const image = await shown(studio);
+  const dark = [];
+  for (let i = 0; i < 160 * 144; i++) if (image.data[4*i] < 128) dark.push([i % 160, Math.floor(i/160)]);
+  assert.deepEqual(dark, [
+    [46,6],[40,7],[8,8],[24,8],
+    [8,9],[9,9],[10,9],[11,9],[12,9],[13,9],[30,9],
+    [10,21],[26,21],
+  ]);
+}
+
 // Check all six displayed tiles against an independent bitmap, including spaces.
 export async function verifyBareLabel(t, script) {
   const { call, write } = await generate(t, script);

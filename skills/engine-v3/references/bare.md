@@ -79,7 +79,7 @@ print(sheet.counts, sheet.slots)
 Path("src/actors.h").write_text(sheet.header("actors"))
 ```
 
-Include once after `<gb/gb.h>`. Set sprite palette 0. While off use `SPRITES_8x8; load_actors(); SHOW_SPRITES;`. Draw `show_actors(0, pose, x, y, 0);` (slot, pose, left, top, palette). Only raw `move_sprite(i,x+8,y+16)` needs offsets. Reserve `actors_slots` per instance, 40 total, 10 per scanline. Tile IDs 0–127 per bank avoid default backgrounds. Each tile takes 16 bytes.
+After `<gb/gb.h>`, set sprite palette 0. With display off use `SPRITES_8x8; load_actors(); SHOW_SPRITES;`. Pair `poses(images,tall=True)` with `SPRITES_8x16`. Upload counts use 16-byte tiles. Draw `show_actors(slot,pose,x,y,0);` at top left. Only raw `move_sprite(i,x+8,y+16)` needs offsets. Reserve `actors_slots` each, 40 total, 10 per scanline. IDs 0–127 per bank avoid default backgrounds.
 
 ## Mixed palettes
 

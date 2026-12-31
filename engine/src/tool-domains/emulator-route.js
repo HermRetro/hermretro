@@ -268,13 +268,13 @@ async function liveRoute(
 
 export async function playStep(emulator, { debug, until, watch, route, ...options }, signal, probes, budget) {
   if (route) {
-    if (
-      budget?.v3 &&
-      !budget.perStep &&
-      !until &&
-      Object.keys(options).every((k) => k === "sampleCount" || k === "feedback")
-    )
+    if (budget?.v3 && !budget.perStep) {
+      if (until || Object.keys(options).some((k) => k !== "sampleCount" && k !== "feedback"))
+        throw new EmulatorError(
+          "Put inputs and until inside each route step. Omit top-level inputs, buttons and frames. Nothing advanced.",
+        );
       return liveRoute(emulator, route, signal, probes, { debug, watch, ...options });
+    }
     if (probes?.monitor && (watch || debug))
       throw new EmulatorError(
         "Remove watch and debug from route calls. Use expect.variables inside each step, or use inputs with debug.",

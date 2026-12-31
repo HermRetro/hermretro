@@ -30,8 +30,8 @@ def label(message, *, font=None, ink=3, paper=0):
 
 
 def _variants(tile):
-    # Reverse row pairs, preserving the low and high bitplanes of each row.
-    vertical = b"".join(tile[i:i + 2] for i in range(14, -1, -2))
+    # A vertical flip reverses all 8 or 16 rows, keeping each row's bitplanes together.
+    vertical = b"".join(tile[i:i + 2] for i in range(len(tile) - 2, -1, -2))
     yield tile, 0
     yield tile.translate(_REVERSE), 0x20
     yield vertical, 0x40

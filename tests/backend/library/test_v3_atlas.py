@@ -180,6 +180,26 @@ assert art.slots == 1
 full = list(cells(256))
 assert poses([full[0], blank(8,8)]).frames[1] == ()
 assert poses([[a + b for a,b in zip(full[0],full[1])],*full[2:]]).counts == (128,128)
+paired = [cell + blank(8,8) for cell in full[:129]]
+sheet = poses(paired[:128] + [paired[64][::-1]], tall=True)
+assert sheet.counts == (128,128)
+assert sheet.frames[63] == ((0,0,126,0),)
+assert sheet.frames[64] == ((0,0,0,8),)
+assert sheet.frames[127] == ((0,0,126,8),)
+assert sheet.frames[-1] == ((0,0,0,0x48),)
+assert poses([paired[0] + paired[1]], tall=True).frames[0][1] == (0,16,2,0)
+for images, message in [
+    (paired, "256 unique"),
+    ([blank(8,8)], "8×16"),
+    ([blank(88,16,2)], "10 objects"),
+    ([blank(64,96,3)], "40 total"),
+]:
+    try:
+        poses(images, tall=True)
+    except ValueError as error:
+        assert message in str(error), error
+    else:
+        raise AssertionError(message)
 for images, message in [
     ([blank(88,8,1)], "10 objects"),
     ([blank(64,48,2)], "40 total"),

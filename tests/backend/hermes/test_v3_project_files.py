@@ -6,7 +6,7 @@ import unittest
 from dataclasses import replace
 from unittest.mock import Mock, patch
 
-from backend.hermes import catalog, file_feedback, host, project_files, scope
+from backend.hermes import catalog, file_feedback, host, project_files, scope, v3_requests
 from backend.library import Access
 from backend.system import engines
 from tests.support import isolated_home, make_c_game
@@ -31,6 +31,36 @@ class ProjectFiles(unittest.TestCase):
             schema = {"description": "native", "parameters": {"properties": {"path": {"type": "string"}}}}
             self.assertIn(tip, json.dumps(catalog._schema(name, schema, self.access)))
             self.assertNotIn(tip, json.dumps(schema))
+
+    def test_empty_boot_selects_only_one_standard_readable_game_rom(self):
+        name = "chromatic_emulator_run"
+        build = self.root / "build"
+        rom = build / "game.gbc"
+        expected = {"romPath": str(rom)}
+        self.assertEqual(v3_requests.request(name, {}, "chat", None), expected)
+        self.assertTrue(scope.permitted(self.access, name, expected))
+        request = {"calls": [{"name": name}]}
+        result = v3_requests.request("tool_call", request, "chat", None)
+        self.assertEqual(result["calls"][0]["arguments"], expected)
+        self.assertNotIn("arguments", request["calls"][0])
+        for option in ({"restart": True}, {"verify": "check"}, {"romPath": "build/other.gb"}):
+            self.assertIs(v3_requests.request(name, option, "chat", None), option)
+        second = build / "game.gb"
+        second.write_bytes(rom.read_bytes())
+        self.assertEqual(v3_requests.request(name, {}, "chat", None), {})
+        second.rename(build / "other.gb")
+        os.link(rom, build / "copy.gbc")
+        self.assertEqual(v3_requests.request(name, {}, "chat", None), {})
+
+    def test_compiler_log_shorthand_is_read_only_and_bound_to_the_current_project(self):
+        path = self.root / "build" / "logs" / "game.gbc.log"
+        path.parent.mkdir()
+        path.write_text("compiler")
+        args = {"path": "build/logs/game.gbc.log"}
+        self.assertEqual(project_files.request("read_file", args, self.access), {"path": str(path)})
+        self.assertIs(project_files.request("write_file", args, self.access), args)
+        os.link(path, path.with_suffix(".copy"))
+        self.assertIs(project_files.request("read_file", args, self.access), args)
 
     def test_short_writes_and_single_file_patches_keep_the_native_request_and_its_result(self):
         for name, fields in [

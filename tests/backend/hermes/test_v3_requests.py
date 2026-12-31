@@ -40,6 +40,67 @@ class Requests(unittest.TestCase):
         for args in ({"region": "wram", "symbol": "hp"}, {"symbol": "hp", "view": "oam"}):
             self.check("emulator_inspect", args, args)
 
+    def test_graphics_analysis_uses_the_requested_asset_only(self):
+        self.check("graphics_analyze", {"path": "art/cover.png"}, {"assetPath": "art/cover.png"})
+        args = {"path": "art/cover.png", "assetPath": "art/tiles.png"}
+        self.check("graphics_analyze", args, args)
+        self.check("graphics_analyze", {}, {})
+
+    def test_raw_byte_ranges_use_one_count_without_truncating_or_changing_banks(self):
+        vram = {"view": "vram", "region": "vram", "offset": 0}
+        self.check("emulator_inspect", {**vram, "limit": 20}, {**vram, "length": 20})
+        self.check("emulator_inspect", {**vram, "limit": 64, "length": 64}, {**vram, "length": 64})
+        for region in ("wram", "hram"):
+            address = {"region": region, "offset": 336, "length": 40}
+            self.check("emulator_inspect", {"view": region, **address}, {"view": "memory", **address})
+        self.check(
+            "emulator_inspect",
+            {"view": "wram", "offset": 12, "bank": 4, "limit": 257},
+            {"view": "memory", "region": "wram", "offset": 12, "bank": 4, "length": 257},
+        )
+        for args in (
+            {**vram, "limit": 4, "length": 5},
+            {**vram, "limit": True, "length": 1},
+            {**vram, "limit": 1, "length": True},
+            {**vram, "limit": 4, "region": "wram"},
+            {**vram, "limit": 4, "view": "wram"},
+            {**vram, "limit": 4, "view": ["vram"]},
+            {"view": "oam", "limit": 10},
+            {"view": "memory", "symbol": "hp", "limit": 1},
+            {"view": "sram", "offset": 0, "limit": 4},
+        ):
+            self.check("emulator_inspect", args, args)
+
+    def test_cpu_addresses_must_be_inside_the_named_region_without_a_bank(self):
+        for region, start, end in (
+            ("vram", 0x8000, 0xA000),
+            ("wram", 0xC000, 0xE000),
+            ("oam", 0xFE00, 0xFEA0),
+            ("hram", 0xFF80, 0xFFFF),
+        ):
+            raw = {"view": "memory", "region": region, "length": 32}
+            for offset in (start, start + 32, end - 1):
+                self.check("emulator_inspect", {**raw, "offset": offset}, {**raw, "offset": offset - start})
+            for offset in (0, start - 1, end, 0xFF40, 0xFFFF):
+                args = {**raw, "offset": offset}
+                self.check("emulator_inspect", args, args)
+            banked = {**raw, "bank": 1, "offset": start}
+            self.check("emulator_inspect", banked, banked)
+
+    def test_single_assertion_keeps_all_inputs_images_and_probes(self):
+        inputs = [{"buttons": ["b"], "frames": 4}, {"buttons": [], "frames": 8}]
+        step = {"inputs": inputs, "expect": {"variables": {"peeking": 1}}}
+        probes = {"includeImages": True, "feedback": True, "debug": {"variableNames": ["peeking"]}}
+        self.check("emulator_step", {**step, **probes}, {"route": [step], **probes})
+        self.check(
+            "emulator_step",
+            {"inputs": ["b:4", "-:8"], "expect": {"peeking": 1}},
+            {"route": [{**step, "inputs": "b:4 -:8"}]},
+        )
+        for other in ({"route": [step]}, {"frames": 12}, {"find": {}}, {"until": {"variable": "peeking"}}):
+            args = {**step, **other}
+            self.check("emulator_step", args, args)
+
     def test_full_screen_and_observed_route_shorthands(self):
         self.check(
             "emulator_inspect", {"view": "screen", "detail": "full"}, {"view": "screen", "rect": [0, 0, 160, 144]}

@@ -31,6 +31,9 @@ g.build()`,
   await call("emulator_run", { romPath: build.rom.path, restart: true, recording: false });
   const read = { view: "memory", symbol: "lamp15" };
   const initial = await call("emulator_inspect", read);
+  const raw = { view: "vram", region: "vram", offset: 0, length: 20 };
+  assert.equal((await attempt("emulator_inspect", { ...raw, limit: 15 })).isError, true);
+  assert.equal((await call("emulator_inspect", raw)).hex.length, 40);
   assert.equal(initial.value, 300);
   assert.equal(initial.length, 2);
   assert.equal((await call("emulator_inspect", { ...read, length: 1 })).value, 44);

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { guides } from "./guides.mjs";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
-import { verifyBareActors, verifyBareAtlas, verifyBareLabel, verifyBarePalette } from "./bare-label.mjs";
+import { verifyBareActors, verifyBareAtlas, verifyBareLabel, verifyBarePalette, verifyTallActors } from "./bare-label.mjs";
+
+test("bare tall sprites load both halves across banks, flip the pair and clip above the screen", { skip }, verifyTallActors);
 
 // Fill in the game-specific inputs omitted by a short reference fragment.
 const yard = `from PIL import Image

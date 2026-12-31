@@ -77,7 +77,7 @@ def composed_schema(name, advertised, policy):
             result["description"] = "Use {} for converted rooms, fields, checks and C sources."
         elif name == "chromatic_emulator_run" and "verify" in fields:
             result["description"] = (
-                "Boot or reuse a ROM. includeImages returns its frame. tryInput probes a copy. "
+                "Boot or reuse romPath. {} uses the only standard game build. includeImages returns its frame. tryInput probes a copy. "
                 "Use recording:{} for a fresh recording. Omit outputPath. Use verify with romPath alone for a named check."
             )
             if "recording" in fields:
@@ -124,15 +124,17 @@ def composed_schema(name, advertised, policy):
                 fields["limit"]["description"] = (
                     "1–40 OAM entries, symbols or top screen colors. More symbols via offset:next."
                 )
-                fields["offset"]["description"] = "Symbols page start (use next), or byte offset for memory and VRAM."
-            if "length" in fields:
-                fields["length"]["description"] = "Required for raw bytes. With a symbol, 1–256 bytes."
-            if "includeScanlineSummary" in fields:
-                fields["includeScanlineSummary"]["description"] = (
-                    "Count sprite pressure across OAM with view:oam or view:screen."
+                fields["offset"]["description"] = (
+                    "Symbols page start (next) or region byte offset. Without bank, a CPU address in that region also works."
                 )
+            if "length" in fields:
+                fields["length"]["description"] = "Raw bytes 1–2048. With a symbol, 1–256."
+            if "includeScanlineSummary" in fields:
+                fields["includeScanlineSummary"]["description"] = "Sprite counts by row for oam or screen."
             if "region" in fields:
-                fields["region"]["description"] = "Required for raw memory. Defaults to vram with view:vram."
+                fields["region"]["description"] = (
+                    "Required for raw memory. VRAM example {view:vram,offset:0,length:64}."
+                )
         elif name == "chromatic_game_info" and "controls" in fields:
             width = fields["controls"].get("additionalProperties", {}).get("maxLength", 120)
             result["description"] = (
