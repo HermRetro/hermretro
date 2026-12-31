@@ -249,11 +249,12 @@ class ProjectFiles(unittest.TestCase):
                 self.assertEqual(query, {"path": folder, "target": "files", "pattern": "*", "limit": 20})
                 effective = project_files.request("search_files", query, scope.current("chat"))
                 self.assertIsNone(scope.authorize("search_files", effective, "chat", None))
-        (self.root / "art/private").symlink_to(self.home.base)
+        link = self.root / "art/blocked-art-link"
+        link.symlink_to(self.home.base)
         for path in ("art", "../art", str(self.home.base), str(self.root / "art")):
             blocked = scope.authorize("read_file", {"path": path}, "chat", None)
             self.assertNotIn("search_files", blocked["message"])
-            self.assertNotIn("private", blocked["message"])
+            self.assertNotIn(link.name, blocked["message"])
 
     def test_a_missing_art_path_does_not_prompt_another_read_with_an_absolute_path(self):
         for path in ("assets/art", "assets/art/make.py", "src/baked", "src/baked/index.json"):
