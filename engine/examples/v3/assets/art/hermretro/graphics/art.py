@@ -71,9 +71,14 @@ class Art:
                 elif sprite:
                     # Transparent ink does not affect sprite pixels. Even so, sharing a slot would
                     # couple later color changes, so leave the choice with the author.
-                    closest = min(bank, key=lambda row: sum(
-                        (a-b)**2 for ink in range(1, 4) for a, b in zip(colors[ink], row[ink])
-                    ))
+                    def distance(row):
+                        return sum(
+                            (a - b) ** 2
+                            for ink in range(1, 4)
+                            for a, b in zip(colors[ink], row[ink], strict=True)
+                        )
+
+                    closest = min(bank, key=distance)
                     inks = " ".join(bytes(rgb).hex() for rgb in closest)
                     hint = f'To share slot {bank.index(closest)}, try "{inks}". Check g.art.palette_budget(sprite=True).'
                 if owner == "HUD" and names:

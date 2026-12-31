@@ -5,6 +5,7 @@ from __future__ import annotations
 from copy import deepcopy
 
 HEADER_READS = "SDK reads and searches take one file. Use gbdk:gb.h, gbdk:cgb.h, gbdk:hardware.h or gbdk:metasprites.h."
+CALL_EXAMPLE = '{"calls":[{"name":"TOOL","arguments":{}}]}'
 REPORT_FIELDS = "Include title and summary. Each change needs kind (added, changed or removed) and text."
 
 SCRIPT_LIMITS = (
@@ -57,6 +58,17 @@ _CONCISE = set(_SUMMARIES) | {
     "playtest",
     "rom_build",
 }
+
+
+def call_retry(args):
+    """Diagnose the outer shape only. Do not repeat the payload or infer a target."""
+    if isinstance(args, dict) and "name" in args:
+        issue = "Move name inside calls[0], before arguments."
+    elif isinstance(args, dict) and isinstance(args.get("calls"), str):
+        issue = "calls was a string. Start a new array with the tool name first."
+    else:
+        issue = "Send one call with a tool name and an arguments object."
+    return f"Nothing ran. {issue} Use {CALL_EXAMPLE} without JSON string encoding."
 
 
 def file_schema(name, advertised):

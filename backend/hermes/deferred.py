@@ -68,7 +68,7 @@ def file_alternatives(missing, policy):
 
 def _call_schema(params, calls, policy):
     """Close only the envelope. The selected tool owns the contents of arguments."""
-    example = '{"calls":[{"name":"TOOL","arguments":{}}]}'
+    example = tool_hints.CALL_EXAMPLE
     if policy.visible("chromatic_project_inspect") and not policy.refusal("chromatic_project_inspect"):
         example = '{"calls":[{"name":"chromatic_project_inspect","arguments":{"summary":true}}]}'
     params["additionalProperties"] = False

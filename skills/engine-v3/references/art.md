@@ -1,8 +1,6 @@
 # Sprites and tiles
 
-160×144 pixels, 20×18 tiles. Eight background palettes including HUD, eight sprite palettes. Four colors each. In sprites `0` and `.` mean transparent.
-
-Check `g.art.palette_budget([gold, ice], sprite=True)` before adding poses. Pass palette names or color sets. `first_overflow` indexes the first excess set from zero. Omit `sprite` for backgrounds.
+160×144, 20×18 tiles. Eight palettes each for backgrounds (including HUD) and sprites. Four colors per palette. Sprite `0` and `.` are transparent. Check slots with `g.art.palette_budget(["ffd350","b8eaff"],sprite=True)`.
 
 ```python
 from hermretro import Game
@@ -17,11 +15,10 @@ g.check("pier","down:20",hero={"y":80},overflow=0,screen=True)
 g.build()
 ```
 
-`markers` labels painted cells. `materials` adds collision. Check silhouettes on ROM.
+`markers` locates cells. `materials` adds collision. Check silhouettes on ROM.
 
-* Use rows, spaced pixels or [RGBA PNG](images.md). Put scenery on the background.
-* Sprites share 40 OAM pieces, 10 per scanline. A full 80×64 canvas takes all 40 at `sprite_height=16`. Default height is 8.
-* GBC-only games fit 256 sprite tiles across both VRAM banks. Dual-mode and DMG fit 128. Set [contrast](devices.md) with `g.shades`.
-* `g.draw("moth","x","y")` takes pixels or C expressions.
+* Rows, spaced pixels or [RGBA PNG](images.md). `g.draw("moth","x","y")` accepts C expressions.
+* 40 OAM pieces, 10 per scanline. Full 80×64 uses 40 at `sprite_height=16` (default 8).
+* GBC fits 256 sprite tiles across two banks. DMG and dual fit 128. Use [g.shades](devices.md) for contrast.
 
-[Stamps and palettes](canvas.md) · [Poses](animation.md) · [Effects](effects.md) · [Limits](diagnostics.md)
+[Palettes](canvas.md) · [Poses](animation.md) · [Effects](effects.md) · [Limits](diagnostics.md)

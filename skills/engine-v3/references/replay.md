@@ -1,20 +1,18 @@
 # Replay a ROM
 
-Read `routeChecks.fixedPassed` for passes, `results` for the rest. Request `detail:"full"` for inputs. To replay from boot pass `romPath` and `verify:"reach"` to `chromatic_emulator_run` with your check name. From the current state use `savedRoute` on `chromatic_emulator_step`.
+See `routeChecks.fixedPassed` and `results`. Request `detail:"full"` for inputs. From boot use `chromatic_emulator_run` with just `romPath` and `verify:"reach"` (check name). From here use `chromatic_emulator_step` with `savedRoute`.
 
 ## Inspect without advancing
 
-* Include `debug` on the move to read up to 32 final globals. To read them now use `chromatic_emulator_step {"frames":0,"debug":{"variableNames":["score","lives"]},"includeImages":false}`.
-* Find non-static globals with `chromatic_emulator_inspect {"view":"symbols","symbol":"score"}`. Omit the filter for all. Read bytes with `{"view":"memory","symbol":"score","length":2}`.
-* Inspect the display control byte with `{"view":"memory","symbol":"LCDC_REG","length":1}` if the build exports it.
-* `chromatic_emulator_input_test {"button":"a","variable":"score","profileFrames":90}` measures taps and pacing on a copy. `tapSetup` reports a neutral frame before taps when buttons were held. The profile starts at the original frame.
-* Sprites use `{"view":"oam","offset":0,"limit":8}`. Slots precede `visibleOnly` filtering. Page sprites or symbols with `offset:next`.
-* Without vision use `chromatic_emulator_inspect {"view":"screen","includeScanlineSummary":true}` for tile coverage, RGB counts and sprite limits together. Add `"rect":[8,16,16,8]` for exact indexed pixels and their color key. Scripts cannot open emulator screenshots.
+* Read up to 32 globals after a move, or now with `chromatic_emulator_step {"frames":0,"debug":{"variableNames":["score","lives"]},"includeImages":false}`.
+* Find globals with `chromatic_emulator_inspect {"view":"symbols","symbol":"score"}`. Omit the filter for all. Static names are private.
+* Read `{"view":"memory","symbol":"score","length":2}`. For display control use `"LCDC_REG"` and length 1 if exported.
+* `chromatic_emulator_input_test {"button":"a","variable":"score","profileFrames":90}` profiles a copy from here. For held inputs `tapSetup` reports one neutral frame before tap trials.
+* `{"view":"oam","offset":0,"limit":8}` pages before `visibleOnly`. Use `offset:next` for sprites or symbols.
+* `{"view":"screen","includeScanlineSummary":true}` gives tiles, RGB counts and sprite limits. Add `"rect":[8,16,16,8]` for indexed pixels and colors. Scripts cannot open screenshots.
 
-## After an edit
+## After edits
 
-Use `chromatic_project_inspect {"summary":true}`. `lastConversion` lists [bindings](controls.md), state, actors and plugins. `lastVerification` checks the ROM, sources and play-routes.json. Rebuild stale results. Every build replays all checks.
+`chromatic_project_inspect {"summary":true}` returns `lastConversion` ([bindings](controls.md), state, actors, plugins) and `lastVerification` (ROM, sources, routes). Rebuild stale results. All checks rerun. Pair `g.covers("edge","motion","world")` with `routeChecks.regression` for affected checks.
 
-With `g.covers("edge","motion","world")`, see `routeChecks.regression` for changed systems and relevant checks.
-
-[ROM checks](play.md) · [Goals and input proofs](proofs.md) · [Plain C checks](bare-routes.md) · [Diagnostics](diagnostics.md) · [Battery checks](saves.md)
+[Checks](play.md) · [Proofs](proofs.md) · [Bare C](bare-routes.md) · [Diagnostics](diagnostics.md) · [Saves](saves.md)

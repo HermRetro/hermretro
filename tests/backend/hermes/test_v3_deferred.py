@@ -97,7 +97,16 @@ class DeferredTools(unittest.TestCase):
             ):
                 sent = v3_requests.request("tool_call", request, "chat", None)
                 self.assertIs(sent, request)
-                self.assertEqual(scope.authorize("tool_call", sent, "chat", None)["action"], "block")
+                refusal = scope.authorize("tool_call", sent, "chat", None)
+                self.assertEqual(refusal["action"], "block")
+                message = refusal["message"]
+                self.assertNotIn("chromatic_game_info", message)
+                if "name" in request:
+                    self.assertIn("Move name inside calls[0]", message)
+                elif isinstance(request["calls"], str):
+                    self.assertIn("calls was a string", message)
+                else:
+                    self.assertIn("one call", message)
 
     def test_search_listing_does_not_offer_an_unavailable_name_or_a_shared_count(self):
         listing = (

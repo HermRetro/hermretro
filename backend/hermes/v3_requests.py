@@ -219,9 +219,13 @@ def _canonical(name, args):
         inner = args["arguments"]
         if isinstance(inner, dict) and {"names"} <= inner.keys() <= {"names", "events"}:
             return inner
-    if name == "chromatic_emulator_run" and "scale" in args and "includeImages" not in args:
-        if type(args["scale"]) is int and 1 <= args["scale"] <= 6 and not args.keys() & {"testStart", "verify"}:
-            return {**args, "includeImages": True}
+    if (
+        name == "chromatic_emulator_run"
+        and not args.keys() & {"includeImages", "testStart", "verify"}
+        and type(args.get("scale")) is int
+        and 1 <= args["scale"] <= 6
+    ):
+        return {**args, "includeImages": True}
     if name == "chromatic_build_report":
         changes = args.get("changes")
         if isinstance(changes, list) and len(changes) <= 8 and all(isinstance(item, dict) for item in changes):

@@ -683,7 +683,7 @@
     "assets/art/hermretro/game.py": "23f1e1a833433bdba71b087f42eb812aca5d68c8748b6783cfa61d3f07503cd5",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "d9b9536c7516fc0e7090657a30c87d579565f8d3edede7f34ec49796591efddb",
-    "assets/art/hermretro/graphics/art.py": "dd484007361037c4dc04e94debdbdba21b58467e9665aa88873c9099f3b6f610",
+    "assets/art/hermretro/graphics/art.py": "47f1b60aa47eaffec1f2eee339be02402eb35354c08f05a020decc95ad747d3b",
     "assets/art/hermretro/graphics/aseprite.py": "121490e130df794bd87035f16972c3ca6268bd8d0307f67772dd34a0f74029a0",
     "assets/art/hermretro/graphics/background.py": "26a0e25fb0a9c9b79ae313f74ae6a631d34f061cf087458ae8438af5a3bac9b7",
     "assets/art/hermretro/graphics/cache.py": "2938f1dfbcd7233be473ec6d28d7823d12fe550c41416f522e3777c59778e2e5",

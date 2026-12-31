@@ -275,11 +275,7 @@ def guard_engine(tool_name=None, args=None, session_id=None, conversation_id=Non
 def authorize(tool_name, args, session_id, conversation_id):
     try:
         if tool_name == "tool_call" and not wrapped(args):
-            return {
-                "action": "block",
-                "message": 'Nothing ran. Use one call in an array: {"calls":[{"name":"TOOL","arguments":{}}]}. '
-                'Pass calls and arguments directly, without JSON string encoding.',
-            }
+            return {"action": "block", "message": tool_hints.call_retry(args)}
         if tool_name in ("terminal", "execute_code", "process_manage"):
             return {"action": "block", "message": "Run a project helper with chromatic_project_script."}
         if (tool_name or "").removeprefix("chromatic_") in engines.UNBOUND:

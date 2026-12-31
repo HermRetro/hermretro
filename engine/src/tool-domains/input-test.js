@@ -11,7 +11,7 @@ export function registerInputTest(server, { emulator, selectedProject, safely })
     {
       title: "Test tap response",
       description:
-        "Test button + WRAM variable (u8 or x:i16) against neutral or expected on a C game copy. Defaults: 16 offsets, hold 1, within 6. profileFrames measures neutral joypad, vsync and render calls. V3 lets you combine both and releases held buttons for one frame on the copy before taps. No live advance.",
+        "Test taps or profile frame pacing on a private copy of a C game. Give button and WRAM variable (u8 or x:i16). Defaults are 16 offsets, hold 1, within 6. profileFrames counts neutral joypad, vsync and render calls. V3 can do both and releases held buttons one frame before taps. No live advance.",
       inputSchema: z
         .object({
           profileFrames: z.number().int().min(1).max(600).optional(),

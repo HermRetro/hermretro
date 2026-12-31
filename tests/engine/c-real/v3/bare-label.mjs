@@ -85,13 +85,14 @@ for n in range(360):
         cell[1 + bit // 5][bit % 5] = 3 * ((min(n,356) >> bit) & 1)
     flip = max(0, n - 356)
     blit(pic, cell, n % 20 * 8, n // 20 * 8, flip_x=flip & 1, flip_y=flip & 2)
-bg = pack(pic)
-assert bg.counts == (256, 101)
-Path("src/map.h").write_text(bg.header("map"))
+# A short first map uploads the full shared banks. The second must draw without reloading.
+top, bg = pack_many([pic[:8], pic])
+assert bg.counts == (256, 101) and bg == pack(pic)
+Path("src/map.h").write_text(top.header("top") + bg.header("map", load_tiles=False))
 `);
   await studio.write("src/main.c", cMain(
     ['#include "bay.h"', '#include "map.h"', "uint16_t points;", "const uint16_t colors[4]={0x7fff,0x1234,0x4567,0};"],
-    "set_bkg_palette(0,1,colors); draw_bay(); draw_map(); points=357;",
+    "set_bkg_palette(0,1,colors); draw_bay(); draw_top(); draw_map(); points=357;",
   ));
   const image = await shown(studio);
   for (let y=0; y<144; y++) for (let x=0; x<160; x++) {
