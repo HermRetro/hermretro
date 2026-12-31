@@ -174,7 +174,6 @@ test("live V3 routes check up to 16 endpoints and keep the final sample within t
   assert.throws(() => run([...route, leg()]));
   await assert.rejects(playStep(emulator, { route: Array(9).fill(leg()) }), /8 samples/);
   await assert.rejects(run([...route.slice(0, 15), leg([], 3600)]), /3600 frames/);
-  await assert.rejects(run([...route.slice(0, 15), { inputs: "-:1 ".repeat(50) }]), /64 inputs/);
   assert.equal(emulator.calls.length, 0);
   const { observation, watchResult } = await run(route);
   assert.equal(watchResult.route.steps.length, 16);
@@ -182,6 +181,23 @@ test("live V3 routes check up to 16 endpoints and keep the final sample within t
   assert.deepEqual(observation.samples.map((s) => s.inputIndex), [1, 3, 5, 7, 9, 11, 13, 15]);
   assert.equal(observation.samples.at(-1).frame, observation.frame);
   assert.equal(observation.recordingSpan.toActionIndex, 16);
+});
+
+test("only V3 live routes allow 128 inputs across separately validated controller steps", async () => {
+  const batch = { inputs: "-:1 ".repeat(64) };
+  for (const probes of [undefined, { monitor: {} }]) {
+    const emulator = player();
+    const run = (route) => playStep(emulator, { route }, undefined, probes, { v3: true });
+    await assert.rejects(run([batch, batch, leg()]), /129\/128 inputs.*Nothing advanced/);
+    await assert.rejects(run([leg(), { inputs: "a:1 ".repeat(65) }]), /Step 1: .*1–64 inputs.*Nothing advanced/);
+    await assert.rejects(run([batch, { inputs: "wrong:1" }]), /Step 1: .*Nothing advanced/);
+    await assert.rejects(run([batch, leg([], 3537)]), /3601\/3600 frames/);
+    await assert.rejects(playStep(emulator, { route: [batch, leg()] }, undefined, probes), /64 inputs/);
+    assert.equal(emulator.calls.length, 0);
+    const result = await run([batch, batch]);
+    assert.equal(result.watchResult.route.status, "completed");
+    assert.deepEqual(emulator.calls.map(({ inputs }) => inputs.length), [64, 64]);
+  }
 });
 
 test("route watches merge in frame order, respect the total event cap, and include the failed leg", async () => {

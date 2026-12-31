@@ -14,6 +14,7 @@ EDITS = ("write_file", "patch")
 TOOLS = READS + EDITS
 _FOLDERS = frozenset({"src", "art", "scratch", "assets", "docs"})
 _ROOT_FILES = frozenset({"gbdk.json", "play-routes.json", "README.md"})
+_READABLE_ROOT_FILES = _ROOT_FILES | {"game.json", "cover.png"}
 _ENTRY_FILES = ("src/main.c", "assets/art/make.py")
 
 
@@ -38,7 +39,8 @@ def _relative_target(name, path, access):
     parts = relative.parts
     if not parts or relative.is_absolute() or ".." in parts or "\\" in path or any(ord(c) < 32 for c in path):
         return None
-    if str(relative) not in _ROOT_FILES and parts[0] not in _FOLDERS:
+    names = _READABLE_ROOT_FILES if name in READS else _ROOT_FILES
+    if str(relative) not in names and parts[0] not in _FOLDERS:
         return None
     if name != "search_files" and (path.endswith("/") or len(parts) == 1 and parts[0] in _FOLDERS):
         return None

@@ -430,6 +430,15 @@ class SourceFeedback(unittest.TestCase):
             messages = pair("chromatic_rom_build", json.dumps({"structuredContent": {**full, **fields}}))
             self.assertEqual(file_feedback.compact(messages, studio=True, composed=True), messages)
 
+    def test_rejecting_a_copy_is_foreshadowed_once_only_for_v3_asset_cover_candidates(self):
+        generated = pair("chromatic_project_script", '{"ok":true,"changed":["assets/card/level_cover.PNG"]}')
+        shown = file_feedback.compact(generated + generated, studio=True, composed=True)
+        self.assertIn("art/cover.png", shown[1]["content"])
+        self.assertNotIn("art/cover.png", shown[3]["content"])
+        self.assertNotIn("art/cover.png", file_feedback.compact(generated, studio=True)[1]["content"])
+        generated[1]["content"] = '{"ok":false,"changed":["assets/cover.png"]}'
+        self.assertEqual(file_feedback.compact(generated, studio=True, composed=True), generated)
+
     def test_v3_warns_before_a_helper_tries_to_access_routes(self):
         self.path = "/game/scratch/update.py"
         edit = self.write('from pathlib import Path\nPath("./play-routes.json").read_text()')

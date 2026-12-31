@@ -287,6 +287,21 @@ g.build()`,
   },
 );
 
+test("V3 plays a 65-input live route and refuses oversized requests before the first press", { skip }, async (t) => {
+  const { call, attempt, build } = await compose(t, lamp + '\ng.check("light","a:4 -:10",lit=1)\ng.build()');
+  const before = await call("emulator_run", { romPath: build.rom.path, recording: false, restart: true });
+  const batch = { inputs: "-:11 ".repeat(64) };
+  const tap = { inputs: "a:54", expect: { variables: { lit: 1 } } };
+  for (const route of [[tap, batch, batch], [tap, { inputs: "-:1 ".repeat(65) }], [tap, { inputs: "-:3547" }]]) {
+    assert.equal((await attempt("emulator_step", { route })).isError, true);
+    assert.equal((await call("emulator_status")).frame, before.frame);
+  }
+  const result = await call("emulator_step", { route: [batch, tap], includeImages: false });
+  assert.equal(result.advancedFrames, 758);
+  assert.equal(result.route.status, "completed");
+  assert.deepEqual(result.samples.map((sample) => sample.inputIndex), [63, 64]);
+});
+
 test("V3 neutral waits, sequence samples and route feedback preserve the actual ROM input", { skip }, async (t) => {
   const { call, attempt, build } = await compose(t, lamp + '\ng.check("light","a:4 -:10",lit=1)\ng.build()');
   const boot = await attempt("emulator_run", {

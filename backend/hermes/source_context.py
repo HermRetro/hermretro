@@ -94,6 +94,7 @@ class SourceContext:
         self.reuse_offered = not hints
         self.prototype_offered = not hints
         self.route_io_warned = not (hints and composed)
+        self.cover_warned = not (hints and composed)
         self.hardware = set()
         self.built()
 
@@ -121,6 +122,12 @@ class SourceContext:
     def generated(self, files):
         if not isinstance(files, list) or not all(isinstance(path, str) for path in files):
             return None
+        if not self.cover_warned and any(
+            path.startswith("assets/") and path.lower().endswith(".png") and "cover" in path.rsplit("/", 1)[-1].lower()
+            for path in files
+        ):
+            self.cover_warned = True
+            return "For chromatic_game_info draw a distinct title image at art/cover.png. Copies of assets/ fail."
         if "src/main.c" in files and not self.gap_offered:
             self.gap_offered = True
             self.offered = True

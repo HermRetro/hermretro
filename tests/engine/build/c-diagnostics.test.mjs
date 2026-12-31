@@ -162,6 +162,15 @@ test("SDCC's implicit declaration warning points to the header even beside an ar
   assert.match(diagnostics[4].suggestedAction, /declared size/);
 });
 
+test("SDCC identifies GBDK's reset name conflict without mislabeling other storage errors", async () => {
+  const error = "src/main.c:56: error 146: two or more storage classes in declaration for";
+  const lines = [error + " 'reset'", error + " 'reset_timer'"];
+  const diagnostics = await cOutputDiagnostics({success:false, staged:["src/main.c"], stdout:"", stderr:lines.join("\n")});
+  assert.deepEqual(diagnostics.map(d => d.message), lines);
+  assert.match(diagnostics[0].suggestedAction, /<gb\/gb.h>.*game_reset/);
+  assert.doesNotMatch(diagnostics[1].suggestedAction, /game_reset/);
+});
+
 test("a successful link can still leave the display unreachable after a byte counter wraps", async () => {
   const lines = [
     "src/main.c:769: warning 94: comparison is always true due to limited range of data type",

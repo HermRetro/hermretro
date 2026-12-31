@@ -61,6 +61,7 @@ SHARED = {
 # The service's own limits, which the worker does not hold, and why.
 SERVICE_ONLY = {
     "MAX_V3_CHECKS": "the service budgets the whole game before playing individual routes",
+    "MAX_V3_LIVE_ROUTE_INPUTS": "the service budgets a route before sending each step separately",
     "MAX_V3_STEP_FIELDS": "the service compares the named fields using separate reads of the same frame",
     "MAX_EMULATOR_SAMPLE_BYTES": "the bytes of one sample image the service reads back",
     "MAX_EMULATOR_REPLAY_MS": "how long the service waits for a replay's answer",

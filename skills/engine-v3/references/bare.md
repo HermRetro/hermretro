@@ -1,10 +1,10 @@
 # Bare C
 
-Read `src/main.c` and implement one interaction. Test a tap against idle before polishing. Substitute your global for `knots` in `chromatic_rom_build {"quickCheck":{"button":"a","variable":"knots"}}`. Use `{}` to build without a tap. Keep generators in `art/`. Leave `src/baked/` to the converter.
+Read `src/main.c`. Build one interaction. Compare A to idle with `chromatic_rom_build {"quickCheck":{"button":"a","variable":"knots"}}` using your global, or `{}` to compile. Generators go in `art/`. The converter owns `src/baked/`.
 
 ## ROM checks
 
-Create `play-routes.json` with `write_file`. If it exists, read it and patch by unique route name. Scripts cannot see root files. Each build checks 1–16 visible integer globals per step from boot. Read `verification`.
+Create `play-routes.json` with `write_file`. For edits read it and anchor each patch on a unique route name. Scripts cannot see root files. Builds check 1–16 visible integer globals per step from boot. Read `verification`.
 
 ```json
 {
@@ -16,20 +16,20 @@ Create `play-routes.json` with `write_file`. If it exists, read it and patch by 
 
 Up to eight steps and two zero-based screens per route. [Pixel checks and search](bare-routes.md) · [Inspect and replay](replay.md)
 
-Start the ROM with `chromatic_emulator_run`. Batch inputs, screen and audio changes and final globals.
+After `chromatic_emulator_run`, batch input, feedback and final globals.
 
 `chromatic_emulator_step {"route":[{"inputs":"a:4 -:8","expect":{"variables":{"knots":1}}},{"inputs":"a:4 -:8","expect":{"variables":{"knots":2}}}],"feedback":true,"debug":{"variableNames":["knots"]}}`
 
 ## GBDK
 
-* `search_files {"path":"gbdk:gb.h","pattern":"set_bkg_tiles"}`. Also `gbdk:cgb.h`, `gbdk:hardware.h` and `gbdk:metasprites.h`. Include `<gb/gb.h>` and `<gb/cgb.h>`.
+* `search_files {"path":"gbdk:gb.h","pattern":"set_bkg_tiles"}`. Also `gbdk:cgb.h`, `gbdk:hardware.h` and `gbdk:metasprites.h`. Include `<gb/gb.h>` and `<gb/cgb.h>`. Add `<gb/metasprites.h>` for `hide_sprites_range`. GBDK declares `reset()`. Name yours `game_reset()`.
 * `set_bkg_data` counts tiles, `set_bkg_palette` palettes. `set_bkg_tiles(x,y,w,h,ids)` takes w×h bytes. Use 16-bit counters for 360 cells. Raw map and attribute rows span 32 bytes.
 * `uint8_t down=joypad(), pressed=down & ~previous; previous=down;` once per frame.
-* In new games include `"coordinates.h"`. `hr_coord_t x=HR_Q4(159);` stores signed sixteenths (−2048 to <2048 px). Draw with `HR_PX4(x)`. For large maps use `hr_world_t x=HR_Q8(5000);` and `HR_PX8(x)`. Match velocity scale. Test 127, 128, 159 and both edges.
+* New games include `"coordinates.h"`. `hr_coord_t x=HR_Q4(159);` stores signed sixteenths (−2048 to <2048 px). Draw with `HR_PX4(x)`. Large maps use `hr_world_t x=HR_Q8(5000);` and `HR_PX8(x)`. Match velocity scale. Test 127, 128, 159 and both edges.
 
 ## Labels and tiles
 
-Use `chromatic_graphics_to_c` for PNGs. For generators add `chromatic_component_add {"names":["kit:art"]}` (includes `kit:lettering`). Save `art/labels.py` and run `chromatic_project_script {"script":"art/labels.py"}`.
+PNGs use `chromatic_graphics_to_c`. For generators use `chromatic_component_add {"names":["kit:art"]}` (includes `kit:lettering`), then `chromatic_project_script {"script":"art/labels.py"}`.
 
 ```python
 from pathlib import Path
@@ -47,7 +47,7 @@ Path("src/label.h").write_text(c_array("letters",data) + c_array("label",ids))
 
 Include `label.h` once. Use `set_bkg_data(32,sizeof letters/16,letters)` then `set_bkg_tiles(0,0,sizeof label,1,label)`. Reserve IDs. Repeats share tiles. Fit 20 cells. Extend `art/gbfont.py` for extra glyphs. For 8×8 grids call `tiles(grid(rows))` from `art.gbtiles` and `art.gbart`. Bit 7 is left. Pair low and high bytes per row.
 
-For GBC, `pack` reuses mirrored tiles and spills into VRAM bank 1.
+For large GBC backgrounds use `pack` to reuse mirrors and span both VRAM banks.
 
 ```python
 from pathlib import Path
@@ -61,7 +61,7 @@ print(bg.counts)
 Path("src/bay.h").write_text(bg.header("bay"))
 ```
 
-Include once after `<gb/gb.h>`. Call `draw_bay()` with display off. Supply palette 0. IDs 0–31 stay free in both banks. Account for shared sprite VRAM. Use capitals, digits and punctuation or `font=glyphs(rows,width=5)`.
+Include after `<gb/gb.h>`. Set palette 0. Call `draw_bay()` with display off. Both banks keep IDs 0–31 free. Budget sprite VRAM too. Use capitals, digits and punctuation or `font=glyphs(rows,width=5)`.
 
 ## Sprites
 

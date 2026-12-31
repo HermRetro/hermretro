@@ -15,7 +15,7 @@ DESCRIBE_LIMIT = 10
 _BATCHES = {
     "tool_search": ("queries", SEARCH_LIMIT, "One query per capability. For exact names use tool_describe."),
     "tool_describe": ("names", DESCRIBE_LIMIT, "Exact tool names. One name returns the full schema."),
-    "tool_call": ("calls", 1, "Exactly one {name, arguments} per call. Use tool_describe for fields."),
+    "tool_call": ("calls", 1, "Exactly one {name, arguments} per call. Call tool_describe and tool_search directly."),
 }
 _FILE_LOOKUPS = {
     "chromatic_project_files": "chromatic_project_inspect",

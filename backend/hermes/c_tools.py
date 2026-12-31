@@ -65,7 +65,7 @@ def composed_schema(name, advertised, policy):
         if name == "chromatic_project_create" and "foundation" in fields:
             fields["foundation"]["description"] = (
                 "runtime (default): edit assets/art/make.py, including C via g.helper and g.native. "
-                "bare: own the GBDK loop in src/main.c. Use kit:art for tiles and sprites."
+                "bare: own src/main.c. Use kit:art for graphics. Name restarts game_reset() because GBDK declares reset()."
             )
         elif name == "chromatic_project_script":
             result["description"] = (
@@ -99,7 +99,7 @@ def composed_schema(name, advertised, policy):
             for key, text in {
                 "frames": "Omit buttons for neutral. Use 0 with debug alone to read current values.",
                 "sampleCount": "1–8 evenly spaced frames across inputs, or a subset of route endpoints. Omit with sample:true.",
-                "route": "Up to 16 steps, 64 inputs, 3600 frames. expect.variables stops on a miss. Optional final debug and watch.",
+                "route": "16 steps, 64 inputs per step, 128 inputs and 3600 frames total. expect.variables stops on a miss. Optional final debug and watch.",
                 "feedback": "Compare screens and count frames with changing audio for the step or each route leg.",
             }.items():
                 if key in fields:
@@ -136,7 +136,8 @@ def composed_schema(name, advertised, policy):
         elif name == "chromatic_game_info" and "controls" in fields:
             width = fields["controls"].get("additionalProperties", {}).get("maxLength", 120)
             result["description"] = (
-                result.get("description", "") + f" Description ≤400 characters, action ≤{width}, cover ≤32 colors."
+                result.get("description", "")
+                + f" Description ≤400 characters, action ≤{width}, original cover art/cover.png outside assets/ ≤32 colors."
             )
             if "description" in fields:
                 fields["description"]["description"] = "Short game description, at most 400 characters."

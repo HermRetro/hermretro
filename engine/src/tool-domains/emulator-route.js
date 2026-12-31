@@ -7,6 +7,7 @@ import {
   MAX_EMULATOR_STEP_INPUTS,
   MAX_EMULATOR_STEP_SAMPLES,
   MAX_EMULATOR_WATCH_EVENTS,
+  MAX_V3_LIVE_ROUTE_INPUTS,
 } from "../emulator/emulator-limits.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
 
@@ -20,19 +21,20 @@ function expectedVariables(expect, symbols) {
   return names;
 }
 
-function combinedBudget(route, monitor, thinSamples) {
+function combinedBudget(route, monitor, liveV3) {
   // V3 live routes thin their pictures after execution. Other modes need an image per endpoint.
-  if (!thinSamples && route.length > MAX_EMULATOR_STEP_SAMPLES)
+  if (!liveV3 && route.length > MAX_EMULATOR_STEP_SAMPLES)
     throw new EmulatorError(`One route returns at most ${MAX_EMULATOR_STEP_SAMPLES} samples. Nothing advanced.`);
   const inputs = route.flatMap(({ inputs }) => inputs);
-  if (monitor) {
+  if (monitor || liveV3) {
+    const limit = liveV3 ? MAX_V3_LIVE_ROUTE_INPUTS : MAX_EMULATOR_STEP_INPUTS;
     const frames = inputs.reduce((sum, item) => sum + item.frames, 0);
-    if (inputs.length > MAX_EMULATOR_STEP_INPUTS || frames > MAX_EMULATOR_FRAMES)
+    if (inputs.length > limit || frames > MAX_EMULATOR_FRAMES)
       throw new EmulatorError(
-        `Route has ${inputs.length}/${MAX_EMULATOR_STEP_INPUTS} inputs and ${frames}/${MAX_EMULATOR_FRAMES} frames. Split across calls. Nothing advanced.`,
+        `Route has ${inputs.length}/${limit} inputs and ${frames}/${MAX_EMULATOR_FRAMES} frames. Split across calls. Nothing advanced.`,
       );
   }
-  stepInputs({ inputs });
+  if (!liveV3) stepInputs({ inputs });
 }
 
 async function prepare(emulator, route, debug, watch) {
@@ -88,11 +90,12 @@ export async function playRoute(
   route,
   signal,
   probes,
-  { perStep = false, audioSteps, feedback, debug, watch, thinSamples = false } = {},
+  { perStep = false, audioSteps, feedback, debug, watch, liveV3 = false } = {},
 ) {
-  // V2 files share a total frame budget at load time. Preflight every step
-  // and resolve all selectors before committing even the first live input.
-  if (perStep) {
+  // File routes have a shared budget at load time. V3 live routes can span
+  // multiple controller requests. Validate every request before playing any.
+  if (!perStep) combinedBudget(route, probes?.monitor, liveV3);
+  if (perStep || liveV3) {
     for (const [index, { inputs }] of route.entries()) {
       try {
         stepInputs({ inputs });
@@ -100,7 +103,7 @@ export async function playRoute(
         throw new EmulatorError(`Step ${index}: ${cause.message}. Nothing advanced.`, { cause });
       }
     }
-  } else combinedBudget(route, probes?.monitor, thinSamples);
+  }
   const plans = await prepare(emulator, route, debug, watch);
   const watched = {};
   let previous = feedback ? (await emulator.service.observe()).samples.at(-1).sha256 : undefined;
@@ -250,7 +253,7 @@ async function liveRoute(
     debug,
     watch,
     feedback,
-    thinSamples: true,
+    liveV3: true,
   });
   const { samples } = result.observation;
   if (sampleCount < samples.length) {

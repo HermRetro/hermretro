@@ -77,6 +77,20 @@ class ProjectFiles(unittest.TestCase):
         self.assertIn("chromatic_project_script", short["notice"])
         self.assertEqual(messages[1]["content"], raw)
 
+    def test_managed_card_shortcuts_only_resolve_for_existing_safe_reads(self):
+        for name in ("game.json", "cover.png"):
+            path = self.root / name
+            path.touch(exist_ok=True)
+            args = {"path": name}
+            for tool in ("read_file", "search_files"):
+                sent = project_files.request(tool, args, self.access)
+                self.assertEqual(sent, {"path": str(path)})
+                self.assertTrue(scope.permitted(self.access, tool, sent))
+            for tool in ("write_file", "patch"):
+                self.assertIs(project_files.request(tool, args, self.access), args)
+            os.link(path, self.root / (name + ".copy"))
+            self.assertIs(project_files.request("read_file", args, self.access), args)
+
     def test_dot_is_a_narrow_read_and_missing_optional_files_stay_missing(self):
         for name, relative in [("read_file", "gbdk.json"), ("search_files", "src")]:
             self.assertEqual(
@@ -136,7 +150,6 @@ class ProjectFiles(unittest.TestCase):
                 "src/\0x",
                 "src/\\name",
                 "build/game.gb",
-                "game.json",
             ):
                 with self.subTest(tool=tool, path=path):
                     args = {"path": path}

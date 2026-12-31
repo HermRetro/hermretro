@@ -125,6 +125,8 @@ function errorAction(line, where) {
   }
   const spriteSize = /: error 20: Undefined identifier 'SPRITES_8X(8|16)'$/.exec(line);
   if (spriteSize) return "Use SPRITES_8x" + spriteSize[1] + " from <gb/gb.h>. The x is lowercase.";
+  if (line.endsWith(": error 146: two or more storage classes in declaration for 'reset'"))
+    return "GBDK declares reset() in <gb/gb.h>. Rename your restart helper and its calls to game_reset().";
   return "Fix the named source file at that line (the retained compiler output has the rest), then rebuild.";
 }
 

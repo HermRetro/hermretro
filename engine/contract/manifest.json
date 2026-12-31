@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1313,
  "symlink_count": 0,
- "total_bytes": 41540753,
+ "total_bytes": 41541273,
  "suffix_counts": {
   ".js": 481,
   ".py": 288,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "8539cc554db2dfa1dde839abe2abd48b9d5ace8e8afb648f8c193c04b676abe6",
+ "aggregate_sha256": "d52c418481c7522f45ddc1376da2d3627bbe205c348bbb16179b14e9d1be5369",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2061568,
+   "size": 2061752,
    "mode": "0o600",
-   "sha256": "061018171dc8fe5b29eadfc30fcb78fa4e0c15df964d04efcb4f7c20f89f81af"
+   "sha256": "2ef5e23f501fc5be995915f023774d4ae3d2fc19bb62c5bbca37ba869a2a96e2"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -4623,9 +4623,9 @@
   {
    "path": "src/build/c-diagnostics.js",
    "type": "file",
-   "size": 9295,
+   "size": 9495,
    "mode": "0o644",
-   "sha256": "4842a2e4ffb08192f8ecf2a23e8d0e56bc55519d604b87e1e41fc06b452419cc"
+   "sha256": "0a0e1e9f292e3e6bb76bd6197525b6a66bde1d2e40d7f86a48c5b485c04e5908"
   },
   {
    "path": "src/build/c-footprint.js",
@@ -5253,9 +5253,9 @@
   {
    "path": "src/emulator/emulator-limits.js",
    "type": "file",
-   "size": 1657,
+   "size": 1702,
    "mode": "0o644",
-   "sha256": "acb8150e34bfc8749c4fecb680103f68d5c21873f2b28828446c0f1615628ad7"
+   "sha256": "fa3504ef6db6cc988224fe512fae358aaf2c2a4ef1cc032af6baa8398e5fefc2"
   },
   {
    "path": "src/emulator/emulator-paths.js",
@@ -5953,9 +5953,9 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 13004,
+   "size": 13095,
    "mode": "0o644",
-   "sha256": "2d3dde189fe9ec128b02768c7db456277c3e8f351c196c73c0b3c88e23796c2a"
+   "sha256": "09b2922bd27ec2abceee1a288b2705ccaa889a62e0f77eb5ff46aa061a9e565a"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",
