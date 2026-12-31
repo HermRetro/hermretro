@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+from contextlib import suppress
 import hashlib
 from functools import lru_cache
 import json
@@ -10,7 +11,7 @@ from pathlib import Path
 from .. import game
 from ..hermes import host
 from ..hermes.declare import rpc
-from .project_files import project_images
+from .project_files import image_cursor, project_images
 from .sprites import (
     _ASSET_INFO_SCENES,
     _actor_palette,
@@ -319,34 +320,46 @@ def rpc_assets(ctx):
             root = owners.list_root(params.get("game"), params.get("root"))
             if root is None:
                 return {"ok": False, "code": "NO_GAME", "error": "Only a game in your library can be listed."}
+            limit = params.get("limit", ASSET_LIST_LIMIT)
+            if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+                return {"ok": False, "code": "INVALID", "error": "Invalid asset page size."}
+            limit = min(limit, ASSET_LIST_LIMIT)
             items = []
-            truncated = False
             cover = game.game_card.cover_path(root)
-            if cover.is_file():
+            cursor = params.get("after")
+            after = () if cursor is None or cursor == cover.name else image_cursor(cursor)
+            if after is None:
+                return {"ok": False, "code": "INVALID", "error": "Invalid asset cursor."}
+            last = cover.name
+            if cursor is None and cover.is_file():
                 real_cover = cover.resolve()
                 cover_owner = owners.image_root(real_cover)
                 if cover_owner == root or (cover_owner is not None and _same_folder(cover_owner, root)):
-                    stat = real_cover.stat()
-                    items.append(
-                        {
-                            "path": str(real_cover),
-                            "relative": cover.relative_to(root).as_posix(),
-                            "name": "Cover",
-                            "file": cover.name,
-                            "kind": "cover",
-                            "modifiedAt": stat.st_mtime,
-                            "bytes": stat.st_size,
-                        }
-                    )
-            for image, real, kind in project_images(root):
+                    with suppress(FileNotFoundError):
+                        stat = real_cover.stat()
+                        items.append(
+                            {
+                                "path": str(real_cover),
+                                "relative": cover.relative_to(root).as_posix(),
+                                "name": "Cover",
+                                "file": cover.name,
+                                "kind": "cover",
+                                "modifiedAt": stat.st_mtime,
+                                "bytes": stat.st_size,
+                            }
+                        )
+            for image, real, kind in project_images(root, after=after):
                 owner = owners.image_root(real)
                 if owner is None or (owner != root and not _same_folder(owner, root)):
                     continue  # a game inside this one's art folders keeps its own pictures
-                if len(items) >= ASSET_LIST_LIMIT:
-                    truncated = True  # a picture is left out; at exactly the cap there is none
-                    break
+                try:
+                    stat = real.stat()
+                except FileNotFoundError:
+                    continue  # the game may be replacing art while this page is being listed
+                if len(items) >= limit:
+                    return {"ok": True, "root": str(root), "assets": items, "truncated": True, "next": last}
+                last = image.relative_to(root).as_posix()
                 name = _gbsres_name(image.with_name(image.name + ".gbsres")) or image.stem
-                stat = real.stat()
                 items.append(
                     {
                         "path": str(real),
@@ -358,7 +371,7 @@ def rpc_assets(ctx):
                         "bytes": stat.st_size,
                     }
                 )
-            return {"ok": True, "root": str(root), "assets": items, "truncated": truncated}
+            return {"ok": True, "root": str(root), "assets": items, "truncated": False}
         except Exception as error:
             logger.exception("hermretro assets failed")
             return {"ok": False, "code": "ERROR", "error": f"{type(error).__name__}: {error}"}

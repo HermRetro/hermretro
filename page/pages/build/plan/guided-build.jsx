@@ -6,7 +6,7 @@ import { Controls } from './game-design.jsx'
 import { canPlayInBuild } from '#pages/build/player/play-card.js'
 import { AssetImage } from '#pages/build/assets/images.js'
 import { projectPiece } from '#pages/build/viewer/pieces.js'
-import { useProjectAssets } from '#pages/build/composer/mentions.js'
+import { useSpriteSample } from '#pages/build/assets/catalog.js'
 import { Card, Primary } from './review-card.jsx'
 import { doing } from './build-progress.js'
 import { OpenTopics } from './topics.jsx'
@@ -55,8 +55,7 @@ function Ready({ ctx, game, hardwareOn, onShowGames, onPlay, plan }) {
 }
 
 function Meter({ game, tasks }) {
-  const assets = useProjectAssets(game?.id, game?.sourceDigest)
-  const sprite = assets && assets.find((asset) => asset.kind === 'sprite')
+  const [sprite] = useSpriteSample(game, 1)
   return (
     <div className="cs-gd-meter">
       {sprite && <AssetImage asset={projectPiece(sprite)} />}

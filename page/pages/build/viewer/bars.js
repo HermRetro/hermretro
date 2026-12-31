@@ -2,6 +2,21 @@ import { Codicon, jsx, jsxs, useState } from '#sdk'
 
 const SPEEDS = [['½×', 0.5], ['1×', 1], ['2×', 2]]
 
+export function PreviewFailure({ message, retry }) {
+  return jsxs('span', {
+    className: 'cs-small cs-v-failure',
+    role: 'status',
+    children: [message, jsx('button', {
+      className: 'cs-v-b', type: 'button', children: 'Retry',
+      onClick: event => {
+        // This button disappears as soon as the request starts.
+        event.currentTarget.closest('.cs-v')?.focus({ preventScroll: true })
+        retry()
+      }
+    })]
+  })
+}
+
 export function HintBar({ hints }) {
   return jsx('div', {
     className: 'cs-v-keys',
@@ -9,13 +24,21 @@ export function HintBar({ hints }) {
   })
 }
 
-export function NoteBar({ action, disabled, initial = '', inputRef, placeholder, onSubmit }) {
-  const [text, setText] = useState(initial)
+export function NoteBar({ path, action, disabled, initial = '', inputRef, placeholder, onSubmit }) {
+  // Drafts live for one open viewer. An acknowledgement only consumes the edit it submitted.
+  const [drafts, setDrafts] = useState(() => new Map())
+  const draft = drafts.get(path)
+  const text = draft?.text ?? initial
+  const edit = value => setDrafts(current => new Map(current).set(path, { text: value }))
 
   const submit = async () => {
-    if (!disabled && (await onSubmit(text.trim()))) {
-      setText('')
-    }
+    if (disabled || !(await onSubmit(text.trim()))) return
+    setDrafts(current => {
+      if (!draft || current.get(path) !== draft) return current
+      const next = new Map(current)
+      next.delete(path)
+      return next
+    })
   }
 
   return jsxs('form', {
@@ -25,7 +48,7 @@ export function NoteBar({ action, disabled, initial = '', inputRef, placeholder,
       void submit()
     },
     children: [
-      jsx('input', { 'aria-label': placeholder, className: 'cs-v-input', disabled, onChange: event => setText(event.target.value), placeholder, ref: inputRef, value: text }),
+      jsx('input', { 'aria-label': placeholder, className: 'cs-v-input', disabled, onChange: event => edit(event.target.value), placeholder, ref: inputRef, value: text }),
       jsx('button', { className: 'cs-v-b go', disabled, type: 'submit', children: action })
     ]
   })
@@ -45,7 +68,18 @@ function Scrubber({ frame, frames, onFrame }) {
     'aria-valuemin': 1,
     'aria-valuenow': frame + 1,
     className: 'cs-v-time',
+    tabIndex: 0,
+    onKeyDown: event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent?.isComposing) return
+      const next = { Home: 0, End: frames - 1, ArrowUp: frame + 1, ArrowRight: frame + 1, ArrowDown: frame - 1, ArrowLeft: frame - 1 }[event.key]
+      if (!Number.isInteger(next)) return
+      event.preventDefault()
+      event.stopPropagation()
+      onFrame(Math.max(0, Math.min(frames - 1, next)))
+    },
     onPointerDown: event => {
+      if (event.button !== 0) return
+      event.currentTarget.focus({ preventScroll: true })
       event.currentTarget.setPointerCapture?.(event.pointerId)
       seek(event)
     },

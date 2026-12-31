@@ -4,7 +4,14 @@ export const attachmentKey = item => item.key ?? item.path
 export function mergeAttachments(current, more) {
   const known = new Set(current.map(attachmentKey))
 
-  return [...current, ...more.filter(item => !known.has(attachmentKey(item)))]
+  const merged = [...current]
+  for (const item of more) {
+    const key = attachmentKey(item)
+    if (known.has(key)) continue
+    known.add(key)
+    merged.push(item)
+  }
+  return merged
 }
 
 // Each mark is removable. Group shared frame details only once we know which marks are being sent.

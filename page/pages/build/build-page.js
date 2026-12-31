@@ -1,9 +1,9 @@
 import { Slot } from '#core/slots.js'
-import { Button, jsx, jsxs, useEffect, useRef, useState, useValue } from '#sdk'
+import { Button, jsx, jsxs, useRef, useState, useValue } from '#sdk'
 import { Background } from '#core/background.js'
 import { AGENT } from '#core/ids.js'
 import { Working } from '#shared/ui/working.js'
-import { AssetGame } from './assets/cache.js'
+import { AssetGame, AssetIdentity } from './assets/cache.js'
 import { sendAssetChange } from './assets/changes.js'
 import { restoreProjectBuild } from './header/build-restore.js'
 import { BuildPill, BuildsMenu } from './header/builds-menu.js'
@@ -26,7 +26,7 @@ import { BuildPromptCard } from './transcript/questions.js'
 import { BuildStatus } from './transcript/status.js'
 import { Transcript } from './transcript/transcript.js'
 import { useBuildConversation } from './chat/use-build-conversation.js'
-import { AssetPopup } from './viewer/asset-popup.js'
+import { AssetPopup, useAssetPopup } from './viewer/asset-popup.js'
 import { OpenAsset } from './viewer/stage.js'
 
 export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, playerVisit, hardwareOn = false, backendReady = true, updating = false, canAttachRom = false }) {
@@ -48,9 +48,8 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
     shownChat, shownStored, startGame, startingGame, startOver, stopEditing, stored, title,
     turnBuilds, turns, unreadable, waitingForSelection
   } = conv
-  const [popup, setPopup] = useState(null)
-
-  useEffect(() => setPopup(null), [shownStored, game?.id])
+  const root = rootOf(game, shownChat?.items ?? [])
+  const [popup, setPopup] = useAssetPopup(game, shownStored, root)
 
   const switcher = jsx(BuildSwitcher, {
     entries,
@@ -267,5 +266,10 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
     ? jsx(HelperPanel, { chat: shownChat, onWidth: setHelperWidth, picked: helperPanel, stored: shownStored, turns, width: helperWidth }, `helper:${shownStored}:${helperPanel.key}`)
     : null
   // The game whose images this page shows (the backend answers no other game's).
-  return jsx(AssetGame.Provider, { value: rootOf(game, shownChat?.items ?? []), children: jsx(OpenAsset.Provider, { value: setPopup, children: jsxs('div', { className: 'cs-b', 'data-helper': panel ? 'true' : undefined, style: panel ? widthStyle(helperWidth) : undefined, children: [main, panel] }) }) })
+  const identity = game?.gameIdentity ?? game?.id ?? shownStored
+  const content = jsxs('div', { className: 'cs-b', 'data-helper': panel ? 'true' : undefined, style: panel ? widthStyle(helperWidth) : undefined, children: [main, panel] })
+  return jsx(AssetGame.Provider, {
+    value: root,
+    children: jsx(AssetIdentity.Provider, { value: identity, children: jsx(OpenAsset.Provider, { value: setPopup, children: content }) })
+  })
 }

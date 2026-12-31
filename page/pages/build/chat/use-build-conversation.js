@@ -162,7 +162,7 @@ export function useBuildConversation({
   }
 
   // True once the conversation holds the idea (New Game then clears its kept draft); false leaves the draft as it is.
-  const startGame = async ({ idea, name, plan, rom }) => {
+  const startGame = async ({ idea, name, plan, rom, onProgress }) => {
     if (refuseWhileUpdating()) {
       return false
     }
@@ -179,7 +179,7 @@ export function useBuildConversation({
       // the idea is sent as the user wrote it.
       const recorded = await buildRpc({ action: 'start', stored: id, name: name.trim() || null, plan })
       const firstTurn = await playerSelection(id, recorded?.pending?.createdAt)
-      if (rom) upload = await attachRom(id, rom)
+      if (rom) upload = await attachRom(id, rom, onProgress)
       if (!current()) throw new Error('The studio connection changed.')
 
       // Only a first message Hermes accepted starts the game: otherwise New Game keeps the idea to send again.
