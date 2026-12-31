@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 03c4abd23a2afd69f634d8aa33160a24e93639e5a02cefbdb34f9fc2ebdba5e1
- * body: sha256 3a0c096e0ece39cca645e1e910e5fd3589301f6a110a7bde0b4e0aca92c3b39c
+ * sources: sha256 cd5dd25095ace374201d3162cab0af34524ac8c1e27900c96160dc1a3df1ae58
+ * body: sha256 9a536e7f4fb971fd61d44a1a1a856617aec333d3c6191d0c961f9ccfa9d8cf27
  */
 import{atom as Se,Button as $,Codicon as M,CopyButton as Xc,Dialog as kt,DialogContent as xt,DialogFooter as Qt,DialogHeader as bt,DialogTitle as yt,host as F,Input as eu,ListRow as ny,MessageTextContent as sl,
 PALETTE_AREA as ry,randomUuid as yr,ROUTES_AREA as lp,SandboxedFrame as oy,ScrollArea as kG,SegmentedControl as sy,SIDEBAR_NAV_AREA as iy,Tip as Tt,ToolsetConfigPanel as ay,useQuery as Te,useQueryClient as We,
@@ -235,8 +235,8 @@ d=(K,G)=>t?Ds(K,()=>t.current(u),()=>G(t.request)):a(K,G),f=JSON.stringify(c),m=
 G=>t&&G.state?.data&&!G.state.error?Ms:3e4:!1,refetchOnWindowFocus:K,staleTime:2e3,retry:!1}),w=[...c,"catalog"],A=Te({...v(n),queryKey:w,queryFn:async K=>{let G=!m.getQueryData(w)&&!m.getQueryData(c),
 W=await d(K,U=>hu(U,{catalog:!0,initial:G}));if(!W?.partial)return W;let O=K?.signal;return O?.aborted?null:(W.games.length&&g({scope:f,data:W,signal:O}),d(K,U=>hu(U,{catalog:!0})))}}),x=Te({...v(r&&!n),
 queryKey:c,queryFn:K=>d(K,hu),placeholderData:()=>A.data}),k=A.isFetching&&h?.scope===f&&!h.signal?.aborted?h.data:null;h&&!k&&g(null);let S=x.data??k,N=!A.data&&S?{...A,data:S}:A,R=Array.isArray(x.data?.
-games)?x.data.games:_K,B=(x.data??A.data)?.demo,E=fe(()=>({...Rs,...B&&typeof B=="object"?B:{},id:nn}),[B]),P=b?.scope===f&&b.id===l?A.data?.games.find(K=>K.id===l):null,_=xe(K=>y({id:K,scope:f}),[f]);
-return{games:x,demo:E,gameList:R,shelf:n?N:x,catalogPick:P,seedPlay:_}}function $t(e,{approx:t=!1,unit:n=null}={}){if(n==="MB"&&(e=e||0),!Number.isFinite(e)||e<0)return"";let r=e/1e6,o=n==="MB"?`${Math.round(r).toLocaleString()} MB`:n==="KB"?`${Math.max(1,Math.round(e/1024))}\
+games)?x.data.games:_K,B=(x.data??A.data)?.demo,E=fe(()=>({...Rs,...B&&typeof B=="object"?B:{},id:nn}),[B]),P=b?.scope===f&&b.id===l?(A.data??k)?.games.find(K=>K.id===l):null,_=xe(K=>y({id:K,scope:f}),
+[f]);return{games:x,demo:E,gameList:R,shelf:n?N:x,catalogPick:P,seedPlay:_}}function $t(e,{approx:t=!1,unit:n=null}={}){if(n==="MB"&&(e=e||0),!Number.isFinite(e)||e<0)return"";let r=e/1e6,o=n==="MB"?`${Math.round(r).toLocaleString()} MB`:n==="KB"?`${Math.max(1,Math.round(e/1024))}\
  KB`:r>=1e3?`${(r/1e3).toFixed(1)} GB`:r>=100?`${Math.round(r)} MB`:`${r.toFixed(1)} MB`;return t?`≈ ${o}`:o}function Fv(e,t){let n=Math.max(0,Math.round(t/1e3-e));return n<5?"just now":n<60?`${n}s ago`:n<3600?`${Math.round(n/60)} min ago`:`${Math.round(n/3600)} h ago`}function Pl(e,t,n,{immediate:r=!1,reducedMotion:o=!1}={}){
 let s=T(n);s.current=n,I(()=>{if(!e)return;let a=o&&typeof window<"u"?window.matchMedia?.("(prefers-reduced-motion: reduce)"):null,l=null,c=()=>{l!==null&&(clearInterval(l),l=null)},u=()=>{if(typeof document<
 "u"&&document.visibilityState==="hidden"||a?.matches){c();return}r&&s.current(),l===null&&(l=setInterval(()=>s.current(),t))};return u(),typeof document<"u"&&document.addEventListener("visibilitychang\
@@ -525,7 +525,7 @@ ot save update progress."}}if(l&&l!==he())return{kind:"partial",error:"The activ
 offer??c?.offer,E=R.length>0,P=w.external??Gm(B,S.sha??c?.sha,c?c.expected:s);return b({result:"updated",restart:E,gateways:R,processes:A,at:Date.now(),...P}),{kind:"updated",restart:E}}async function Hl({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await r()}catch(f){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(f?.message??f)})`}}if(u.length)return{kind:"busy",chats:u};let d=await Jw({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Ie,process:d.process}:{kind:"failed",error:d.error}}var zm="0.28.2:03c4abd23a2afd69f634d8aa33160a24e93639e5a02cefbdb34f9fc2ebdba5e1";async function Zw(e,t,n){let r=he(),o=await ti(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Ie,process:d.process}:{kind:"failed",error:d.error}}var zm="0.28.2:cd5dd25095ace374201d3162cab0af34524ac8c1e27900c96160dc1a3df1ae58";async function Zw(e,t,n){let r=he(),o=await ti(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 Ie?await ti({profile:Ie},r):null;if(n&&e.profile!==Ie&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([Lu(o),s&&Lu(s),a&&Ul(o)]);if(r!==he())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,Ie]),a){if(!u)return{restartFor:"manager"};if(Lm(t,u)){let h=Yw(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let f=t.gateways??(t.restart?[t.gateway??e.profile]:[]),m={...t.processes};for(let[h,g]of d){let b=h?.plugin;if(!h?.

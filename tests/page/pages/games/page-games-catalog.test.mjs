@@ -141,7 +141,7 @@ await runScenarios([
   },
   {
     name: 'page-games-first-cards', liveQueries: ['games'],
-    body: async ({ act, buildScenario, check, mount, page, scenario, settle }) => {
+    body: async ({ act, buildScenario, check, click, mount, page, scenario, settle, tab }) => {
       buildScenario()
       scenario.storage.page = 'games'
       scenario.byMethod['plugin.hermretro.status'] = scenario.status.data
@@ -160,6 +160,13 @@ await runScenarios([
         assert.ok(titles().includes(first.title))
         assert.equal(studio.node.querySelector('.cs-library-count').getAttribute('aria-busy'), 'true')
       })
+      await click('Play', studio.node.querySelector('article.cs-gcard'))
+      check('a game on the first shelf can launch before the rest of the library responds', () => {
+        const player = scenario.queries.findLast(query => query.key === 'player')
+        assert.equal(player.enabled, true)
+        assert.equal(player.queryKey[2], first.id)
+      })
+      await tab('Games')
       await act(async () => all.resolve({ ok: true, games: [first, second], unavailable: [] }))
       await settle()
       check('the full shelf replaces the preview and supplies the count', () => {

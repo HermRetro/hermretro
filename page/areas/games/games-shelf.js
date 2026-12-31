@@ -61,7 +61,7 @@ export function useGamesShelf({ enabled, returning, showingGames, usingShelf, ga
   const demo = useMemo(() => ({ ...DEMO_GAME, ...(sample && typeof sample === 'object' ? sample : {}), id: DEMO_ID }), [sample])
 
   const catalogPick = seed?.scope === scope && seed.id === selectedId
-    ? catalog.data?.games.find(item => item.id === selectedId)
+    ? (catalog.data ?? pending)?.games.find(item => item.id === selectedId)
     : null
   const seedPlay = useCallback(id => setSeed({ id, scope }), [scope])
 
