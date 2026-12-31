@@ -242,6 +242,15 @@ class ExportRecovery(PublishBase):
                 self.assertTrue(self.call(action="export", review=again["review"])["ok"])
                 self.assertTrue(target.exists())
 
+    def test_default_downloads_is_created_only_after_confirming(self):
+        with mock.patch.object(Path, "home", return_value=self.home.base):
+            folder = self.home.base / "Downloads"
+            first = self.call(action="preview", name="result")
+            self.assertFalse(folder.exists())
+            result = self.call(action="export", review=first["review"])
+            self.assertTrue(result["ok"], result)
+            self.assertTrue((folder / "result").is_dir())
+
     def test_confirm_does_not_recreate_a_removed_export_folder(self):
         folder = self.home.base / "drive"
         folder.mkdir()

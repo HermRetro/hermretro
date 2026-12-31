@@ -169,12 +169,10 @@ def export(root, game, options, scope, review=None, job=None):
         }
         try:
             stamp = folder.stat()
-        except FileNotFoundError as error:
-            if folder != Path.home() / "Downloads":
+        except OSError as error:
+            if error.errno != errno.ENOENT or folder != Path.home() / "Downloads":
                 raise JobError("IO_ERROR", "Export folder unavailable. Choose another folder.") from error
             stamp = None
-        except OSError as error:
-            raise JobError("IO_ERROR", "Export folder unavailable. Choose another folder.") from error
         value = [ready, summary, (stamp.st_dev, stamp.st_ino) if stamp else None]
         if review:
             review.verify(value)

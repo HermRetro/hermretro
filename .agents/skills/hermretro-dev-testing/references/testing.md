@@ -39,7 +39,9 @@ are advisory. Broken transitions, duplicate players, continued playback and page
 Open one of those games in Emulator, then use `python tools/dev ui endurance 3600` (1–3,600 seconds).
 Leave the player visible and wait for completion before rebuilding or reloading. The result separates
 emulated speed from rendered frames per second and includes the longest gap and per-minute heap samples
-where supported. These probes run only on request in the development browser.
+where supported. If a terminal disconnects, the sandbox slot keeps its last completed run in
+`endurance.json`. Check `startedAt` and `seconds` before using the result. These probes run only on
+request in the development browser.
 
 For one test or build on a shared Linux machine use `python tools/dev bounded -- COMMAND [ARG ...]`.
 It runs from the checkout root with a five-minute deadline and up to 4,000,000 KiB of physical memory

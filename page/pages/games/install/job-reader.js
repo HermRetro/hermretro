@@ -6,7 +6,7 @@ import { routingVisit } from '#core/routing.js'
 const readers = new Set()
 const owner = atom(null)
 
-export function hasReader() {
+function hasReader() {
   return readers.size > 0
 }
 
@@ -24,15 +24,17 @@ export function useJobReader() {
   return current === token
 }
 
-// Only reconcile our outstanding transfers when no page is already following
-// them. An event can finish a transfer before a read or a start reply arrives.
-export function watchTransfers(ctx, registration, pending, read, accept) {
+// Share transfers and player holds share one request when the shelf is closed.
+// An event can finish a job before a read or a start reply arrives.
+export function watchPendingJobs(ctx, registration, pending, read, accept) {
+  const doc = globalThis.document
+  const visible = () => doc?.visibilityState !== 'hidden'
   let stop
   let reading = false
   async function reconcile() {
-    if (reading || hasReader() || document.visibilityState === 'hidden') return
+    if (reading || !registration.active() || hasReader() || !visible()) return
     const ids = pending()
-    if (!ids.length) return
+    if (!ids.length) return update()
     const visit = routingVisit()
     reading = true
     try {
@@ -51,7 +53,7 @@ export function watchTransfers(ctx, registration, pending, read, accept) {
   }
 
   function update() {
-    if (!hasReader() && pending().length) {
+    if (registration.active() && visible() && !hasReader() && pending().length) {
       stop ??= ctx.setInterval(reconcile, 2_000)
     } else {
       stop?.()
@@ -59,6 +61,13 @@ export function watchTransfers(ctx, registration, pending, read, accept) {
     }
   }
 
+  function visibilityChanged() {
+    update()
+    if (stop) void reconcile()
+  }
+
+  doc?.addEventListener('visibilitychange', visibilityChanged)
+  registration.add(() => doc?.removeEventListener('visibilitychange', visibilityChanged))
   registration.add(owner.listen(update))
   registration.add(() => stop?.())
   update()

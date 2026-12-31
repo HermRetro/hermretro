@@ -187,7 +187,14 @@ async function shot({ name, full, target, widths, themes }) {
 const VERBS = {
   'time-setup': () => timeSetup(page, sandbox),
   'time-reopen': () => timeReopen(page),
-  endurance: ({ seconds }) => endurance(page, seconds),
+  endurance: async ({ seconds }) => {
+    // A terminal may disconnect during a long run. Keep the latest completed measurement
+    // in the sandbox itself, without player URLs, credentials or game data.
+    const startedAt = new Date().toISOString()
+    const result = await endurance(page, seconds)
+    writeFileSync(path.join(sandbox, 'endurance.json'), JSON.stringify({ startedAt, seconds, ...result }))
+    return result
+  },
   stress: ({ count }) => stress(page, openStudio, count),
   shot,
   text: async ({ target }) => ({ text: await (target ? await find(target) : page.locator('body')).ariaSnapshot() }),

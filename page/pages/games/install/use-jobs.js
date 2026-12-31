@@ -8,7 +8,7 @@ import { routingVisit, StudioProfileMissing } from '#core/routing.js'
 import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP, RPC_GAME_UPDATE } from '#core/rpc.js'
 import { revealOrCopy } from '#shared/ui/links.js'
 import { finishSwap, holdForSwap, restoreSwap } from '#areas/player/index.js'
-import { hasReader, sameJob, useJobReader, watchTransfers } from './job-reader.js'
+import { sameJob, useJobReader, watchPendingJobs } from './job-reader.js'
 
 // ctx.storage: { requestId: { method, params, sentAt? } } of the jobs this page started and has not settled yet
 // (sentAt: when its start was answered, or failed on the way). OURS holds the same, so what shows them renders again
@@ -36,10 +36,7 @@ export const running = job => job?.state === 'running'
 const registerJobs = createRegistration()
 
 export function watchJobs(ctx) {
-  const registration = registerJobs(ctx, () => {
-    for (const swap of swaps.values()) swap.stop()
-    swaps.clear()
-  })
+  const registration = registerJobs(ctx, () => swaps.clear())
 
   // An update survives a Desktop restart. Block a cold open until the gateway reconciles it,
   // including when no page observing the Games list is mounted.
@@ -47,13 +44,13 @@ export function watchJobs(ctx) {
     const known = JOBS.get()[requestId]
     if (known && !running(known)) continue
     const id = swapTarget(job?.method, job?.params ?? {})
-    if (id && restoreSwap(id, requestId)) followSwap(ctx, id, requestId)
+    if (id && restoreSwap(id, requestId)) swaps.set(requestId, id)
   }
 
   const pending = () => Object.entries(OURS.get() ?? ctx.storage?.get?.(STARTED, {}) ?? {})
-    .filter(([id, entry]) => sharing(entry.method) && !SENDING.has(id))
+    .filter(([id, entry]) => !SENDING.has(id) && (swaps.has(id) || sharing(entry.method)))
     .map(([id]) => id)
-  const update = watchTransfers(ctx, registration, pending,
+  const update = watchPendingJobs(ctx, registration, pending,
     ids => callStudioOnly(RPC_GAME_JOBS, { ids }),
     (id, job) => job ? record(ctx, job) : lostSwap(ctx, id))
   registration.add(OURS.listen(update))
@@ -203,33 +200,9 @@ function swapTarget(method, params) {
   if (method === RPC_GAME_INSTALL) return params.holder
 }
 
-// Keep following a swap even if the player returns to Emulator and the job event is lost.
-function followSwap(ctx, id, requestId) {
-  let reading = false
-  const stop = ctx.setInterval(async () => {
-    if (hasReader() || reading || SENDING.has(requestId)) return
-    reading = true
-    try {
-      const answer = await callStudioOnly(RPC_GAME_JOBS, { ids: [requestId] })
-      if (!swaps.has(requestId) || !answer?.ok || !Array.isArray(answer.jobs)) return
-      const job = answer.jobs.find(item => item.id === requestId)
-      if (job) record(ctx, job)
-      else lostSwap(ctx, requestId)
-    } catch {
-      // The gateway is unavailable. Wait for a definitive answer before releasing the player.
-    } finally {
-      reading = false
-    }
-  }, 2_000)
-  swaps.set(requestId, { id, stop })
-}
-
 function endSwap(requestId, changed) {
-  const swap = swaps.get(requestId)
-  if (!swap) return
-  swaps.delete(requestId)
-  swap.stop()
-  finishSwap(swap.id, requestId, changed)
+  const id = swaps.get(requestId)
+  if (swaps.delete(requestId)) finishSwap(id, requestId, changed)
 }
 
 // A gateway restart can lose the result after the folder was swapped. Reopen to be safe.
@@ -267,12 +240,12 @@ export async function startJob(ctx, method, params, progress) {
       finishSwap(id, requestId, false)
       return { error: 'The connection changed. Try again.' }
     }
-    followSwap(ctx, id, requestId)
+    swaps.set(requestId, id)
   }
 
   // Optional display details stay local when a dialog is reopened. Only params go to the gateway.
-  keep(ctx, { ...started(ctx), [requestId]: { method, params, ...(progress && { progress }) } })
   SENDING.add(requestId)
+  keep(ctx, { ...started(ctx), [requestId]: { method, params, ...(progress && { progress }) } })
 
   let answer
 

@@ -159,7 +159,10 @@ const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, d
 }
 
 const id = 'aaa111aaa111'
-const gameJobs = { savedrequest: { method: 'plugin.hermretro.game_update', params: { updateId: id }, sentAt: 1 } }
+const gameJobs = {
+  savedrequest: { method: 'plugin.hermretro.game_update', params: { updateId: id }, sentAt: 1 },
+  background: { method: 'plugin.hermretro.game_share', params: { kind: 'export', id: 'bbb222bbb222' }, sentAt: 1 }
+}
 await runScenarios([{ name: 'active player', liveQueries: ['player'], body: activePlayer }, {
   name: 'reopen on Emulator during a pending update',
   initialStorage: { gameJobs },
@@ -177,13 +180,38 @@ await runScenarios([{ name: 'active player', liveQueries: ['player'], body: acti
       return { url: 'http://127.0.0.1:4567/tok/game/index.html', romSha256: rom.sha256 }
     }
     const job = { id: 'savedrequest', game: id, kind: 'update', state: 'running' }
-    scenario.byMethod['plugin.hermretro.game_jobs'] = () => ({ ok: true, jobs: [{ ...job }] })
+    const reads = []
+    scenario.byMethod['plugin.hermretro.game_jobs'] = params => {
+      reads.push(params.ids)
+      return { ok: true, jobs: [{ ...job }] }
+    }
+    const timers = () => intervals.filter(item => item.ms === 2_000)
+    const visibility = state => act(async () => {
+      const doc = dom.window.document
+      Object.defineProperty(doc, 'visibilityState', { configurable: true, value: state })
+      doc.dispatchEvent(new dom.window.Event('visibilitychange'))
+    })
     await render()
-    const timer = intervals.find(item => item.ms === 2_000)
+    const [timer] = timers()
+    assert.equal(timers().length, 1)
+    await visibility('hidden')
     await act(async () => timer.fn())
+    check('a hidden studio releases the timer and ignores a queued callback', () => {
+      assert.equal(timers().length, 0)
+      assert.deepEqual(reads, [])
+    })
+    await visibility('visible')
+    check('returning checks the held game and interrupted export in one read', () => {
+      assert.deepEqual(reads, [['savedrequest', 'background']])
+      assert.equal(timers().length, 1)
+      assert.equal(scenario.storage.gameJobs.background, undefined)
+      assert.match(scenario.notices.at(-1).message, /Connection lost/)
+    })
     check('restoring the Emulator tab does not open a game mid-swap', () => assert.equal(opens, 0))
     job.state = 'succeeded'
-    await act(async () => timer.fn())
+    await act(async () => timers()[0].fn())
+    assert.deepEqual(reads.at(-1), ['savedrequest'])
+    assert.equal(timers().length, 0)
     await until('reconciliation unblocks the cold open', () => dom.window.document.querySelector('.cs-rp-stage iframe'))
     check('a restored update opens the new save revision exactly once', () => {
       assert.equal(opens, 1)

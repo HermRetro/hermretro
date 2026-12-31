@@ -1,15 +1,15 @@
 // Development-only sampling in a visible sandbox frame. Count emulated work separately
 // from presentations: one animation callback may render more than one hardware frame.
 export async function endurance(page, seconds) {
-  const stage = page.locator('.cs-rp-stage[data-shown]:visible iframe')
+  const stage = page.locator('.cs-rp-stage[data-shown]:not(.off):visible iframe')
   await stage.waitFor({ timeout: 15_000 })
   const handle = await stage.elementHandle()
-  const frame = await handle.contentFrame()
-  if (!frame) throw new Error('Open a playable game before measuring playback.')
   const errors = []
   const report = error => { if (errors.length < 10) errors.push(String(error).slice(0, 200)) }
   page.on('pageerror', report)
   try {
+    const frame = await handle.contentFrame()
+    if (!frame) throw new Error('Open a playable game before measuring playback.')
     const result = await frame.evaluate(async seconds => {
       const player = typeof emulator === 'undefined' ? null : emulator
       if (!player?.video || player.isPaused || document.hidden || document.hermretroPlaybackHeld) {
@@ -42,7 +42,12 @@ export async function endurance(page, seconds) {
       let timer
       try {
         snapshot()
-        timer = setInterval(snapshot, 60_000)
+        if (seconds > 60) {
+          timer = setInterval(() => {
+            snapshot()
+            if (samples.length * 60 >= seconds) clearInterval(timer)
+          }, 60_000)
+        }
         await new Promise(resolve => setTimeout(resolve, seconds * 1000))
         snapshot()
         const last = samples.at(-1)
