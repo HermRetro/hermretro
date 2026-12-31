@@ -238,12 +238,18 @@ await runScenarios([
         assert.equal(vpsStatusCalls, 1)
         assert.equal(query('player').enabled, true)
       })
+      // The stub reads this query by hand. Keep a real observer for the mounted frame,
+      // as Desktop does: a detached player URL is intentionally collected immediately.
+      const observePlayer = () => new QueryObserver(client, options('player')).subscribe(() => {})
+      const releasePlayer = observePlayer()
       const result = await client.fetchQuery(options('player'))
       assert.equal(result.route, surviving)
       await emulator.rerender()
       const frame = emulator.node.querySelector('iframe')
       assert.equal(frame?.src, url)
 
+      await settle()
+      assert.equal(client.getQueryData(options('player').queryKey)?.url, url, 'open player still cached')
       await act(async () => oldReply.resolve({ ...status, stale: true }))
       await emulator.rerender()
       const shelf = await scenario.fns.games()
@@ -254,7 +260,11 @@ await runScenarios([
         assert.equal(playCalls, 1)
         assert.equal(ambientPlayCalls, 0)
       })
+      const opened = options('player').queryKey
       await emulator.close()
+      releasePlayer()
+      await settle()
+      check('a detached player releases its URL', () => assert.equal(client.getQueryData(opened), undefined))
 
       await click('Close', dialog())
       await act(async () => { scenario.connectionId = 'local' })
@@ -264,6 +274,7 @@ await runScenarios([
       await act(async () => { scenario.connectionId = 'vps' })
       const mounted = await mount(page)
       assert.equal(query('player').enabled, true)
+      const releaseUnrelated = observePlayer()
       assert.equal((await client.fetchQuery(options('player'))).route, surviving)
       await mounted.rerender()
       const unrelatedFrame = mounted.node.querySelector('iframe')
@@ -279,6 +290,7 @@ await runScenarios([
         assert.equal(playCalls, opens)
       })
       await mounted.close()
+      releaseUnrelated()
       const releasesRpc = 'plugin.hermretro.releases'
       const unavailable = () => { throw Object.assign(new Error('unknown method'), { code: -32601 }) }
       for (const adoption of [false, true]) {

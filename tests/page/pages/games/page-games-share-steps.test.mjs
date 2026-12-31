@@ -47,7 +47,7 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
       ...(params.discover && { discoverPreview: { cover: 'BA==', screenshots: ['AA=='] } })
     }
   }
-  await mount(page)
+  const view = await mount(page)
   await settle()
   const doc = dom.window.document
   const panel = () => doc.querySelector('.cs-share')
@@ -64,7 +64,7 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
   }
   const finish = (result, id = calls.at(-1).requestId) => h.act(async () => h.emit({ type: 'plugin.hermretro.job',
     payload: { id, game: games[0].id, kind: 'publish', ...result } }))
-  return { calls, state, doc, panel, press, share, type, finish, clicks: () => clicks, statusReads: () => calls.filter(call => call.action === 'status').length }
+  return { calls, state, doc, panel, press, share, type, finish, view, clicks: () => clicks, statusReads: () => calls.filter(call => call.action === 'status').length }
 }
 
 await runScenarios([
@@ -114,6 +114,35 @@ await runScenarios([
       await h.act(async () => { h.scenario.connectionId = 'other' })
       await h.settle()
       h.check('a different studio cannot reuse the open review', () => assert.ok(!panel()))
+    }
+  },
+  {
+    name: 'share-replaced-cartridge',
+    body: async h => {
+      const games = [{ ...libraryGames(1000)[0], gameIdentity: 'original' }]
+      const { panel, share, press, type, calls, view } = await open(h, { games })
+      await share()
+      await type('File name', 'draft-for-first')
+      await press('Review export')
+      const refresh = async gameIdentity => {
+        const { games: shelf } = h.scenario
+        const [original] = shelf.data.games
+        h.scenario.games = h.answered({ ...shelf.data, games: [{ ...original, gameIdentity, updatedAt: 123 }] })
+        await view.rerender()
+        await h.settle()
+      }
+      await refresh('original')
+      h.check('a shelf refresh keeps the existing export review', () => {
+        assert.match(panel().textContent, /Export ZIP/)
+        assert.equal(calls.filter(call => call.action === 'review').length, 2)
+      })
+      await refresh('replacement')
+      h.check('a replacement with the same id and path cannot inherit the review', () => {
+        assert.ok(!panel())
+        assert.ok(calls.every(call => call.action !== 'confirm'))
+      })
+      await share()
+      assert.equal(panel().querySelector('[aria-label="File name"]').value, 'comet')
     }
   },
   {

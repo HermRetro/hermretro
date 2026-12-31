@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import ctypes
-import os
+import errno
 import hashlib
+import os
 from contextlib import nullcontext
 import sys
 import tempfile
@@ -63,6 +64,27 @@ def _write(copy, manifest, target, zipped, job):
             _promote(stage, target)
         except FileExistsError as error:
             raise JobError("EXISTS", "That name is taken. Choose another name.") from error
+
+
+def _save(copy, manifest, target, zipped, job, *, create_downloads):
+    # Both a tool call and a Desktop job can lose the volume after review. Do not
+    # put the OS exception (which can contain a private path) in a chat or toast.
+    try:
+        if create_downloads:
+            if job:
+                job.checkpoint()
+            target.parent.mkdir()
+        _write(copy, manifest, target, zipped, job)
+    except OSError as error:
+        if error.errno in (errno.ENOSPC, errno.EDQUOT):
+            message = "Not enough space. Free up space or choose another folder."
+        elif error.errno in (errno.EACCES, errno.EPERM, errno.EROFS):
+            message = "Choose a writable export folder."
+        elif error.errno in (errno.ENOENT, errno.ENOTDIR):
+            message = "Export folder unavailable. Choose another folder."
+        else:
+            message = "Export interrupted. Check the destination before retrying."
+        raise JobError("IO_ERROR", message) from error
 
 
 def _available(folder, name, fmt):
@@ -145,15 +167,18 @@ def export(root, game, options, scope, review=None, job=None):
             "rom": ready["rom"] if mode != "web" else None,
             **({"entryPoint": "index.html"} if mode == "web" and ready["manifest"] else {}),
         }
-        stamp = folder.stat() if folder.is_dir() else None
+        try:
+            stamp = folder.stat()
+        except FileNotFoundError as error:
+            if folder != Path.home() / "Downloads":
+                raise JobError("IO_ERROR", "Export folder unavailable. Choose another folder.") from error
+            stamp = None
+        except OSError as error:
+            raise JobError("IO_ERROR", "Export folder unavailable. Choose another folder.") from error
         value = [ready, summary, (stamp.st_dev, stamp.st_ino) if stamp else None]
         if review:
             review.verify(value)
-            if not folder.exists():
-                if job:
-                    job.checkpoint()
-                folder.mkdir()
-            _write(copy, ready["manifest"], target, fmt == "zip", job)
+            _save(copy, ready["manifest"], target, fmt == "zip", job, create_downloads=stamp is None)
             return {"ok": True, **summary}
         answer = {
             "ok": not ready["problems"],

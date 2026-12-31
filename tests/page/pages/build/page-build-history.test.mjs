@@ -5,6 +5,36 @@ import { runScenarios } from '../../harness.mjs'
 
 await runScenarios([
   {
+    name: 'page-history-large-list',
+    body: async ({ buildScenario, scenario, page, mount, settle, click, check, answered }) => {
+      const game = 'fff666fff666'
+      buildScenario({ selected: game })
+      scenario.games = answered({ games: [{ id: game, title: 'Frog Post', projectRoot: '/games/Frog',
+        source: true, kind: 'gbstudio', state: 'changed', session: null }] })
+      const builds = Array.from({ length: 1000 }, (_, i) => ({ id: String(i + 1), at: 1000 * (i + 1), reason: 'build' }))
+      let reads = 0
+      scenario.byMethod['plugin.hermretro.builds'] = () => {
+        reads++
+        return { ok: true, builds, canReview: true }
+      }
+      const view = await mount(page)
+      await settle()
+      assert.equal(reads, 0)
+      const header = view.node.querySelector('.cs-b-head')
+      await click('Builds', header)
+      await settle()
+      const list = view.node.querySelector('.cs-b-sw-list')
+      const rows = () => list.querySelectorAll('.cs-b-brow')
+      check('a thousand entries mount just one page when opened', () => assert.equal(rows().length, 24))
+      for (let batch = 2; batch <= 5; batch++) {
+        await click('Show more', list)
+        assert.equal(rows().length, batch * 24)
+      }
+      check('scrolling through history reuses the same snapshot read', () => assert.equal(reads, 1))
+      await view.close()
+    }
+  },
+  {
     name: 'page-history-preview-and-undo',
     body: async ({ act, buildScenario, scenario, page, mount, settle, click, check, answered, key, dom }) => {
       const game = 'fff666fff666'

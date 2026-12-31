@@ -54,7 +54,8 @@ account switch. Avoid switching during a request. A mismatch stops further work 
   receipts in the library's private `share-reviews/` folder. Games reset clears that folder.
   A job retry with the same request ID returns the job. A concurrent Share job for the same game is refused
   before consuming its review. ZIP and folder writes stream into staging, check each SHA-256 and accept cancellation
-  while packing. Destination and name validation precede packaging. Scans check for cancellation every 256
+  while packing. A failed write returns `IO_ERROR` with a recovery action and no exception path. Only a
+  missing default Downloads folder can be created. Destination and name validation precede packaging. Scans check for cancellation every 256
   lines or binary strings without materializing a list of every line. Progress events are limited to four per second. A name conflict may suggest `availableName`.
   Local mode `web` packages only `index.html` from the checked ROM and the bundled player with the verified runtime
   and licences. The offline player uses the keyboard mapping, colour correction and background from a direct player

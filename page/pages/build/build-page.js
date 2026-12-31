@@ -1,6 +1,6 @@
 import { Slot } from '#core/slots.js'
 import { routingVisit, studioConnection } from '#core/routing.js'
-import { Button, jsx, jsxs, useEffect, useRef, useState, useValue } from '#sdk'
+import { Button, jsx, jsxs, useRef, useState, useValue } from '#sdk'
 import { Background } from '#core/background.js'
 import { AGENT } from '#core/ids.js'
 import { Working } from '#shared/ui/working.js'

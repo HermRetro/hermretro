@@ -1,6 +1,7 @@
 """The local export boundary, including interrupted transfers and standalone players."""
 
 import base64
+import errno
 import hashlib
 import re
 import zipfile
@@ -212,6 +213,49 @@ class ExportRecovery(PublishBase):
             self.assertTrue(
                 share_rpcs.reviews.get(review["review"], ("studio", self.game_id, str(self.root), "export"))
             )
+
+    def test_failed_writes_clean_up_and_allow_a_new_review_without_exposing_local_paths(self):
+        for index, (number, message) in enumerate(
+            [
+                (errno.ENOSPC, "space"),
+                (errno.EDQUOT, "space"),
+                (errno.EROFS, "writable"),
+                (errno.EACCES, "writable"),
+                (errno.ENOENT, "folder"),
+                (errno.EIO, "destination"),
+            ]
+        ):
+            with self.subTest(number=number):
+                options = {"name": f"recovery-{index}", "format": "zip" if index % 2 else "folder"}
+                first = self.preview(**options)
+                target = Path(first["path"])
+                interrupted = OSError(number, "failed", "/private/folder/name")
+                with mock.patch.object(export_game, "_promote", side_effect=interrupted):
+                    error = self.call(action="export", review=first["review"])
+                self.assertFalse(target.exists())
+                self.assertEqual(list(target.parent.glob(".hermretro-export-*")), [])
+                self.assertEqual(error["code"], "IO_ERROR")
+                self.assertIn(message, error["error"])
+                self.assertNotIn("/private", str(error))
+                again = self.preview(**options)
+                self.assertNotEqual(first["review"], again["review"])
+                self.assertTrue(self.call(action="export", review=again["review"])["ok"])
+                self.assertTrue(target.exists())
+
+    def test_confirm_does_not_recreate_a_removed_export_folder(self):
+        folder = self.home.base / "drive"
+        folder.mkdir()
+        first = self.call(action="preview", destination=str(folder), name="result")
+        verify = export_game.reviews.Review.verify
+
+        def disconnect(review, value):
+            verify(review, value)
+            folder.rename(folder.with_name("disconnected"))
+
+        with mock.patch.object(export_game.reviews.Review, "verify", disconnect):
+            result = self.call(action="export", review=first["review"])
+        self.assertEqual(result["code"], "IO_ERROR")
+        self.assertFalse(folder.exists())
 
     def test_staging_changed_during_copy_never_promotes(self):
         target = self.home.base / "result"

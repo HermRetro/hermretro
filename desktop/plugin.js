@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 a978ab74dbb6f286fbdd138f63864d74ff0804d43ebaf4ac08cd671adce664d8
- * body: sha256 b417fa82af40da6ef28b5fe9771cf1069ac89b471089356ba21566185e081abb
+ * sources: sha256 baae022f28bd31a8350fdb4ca8d73691dc07cb9b4405f27af58ece0779b6300d
+ * body: sha256 09a8f5dd4df5dd40bc1643465a6adc004894c048e2ee1fb830cc95e712e2d2ad
  */
 import{atom as Se,Button as W,Codicon as M,CopyButton as tu,Dialog as kt,DialogContent as xt,DialogFooter as Qt,DialogHeader as bt,DialogTitle as yt,host as F,Input as nu,ListRow as ry,MessageTextContent as sl,
 PALETTE_AREA as oy,randomUuid as yr,ROUTES_AREA as cp,SandboxedFrame as sy,ScrollArea as xG,SegmentedControl as iy,SIDEBAR_NAV_AREA as ay,Tip as Tt,ToolsetConfigPanel as ly,useQuery as Te,useQueryClient as We,
@@ -523,7 +523,7 @@ ot save update progress."}}if(l&&l!==he())return{kind:"partial",error:"The activ
 offer??c?.offer,N=R.length>0,P=v.external??Lm(K,S.sha??c?.sha,c?c.expected:s);return b({result:"updated",restart:N,gateways:R,processes:k,at:Date.now(),...P}),{kind:"updated",restart:N}}async function Hl({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await r()}catch(f){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(f?.message??f)})`}}if(u.length)return{kind:"busy",chats:u};let d=await Zw({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Ie,process:d.process}:{kind:"failed",error:d.error}}var Hm="0.28.2:a978ab74dbb6f286fbdd138f63864d74ff0804d43ebaf4ac08cd671adce664d8";async function Xw(e,t,n){let r=he(),o=await ti(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Ie,process:d.process}:{kind:"failed",error:d.error}}var Hm="0.28.2:baae022f28bd31a8350fdb4ca8d73691dc07cb9b4405f27af58ece0779b6300d";async function Xw(e,t,n){let r=he(),o=await ti(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 Ie?await ti({profile:Ie},r):null;if(n&&e.profile!==Ie&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([Uu(o),s&&Uu(s),a&&Ul(o)]);if(r!==he())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,Ie]),a){if(!u)return{restartFor:"manager"};if(Fm(t,u)){let h=Qw(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let f=t.gateways??(t.restart?[t.gateway??e.profile]:[]),m={...t.processes};for(let[h,g]of d){let b=h?.plugin;if(!h?.
@@ -4019,7 +4019,7 @@ onGo:Fe=>J(Fe==="emulator"?{session:o.data.session,installation:o.data.installat
 Ce.player.data?.url)},onGo:qe,onRefresh:be,progress:o.buildReady?i(qu,{flow:o},o.data.operation):null,options:{toggle:()=>{!Ee&&f.verified&&f.refetch(),Qe(Fe=>!Fe)},menu:Ee?i(WR,{ctx:t,onClose:()=>Qe(
 !1),studio:{games:Ce.gameList,read:ge,ready:se,scope:Me.metadataScope,status:g.data,statusKey:b,reset:gt,deviceSetup:et}},Ct):null},pages:E,update:re,viaProfile:x},"nav"),p("div",{className:Lt?`cs-pad\
  ${Lt}`:"cs-pad",inert:Ze||void 0,children:[i(PR,{ctx:e},"background"),Yt?i(hh,{step:Yt},"repair"):null,In,Y||ot?null:ft,!(Y||ot)&&Lt&&Re&&Ce.selected&&R.BelowPlayer?i(R.BelowPlayer,{shell:Nt,canMovePlayer:Oe},
-"side"):null,!Y&&ut?tn:null,Lt||ot?null:i(Hv,{ctx:e},"foot")]},"pad")]})});return i(km.Provider,{value:Y?Pb(o.data):S.current,children:Dn})}var $be={id:X,name:"hermretro",register(e){iv(e),vR(e),e.registerSettingsPage?.({id:"settings",title:"hermretro",icon:"game",render:()=>i(NR,{ctx:e})});let t=()=>i(JR,{ctx:e});e.registerMany([{id:"pag\
+"side"):null,!Y&&ut?tn:null,Lt||ot?null:i(Hv,{ctx:e},"foot")]},"pad")]})});return i(km.Provider,{value:Y?Pb(o.data):S.current,children:Dn})}var Hbe={id:X,name:"hermretro",register(e){iv(e),vR(e),e.registerSettingsPage?.({id:"settings",title:"hermretro",icon:"game",render:()=>i(NR,{ctx:e})});let t=()=>i(JR,{ctx:e});e.registerMany([{id:"pag\
 e",area:cp,data:{path:or},render:t},{id:"legacy-page",area:cp,data:{path:Ns},render:t},{id:"nav",area:ay,order:60,data:{codicon:"game",label:"HermRetro",path:or}},{id:"open",area:oy,data:{id:`${X}.ope\
 n`,label:"hermretro: Open",keywords:["chromatic","modretro","game boy","gbc","gb studio","rom","cartridge"],run:()=>F.navigate(or)}}]);let n=globalThis.window?.location;n?.hash==="#"+or?n.replace("#"+
-Ns):n?.hash==="#"+Ns&&n.replace("#"+or)}};export{$be as default};
+Ns):n?.hash==="#"+Ns&&n.replace("#"+or)}};export{Hbe as default};
