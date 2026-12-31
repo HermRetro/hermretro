@@ -77,7 +77,7 @@ def composed_schema(name, advertised, policy):
             result["description"] = "Use {} for converted rooms, fields, checks and C sources."
         elif name == "chromatic_emulator_run" and "verify" in fields:
             result["description"] = (
-                "Boot the only standard build with {} or restart:true after rebuilding. includeImages:true allows scale 1–4. tryInput probes a copy. "
+                "Boot the only standard build with {} or restart:true after rebuilding. includeImages:true allows scale 1–6. tryInput probes a copy. "
                 "Use recording:{} for a fresh recording. Omit outputPath. Use verify with romPath alone for a named check."
             )
             if "recording" in fields:

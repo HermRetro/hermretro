@@ -2004,10 +2004,10 @@
             "type": "boolean"
           },
           "scale": {
-            "description": "V3 only. With includeImages:true, scale the boot frame 1–4×.",
+            "description": "V3 only. Scale the boot frame 1–6× when includeImages is true.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 4
+            "maximum": 6
           },
           "initialFrames": {
             "description": "Frames to advance on a fresh boot only; defaults to 120. Reusing a running ROM does not advance it.",

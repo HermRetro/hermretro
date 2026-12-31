@@ -60,7 +60,12 @@ class ProjectFiles(unittest.TestCase):
         self.assertEqual(result["calls"][0]["arguments"], expected)
         self.assertNotIn("arguments", request["calls"][0])
         restart = {"restart": True, "initialFrames": 0, "includeImages": True}
-        for options in ({"restart": True}, restart, {**restart, "initialFrames": 3600}, {**restart, "scale": 4}):
+        for options in (
+            {"restart": True},
+            restart,
+            {**restart, "initialFrames": 3600},
+            *({**restart, "scale": scale} for scale in range(1, 7)),
+        ):
             self.assertEqual(v3_requests.request(name, options, "chat", None), {**expected, **options})
             wrapped = {"calls": [{"name": name, "arguments": options}]}
             sent = v3_requests.request("tool_call", wrapped, "chat", None)
@@ -77,7 +82,10 @@ class ProjectFiles(unittest.TestCase):
             {**restart, "initialFrames": True},
             {**restart, "initialFrames": -1},
             {**restart, "initialFrames": 3601},
-            {**restart, "scale": 5},
+            {**restart, "scale": 7},
+            {**restart, "scale": 0},
+            {**restart, "scale": False},
+            {**restart, "scale": 6.0},
             {"restart": True, "scale": 2},
             {**restart, "romPath": ""},
         ):

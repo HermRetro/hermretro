@@ -331,23 +331,25 @@ test("V3 scales a single boot frame and refuses conflicting options before a res
   const { call, attempt, build } = await compose(t, lamp + '\ng.check("light","a:4 -:10",lit=1)\ng.build()');
   const romPath = build.rom.path;
   const boot = { romPath, restart: true, includeImages: true, scale: 4 };
-  const result = await attempt("emulator_run", boot);
-  assert.notEqual(result.isError, true, result.content[0]?.text);
-  const images = result.content.filter((item) => item.type === "image");
-  assert.equal(images.length, 1);
-  const png = PNG.sync.read(Buffer.from(images[0].data, "base64"));
-  assert.deepEqual([png.width, png.height], [640, 576]);
-  const { frame } = await call("emulator_status");
-  assert.deepEqual(result.structuredContent.imageDelivery, { status: "available", frame, scale: 4 });
-  const observed = await attempt("emulator_observe", { scale: 4 });
-  assert.deepEqual(images, observed.content.filter((item) => item.type === "image"));
+  for (const scale of [4, 5, 6]) {
+    const result = await attempt("emulator_run", { ...boot, scale });
+    assert.notEqual(result.isError, true, result.content[0]?.text);
+    const images = result.content.filter((item) => item.type === "image");
+    assert.equal(images.length, 1);
+    const png = PNG.sync.read(Buffer.from(images[0].data, "base64"));
+    assert.deepEqual([png.width, png.height], [160 * scale, 144 * scale]);
+    const { frame } = await call("emulator_status");
+    assert.deepEqual(result.structuredContent.imageDelivery, { status: "available", frame, scale });
+    const observed = await attempt("emulator_observe", { scale });
+    assert.deepEqual(images, observed.content.filter((item) => item.type === "image"));
+  }
 
   await call("emulator_step", { buttons: ["a"], frames: 4, includeImages: false });
   const before = await call("emulator_status");
   for (const [args, metadata] of [
     [{ ...boot, scale: 0 }],
     [{ ...boot, scale: 1.5 }],
-    [{ ...boot, scale: 5 }],
+    [{ ...boot, scale: 7 }],
     [{ romPath, restart: true, scale: 1 }],
     [{ ...boot, includeImages: false }],
     [{ testStart: { sceneId: "start", x: 0, y: 0 }, includeImages: true, scale: 2 }],

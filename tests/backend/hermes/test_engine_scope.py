@@ -201,6 +201,10 @@ class EngineScope(unittest.TestCase):
                 self.assertEqual(fields["emulator_step"]["sampleCount"]["minimum"], int(engine == engines.HERMRETRO_V3))
                 for name in ("emulator_step", "emulator_observe"):
                     self.assertEqual(fields[name]["scale"]["maximum"], scale)
+                if engine == engines.HERMRETRO_V3:
+                    self.assertEqual(fields["emulator_run"]["scale"]["maximum"], scale)
+                else:
+                    self.assertNotIn("scale", fields["emulator_run"])
                 for name, option in (("rom_build", "quickCheck"), ("emulator_run", "tryInput")):
                     self.assertEqual(fields[name][option]["properties"]["within"]["maximum"], frames)
 

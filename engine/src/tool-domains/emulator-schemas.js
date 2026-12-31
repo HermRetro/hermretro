@@ -163,16 +163,12 @@ export function inspectionOptions(input, runtime) {
   return { view, region, offset, length, ...(bank !== undefined && { bank }) };
 }
 
+export const frameScale = z.number().int().min(1).max(MAX_CONTACT_SHEET_MAGNIFICATION).optional();
+
 const emulatorImageOptions = {
   includeImages: z.boolean().optional(),
   imageLayout: imageLayoutSchema.optional(),
-  scale: z
-    .number()
-    .int()
-    .min(1)
-    .max(MAX_CONTACT_SHEET_MAGNIFICATION)
-    .optional()
-    .describe("Scale images 1–4×. V3 supports up to 6× for one individual frame."),
+  scale: frameScale.describe("Scale images 1–4×. V3 supports up to 6× for one individual frame."),
   colorCorrection: emulatorColorCorrection.optional(),
   detail: z
     .enum(["compact", "full"])

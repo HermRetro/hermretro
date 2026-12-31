@@ -246,7 +246,7 @@ def _standard_boot(options):
         and type(frames) is int
         and 0 <= frames <= 3600
         and type(scale) is int
-        and 1 <= scale <= 4
+        and 1 <= scale <= 6
         and ("scale" not in options or options.get("includeImages") is True)
     )
 

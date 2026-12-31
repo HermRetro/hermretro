@@ -15,6 +15,7 @@ import {
   emulatorSchemas,
   emulatorColorCorrection,
   expectedValues,
+  frameScale,
   inspectionOptions,
   recordingOptionsSchema,
 } from "./emulator-schemas.js";
@@ -104,13 +105,7 @@ export function registerEmulatorTools(server, context) {
             ),
           tryInput,
           includeImages: z.boolean().optional().describe("V3 only. Include the current frame with the boot result."),
-          scale: z
-            .number()
-            .int()
-            .min(1)
-            .max(4)
-            .optional()
-            .describe("V3 only. With includeImages:true, scale the boot frame 1–4×."),
+          scale: frameScale.describe("V3 only. Scale the boot frame 1–6× when includeImages is true."),
           initialFrames: initialFrameCount
             .optional()
             .describe(

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { runSceneTest } from "../build/scene-test.js";
-import { modretro } from "../shared/offered.js";
+import { modretro, offered } from "../shared/offered.js";
 import { cChecks } from "../debug/c-checks.js";
 import { frameHooks } from "../debug/c-symbols.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
@@ -64,9 +64,17 @@ export async function bootGame(context, { includeImages, scale, ...input }, extr
   const images = [];
   const result = await context.safely(() => {
     checkProbeWindow(input.tryInput, extra._meta?.["hermretro/runtime"]);
-    if (includeImages !== undefined && (extra._meta?.["hermretro/runtime"] !== 3 || input.testStart))
-      throw new Error("Use includeImages with a V3 ROM boot.");
-    if (scale !== undefined && !includeImages) throw new Error("Use scale with includeImages:true on a V3 ROM boot.");
+    if (
+      (includeImages !== undefined || scale !== undefined) &&
+      (extra._meta?.["hermretro/runtime"] !== 3 || input.testStart)
+    )
+      throw new Error("Boot screenshots require a V3 ROM.");
+    if (scale !== undefined && !includeImages)
+      throw new Error(
+        offered("emulator_run.includeImages")
+          ? "Use scale with includeImages:true on a V3 ROM boot."
+          : "Omit scale for this boot.",
+      );
     if (input.testStart)
       return emulator.perform(
         (signal) => context.runProjectArtifact((project) => runSceneTest(project, emulator, input, signal)),
