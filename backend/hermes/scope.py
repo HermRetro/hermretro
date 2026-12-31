@@ -145,9 +145,9 @@ def _v3_read_hint(access, path):
     if not target.is_relative_to(root) or ".." in path.parts:
         return None
     relative = target.relative_to(root)
-    if str(relative) in ("README.md", "play-routes.json"):
-        if relative.name in library.workspace.missing_optional(root, access.engine):
-            return f"No readable {relative.name} here. Use write_file to create it if needed or chromatic_project_inspect for sources."
+    if str(relative) in ("README.md", "play-routes.json", "docs/game/TEST-PLAN.md"):
+        if str(relative) in library.workspace.optional_files(access).get("absentOptionalFiles", []):
+            return f"No readable {relative} here. Use write_file to create it if needed or chromatic_project_inspect for sources."
         return None
     if not relative.parts or relative.parts[0] not in ("src", "art", "scratch", "assets", "docs", "build"):
         return None

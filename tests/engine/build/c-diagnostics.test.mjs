@@ -171,6 +171,74 @@ test("SDCC identifies GBDK's reset name conflict without mislabeling other stora
   assert.doesNotMatch(diagnostics[1].suggestedAction, /game_reset/);
 });
 
+test("GBDK window macros and conflicting declarations point to the actual header", async () => {
+  const conflict = "src/main.c:8: error 91: extern definition for 'delay' mismatches with declaration.";
+  const previous = ":713: error 177: previously defined here";
+  const lines = [
+    "src/main.c:4: error 20: Undefined identifier 'HIDE_WINDOW'",
+    "src/main.c:5: error 20: Undefined identifier 'SHOW_WINDOW'",
+    "src/main.c:6: error 20: Undefined identifier 'MOVE_WINDOW'",
+    conflict,
+    "/tools/.local/gbdk/include/gb/gb.h" + previous,
+    conflict,
+    "src/other.h" + previous,
+  ];
+  const issues = await cOutputDiagnostics({
+    success: false,
+    staged: ["src/main.c", "src/other.h"],
+    stdout: "",
+    stderr: lines.join("\n"),
+  });
+  assert.deepEqual(issues.map(d => d.message), lines);
+  assert.match(issues[0].suggestedAction, /HIDE_WIN from <gb\/gb.h>/);
+  assert.match(issues[1].suggestedAction, /SHOW_WIN from <gb\/gb.h>/);
+  assert.doesNotMatch(issues[2].suggestedAction, /_WIN/);
+  assert.match(issues[3].suggestedAction, /<gb\/gb.h> already declares delay/);
+  assert.doesNotMatch(issues[5].suggestedAction, /<gb\/gb.h>/);
+});
+
+test("a V3 compile failure suggests names and tile dimensions from the staged atlas loader", async (t) => {
+  const loader = name => [
+    "const unsigned char " + name + "_ids[] = { 1 };",
+    "const unsigned char " + name + "_attrs[] = { 0 };",
+    "void draw_" + name + "(void) {",
+    "    set_bkg_tiles(0, 0, 24, 15, " + name + "_ids);",
+    "}",
+  ].join("\n");
+  const names = ["lake_ids", "lake_attrs", "LAKE_W", "LAKE_HEIGHT", "sand_map_ids", "sky_ids", "mist_ids", "fog_ids"];
+  const game = await cGame(t, {
+    "gbdk.json": JSON.stringify({ hermretro: 3 }),
+    "src/main.c": names.map(name => "SAY src/main.c:9: error 20: Undefined identifier '" + name + "'").join("\n") + "\nFAIL stop",
+    "src/scenery.h": [loader("lake_map"), loader("sand"), "/*", loader("mist_map"), "*/", loader("fog_map")].join("\n"),
+    "src/other.h": loader("fog_map"),
+  });
+  const { result } = await game.build({ runtimeVersion: 3 });
+  assert.equal(result.success, false);
+  assert.equal(result.rom, null);
+  const actions = result.diagnostics.map(d => d.suggestedAction);
+  assert.match(actions[0], /src\/scenery.h defines lake_map_ids/);
+  assert.match(actions[1], /src\/scenery.h defines lake_map_attrs/);
+  assert.match(actions[2], /24×15 tiles.*#define LAKE_W 24/);
+  assert.match(actions[3], /#define LAKE_HEIGHT 15/);
+  assert.match(actions[4], /src\/scenery.h defines sand_ids/);
+  for (const action of actions.slice(5)) assert.doesNotMatch(action, /defines|#define/);
+});
+
+test("temporary assembly errors identify the staged C unit without claiming an assembly offset as a C line", async () => {
+  const lines = [
+    "build/obj/src/input.c.asm:180: Error: <m> multiple definitions error or macro recursion error",
+    "build/obj/src/input.c.asm:180: Error: <p> phase error: label location changing between passes 2 and 3",
+    "build/obj/src/missing.c.asm:90: Error: <m> multiple definitions error or macro recursion error",
+  ];
+  const issues = await cOutputDiagnostics({ success: false, staged: ["src/input.c"], stdout: lines.join("\n"), stderr: "" });
+  assert.deepEqual(issues.map(d => d.message), lines);
+  assert.deepEqual(issues.map(d => d.resourcePath), ["src/input.c", "src/input.c", undefined]);
+  assert.ok(issues.every(d => d.line === undefined));
+  assert.match(issues[0].suggestedAction, /Inline assembly labels.*SDCC/);
+  assert.match(issues[1].suggestedAction, /preceding assembler errors/);
+  assert.doesNotMatch(issues[2].suggestedAction, /Inline assembly/);
+});
+
 test("a successful link can still leave the display unreachable after a byte counter wraps", async () => {
   const lines = [
     "src/main.c:769: warning 94: comparison is always true due to limited range of data type",

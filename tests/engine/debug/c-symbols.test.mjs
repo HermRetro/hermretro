@@ -5,7 +5,8 @@ import test from "node:test";
 
 import { cChecks } from "../../../engine/src/debug/c-checks.js";
 import { compileStepWatch } from "../../../engine/src/debug/step-watch.js";
-import { playRoute } from "../../../engine/src/tool-domains/emulator-route.js";
+import { playRoute, playStep } from "../../../engine/src/tool-domains/emulator-route.js";
+import { emulatorSchemas } from "../../../engine/src/tool-domains/emulator-schemas.js";
 import { cSymbolLocation, inspectCSymbols, noiVariables, readCSymbol } from "../../../engine/src/debug/c-symbols.js";
 import { checkInspection } from "../../../engine/src/emulator/emulator-validation.js";
 import { discoverProject } from "../../../engine/src/project/project.js";
@@ -65,6 +66,51 @@ test("V3 pages the running ROM's RAM globals and marks only known scalar widths"
   await refusal(list({ view: "memory", symbol: "job", length: 1 }), "SYMBOL_NOT_FOUND", /non-static.*view:symbols/);
   await refusal(list({ view: "memory", symbol: "_LCDC_REG" }), "SYMBOL_NOT_FOUND", /hardware registers.*WRAM/);
   await refusal(list({ view: "memory", symbol: "LCDC_REG", length: 24 }), "SYMBOL_NOT_FOUND", /hardware registers/);
+});
+
+test("only an exact V3 LCDC_REG inspection can request the private one-byte register read", async (t) => {
+  const build = async (runtime, address = "0xFF40") => (await built(t, {
+    "game.noi": NOI + `DEF _LCDC_REG ${address}\nDEF _alias 0xFF40\nDEF _STAT_REG 0xFF41\n`,
+    "build.json": JSON.stringify({ romSha256: ROM, runtime }),
+  })).project;
+  const project = await build(3);
+  const reads = [];
+  const inspect = async (query) => {
+    checkInspection(query);
+    reads.push(query);
+    return { ...query, address: "0xff40", frame: 123, hex: "83" };
+  };
+  const run = (args, runtime = 3, selected = project, romDigest = ROM) =>
+    inspectCSymbols({ inspect, romDigest }, () => selected, { view: "memory", symbol: "LCDC_REG", ...args }, runtime);
+  const read = { view: "memory", region: "lcdc", offset: 0, length: 1 };
+  assert.equal(emulatorSchemas.emulatorInspect.safeParse(read).success, false);
+  for (const args of [{ offset: 1 }, { length: 2 }, { view: "vram" }, { bank: 0 }])
+    assert.throws(() => checkInspection({ ...read, ...args }));
+  assert.equal((await run({ length: 1 })).value, 0x83);
+  assert.equal((await run({})).value, 0x83);
+  await refusal(run({ length: 2 }), "SYMBOL_NOT_READABLE", /one byte/);
+  await refusal(run({ length: 1, bank: 0 }), "INVALID_INPUT");
+  await refusal(run({ length: 1 }, 2), "SYMBOL_NOT_READABLE");
+  await refusal(run({ length: 1 }, 3, await build(2)), "SYMBOL_NOT_READABLE");
+  await refusal(run({ length: 1 }, 3, await build(3, "0xFF41")), "SYMBOL_NOT_READABLE");
+  await refusal(run({ length: 1 }, 3, project, "b".repeat(64)), "SYMBOLS_DO_NOT_MATCH");
+  for (const symbol of ["alias", "STAT_REG"]) await refusal(run({ symbol, length: 1 }), "SYMBOL_NOT_READABLE");
+  const checks = await cChecks(project, ROM);
+  assert.throws(() => checks.variable("LCDC_REG"), { code: "SYMBOL_NOT_READABLE" });
+  assert.deepEqual(reads, [read, read]);
+});
+
+test("V3 reports missing debug globals together before playing any live step or route", async (t) => {
+  const { project } = await built(t, { "build.json": JSON.stringify({ romSha256: ROM, runtime: 3, types: {} }) });
+  const checks = await cChecks(project, ROM);
+  const emulator = { stepSymbols: async () => checks, service: { playStep: () => assert.fail("advanced") } };
+  const run = (request, variableNames) =>
+    playStep(emulator, { ...request, debug: { variableNames } }, undefined, undefined, { v3: true });
+  const names = ["frames", "banner_kind", "banner_kind:u8", "small", "hud_dirty", "actors[2].state"];
+  for (const request of [{ frames: 0 }, { frames: 1 }, { route: [{ inputs: "a:1" }] }])
+    await refusal(run(request, names), "SYMBOL_NOT_FOUND", /banner_kind, hud_dirty, actors\. Static.*view:symbols.*Nothing advanced/);
+  await refusal(run({ frames: 1 }, ["small", "frams"]), "SYMBOL_NOT_FOUND", /Nearest: frames/);
+  await refusal(run({ frames: 1 }, ["saved", "small"]), "SYMBOL_NOT_READABLE");
 });
 
 test("V3 symbol reads accept zero offset and bank only when consistent with the resolved address", async (t) => {

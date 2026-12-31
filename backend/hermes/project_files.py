@@ -116,6 +116,43 @@ def response(name, args, original, next_call, access):
     result = {"resolvedPath": args["path"]}
     if name == "read_file" and Path(args["path"]) == access.root / "gbdk.json":
         result["entryFiles"] = [file for file in _ENTRY_FILES if access.readable(str(access.root / file))]
-        if missing := library.workspace.missing_optional(access.root, access.engine):
-            result["absentOptionalFiles"] = missing
+        result.update(library.workspace.optional_files(access))
     return json.dumps({**result, **data}, ensure_ascii=False, separators=(",", ":"))
+
+
+def feedback(name, args, raw, access):
+    """Keep the native result and any error. Offer only actions available in this game."""
+    if not engines.of(access.engine).game_plugins or not access.root or access.child or access.workspace:
+        return raw
+    try:
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            return raw
+        if name == "patch" and data.get("success") is False:
+            if (
+                not scope.permitted(access, "patch", args)
+                or not access.visible("read_file")
+                or access.refusal("read_file")
+            ):
+                return raw
+            hint = library.patch_context(args.get("patch"), data.get("error"), access)
+            if hint:
+                data.setdefault("patchContext", hint)
+                return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        if name != "chromatic_project_script" or data.get("ok") is not True or data.get("error"):
+            return raw
+        changed = data.get("changed")
+        if not isinstance(changed, list):
+            return raw
+        for path in changed:
+            if not isinstance(path, str) or not path.lower().endswith(".png") or len(path) > 200:
+                continue
+            image = {"assetPath": path}
+            if access.readable(str(access.root / path)) and scope.permitted(
+                access, "chromatic_graphics_analyze", image
+            ):
+                data.setdefault("pngExample", {"chromatic_graphics_analyze": image})
+                return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    except (ValueError, RecursionError, OSError):
+        return raw
+    return raw

@@ -43,6 +43,43 @@ class Requests(unittest.TestCase):
         for args in ({"region": "wram", "symbol": "hp"}, {"symbol": "hp", "view": "oam"}):
             self.check("emulator_inspect", args, args)
 
+    def test_scale_requests_a_boot_image_unless_the_agent_explicitly_disables_it(self):
+        boot = {"romPath": "build/game.gbc", "restart": True, "scale": 2}
+        self.check("emulator_run", boot, {**boot, "includeImages": True})
+        for conflict in ({"includeImages": False}, {"scale": True}, {"scale": 7}, {"verify": "dark"}):
+            options = {**boot, **conflict}
+            self.check("emulator_run", options, options)
+
+    def test_empty_route_default_preserves_every_real_assertion(self):
+        route = [{"inputs": "a:8 -:24", "expect": {"variables": {"level": 5, "moves": 7}}}]
+        args = {"detail": "full", "feedback": True, "includeImages": False, "route": route}
+        self.check("emulator_step", {**args, "expect": {}}, args)
+        for bad in ({"level": 6}, {"variables": {}}, [], False):
+            conflicting = {**args, "expect": bad}
+            self.check("emulator_step", conflicting, conflicting)
+        step = {"inputs": "-:30", "includeImages": False, "debug": {"variableNames": ["moves"]}}
+        self.check("emulator_step", {**step, "feedback": False}, step)
+        for other in (True, 0, None, "false"):
+            probe = {**step, "feedback": other}
+            self.check("emulator_step", probe, probe)
+
+    def test_component_self_envelope_cannot_redirect_or_drop_options(self):
+        body = {"names": ["kit:art"]}
+        call = {"name": "chromatic_component_add", "arguments": body}
+        self.check("component_add", call, body)
+        for other in (
+            {"name": "chromatic_component_save"},
+            {"arguments": {**body, "replace": True}},
+            {"arguments": call},
+            {"names": ["kit:lettering"]},
+            {"arguments": []},
+        ):
+            malformed = {**call, **other}
+            self.check("component_add", malformed, malformed)
+        for policy in (Access(engines.HERMRETRO_V3, child=True), Access(engines.HERMRETRO_V3, components=False)):
+            with patch.object(scope, "current", return_value=policy):
+                self.assertIs(v3_requests.request(call["name"], call, "chat", None), call)
+
     def test_only_an_explicit_sprite_request_means_oam(self):
         self.check("emulator_inspect", {"sprites": True}, {"view": "oam"})
         for args in ({"sprites": 1}, {"sprites": False}, {"sprites": True, "view": "screen"}):

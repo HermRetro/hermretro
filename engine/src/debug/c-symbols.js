@@ -2,7 +2,7 @@ import { editableRuntime } from "../shared/runtime.js";
 import { readFile } from "node:fs/promises";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { resolveProjectPath } from "../project/project-files.js";
-import { variablePath } from "./c-variable.js";
+import { variableBase, variablePath } from "./c-variable.js";
 
 export const C_SYMBOL_MAX_BYTES = 256;
 const DEBUG_FOLDERS = ["build/game.gbc.debug", "build/game.gb.debug"];
@@ -74,11 +74,17 @@ export async function cSymbolLocation(project, runningRomSha256, symbol, length)
   return (await symbolRead(project, runningRomSha256, symbol, length)).location;
 }
 
-async function symbolRead(project, digest, symbol, length) {
+async function symbolRead(project, digest, symbol, length, runtime) {
   if (length !== undefined && (!Number.isInteger(length) || length < 1 || length > C_SYMBOL_MAX_BYTES)) {
     throw refused("INVALID_INPUT", `A read by symbol is 1 to ${C_SYMBOL_MAX_BYTES} bytes.`);
   }
   const table = await cSymbolTable(project, digest);
+  // This register is a single inspection, never a RAM range or a watch probe.
+  if (runtime === 3 && symbol === "LCDC_REG" && table.hasLcdc) {
+    if (length !== undefined && length !== 1)
+      throw refused("SYMBOL_NOT_READABLE", "LCDC_REG is one byte. Use length 1 or omit length.");
+    return { location: { region: "lcdc", offset: 0 }, length: 1 };
+  }
   if (length === undefined) length = table.scalarWidth(symbol);
   return { location: table(symbol, length), length };
 }
@@ -108,7 +114,7 @@ export async function inspectCSymbols(emulator, selectedProject, input, runtime)
   ) {
     throw new Error("A read by symbol is the memory view with symbol and length, and no region, offset or bank.");
   }
-  return readCSymbol(emulator, await selectedProject(), symbol, length, bank);
+  return readCSymbol(emulator, await selectedProject(), symbol, length, bank, runtime);
 }
 
 export async function listCSymbols(project, digest, { symbol = "", offset = 0, limit = 16 }) {
@@ -229,6 +235,18 @@ export async function frameHooks(project, digest) {
 export async function cSymbolTable(project, runningRomSha256) {
   const { symbols, types, banks, runtime } = await checkedSymbols(project, runningRomSha256);
   const describe = (name) => variablePath(types, name);
+  const hasLcdc = runtime === 3 && symbols.get("LCDC_REG") === 0xff40;
+  function checkDebugNames(names) {
+    if (runtime !== 3) return;
+    const missing = new Set(names.map(variableBase).filter((name) => name && !symbols.has(name)));
+    // Keep the nearest-name suggestion for one miss without searching for every absent name.
+    if (missing.size > 1)
+      throw refused(
+        "SYMBOL_NOT_FOUND",
+        `This build has no symbols for ${[...missing].join(", ")}. Static variables have no symbol. ` +
+          "List non-static globals with emulator_inspect view:symbols and correct debug.variableNames. Nothing advanced.",
+      );
+  }
   function scalarWidth(symbol) {
     // variablePath defaults an untyped global to u8 for watches. A memory
     // read must never silently return just the first byte of a larger value.
@@ -245,7 +263,15 @@ export async function cSymbolTable(project, runningRomSha256) {
       }
       return locate(symbols, symbol, length, runtime);
     },
-    { describe, scalarWidth, runtime, checkedWorkRam: !!banks, frameEntry: symbols.get("hr_frame") },
+    {
+      describe,
+      scalarWidth,
+      checkDebugNames,
+      hasLcdc,
+      runtime,
+      checkedWorkRam: !!banks,
+      frameEntry: symbols.get("hr_frame"),
+    },
   );
 }
 
@@ -321,8 +347,8 @@ function checkWorkRamBank(symbol, address, bank) {
 
 /** A C variable of the selected game, `length` bytes read by name from the build the emulator runs, and its value
  * when it is 1 or 2 bytes. */
-export async function readCSymbol(emulator, project, symbol, requestedLength, bank) {
-  const { location, length } = await symbolRead(project, emulator.romDigest, symbol, requestedLength);
+export async function readCSymbol(emulator, project, symbol, requestedLength, bank, runtime) {
+  const { location, length } = await symbolRead(project, emulator.romDigest, symbol, requestedLength, runtime);
   const cartridge = location.region === "sram";
   const switched = location.region === "wram" && location.offset + length > WORK_RAM_BANK_OFFSET;
   if (bank !== undefined && (bank !== 0 || location.region !== "wram" || switched))

@@ -16,7 +16,7 @@ from ..world.layout import Layout
 from ..world.machinery import Machine
 from ..world.room import Room
 from ..world.terrain import PROPERTIES
-from .contract import BUTTONS, PHASES, SPEC
+from .contract import BUTTONS, PACKAGES, PHASES, SPEC
 from .plan import limits_for
 
 # These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
@@ -48,7 +48,7 @@ GUIDES = {
     ),
     "api:art": (
         "Pixel art, text, Aseprite, sprite sheets, priority layers, backgrounds and tile stamps.",
-        "g.palette g.recolor g.background g.canvas canvas.rect canvas.stamp canvas.pixel canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.metasprite g.art.sheet g.art.aseprite atlas.clip g.art.swap encode_tiles decode_tiles encode_palette preview_tiles",
+        "g.palette g.recolor g.background g.canvas canvas.rect canvas.stamp canvas.pixel canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.metasprite g.art.sheet g.art.aseprite atlas.clip g.art.swap g.art.palette_budget encode_tiles decode_tiles encode_palette preview_tiles",
         'g.sprite("dot","..11.. .1221. ..11..")\ng.draw("dot",72,64)\ng.check("lit","-:8",peak=1,screen=True)',
     ),
     "api:maps": (
@@ -324,6 +324,11 @@ def describe(game, name):
 
     if name in GUIDES:
         return topic(game, name)
+    # A shorthand like "events" is a guide only if it cannot shadow a local or requested plugin.
+    if f"api:{name}" in GUIDES and name not in game.requested:
+        folder = PACKAGES / name
+        if not folder.exists() and not folder.is_symlink():
+            return topic(game, f"api:{name}")
     if name.startswith("studio:"):
         return support(name[7:])
     if name.startswith("api:"):

@@ -97,8 +97,8 @@ class Discovery(unittest.TestCase):
             ("emulator_run", ("recording:{}", "Omit outputPath")),
             ("emulator_step", ("feedback", "expect.variables", "16 globals")),
             ("project_script", ('{"script":"scratch/draw.py"}', "20s CPU", "No gbdk.json or build/")),
-            ("game_info", ("400", "160", "32")),
-            ("present_game", ("160",)),
+            ("game_info", ("400", "160", "32", "about")),
+            ("present_game", ("160", '{"unfinished":"Final boss untested"}')),
             ("build_report", ("title", "Title ≤80", "summary ≤512", "kind", "140", "notes ≤3", "320")),
         ):
             with self.subTest(name=name):

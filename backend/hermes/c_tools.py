@@ -22,26 +22,8 @@ _ADAPTED = frozenset(
 
 
 def composed_schema(name, advertised, policy):
-    if name in ("write_file", "patch"):
-        tip = (
-            "Write new files directly. Read existing files including play-routes.json fully this turn before replacing. Prefer patch for edits."
-            if name == "write_file"
-            else "Use game-relative paths for updates and adds, absolute paths for moves or deletes. Anchor each @@ hunk with unique lines such as a route name. A brace alone may repeat."
-        )
-        return {**advertised, "description": tip + " " + advertised.get("description", "")}
-    if name in ("read_file", "search_files"):
-        result = deepcopy(advertised)
-        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
-        if "path" in fields:
-            target = (
-                "file or readable subfolder. Omitted path or game root searches src/ only"
-                if name == "search_files"
-                else "text file. Game root lists entry files. Use search_files target:files for folders, chromatic_graphics_analyze for PNGs"
-            )
-            fields["path"]["description"] = (
-                f"Selected game {target}. Game-relative paths work. Use skill_view for guides. {tool_hints.HEADER_READS}"
-            )
-        return result
+    if name in ("write_file", "patch", "read_file", "search_files"):
+        return tool_hints.file_schema(name, advertised)
     descriptions = {
         "search": "Find V3 mechanics by query or plan:true. Inspect suggested names. Use next as offset, namesOnly for IDs.",
         "inspect": "Use name or batch names. Try motion, api:g.sprite, or recipe:platformer for playable code.",
@@ -74,12 +56,16 @@ def composed_schema(name, advertised, policy):
                 'chromatic_emulator_inspect {"view":"screen"}. ' + tool_hints.SCRIPT_LIMITS
             )
         elif name == "chromatic_project_inspect":
-            result["description"] = "Use {} for converted rooms, fields, checks and C sources."
+            result["description"] = (
+                "Use {} for optional text file status, converted rooms, fields, checks and C sources."
+            )
         elif name == "chromatic_emulator_run" and "verify" in fields:
             result["description"] = (
-                "Boot the only standard build with {} or restart:true after rebuilding. includeImages:true allows scale 1–6. tryInput probes a copy. "
-                "Use recording:{} for a fresh recording. Omit outputPath. Use verify with romPath alone for a named check."
+                "Use {} for one standard ROM or give romPath. restart:true boots fresh. Scale 1–6 requests an image. "
+                "tryInput probes a copy. Use recording:{} to record. Omit outputPath. Pair verify only with romPath."
             )
+            if "scale" in fields:
+                fields["scale"]["description"] = "Request the boot frame at 1–6×. Omit with includeImages:false."
             if "recording" in fields:
                 fields["recording"]["description"] = (
                     'Use {} to record. Omit outputPath or choose a new folder directly in artifacts/playtests/.'
@@ -94,7 +80,7 @@ def composed_schema(name, advertised, policy):
             if "sampleCount" in fields:
                 fields["sampleCount"]["minimum"] = 1
             result["description"] = (
-                "Use frames, inputs or route with expect.variables. Omit frames with inputs. Max 8 samples including final. Optional feedback. "
+                "Use frames, inputs or route with expect.variables inside each leg. Omit frames with inputs. Max 8 samples including final. Optional feedback:true. "
                 "Watch 16 globals or debug 32 final values, e.g. actors[2].state. Use non-static names from inspect view:symbols. "
                 "Skip images with includeImages:false. Scale 1–4, up to 6 for one frame."
             )
@@ -141,10 +127,12 @@ def composed_schema(name, advertised, policy):
             width = fields["controls"].get("additionalProperties", {}).get("maxLength", 160)
             result["description"] = (
                 result.get("description", "")
-                + f" Description ≤400 characters, action ≤{width}. Draw art/cover.png outside assets/, 160×144 opaque, 3–32 colors."
+                + f" Description 40–400 characters, extra detail in about, action ≤{width}. Draw art/cover.png outside assets/, 160×144 opaque, 3–32 colors."
             )
             if "description" in fields:
-                fields["description"]["description"] = "Short game description, at most 400 characters."
+                fields["description"]["description"] = (
+                    "Aim for 1–3 sentences (40–400 characters). Put longer rules in about."
+                )
             fields["controls"]["description"] = (
                 'Full verified map, e.g. {"A":"Hold to glide"}. Use {} for passive games. '
                 f"Button ≤20 characters, action ≤{width}. Include timing."

@@ -6,6 +6,18 @@ from .fixture import TEMPLATE, PortableGame
 
 
 class Reference(PortableGame):
+    def test_short_topics_leave_local_and_requested_plugins_in_control(self):
+        self.convert("""g=Game()
+assert g.describe("events")==g.describe("api:events")
+assert "palette_budget" in g.describe("api:g.art.palette_budget")["calls"][0]
+g.build()""")
+        self.convert('g=Game().use("events")\ng.describe("events")', fails="Missing assets/plugins/events")
+        self.plugin("events")
+        self.convert("""g=Game()
+assert g.describe("events")["id"]=="events"
+assert "g.event(" in g.describe("api:events")["calls"][0]
+g.build()""")
+
     def test_skill_examples_convert_with_their_gameplay_checks(self):
         guide = TEMPLATE.parents[2] / "skills/engine-v3"
         for page, checks in (

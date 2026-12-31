@@ -2,6 +2,30 @@ from .fixture import PortableGame
 
 
 class Graphics(PortableGame):
+    def test_palette_preflight_counts_unique_and_independent_colors_without_allocating(self):
+        self.convert("""g=Game()
+g.palette("sea","003355")
+g.palette("flash","003355",independent=True)
+g.sprite("fish","123","sea")
+check=g.art.palette_budget
+assert check(["sea","003355","flash"],sprite=True)=={
+    "used":1,"required":2,"free":6,"first_overflow":None}
+assert check(["default","sea"])["required"]==2
+many=[f"{i:02x}00dd" for i in range(9)]
+assert check(many,sprite=True)=={"used":1,"required":10,"free":0,"first_overflow":7}
+assert len(g.art.obj)==len(g.art.bg)==1
+g.build()""")
+
+    def test_unnamed_sprite_palettes_offer_a_concrete_choice_without_recoloring(self):
+        self.convert(
+            """g=Game()
+for i in range(8):
+    g.sprite("gem"+str(i),"123",f"000000 {i*32:02x}0000 0000aa aaaaaa")
+g.sprite("spark","12","ffffff 410000 0000aa aaaaaa")
+""",
+            fails='slot 2, try "000000 400000 0000aa aaaaaa"',
+        )
+
     def test_monochrome_mappings_validate_and_charge_only_the_optional_queue(self):
         for row in ['"013"', '"4142"', '"00000"', '"dark"', "None", "123"]:
             self.convert(f'g=Game(target="dmg");g.shades({row})', fails="four monochrome shades")

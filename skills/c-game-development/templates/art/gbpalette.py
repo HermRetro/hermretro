@@ -8,11 +8,12 @@ from itertools import chain
 from .gbart import blank
 from .gbatlas import Atlas, TileBudgetError, pack
 from .gbexport import png
+from .gbfont import missing_glyphs
 from .gbtiles import dimensions, rgb555
 
 
 def _distance(left, right):
-    return sum((a - b) ** 2 for a, b in zip(left, right))
+    return sum((a - b) ** 2 for a, b in zip(left, right, strict=True))
 
 
 def _choices(colors):
@@ -40,14 +41,20 @@ class Painting:
     conflicts: dict
     pixels: list
     overfull: tuple = ()
+    first_changed: tuple = ()
+    first_inks: tuple = ()
+
+    @property
+    def rgb(self):
+        """Flat RGB8 palette for this painting's preview pixels, including added slots."""
+        return tuple(tuple((v << 3) | (v >> 2) for v in color) for color in self.colors)
 
     def preview(self, path, scale=1):
         """Preview the resolved colors, including any approximations."""
-        rgb = [tuple((v << 3) | (v >> 2) for v in color) for color in self.colors]
-        png(path, self.pixels, rgb, scale)
+        png(path, self.pixels, self.rgb, scale)
 
     def header(self, name, *, approximate=False):
-        """Emit a palette and tile loader. Refuse lossy changes without explicit opt-in."""
+        """Emit NAME_colors, NAME_map_ids, NAME_map_attrs and draw_NAME(). Lossy export is opt-in."""
         if type(approximate) is not bool:
             raise ValueError("Use approximate=True only after reviewing the preview.")
         if self.conflicts and not approximate:
@@ -67,6 +74,9 @@ void draw_{name}(void) {{
         cells = " ".join(f"({x},{y})" for x, y in list(self.conflicts)[:16])
         suffix = " …" if total > 16 else ""
         lines = [f"{total} palette conflicts ({sum(self.conflicts.values())} pixels). Tiles {cells}{suffix}."]
+        if self.first_changed:
+            x, y = self.first_changed
+            lines.append(f"First change at pixel ({x},{y}). Cell inks {self.first_inks}.")
         if self.overfull:
             x, y = self.overfull[0]
             lines.append(f"Reduce cells with over four RGB555 colors, starting at ({x},{y}).")
@@ -86,8 +96,9 @@ def _cells(pixels, count):
             for i, ink in enumerate(cell):
                 if type(ink) is not int or not 0 <= ink < count:
                     dy, dx = divmod(i, 8)
+                    hint = " Decode ASCII rows with art.gbart.grid(rows)." if isinstance(ink, str) else ""
                     raise ValueError(
-                        f"Cell ({x // 8},{y // 8}) needs inks 0–{count - 1}. Pixel ({x + dx},{y + dy}) has {ink!r}."
+                        f"Cell ({x // 8},{y // 8}) needs inks 0–{count - 1}. Pixel ({x + dx},{y + dy}) has {ink!r}.{hint}"
                     )
             yield x, y, cell
 
@@ -182,8 +193,23 @@ def fit(pixels, palettes, *, first=0, slots=None):
     return _paint(cells, colors, w, h, first)
 
 
-def preflight(pixels, palettes=None, *, first=0, slots=None):
-    """Check export without writing anything. Omit palettes for pack(), supply them for fit()."""
+def preflight(pixels, palettes=None, *, first=0, slots=None, messages=(), font=None):
+    """Check export and optional lettering without writing. Omit palettes for pack(), supply them for fit()."""
+    report = _check_pixels(pixels, palettes, first, slots)
+    try:
+        missing = missing_glyphs(messages, font)
+    except ValueError as error:
+        detail = str(error)
+    else:
+        if not missing:
+            return report
+        report["missing"] = missing
+        detail = f"Missing glyphs {missing!r}. Use capitals or extend the font."
+    report.update(ok=False, error=" ".join(filter(None, (report.get("error"), detail))))
+    return report
+
+
+def _check_pixels(pixels, palettes, first, slots):
     try:
         if palettes is None:
             if slots is not None:
@@ -193,14 +219,27 @@ def preflight(pixels, palettes=None, *, first=0, slots=None):
         else:
             paint = fit(pixels, palettes, first=first, slots=slots)
             atlas = paint.atlas
+    except TileBudgetError as error:
+        return {
+            "ok": False, "error": str(error), "capacity_per_bank": error.capacity,
+            "tiles": error.tiles, "overflow": error.overflow, "cell": error.cell,
+        }
     except ValueError as error:
         return {"ok": False, "error": str(error)}
 
     report = {"ok": True, "banks": atlas.counts, "capacity_per_bank": 256 - first}
     if paint is not None:
-        report.update(palettes=len(paint.colors) // 4, conflicts=len(paint.conflicts), overfull=len(paint.overfull))
+        usage = Counter(attr & 7 for attr in atlas.attributes)
+        count = len(paint.colors) // 4
+        report.update(
+            palettes=count, palette_usage=tuple(usage[i] for i in range(count)),
+            conflicts=len(paint.conflicts), overfull=len(paint.overfull),
+        )
         if paint.conflicts:
-            report.update(ok=False, error=paint._conflict_report())
+            report.update(
+                ok=False, error=paint._conflict_report(), cell=next(iter(paint.conflicts)),
+                inks=list(paint.first_inks), pixel=paint.first_changed,
+            )
     return report
 
 
@@ -208,6 +247,7 @@ def _paint(cells, colors, w, h, first):
     choices = list(_choices(colors))
     local, preview = blank(w, h), blank(w, h)
     assigned, conflicts, overfull = [], {}, []
+    first_changed = first_inks = ()
     for x, y, cell in cells:
         slot = _assign(cell, choices)
         assigned.append(slot)
@@ -217,11 +257,17 @@ def _paint(cells, colors, w, h, first):
             error, shade = choices[slot][ink]
             local[y + dy][x + dx] = shade
             preview[y + dy][x + dx] = 4 * slot + shade
-            changed += error != 0
+            if error:
+                changed += 1
+                if not first_changed:
+                    first_changed = x + dx, y + dy
+                    first_inks = tuple(sorted(set(cell)))
         if changed:
             conflicts[x // 8, y // 8] = changed
             if len({colors[ink] for ink in cell}) > 4:
                 overfull.append((x // 8, y // 8))
     atlas = pack(local, first=first)
     attrs = bytes(flags | slot for flags, slot in zip(atlas.attributes, assigned, strict=True))
-    return Painting(replace(atlas, attributes=attrs), tuple(colors), conflicts, preview, tuple(overfull))
+    return Painting(
+        replace(atlas, attributes=attrs), tuple(colors), conflicts, preview, tuple(overfull), first_changed, first_inks
+    )

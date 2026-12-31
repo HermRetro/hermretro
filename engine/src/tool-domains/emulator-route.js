@@ -43,6 +43,7 @@ async function preflightSymbols(emulator, debug) {
   if (debug) {
     if (Object.keys(debug).length !== 1 || !debug.variableNames?.length)
       throw new EmulatorError("Use debug.variableNames for final C values.");
+    symbols.checkDebugNames?.(debug.variableNames);
     for (const name of debug.variableNames) symbols.variable(name);
   }
   return symbols;

@@ -324,6 +324,8 @@ def _with_guidance(context: str | None, conversation_id: str, session_id: str) -
 
 
 def make_tool_handler(ctx, tool: dict):
+    from . import project_feedback
+
     original = tool["name"]
     name = contracts.hermes_name(original)
 
@@ -346,7 +348,11 @@ def make_tool_handler(ctx, tool: dict):
             if original == "rom_build":
                 args, options = build_options.prepare(args, policy, conversation_id, session_id)
             response, context = engine_call(original, args, kwargs, policy)
-            extra = _build_extra(response, args, conversation_id, session_id) if original == "rom_build" else None
+            extra = (
+                project_feedback.after_build(response, args, conversation_id, session_id)
+                if original == "rom_build"
+                else None
+            )
             if options.replay:
                 from .playtesting import with_replay
 
@@ -358,8 +364,12 @@ def make_tool_handler(ctx, tool: dict):
                             session_id, conversation_id, lambda: chat_project(conversation_id, session_id)
                         )
                         context = _with_guidance(note, conversation_id, session_id)
-            if original == "project_inspect" and args.get("summary") and not is_child(session_id):
-                extra = _summary_extra(response, conversation_id, session_id)
+            created = original == "project_create" and args.get("select")
+            if not is_child(session_id) and (
+                (original == "project_inspect" and args.get("summary"))
+                or (created and engines.of(response.get("engine")).game_plugins)
+            ):
+                extra = project_feedback.summary(response, conversation_id, session_id)
             preview = (response.get("result") or {}).get("desktopPreview") if original == "web_preview" else None
             if preview and response.get("nativeChat") and not is_child(session_id):
                 extra = {"desktopPreview": preview}
@@ -388,44 +398,6 @@ def make_tool_handler(ctx, tool: dict):
             )
 
     return handler
-
-
-def _summary_extra(response: dict, conversation_id: str, session_id: str) -> dict | None:
-    try:
-        result = response.get("result") or {}
-        root = (result.get("structuredContent") or {}).get("projectRoot")
-        if root and root == chat_project(conversation_id, session_id):
-            checks = build.pipeline.check_summary(Path(root))
-            return {"testPlan": checks} if checks else None
-    except Exception:
-        logger.debug("hermretro: could not summarize the test plan", exc_info=True)
-    return None
-
-
-def _build_extra(response: dict, args: dict, conversation_id: str, session_id: str) -> dict | None:
-    """The test plan's checks whose results this build left on an earlier ROM. Never raises: the build has already
-    run."""
-    if response.get("nativeChat"):
-        return None
-    try:
-        result = response.get("result") if response.get("ok") else None
-        structured = (result or {}).get("structuredContent")
-        if not isinstance(structured, dict) or result.get("isError") or structured.get("success") is not True:
-            return None
-        root = structured.get("projectRoot") or chat_project(conversation_id, session_id)
-        built = game.project.built_rom_sha256(structured)
-        left = build.pipeline.after_build(Path(root), args, built) if isinstance(root, str) and root else None
-        extra = {"testPlan": left} if left else {}
-        if (
-            root
-            and not is_child(session_id)
-            and (missing := library.workspace.missing_optional(Path(root), response.get("engine")))
-        ):
-            extra["absentOptionalFiles"] = missing
-        return extra or None
-    except Exception:
-        logger.debug("hermretro: could not read the test plan after a build", exc_info=True)
-        return None
 
 
 def broker_restarting(error: BrokerRestarting) -> dict:

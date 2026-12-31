@@ -52,5 +52,13 @@ export async function cChecks(project, digest) {
     return { resourcePath: source, lines: lines.filter(Number.isSafeInteger).slice(0, 3) };
   }
   const maxStepFields = locate.runtime === 3 ? MAX_V3_STEP_FIELDS : 8;
-  return { variable, validate, read, references, maxStepFields, frameEntry: locate.frameEntry };
+  return {
+    variable,
+    validate,
+    read,
+    references,
+    checkDebugNames: locate.checkDebugNames,
+    maxStepFields,
+    frameEntry: locate.frameEntry,
+  };
 }

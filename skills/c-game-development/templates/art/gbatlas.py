@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from .gbart import blank, blit
 from .gbexport import c_array
-from .gbfont import glyphs
+from .gbfont import glyphs, missing_glyphs
 from .gbtiles import dimensions, tiles
 
 _REVERSE = bytes(int(f"{value:08b}"[::-1], 2) for value in range(256))
@@ -13,6 +13,20 @@ _REVERSE = bytes(int(f"{value:08b}"[::-1], 2) for value in range(256))
 class TileBudgetError(ValueError):
     """The packed background needs more tile IDs than the two VRAM banks have free."""
 
+    def __init__(self, count, first, image, x, y):
+        self.capacity = 256 - first
+        self.tiles = count
+        self.overflow = count - 2 * self.capacity
+        self.image = image
+        self.cell = x, y
+        max_first = 256 - (count + 1) // 2
+        hint = f" If IDs are free, use first={max_first} or lower." if max_first >= 0 else ""
+        super().__init__(
+            f"{count} distinct tiles after flips, {2 * self.capacity} available from ID {first}. "
+            f"First overflow at image {image}, cell ({x},{y}). "
+            f"Reuse {self.overflow} more tiles or split the map.{hint}"
+        )
+
 
 def label(message, *, font=None, ink=3, paper=0):
     """One centered 8×8 cell per character. No clipping or guessed glyphs."""
@@ -20,8 +34,7 @@ def label(message, *, font=None, ink=3, paper=0):
         raise ValueError("Use one line of 1–32 characters (20 visible on screen).")
     if font is None:
         font = glyphs(ink=ink, paper=paper)
-    missing = "".join(dict.fromkeys(c for c in message if c not in font))
-    if missing:
+    if missing := missing_glyphs(message, font):
         raise ValueError(f"Missing glyphs {missing!r}. Use capitals or extend the font.")
     pixels = blank(8 * len(message), 8, paper)
     for i, char in enumerate(message):
@@ -79,13 +92,15 @@ class Atlas:
         starts = range(y * self.width + x, (y + h) * self.width + x, self.width)
         return tuple(b"".join(data[i:i + w] for i in starts) for data in (self.ids, self.attributes))
 
-    def header(self, name):
-        """Include once after gb/gb.h. Call draw_NAME() with the display off."""
+    def header(self, name, *, load_tiles=True):
+        """Emit NAME_ids, NAME_attrs and draw_NAME(). Load shared tiles once with the display off."""
+        if type(load_tiles) is not bool:
+            raise ValueError("Use load_tiles=False only for maps sharing already loaded banks.")
         data = c_array(name + "_ids", self.ids) + c_array(name + "_attrs", self.attributes)
         draw = [f"void draw_{name}(void) {{", "    uint8_t saved = VBK_REG & 1;"]
         for bank, raw in enumerate(self.banks):
             draw.append(f"    VBK_REG = {bank};")
-            if raw:
+            if raw and load_tiles:
                 key = f"{name}_tiles{bank}"
                 data += c_array(key, raw)
                 for start in range(0, self.counts[bank], 128):
@@ -98,27 +113,37 @@ class Atlas:
 
 def pack(pixels, *, first=0, palette=0):
     """Reserve the first IDs in each bank. Reuse mirrored tiles with hardware flip bits."""
+    return pack_many([pixels], first=first, palette=palette)[0]
+
+
+def pack_many(images, *, first=0, palette=0):
+    """Return an Atlas per image, with stable IDs and one shared pair of tile banks."""
     if type(first) is not int or not 0 <= first <= 255:
         raise ValueError("Use a first tile ID from 0 to 255.")
     if type(palette) is not int or not 0 <= palette <= 7:
         raise ValueError("Use a background palette from 0 to 7.")
-    w, h = dimensions(pixels)
-    if w > 256 or h > 256:
-        raise ValueError("Split the map into pages of at most 32×32 tiles.")
-    raw = tiles(pixels)
     capacity = 256 - first
     index = TileIndex()
-    cells = [index.add(raw[i:i + 16]) for i in range(0, len(raw), 16)]
+    maps = []
+    for pixels in images:
+        w, h = dimensions(pixels)
+        if w > 256 or h > 256:
+            raise ValueError("Split the map into pages of at most 32×32 tiles.")
+        raw = tiles(pixels)
+        cells = [index.add(raw[i:i + 16]) for i in range(0, len(raw), 16)]
+        maps.append((w // 8, h // 8, cells))
+    if not maps:
+        raise ValueError("Supply at least one image.")
     unique = index.unique
     if len(unique) > 2 * capacity:
-        excess = len(unique) - 2 * capacity
-        max_first = 256 - (len(unique) + 1) // 2
-        hint = f" If IDs are free, use first={max_first} or lower." if max_first >= 0 else ""
-        raise TileBudgetError(
-            f"{len(unique)} distinct tiles after flips, {2 * capacity} available from ID {first}. "
-            f"Reuse {excess} more tiles or split the map.{hint}"
-        )
+        for image, (width, _, cells) in enumerate(maps):
+            for i, (n, _) in enumerate(cells):
+                if n == 2 * capacity:
+                    raise TileBudgetError(len(unique), first, image, i % width, i // width)
     banks = b"".join(unique[:capacity]), b"".join(unique[capacity:])
-    ids = bytes(first + n % capacity for n, _ in cells)
-    attrs = bytes(palette | (n // capacity << 3) | flip for n, flip in cells)
-    return Atlas(w // 8, h // 8, first, banks, ids, attrs)
+    result = []
+    for width, height, cells in maps:
+        ids = bytes(first + n % capacity for n, _ in cells)
+        attrs = bytes(palette | (n // capacity << 3) | flip for n, flip in cells)
+        result.append(Atlas(width, height, first, banks, ids, attrs))
+    return tuple(result)

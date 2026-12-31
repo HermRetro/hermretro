@@ -212,6 +212,7 @@ async function runCCompiler(project, options, { check, pairing } = {}) {
       files,
       settings: descriptorSettings,
       advice,
+      atlasExports,
     } = await stageCSources(root, staging, descriptor, options.runtimeVersion, check?.files);
     const digest = sourcesDigest(files);
     if (
@@ -327,6 +328,7 @@ async function runCCompiler(project, options, { check, pairing } = {}) {
           stderr,
           success,
           groupWarnings: settings.runtimeVersion === 3,
+          atlasExports,
           staged: files.map((file) => file.path),
           onDisk: (name) => exists(path.join(staging, name)),
         })),

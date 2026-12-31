@@ -4,13 +4,38 @@ import importlib.util
 import json
 import shutil
 import sys
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from backend.library import script_diagnostics
 from backend.library.gateway import project_script
 from backend.system import paths, script_runner
 
 from .plugin_fixture import ComponentCase
+
+
+class HelperErrors(unittest.TestCase):
+    def test_propose_recovery_for_art_and_component_errors_without_changing_older_engines(self):
+        for trace, tip in (
+            ("rows = HUD[ch]\nKeyError: '+'", "glyphs"),
+            ("for (r, g, b) in bank:\nTypeError: cannot unpack non-iterable int object", "triples"),
+            ("color = bank[shade]\nTypeError: list indices must be integers or slices, not str", "grid"),
+            ("TypeError: color must be int or tuple", "rgb8"),
+            ("ValueError: Color 1 needs an RGB triple", "rgb8"),
+            ("grid(rows)\nValueError: Row 0 is empty. Supply at least one pixel.", "width"),
+            ("NameError: name 'free0' is not defined", "scope"),
+            ("assert len(self.ids) <= 256\nAssertionError: 276", "pack_many"),
+            ("Palette conflicts found", "slots=8"),
+            ("ValueError: Missing assets/plugins/cursor/plugin.json.", "component_search"),
+        ):
+            with self.subTest(trace=trace):
+                self.assertIn(tip, script_diagnostics.failure_hint(1, trace, v3=True))
+                self.assertIsNone(script_diagnostics.failure_hint(1, trace, v3=False))
+
+    def test_unrelated_failures_do_not_diagnose_pixels_or_fonts(self):
+        for trace in ("KeyError: '+'", "TypeError: list indices must be integers", "assert len(rooms) <= 256"):
+            self.assertIsNone(script_diagnostics.failure_hint(1, trace, v3=True))
 
 
 class ScriptPaths(ComponentCase):
@@ -303,6 +328,7 @@ class ScriptDiagnostics(ComponentCase):
         (self.one / "play-routes.json").write_text("{}")
         for code, error, help_text in (
             ("open('play-routes.json')", "FileNotFoundError", "patch"),
+            ("open('README.md')", "FileNotFoundError", "write_file"),
             ("int('.')", "ValueError", "grid"),
             (r"int('\n')", "ValueError", "grid"),
             ("def encode_2bpp(row): return len(row)\nencode_2bpp(3)", "TypeError", "tiles(pixels)"),

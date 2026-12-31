@@ -1,5 +1,7 @@
 """Turn custom compact bit rows into indexed glyphs for HUDs, tiles or title art."""
 
+from collections.abc import Mapping
+
 from .gbart import blank, blit
 
 
@@ -45,6 +47,7 @@ HUD = {
     "!": [4, 4, 4, 4, 4, 0, 4],
     "?": [14, 17, 1, 2, 4, 0, 4],
     ":": [0, 4, 4, 0, 4, 4, 0],
+    "+": [0, 4, 4, 31, 4, 4, 0],
     "-": [0, 0, 0, 31, 0, 0, 0],
     ".": [0, 0, 0, 0, 0, 12, 12],
     "/": [1, 1, 2, 4, 8, 16, 16],
@@ -71,11 +74,26 @@ def glyphs(rows=None, width=5, *, ink=1, paper=0, scale=1):
     return font
 
 
+def missing_glyphs(messages, font=None):
+    """Return unsupported characters once each, in reading order."""
+    if font is None:
+        font = HUD
+    if not isinstance(font, Mapping):
+        raise ValueError("Supply a mapping from characters to glyphs.")
+    if isinstance(messages, str):
+        messages = [messages]
+    if not isinstance(messages, (tuple, list)) or not all(isinstance(line, str) for line in messages):
+        raise ValueError("Supply a string or list of strings to check glyphs.")
+    return "".join(dict.fromkeys(c for line in messages for c in line if c not in font))
+
+
 def text(font, message, *, gap=1, leading=1, paper=0):
     """Render a new grid. Supply your own glyphs for spaces and punctuation."""
     lines = message.split("\n")
     if gap < 0 or leading < 0 or not font:
         raise ValueError("Supply a font and nonnegative spacing.")
+    if missing := missing_glyphs(lines, font):
+        raise ValueError(f"Missing glyphs {missing!r}. Use capitals or extend the font.")
     height = max(map(len, font.values()))
     widths = [sum(len(font[c][0]) + gap for c in row) - gap for row in lines]
     image = blank(max(1, max(widths)), (height + leading) * len(lines) - leading, paper)

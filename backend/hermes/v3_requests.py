@@ -12,8 +12,10 @@ from .deferred_forms import PATH_FIELDS
 TOOLS = frozenset(
     {
         *PATH_FIELDS,
+        "chromatic_component_add",
         "chromatic_build_report",
         "chromatic_project_inspect",
+        "chromatic_rom_inspect",
         "chromatic_emulator_run",
         "chromatic_emulator_step",
         "chromatic_emulator_inspect",
@@ -146,6 +148,9 @@ def _checkpoint(step):
 
 
 def _step(args):
+    # Only true enables feedback. Explicit opt-out means the default, even on a route.
+    if args.get("feedback") is False:
+        args = {k: v for k, v in args.items() if k != "feedback"}
     if args.keys() & {"find", "savedRoute", "trialPath", "routePath", "routeSteps"}:
         return args
     if "route" not in args:
@@ -156,6 +161,9 @@ def _step(args):
             return {**options, "route": [_checkpoint(_inputs(step))]}
         return _inputs(args)
     steps = args["route"]
+    if args.get("expect") == {}:
+        # Some clients also send an empty top-level expectation with per-leg assertions.
+        args = {k: v for k, v in args.items() if k != "expect"}
     if (
         args.keys() - _ROUTE_OPTIONS
         or not isinstance(steps, list)
@@ -206,6 +214,14 @@ def _inspect(args):
 
 
 def _canonical(name, args):
+    if name == "chromatic_component_add" and args.keys() == {"name", "arguments"} and args["name"] == name:
+        # One redundant envelope, never a second target. The component schema still validates names and events.
+        inner = args["arguments"]
+        if isinstance(inner, dict) and {"names"} <= inner.keys() <= {"names", "events"}:
+            return inner
+    if name == "chromatic_emulator_run" and "scale" in args and "includeImages" not in args:
+        if type(args["scale"]) is int and 1 <= args["scale"] <= 6 and not args.keys() & {"testStart", "verify"}:
+            return {**args, "includeImages": True}
     if name == "chromatic_build_report":
         changes = args.get("changes")
         if isinstance(changes, list) and len(changes) <= 8 and all(isinstance(item, dict) for item in changes):
@@ -235,13 +251,16 @@ def _canonical(name, args):
 
 
 def _standard_boot(options):
-    if not options:
-        return True
+    """Select only the current game's unique default ROM. Never infer a recording destination or force restart."""
     frames = options.get("initialFrames", 0)
     scale = options.get("scale", 1)
+    recording = options.get("recording", False)
     return (
-        options.keys() <= {"restart", "initialFrames", "includeImages", "scale"}
-        and options.get("restart") is True
+        options.keys() <= {"restart", "initialFrames", "includeImages", "scale", "cgb", "debugMode", "recording"}
+        and ("restart" not in options or options["restart"] is True)
+        and type(options.get("cgb", False)) is bool
+        and options.get("debugMode", "rom") == "rom"
+        and (recording is False or recording == {})
         and type(options.get("includeImages", False)) is bool
         and type(frames) is int
         and 0 <= frames <= 3600
@@ -267,22 +286,26 @@ def request(name, args, session_id, conversation_id):
                     return decoded
             return args
         name, options = target
+        if args.keys() != {"calls"} or args["calls"][0].keys() - {"name", "arguments"}:
+            return args
     else:
         options = args
     if not isinstance(name, str) or name not in TOOLS or not isinstance(options, dict):
         return args
     effective = _canonical(name, options)
-    boot = name == "chromatic_emulator_run" and _standard_boot(options)
-    if not boot and effective == options:
+    use_build = (name == "chromatic_emulator_run" and _standard_boot(effective)) or (
+        name == "chromatic_rom_inspect" and not options
+    )
+    if not use_build and effective == options:
         return args
     access = scope.current(session_id, conversation_id)
     if not engines.of(access.engine).game_plugins or not access.visible(name) or access.refusal(name):
         return args
-    if boot:
+    if use_build:
         rom = project_files.game_rom(access)
         if not rom:
             return args
-        effective = {**options, "romPath": str(rom)}
+        effective = {**effective, "romPath": str(rom)}
     if options is args:
         return effective
     return {**args, "calls": [{**args["calls"][0], "arguments": effective}]}

@@ -16,13 +16,13 @@ Create `play-routes.json` with `write_file`. Read before editing. Anchor patches
 
 Up to eight steps and two zero-based screens per route. [Pixel checks and search](bare-routes.md) · [Inspect and replay](replay.md)
 
-After rebuilding use `chromatic_emulator_run {"restart":true}` before live checks. Step with `frames`, `inputs` or `route`.
+After rebuilding use `chromatic_emulator_run {"restart":true}`. Add `"scale":3` for a frame or `"recording":{}` to record. With multiple ROMs specify `romPath`.
 
 `chromatic_emulator_step {"route":[{"inputs":"a:4 -:8","expect":{"variables":{"knots":1}}},{"inputs":"a:4 -:8","expect":{"variables":{"knots":2}}}],"feedback":true,"debug":{"variableNames":["knots"]}}`
 
 ## GBDK
 
-* `search_files {"path":"gbdk:gb.h","pattern":"set_bkg_tiles"}`. Also `gbdk:cgb.h`, `gbdk:hardware.h`, `gbdk:metasprites.h`. Include `<gb/gb.h>`, `<gb/cgb.h>`, and `<gb/metasprites.h>` for `hide_sprites_range`. GBDK owns `reset()`. Use `game_reset()`.
+* `search_files {"path":"gbdk:gb.h","pattern":"set_bkg_tiles"}`. Also `gbdk:cgb.h`, `gbdk:hardware.h`, `gbdk:metasprites.h`. Include `<gb/gb.h>`, `<gb/cgb.h>`, and `<gb/metasprites.h>` for `hide_sprites_range`. GBDK defines `reset()`, `delay()`, `HIDE_WIN` and `SHOW_WIN`. Prefix your functions and inline assembly labels.
 * `set_bkg_data` counts tiles, `set_bkg_palette` palettes. `set_bkg_tiles(x,y,w,h,ids)` takes w×h bytes. Use 16-bit counters for 360 cells. Raw map and attribute rows span 32 bytes.
 * `uint8_t down=joypad(), pressed=down & ~previous; previous=down;` once per frame.
 * New games include `"coordinates.h"`. `hr_coord_t x=HR_Q4(159);` stores signed sixteenths (−2048 to <2048 px). Draw with `HR_PX4(x)`. Large maps use `hr_world_t x=HR_Q8(5000);` and `HR_PX8(x)`. Match velocity scale. Test 127, 128, 159 and both edges.
@@ -61,7 +61,9 @@ print(bg.counts)
 Path("src/bay.h").write_text(bg.header("bay"))
 ```
 
-After `<gb/gb.h>` include `bay.h`. Display off, set palette 0 and call `draw_bay()`. IDs 0–31 stay free per bank. Use capitals, digits and punctuation or `font=glyphs(rows,width=5)`.
+Include `bay.h` after `<gb/gb.h>`. With display off set palette 0 and call `draw_bay()`. IDs 0–31 stay free per bank. Map arrays are `bay_ids` and `bay_attrs`, sized `bg.width` × `bg.height` tiles.
+
+For stable shared IDs use `scene,hud = art.gbatlas.pack_many([pic,label("A+B")],first=32)`. Export `scene.header("scene") + hud.header("hud",load_tiles=False)`. Draw the scene first to upload both banks.
 
 ## Sprites
 
@@ -83,7 +85,7 @@ After `<gb/gb.h>`, set sprite palette 0. With display off use `SPRITES_8x8; load
 
 ## Mixed palettes
 
-Ink = `4 * palette + shade`. Check 8×8 cells and tile budgets with `art.gbpalette.preflight(pic,palettes)`.
+Ink = `4 * palette + shade`. Check 8×8 cells, tiles and glyphs with `art.gbpalette.preflight(pic,palettes,messages=["A+B"])`. Use `art.gbtiles.rgb8("#d0eaff")` for an RGB tuple.
 
 ```python
 from pathlib import Path
@@ -102,4 +104,4 @@ sky.preview("art/sky.png")
 Path("src/sky.h").write_text(sky.header("sky"))
 ```
 
-Include after `<gb/cgb.h>`. Call `draw_sky()` with display off. Try `slots=8` if free. Check `.conflicts` before `.header()`. Review pixel changes before `approximate=True`.
+Include after `<gb/cgb.h>`. Call `draw_sky()` with display off. Arrays are `sky_map_ids` and `sky_map_attrs`. Get dimensions from `sky.atlas`. Try `slots=8` if free. Review pixel changes before `approximate=True`.

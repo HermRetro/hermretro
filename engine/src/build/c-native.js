@@ -38,7 +38,26 @@ function codeLines(lines, inspect) {
   }
 }
 
-export function nativeAdvice(resourcePath, source) {
+// Recognize the atlas exporter by its two arrays and the matching map load.
+// Bare C can use any other layout or name. Never infer exports from a filename.
+function atlasTables(resourcePath, atlasExports) {
+  const arrays = new Set();
+  let drawing;
+  return (text) => {
+    const array = /^const unsigned char ([A-Za-z_]\w{0,95}_(?:ids|attrs))\[\] = \{/.exec(text);
+    if (array) arrays.add(array[1]);
+    if (text.startsWith("void draw_")) drawing = /^void draw_(\w+)\(void\) \{$/.exec(text)?.[1];
+    if (text.startsWith("}")) drawing = undefined;
+    if (!drawing) return;
+    const load = /^\s*set_bkg_tiles\(0, 0, (\d{1,2}), (\d{1,2}), (\w+)_ids\);/.exec(text);
+    if (!load || load[3] !== drawing) return;
+    const [, width, height, name] = load;
+    if (!arrays.has(name + "_ids") || !arrays.has(name + "_attrs")) return;
+    atlasExports.set(name, atlasExports.has(name) ? null : { resourcePath, width, height });
+  };
+}
+
+export function nativeAdvice(resourcePath, source, atlasExports) {
   const warnings = [];
   function warn(line, code, problem, suggestedAction) {
     if (warnings.length >= 8) return;
@@ -56,9 +75,11 @@ export function nativeAdvice(resourcePath, source) {
   else {
     const coordinates = coordinateChecks(warn);
     const registers = registerChecks(warn);
+    const atlas = atlasExports && source.includes("set_bkg_tiles(") && atlasTables(resourcePath, atlasExports);
     codeLines(lines, (text, line) => {
       coordinates(text, line);
       registers(text, line);
+      if (atlas) atlas(text);
     });
   }
   return warnings;
@@ -77,7 +98,9 @@ export function nativeAudit(listed, selected) {
   const paths = new Set(listed.map((file) => file.name));
   const units = Array.isArray(selected) ? new Set(selected) : undefined;
   const messages = new Map();
+  const atlasExports = new Map();
   return {
+    atlasExports,
     stage(name, bytes) {
       if (bytes.length > 1024 * 1024 || !candidate(name, units)) return;
       let text = bytes.toString("utf8");
@@ -96,7 +119,7 @@ export function nativeAudit(listed, selected) {
           }
         }
       }
-      const warnings = nativeAdvice(source, text);
+      const warnings = nativeAdvice(source, text, atlasExports);
       if (warnings.length) messages.set(name, warnings);
     },
     report() {

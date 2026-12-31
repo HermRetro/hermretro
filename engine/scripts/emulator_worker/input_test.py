@@ -33,38 +33,50 @@ def validate(params: dict[str, Any]) -> None:
 
 
 def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
-    profiling = set(params) == {"frames", "hooks"}
-    if profiling:
-        frame_profile.validate(**params)
-    else:
-        params = params.copy()
-        hooks = params.pop("hooks", {})
+    profile_only = set(params) == {"frames", "hooks"}
+    params = params.copy()
+    hooks = params.pop("hooks", {})
+    frames = None
+    if "frames" in params:
+        frames = params.pop("frames")
+        frame_profile.validate(frames, hooks)
+    neutralize = params.pop("neutralizeHeld", False)
+    if type(neutralize) is not bool:
+        raise RequestValidationError("Invalid held button option")
+    if not profile_only:
         monitor = params.pop("monitorSprites", False)
         if (type(monitor) is not bool and monitor != "spriteRows") or (monitor and params.get("offsets") != 1):
             raise RequestValidationError("Monitor one input at a time")
         validate(params)
-        frame_profile.validate(params["offsets"], hooks)
-    if worker.controller_dirty or (not profiling and (worker.active_buttons or worker.sampled_buttons)):
+        if frames is None:
+            frame_profile.validate(params["offsets"], hooks)
+    held = worker.active_buttons | worker.sampled_buttons
+    if worker.controller_dirty or (held and not (profile_only or neutralize)):
         raise RequestValidationError("Step one frame with buttons:[] before testing taps")
     snapshot = io.BytesIO()
     worker.require_emulator().save_state(snapshot)
     candidate = create_pyboy(worker.rom_bytes, worker.cgb, worker.runtime["soundEmulated"])
     try:
         candidate.set_emulation_speed(0)
-        if profiling:
-            # Release held buttons on the private copy at frame zero. Tap trials still
-            # need a neutral starting point for the comparison against idle.
-            neutral = [{"buttons": set(), "frames": params["frames"]}]
-            held = worker.active_buttons | worker.sampled_buttons
-            return {"profile": frame_profile.measure(candidate, snapshot, worker.cancel_event, inputs=neutral, held=held, **params)}
-        sprites = Sprites(sprite_rows=monitor == "spriteRows") if monitor else None
-        result = measure(candidate, snapshot, worker.cancel_event, cgb=worker.cgb, sprites=sprites, start=worker.frame if monitor else 0, **params)
-        if sprites and sprites.over:
-            result["sprites"] = sprites.report()
+        result = {}
+        if not profile_only:
+            sprites = Sprites(sprite_rows=monitor == "spriteRows") if monitor else None
+            start = worker.frame + int(bool(held)) if monitor else 0
+            result, baseline = measure(candidate, snapshot, worker.cancel_event, held=held, cgb=worker.cgb,
+                                       sprites=sprites, start=start, **params)
+            if held:
+                result["tapSetup"] = {"releasedButtons": sorted(held), "neutralFrames": 1}
+            if sprites and sprites.over:
+                result["sprites"] = sprites.report()
         # Install breakpoints only after all tap trials. Never instrument the measured button response.
-        if hooks and result["missedOffsets"]:
+        if frames is not None:
+            # An explicit profile always starts at the live snapshot, even alongside a tap test.
+            neutral = [{"buttons": set(), "frames": frames}]
+            result["profile"] = frame_profile.measure(candidate, snapshot, worker.cancel_event, frames, hooks,
+                                                      inputs=neutral, held=held)
+        elif hooks and result["missedOffsets"]:
             try:
-                result["profile"] = frame_profile.measure(candidate, snapshot, worker.cancel_event, params["offsets"], hooks)
+                result["profile"] = frame_profile.measure(candidate, baseline, worker.cancel_event, params["offsets"], hooks)
             except SessionCancelled:
                 raise
             except Exception:
@@ -74,7 +86,7 @@ def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
         candidate.stop(save=False)
 
 
-def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, within, cgb=False, sprites=None, start=0):
+def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, within, held, cgb=False, sprites=None, start=0):
     def rewind():
         snapshot.seek(0)
         game.load_state(snapshot)
@@ -92,6 +104,13 @@ def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, w
     rewind()
     advance()
     rewind()
+    if held:
+        # Consume the release once. Every offset and its idle control rewind to this same frame.
+        for key in sorted(held):
+            game.button_release(key)
+        advance()
+        snapshot = io.BytesIO()
+        game.save_state(snapshot)
     neutral = [sample()]
     for _ in range(offsets - 1 + within):
         advance()
@@ -142,4 +161,4 @@ def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, w
     if ambiguous:
         result["inconclusiveOffsets"] = ambiguous
         result["reason"] = "Expected value already present or reached without input. Choose a different state or variable."
-    return result
+    return result, snapshot

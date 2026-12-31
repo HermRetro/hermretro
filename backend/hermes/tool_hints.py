@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
+
 HEADER_READS = "SDK reads and searches take one file. Use gbdk:gb.h, gbdk:cgb.h, gbdk:hardware.h or gbdk:metasprites.h."
 REPORT_FIELDS = "Include title and summary. Each change needs kind (added, changed or removed) and text."
 
@@ -20,7 +22,7 @@ _SUMMARIES = {
     "c_check": 'Check banks without replacing ROM. Compile alone via {"files":["src/player.c"]}.',
     "rom_inspect": "Check the ROM header and cartridge configuration.",
     "emulator_audio": "Read sound registers and channel activity. Listen to judge quality.",
-    "emulator_input_test": 'Probe a copy with {"button":"a","variable":"hp"} or profileFrames alone for pacing.',
+    "emulator_input_test": 'Probe a copy with {"button":"a","variable":"hp"}. Use profileFrames for pacing.',
     "emulator_review": "Review retained frames and gaps for a recordingSpan without advancing.",
     "emulator_checkpoint": "Save on a neutral recorded frame or restore on a compatible ROM. See tool_describe for conditions.",
     "emulator_recording": "Manage recordings. Stop ends play. Keep recordingPath and branchId for replay.",
@@ -55,6 +57,31 @@ _CONCISE = set(_SUMMARIES) | {
     "playtest",
     "rom_build",
 }
+
+
+def file_schema(name, advertised):
+    """Explain V3 file operations without caching the current project in a tool definition."""
+    if name in ("write_file", "patch"):
+        tip = (
+            "Write new files directly. Patch existing files or read_file in full this turn before replacing, including play-routes.json."
+            if name == "write_file"
+            else "Use game-relative paths for updates and adds, absolute paths for moves or deletes. Each @@ must include unique old lines. Keep a closing brace with its preceding statement or route name."
+        )
+        return {**advertised, "description": tip + " " + advertised.get("description", "")}
+    if name in ("read_file", "search_files"):
+        result = deepcopy(advertised)
+        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+        if "path" in fields:
+            target = (
+                "file or readable subfolder only. Omit path for src/. No parent, plugin, home or SDK folder searches"
+                if name == "search_files"
+                else 'text only. Read "." for optional file status. Skip absentOptionalFiles. Folders use search_files target:files. PNGs use chromatic_graphics_analyze with assetPath'
+            )
+            fields["path"]["description"] = (
+                f"Selected game {target}. Game-relative paths work. Use skill_view for guides. {HEADER_READS}"
+            )
+        return result
+    return advertised
 
 
 def report(description, limits):

@@ -63,6 +63,14 @@ g.build()`,
     inputs: "-:3 a:6", watch: { variableNames }, includeImages: false,
   });
   const before = await call("emulator_status");
+  const lcd = await call("emulator_inspect", { view: "memory", symbol: "LCDC_REG", length: 1 });
+  assert.equal(lcd.address, "0xff40");
+  assert.equal(lcd.length, 1);
+  assert.equal(lcd.value, Number.parseInt(lcd.hex, 16));
+  const debug = { variableNames: ["lamp1", "banner_kind", "lamp10", "hud_dirty"] };
+  const missing = await attempt("emulator_step", { frames: 1, debug });
+  assert.equal(missing.structuredContent.code, "SYMBOL_NOT_FOUND");
+  assert.match(missing.structuredContent.error, /banner_kind, hud_dirty.*view:symbols.*Nothing advanced/);
   assert.equal((await attempt("emulator_step", step([...fields, "lamp16"]))).isError, true);
   assert.equal((await attempt("emulator_inspect", { ...read, region: "wram" })).isError, true);
   assert.deepEqual(await call("emulator_status"), before);

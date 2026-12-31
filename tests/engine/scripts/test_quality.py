@@ -9,6 +9,27 @@ from engine.scripts.emulator_worker.protocol import RequestValidationError
 
 
 class InputWindow(unittest.TestCase):
+    def test_pending_changes_and_invalid_copy_options_fail_before_taking_a_snapshot(self):
+        worker = SimpleNamespace(controller_dirty=True, active_buttons=set(), sampled_buttons={"b"})
+        profile = {"frames": 20, "hooks": {}}
+        tap = {
+            "button": "b",
+            "probe": {"address": 0xC000, "length": 1, "signed": False},
+            "expected": None,
+            "hold": 1,
+            "offsets": 16,
+            "within": 6,
+            "neutralizeHeld": True,
+        }
+        for options in (profile, tap, {**profile, **tap}):
+            with self.assertRaisesRegex(RequestValidationError, "Step one frame"):
+                input_test.test_input(worker, options)
+        worker.controller_dirty = False
+        worker.active_buttons = {"b"}
+        for invalid in ({"frames": 601}, {"frames": None}, {"neutralizeHeld": 1}, {"neutralizeHeld": False}):
+            with self.assertRaises(RequestValidationError):
+                input_test.test_input(worker, {**tap, **invalid})
+
     def test_single_probe_extension_does_not_multiply_sweep_cost(self):
         options = {"button": "a", "probe": {"address": 0xC000, "length": 1, "signed": False}, "expected": 1, "hold": 4}
         for offsets, within in ((1, 240), (64, 60)):

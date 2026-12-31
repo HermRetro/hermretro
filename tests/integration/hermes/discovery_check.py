@@ -293,6 +293,18 @@ class Discovery(unittest.TestCase):
             return json.loads(self.execute(name, args, chat, json.dumps))
 
         self.assertEqual(effective("chromatic_project_inspect", {}), {"summary": True})
+        game = Path(os.environ["HERMES_HOME"]).parents[1] / "hermretro/games" / session
+        rom = str(game / "build/game.gbc")
+        for target, options, expected in (
+            ("rom_inspect", {}, {"romPath": rom}),
+            ("emulator_run", {"scale": 4}, {"romPath": rom, "scale": 4, "includeImages": True}),
+            ("emulator_run", {"recording": {}, "restart": True}, {"romPath": rom, "recording": {}, "restart": True}),
+        ):
+            name = "chromatic_" + target
+            envelope = {"calls": [{"name": name, "arguments": options}]}
+            self.assertEqual(effective(name, options), expected)
+            self.assertEqual(effective("tool_call", envelope), {"calls": [{"name": name, "arguments": expected}]})
+            self.assertEqual(effective("tool_call", envelope, "saved-v2"), envelope)
         self.assertEqual(effective("chromatic_emulator_audio", {"view": "channels"}), {})
         self.assertEqual(effective("chromatic_emulator_step", {"inputs": ["a:1", "-:3"]}), {"inputs": "a:1 -:3"})
         call = {"name": "chromatic_emulator_inspect", "arguments": {"symbol": "hp"}}
@@ -304,6 +316,13 @@ class Discovery(unittest.TestCase):
         self.assertEqual(result["calls"][0]["arguments"]["changes"], [{"kind": "changed", "text": "Fixed retry."}])
         # Hermes probes a recognized deferred target *before* tool_request middleware.
         for tool, args, expected in (
+            (
+                "component_add",
+                {"name": "chromatic_component_add", "arguments": {"names": ["kit:art"]}},
+                {"names": ["kit:art"]},
+            ),
+            ("emulator_step", {"inputs": "-:30", "feedback": False}, {"inputs": "-:30"}),
+            ("emulator_step", {"route": [{"inputs": "a:4"}], "expect": {}}, {"route": [{"inputs": "a:4"}]}),
             ("graphics_analyze", {"path": "art/cover.png"}, {"assetPath": "art/cover.png"}),
             ("project_script", {"path": "art/draw.py"}, {"script": "art/draw.py"}),
             ("emulator_inspect", {"sprites": True}, {"view": "oam"}),
@@ -408,7 +427,7 @@ class Discovery(unittest.TestCase):
         studio = home.parents[1] / "hermretro"
         games = studio / "games"
         if template == "c":
-            root = make_c_game(games, session, built=False)
+            root = make_c_game(games, session, built=session == "saved-v3")
         else:
             root = make_project(games, session, built=False, web=False, card=False)
         entry = Registry(studio / "library").observe(

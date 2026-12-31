@@ -191,6 +191,13 @@ class Review:
         return result
 
 
+def _boot(rom):
+    path = rom.get("path")
+    if not isinstance(path, str) or not path or len(path) > 512:
+        return "chromatic_emulator_run with the new romPath"
+    return "chromatic_emulator_run " + json.dumps({"romPath": path}, separators=(",", ":"))
+
+
 def observe(state, tool, args, data, *, response=None):
     """Called under the chat lock. Bind every measurement to its actual ROM, including after a rebuild."""
     if (
@@ -261,16 +268,16 @@ def observe(state, tool, args, data, *, response=None):
         warning = _space(tight)
         live = state.get("emulator") or {}
         if chosen.game_plugins and live.get("sha256") and live["sha256"] != sha:
-            tip = "The emulator still has a different ROM. Use chromatic_emulator_run with the new romPath before live checks."
+            tip = f"The emulator still has a different ROM. Before live checks use {_boot(data['rom'])}."
             return f"{warning} {tip}" if warning else tip
         if state.pop("firstPlay", None) and data["rom"].get("path") and "quickCheck" not in args:
             if data.get("incremental") and data.get("routeChecks"):
                 return warning
             if chosen.game_plugins:
                 tip = (
-                    'Boot with chromatic_emulator_run romPath. On chromatic_emulator_step use route and feedback:true '
-                    'for screen and audio changes. Get globals via chromatic_emulator_inspect {"view":"symbols"}, '
-                    'pixels via {"view":"screen"}.'
+                    f"Boot with {_boot(data['rom'])}. "
+                    'Use chromatic_emulator_inspect {"view":"symbols"} for non-static globals, {"view":"screen"} for pixels. '
+                    "Try chromatic_emulator_step with route and feedback:true for screen and audio changes."
                 )
             elif chosen.open_design:
                 tip = 'Check the brief on the ROM with chromatic_emulator_run then chromatic_emulator_step. Idle with inputs:"-:60".'

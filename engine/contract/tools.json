@@ -3071,7 +3071,7 @@
     {
       "name": "emulator_input_test",
       "title": "Test tap response",
-      "description": "Profile frame pacing or test tap response on a neutral C game copy. Pass profileFrames alone for joypad, vsync and render calls. Or test button + ordinary WRAM variable (u8 or x:i16) against neutral or expected. Defaults: 16 offsets, hold 1, within 6. No live advance.",
+      "description": "Test button + WRAM variable (u8 or x:i16) against neutral or expected on a C game copy. Defaults: 16 offsets, hold 1, within 6. profileFrames measures neutral joypad, vsync and render calls. V3 lets you combine both and releases held buttons for one frame on the copy before taps. No live advance.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",

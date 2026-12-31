@@ -17,7 +17,7 @@ SUMMARIES = {
     ),
     ART: Component(
         "Bare C sprites, maps, palettes and fonts",
-        "Use art.gbactors poses for sprites. Before export check art.gbpalette preflight(pixels, palettes) for tile counts and conflicts, then fit. See engine-v3 references/bare.md.",
+        "Use art.gbactors poses for sprites, art.gbatlas pack_many for shared maps. Check art.gbpalette preflight(pixels, palettes) before fit. See engine-v3 references/bare.md.",
         "Offline. Shares flipped tiles and keeps sprite data separate from backgrounds.",
         keywords="bare sprites actor poses 2bpp VRAM scene art kit",
     ),

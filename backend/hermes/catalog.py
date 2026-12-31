@@ -82,8 +82,8 @@ def _present_game(schema, policy):
             description = f"Reason for the {subject} review."
         if engines.of(policy.engine).game_plugins and (limit := fields["unfinished"].get("maxLength")):
             result["description"] = (
-                result.get("description", "")
-                + f" For previews pass unfinished as a reason string ≤{limit} characters. Omit for delivery."
+                f'Preview with {{"unfinished":"Final boss untested"}} (reason string ≤{limit}). '
+                "For delivery omit unfinished. " + result.get("description", "")
             )
         fields["unfinished"]["description"] = description
     return result
@@ -186,7 +186,7 @@ def _schema(name, schema, policy):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
     schema = deferred_forms.canonical(name, schema)
     if name in ("tool_search", "tool_describe", "tool_call") and engines.of(policy.engine).game_plugins:
-        schema = deferred.schema(name, schema)
+        schema = deferred.schema(name, schema, policy)
     if name == "tool_search" and _scoped(policy):
         return {**schema, "description": _listed(schema.get("description", ""), policy)}
     if name == "chromatic_present_game":
@@ -428,15 +428,21 @@ def _images(name, raw, policy):
 def discovery(
     tool_name, args, next_call, session_id=None, conversation_id=None, *, original_args=None, schemas=None, **_kwargs
 ):
-    if tool_name in project_files.TOOLS and original_args is not None and original_args != args:
-        raw = project_files.response(tool_name, args, original_args, next_call, _policy(session_id, conversation_id))
+    if tool_name in (*project_files.TOOLS, "chromatic_project_script"):
+        script = tool_name == "chromatic_project_script"
+        if not script and original_args is not None and original_args != args:
+            raw = project_files.response(
+                tool_name, args, original_args, next_call, _policy(session_id, conversation_id)
+            )
+        else:
+            raw = next_call(args)
         if tool_name in project_files.READS:
             return raw
-        return file_feedback.after_edit(raw, session_id, conversation_id)
-    if tool_name in (*project_files.EDITS, "chromatic_project_script"):
-        return file_feedback.after_edit(
-            next_call(args), session_id, conversation_id, script=tool_name == "chromatic_project_script"
-        )
+        if isinstance(raw, str) and (
+            (script and ".png" in raw.lower()) or (tool_name == "patch" and "matches for old_string" in raw)
+        ):
+            raw = project_files.feedback(tool_name, args, raw, _policy(session_id, conversation_id))
+        return file_feedback.after_edit(raw, session_id, conversation_id, script=script)
     guide = tool_name == "skill_view"
     if tool_name == "tool_call":
         raw = next_call(args)

@@ -39,17 +39,49 @@ class DeferredForms(unittest.TestCase):
         self.assertEqual(
             changed,
             {
+                "chromatic_component_add",
                 "chromatic_graphics_analyze",
                 "chromatic_project_script",
+                "chromatic_rom_inspect",
                 "chromatic_emulator_inspect",
                 "chromatic_emulator_step",
             },
         )
 
+    def test_component_probe_requires_the_same_name_and_the_complete_inner_contract(self):
+        name = "chromatic_component_add"
+        canonical = self.schemas[name]["parameters"]
+        probe = deferred_forms.probe(name, canonical)
+        self.assertNotIn("required", probe)
+        self.assertEqual(probe["properties"]["name"]["const"], name)
+        self.assertEqual(probe["properties"]["arguments"], canonical)
+        direct, wrapped = probe["oneOf"]
+        self.assertEqual(direct["required"], ["names"])
+        self.assertEqual(wrapped, {"required": ["name", "arguments"], "maxProperties": 2})
+        self.assertFalse(probe["additionalProperties"])
+
+    def test_probe_only_admits_an_omitted_rom_path_on_an_empty_request(self):
+        name = "chromatic_rom_inspect"
+        probe = deferred_forms.probe(name, self.schemas[name]["parameters"])
+        self.assertNotIn("required", probe)
+        self.assertEqual(probe["oneOf"], [{"required": ["romPath"]}, {"maxProperties": 0}])
+        self.assertFalse(probe["additionalProperties"])
+
+    def test_step_probe_accepts_disabled_feedback_and_keeps_route_checks(self):
+        name = "chromatic_emulator_step"
+        original = self.schemas[name]["parameters"]
+        fields = deferred_forms.probe(name, original)["properties"]
+        self.assertEqual(fields["feedback"]["anyOf"], [original["properties"]["feedback"], {"const": False}])
+        self.assertEqual(fields["expect"]["type"], "object")
+        route = fields["route"]["items"]["properties"]
+        self.assertEqual(route["expect"], original["properties"]["route"]["items"]["properties"]["expect"])
+
     def test_wrong_aliases_get_concise_guidance_without_altering_the_refusal(self):
         for name, field in (
+            ("chromatic_component_add", "names"),
             ("chromatic_graphics_analyze", "assetPath"),
             ("chromatic_project_script", "script"),
+            ("chromatic_rom_inspect", "romPath"),
             ("chromatic_emulator_inspect", "view:oam"),
         ):
             params = deferred_forms.probe(name, self.schemas[name]["parameters"])

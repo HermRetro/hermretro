@@ -45,6 +45,19 @@ class Art:
             return self.palettes[values]
         return palette(values)
 
+    def palette_budget(self, palettes=(), *, sprite=False):
+        """Count current and proposed slots without allocating them. The first excess index is zero-based."""
+        if type(sprite) is not bool or isinstance(palettes, (str, bytes)):
+            raise ValueError("Pass a list of palettes and sprite=True for sprite slots")
+        bank = self.obj if sprite else self.bg
+        slots = set(bank)
+        first = None
+        for index, values in enumerate(palettes):
+            slots.add(self.colors(values))
+            if first is None and len(slots) > 8:
+                first = index
+        return {"used": len(bank), "required": len(slots), "free": max(0, 8 - len(slots)), "first_overflow": first}
+
     def color(self, values, sprite=False, *, owner="art"):
         bank = self.obj if sprite else self.bg
         colors = self.colors(values)
@@ -55,6 +68,14 @@ class Art:
                 hint = "Reuse an existing set of four colors."
                 if names:
                     hint = f"Reuse a palette such as {', '.join(names[:3])}."
+                elif sprite:
+                    # Transparent ink does not affect sprite pixels. Even so, sharing a slot would
+                    # couple later color changes, so leave the choice with the author.
+                    closest = min(bank, key=lambda row: sum(
+                        (a-b)**2 for ink in range(1, 4) for a, b in zip(colors[ink], row[ink])
+                    ))
+                    inks = " ".join(bytes(rgb).hex() for rgb in closest)
+                    hint = f'To share slot {bank.index(closest)}, try "{inks}". Check g.art.palette_budget(sprite=True).'
                 if owner == "HUD" and names:
                     hint = f'The HUD shares the background bank. Try g.ui.style(palette="{names[0]}").'
                 raise ValueError(f"More than eight {kind} palettes at {owner}. {hint}")

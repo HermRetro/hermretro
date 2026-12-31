@@ -23,6 +23,7 @@ _EMULATOR_RETRY = {
 }
 _MISSING = {
     "chromatic_build_report": (["title", "summary"], tool_hints.REPORT_FIELDS),
+    "chromatic_component_add": (["names"], "Put the names array directly in arguments. Keep name outside arguments."),
     "chromatic_graphics_analyze": (["assetPath"], "Set assetPath to the game image to inspect."),
     "chromatic_graphics_reduce": (
         ["sourcePath", "outputPath"],
@@ -33,6 +34,7 @@ _MISSING = {
         "Use view:oam for sprites, view:screen for pixels or view:symbols for globals.",
     ),
     "chromatic_project_script": (["script"], 'Pass the saved helper, e.g. {"script":"scratch/draw.py"}.'),
+    "chromatic_rom_inspect": (["romPath"], "Pass romPath from the build or the exact attached ROM path."),
 }
 SEARCH_LIMIT = 7
 DESCRIBE_LIMIT = 10
@@ -42,7 +44,7 @@ _BATCHES = {
     "tool_call": (
         "calls",
         1,
-        'Exactly one call. Use {"calls":[{"name":"TOOL","arguments":{}}]} without string encoding. Call tool_describe and tool_search directly.',
+        "Prefer direct tools when available. Exactly one deferred call. Give name first, then the fields from tool_describe.",
     ),
 }
 _FILE_LOOKUPS = {
@@ -64,13 +66,32 @@ def file_alternatives(missing, policy):
     }
 
 
-def schema(name, advertised):
+def _call_schema(params, calls, policy):
+    """Close only the envelope. The selected tool owns the contents of arguments."""
+    example = '{"calls":[{"name":"TOOL","arguments":{}}]}'
+    if policy.visible("chromatic_project_inspect") and not policy.refusal("chromatic_project_inspect"):
+        example = '{"calls":[{"name":"chromatic_project_inspect","arguments":{"summary":true}}]}'
+    params["additionalProperties"] = False
+    calls["description"] = "Use an array, never a string. Example " + example
+    item = calls.setdefault("items", {})
+    item.update(type="object", additionalProperties=False)
+    if "name" not in item.setdefault("required", []):
+        item["required"].append("name")
+    props = item.setdefault("properties", {})
+    props.setdefault("name", {}).update(type="string", minLength=1)
+    props.setdefault("arguments", {}).update(type="object", description="Only the target fields. Use {} for none.")
+
+
+def schema(name, advertised, policy):
     """The shared bridge advertises batches even where the studio accepts a single call."""
     field, limit, description = _BATCHES[name]
     result = deepcopy(advertised)
-    fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+    params = result.get("parameters", result.get("input_schema", {}))
+    fields = params.get("properties", {})
     if isinstance(fields.get(field), dict):
         fields[field].update(minItems=1, maxItems=limit, description=description)
+        if name == "tool_call":
+            _call_schema(params, fields[field], policy)
     if name != "tool_search":
         result["description"] = description
     return result

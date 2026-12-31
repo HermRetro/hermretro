@@ -129,7 +129,12 @@ export async function stageCSources(root, staging, descriptor, runtimeVersion, s
     audit?.stage(name, bytes);
     files[index] = { path: name, sha256: createHash("sha256").update(bytes).digest("hex") };
   });
-  return { files: files.sort((left, right) => byUtf8(left.path, right.path)), settings, advice: audit?.report() ?? [] };
+  return {
+    files: files.sort((left, right) => byUtf8(left.path, right.path)),
+    settings,
+    advice: audit?.report() ?? [],
+    atlasExports: audit?.atlasExports,
+  };
 }
 
 /** The digest of a game's sources, as hermretro's library computes it (`freshness.digest_from`). */

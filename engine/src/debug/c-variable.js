@@ -4,6 +4,10 @@ const NAME = /^([a-zA-Z_]\w*)((?:\.[a-zA-Z_]\w*|\[\d{1,5}\])*)(?::([ui](?:8|16))
 const own = (object, name) => (object && Object.hasOwn(object, name) ? object[name] : undefined);
 const bytes = (n) => Number.isInteger(n) && n >= 1 && n <= 8192;
 
+export function variableBase(name) {
+  return NAME.exec(name)?.[1];
+}
+
 // Use only the compiler's offsets within the selected global. A type record
 // cannot name an absolute address, switch banks or follow a pointer.
 export function variablePath(types, name) {

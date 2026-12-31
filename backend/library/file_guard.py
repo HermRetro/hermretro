@@ -10,6 +10,8 @@ import re
 from itertools import pairwise
 from pathlib import Path
 
+from . import source_files
+
 FILE_WRITE_TOOLS = frozenset({"write_file", "patch"})
 _BEGIN = re.compile(r"^\*\*\*\s*Begin\s+Patch\s*$")
 _END = re.compile(r"^\*\*\*\s*End\s+Patch\s*$")
@@ -18,6 +20,9 @@ _DELETE = re.compile(r"\*\*\*\s*Delete\s+File:\s*(.+)")
 _MOVE = re.compile(r"\*\*\*\s*Move\s+File:\s*(.+?)\s*->\s*(.+)")
 _MOVE_TO = re.compile(r"\*\*\*\s*Move\s+to:\s*(.*)")
 _UPDATE = re.compile(r"\*\*\*\s*Update\s+File:\s*(.+)")
+_AMBIGUOUS = re.compile(
+    r"^  • (.+): hunk ([1-9]\d{0,3}) \(no hint\) not found — Found \d+ matches for old_string\.", re.M
+)
 
 
 def _active(lines):
@@ -134,3 +139,76 @@ def project_patch(args, access, resolve):
     effective = {**args, "patch": "\n".join(lines)}
     effective.pop("path", None)
     return effective if effective != args else args
+
+
+def _old_lines(lines, path, hunk):
+    """Recognize only explicit @@ hunks in a single update of the named file."""
+    headers = [i for i, _ in _headers(lines)] + [_active(lines).stop]
+    sections = [
+        lines[start + 1 : end]
+        for start, end in pairwise(headers)
+        if (match := _UPDATE.match(lines[start])) and match.group(1).strip() == path
+    ]
+    if len(sections) != 1:
+        return []
+    section = sections[0]
+    starts = [i for i, line in enumerate(section) if line.startswith("@@")]
+    if len(starts) < hunk:
+        return []
+    starts.append(len(section))
+    body = section[starts[hunk - 1] + 1 : starts[hunk]]
+    if not all(line.startswith((" ", "-", "+")) for line in body):
+        return []
+    return [line[1:] for line in body if not line.startswith("+")]
+
+
+def patch_context(text, error, access):
+    """Show examples of unique source context for a refused patch. Never choose an edit site."""
+    if not isinstance(text, str) or not isinstance(error, str) or not error.startswith("Patch validation failed"):
+        return None
+    failure = _AMBIGUOUS.search(error)
+    if not failure or access.child or not access.root or access.workspace:
+        return None
+    path, number = failure.groups()
+    target = Path(path)
+    if target.suffix.lower() not in {".c", ".h", ".py", ".json", ".md"}:
+        return None
+    old = _old_lines(text.replace("\r\n", "\n").split("\n"), path, int(number))
+    needle = "\n".join(old)
+    if not needle or len(old) > 8 or len(needle) > 160:
+        return None
+    try:
+        if not access.readable(path) or not access.writable(path):
+            return None
+        source = source_files.read(target, 128 * 1024).decode().replace("\r\n", "\n")
+    except (OSError, ValueError):
+        return None
+    if "\0" in source:
+        return None
+    lines = source.split("\n")
+    examples = []
+    remaining = 64
+    for i, line in enumerate(lines):
+        end = i + len(old)
+        # The last context line may end mid-line, e.g. a JSON brace before a comma.
+        if not line.startswith(old[0]) or not "\n".join(lines[i:end]).startswith(needle):
+            continue
+        if not remaining:
+            break
+        remaining -= 1
+        for start, stop in ((i - 1, end), (i, end + 1), (i - 1, end + 1)):
+            if start < 0 or stop > len(lines):
+                continue
+            context = "\n".join(lines[start:stop])
+            if len(context) <= 200 and source.find(context) == source.rfind(context):
+                examples.append({"line": start + 1, "context": context})
+                break
+        if len(examples) == 3:
+            break
+    if examples:
+        return {
+            "hunk": int(number),
+            "examples": examples,
+            "tip": "Check the intended location. Include unique adjacent lines in the same @@ hunk.",
+        }
+    return None

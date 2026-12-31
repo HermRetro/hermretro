@@ -2,6 +2,8 @@
 
 160×144 pixels, 20×18 tiles. Eight background palettes including HUD, eight sprite palettes. Four colors each. In sprites `0` and `.` mean transparent.
 
+Check `g.art.palette_budget([gold, ice], sprite=True)` before adding poses. Pass palette names or color sets. `first_overflow` indexes the first excess set from zero. Omit `sprite` for backgrounds.
+
 ```python
 from hermretro import Game
 g=Game()

@@ -5,18 +5,11 @@ import struct
 import zlib
 from pathlib import Path
 
+from .gbtiles import rgb8
+
 
 def _chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-
-
-def _rgb(color, index):
-    # bytes(integer) allocates that many zeros instead of validating a color.
-    try:
-        r, g, b = color
-        return bytes((r, g, b))
-    except (TypeError, ValueError, OverflowError) as error:
-        raise ValueError(f"Color {index} needs an RGB triple with channels 0–255.") from error
 
 
 def png(path, pixels, colors, scale=1):
@@ -24,7 +17,7 @@ def png(path, pixels, colors, scale=1):
     if not pixels or not pixels[0] or type(scale) is not int or scale < 1:
         raise ValueError("Use a nonempty grid and positive integer scale.")
     width = len(pixels[0])
-    rgb = [_rgb(color, index) for index, color in enumerate(colors)]
+    rgb = [bytes(rgb8(color, index)) for index, color in enumerate(colors)]
     if not rgb:
         raise ValueError("Use RGB triples.")
     raw = bytearray()

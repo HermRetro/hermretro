@@ -64,6 +64,7 @@ MEMORY_REGIONS = {
     "oam": (0xFE00, 0xA0),
     "hram": (0xFF80, 0x7F),
     "sram": (0xA000, 0x2000),
+    "lcdc": (0xFF40, 1),
 }
 CARTRIDGE_RAM_KIB = {0: 0, 1: 2, 2: 8, 3: 32, 4: 128, 5: 64}
 

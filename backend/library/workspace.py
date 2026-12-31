@@ -11,7 +11,7 @@ from ..game import descriptors, ownership
 from ..system import capture_staging, engines, file_identity, paths
 from . import source_files
 
-__all__ = ["allowed", "draft_source", "missing_optional", "project_paths", "read_route"]
+__all__ = ["allowed", "draft_source", "optional_files", "project_paths", "read_route"]
 
 PRIVATE = frozenset({".hermretro", ".git", ".hg", ".svn"})
 MANAGED = frozenset({"build", "license", "game.json"})
@@ -154,21 +154,25 @@ def allowed(root: Path, engine: str, value: str, *, write=False, directory=False
     return True
 
 
-def missing_optional(root: Path, engine: str) -> list[str]:
-    """List absent V3 files only where a new write is safe. A link is never absent."""
-    if not engines.of(engine).game_plugins:
-        return []
-    missing = []
-    for name in ("README.md", "play-routes.json"):
-        path = root / name
+def optional_files(access) -> dict[str, list[str]]:
+    """Describe only known text inputs in this game. Never offer to create a protected path."""
+    if not access.root or access.workspace or access.child or not engines.of(access.engine).game_plugins:
+        return {}
+    files = {}
+    for name in ("README.md", "play-routes.json", "docs/game/TEST-PLAN.md"):
+        path = access.root / name
         try:
-            if allowed(root, engine, str(path), write=True):
+            if not access.writable(str(path)):
+                continue
+            if access.readable(str(path)):
+                files.setdefault("readBeforeReplacing", []).append(name)
+            else:
                 path.lstat()
         except FileNotFoundError:
-            missing.append(name)
+            files.setdefault("absentOptionalFiles", []).append(name)
         except OSError:
             continue
-    return missing
+    return files
 
 
 @contextmanager

@@ -24,10 +24,15 @@ def grid(rows, key=None, *, pad=None, size=None):
         key = {".": 0, " ": 0, "0": 0, "1": 1, "2": 2, "3": 3}
     pixels = []
     for y, row in enumerate(rows):
-        if not row:
-            raise ValueError(f"Row {y} is empty. Supply at least one pixel.")
         if height is not None and y >= height:
             raise ValueError(f"Row {y} exceeds the requested height of {height}.")
+        try:
+            if not hasattr(row, "__len__"):
+                row = list(row)
+        except TypeError as error:
+            raise ValueError(f"Row {y} needs an iterable of pixels.") from error
+        if not row and pad is None:
+            raise ValueError(f"Row {y} is empty. Supply at least one pixel.")
         if width is None and pad is None:
             width = len(row)
         if width is not None and (len(row) > width or (pad is None and len(row) < width)):
@@ -45,6 +50,8 @@ def grid(rows, key=None, *, pad=None, size=None):
         pixels.extend(blank(width, height - len(pixels), pad))
     if pad is not None:
         width = width or max(map(len, pixels))
+        if not width:
+            raise ValueError("Supply a nonempty row or set the width with size=(width, height).")
         for row in pixels:
             row.extend([pad] * (width - len(row)))
     return pixels

@@ -64,9 +64,28 @@ def tilemap(pixels, first=0):
     for tile in _blocks(pixels, False):
         index = unique.setdefault(tile, first + len(unique))
         if index > 255:
-            raise ValueError(f"Tile IDs exceed 255 starting at {first}. Split the map or use art.gbatlas.pack for both banks.")
+            y, x = divmod(len(ids), len(pixels[0]) // 8)
+            raise ValueError(
+                f"Tile IDs exceed 255 at cell ({x},{y}), {256 - first} available from ID {first}. "
+                "Split the map or use art.gbatlas.pack for both banks."
+            )
         ids.append(index)
     return b"".join(unique), bytes(ids)
+
+
+def rgb8(color, index=0):
+    """Normalize an RGB triple or #RRGGBB to a tuple. Never guess the format of packed integers."""
+    if isinstance(color, (Set, Mapping)):
+        raise ValueError(f"Color {index} needs an ordered RGB triple.")
+    try:
+        if isinstance(color, str) and color.startswith("#") and len(color) == 7:
+            color = bytes.fromhex(color[1:])
+        r, g, b = color
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"Color {index} needs an RGB triple with channels 0–255 or #RRGGBB.") from error
+    if any(not isinstance(c, int) or not 0 <= c <= 255 for c in (r, g, b)):
+        raise ValueError(f"Color {index} needs RGB channels 0–255. Use original RGB8 colors for PNGs.")
+    return r, g, b
 
 
 def rgb555(colors):
@@ -75,14 +94,7 @@ def rgb555(colors):
         raise ValueError("One hardware palette has four entries, including sprite transparency.")
     result = []
     for index, color in enumerate(colors):
-        if isinstance(color, (Set, Mapping)):
-            raise ValueError(f"Color {index} needs an ordered RGB triple.")
-        try:
-            r, g, b = color
-        except (TypeError, ValueError) as error:
-            raise ValueError(f"Color {index} needs an RGB triple with channels 0–255.") from error
-        if any(not isinstance(c, int) or not 0 <= c <= 255 for c in (r, g, b)):
-            raise ValueError(f"Color {index} needs RGB channels 0–255.")
+        r, g, b = rgb8(color, index)
         result.append((r >> 3, g >> 3, b >> 3))
     return result
 

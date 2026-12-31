@@ -62,6 +62,43 @@ class DeferredTools(unittest.TestCase):
         calls = [{"name": "chromatic_emulator_step", "arguments": {"inputs": "a:1"}}] * 11
         self.assertIsNotNone(scope.authorize("tool_call", {"calls": calls}, "chat", None))
 
+    def test_catalog_places_the_target_inside_the_single_call_and_keeps_its_fields_open(self):
+        for key in ("parameters", "input_schema"):
+            tool = {"name": "tool_call", key: {"properties": {"calls": {"type": "array"}}}}
+            shown = catalog.request({"tools": [tool]})["request"]["tools"][0]
+            self.assertIn("direct", shown["description"])
+            params = shown[key]
+            calls = params["properties"]["calls"]
+            self.assertFalse(params["additionalProperties"])
+            self.assertIn('"name":"chromatic_project_inspect","arguments":{"summary":true}', calls["description"])
+            item = calls["items"]
+            self.assertEqual(item["required"], ["name"])
+            self.assertFalse(item["additionalProperties"])
+            self.assertEqual(item["properties"]["name"]["minLength"], 1)
+            options = item["properties"]["arguments"]
+            self.assertEqual(options["type"], "object")
+            self.assertNotIn("additionalProperties", options)
+            tool[key]["properties"]["calls"]["items"] = {"required": ["name", "arguments"]}
+            restricted = Mock(visible=Mock(return_value=False))
+            hidden = deferred.schema("tool_call", tool, restricted)
+            self.assertNotIn("chromatic_project_inspect", str(hidden))
+            self.assertEqual(hidden[key]["properties"]["calls"]["items"]["required"], ["name", "arguments"])
+        no_args = {"calls": [{"name": "chromatic_session_status"}]}
+        self.assertIsNone(scope.authorize("tool_call", no_args, "chat", None))
+
+    def test_missing_or_misplaced_targets_never_run_even_with_recognizable_arguments(self):
+        for options in ({"inputs": "a:1"}, {"changes": []}, {"title": "Race"}, {"path": "src/main.c"}):
+            encoded = json.dumps([{"arguments": options}])
+            for request in (
+                {"calls": [{"arguments": options}]},
+                {"calls": encoded},
+                {"calls": encoded[:-1]},
+                {"calls": encoded[:-1], "name": "chromatic_game_info"},
+            ):
+                sent = v3_requests.request("tool_call", request, "chat", None)
+                self.assertIs(sent, request)
+                self.assertEqual(scope.authorize("tool_call", sent, "chat", None)["action"], "block")
+
     def test_search_listing_does_not_offer_an_unavailable_name_or_a_shared_count(self):
         listing = (
             "Search 3 additional tools\nchromatic tools (2):\n"

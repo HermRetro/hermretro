@@ -6,7 +6,7 @@ import unittest
 from dataclasses import replace
 from unittest.mock import Mock, patch
 
-from backend.hermes import catalog, file_feedback, host, project_files, scope, v3_requests
+from backend.hermes import catalog, file_feedback, host, project_feedback, project_files, scope, v3_requests
 from backend.library import Access
 from backend.system import engines
 from tests.support import isolated_home, make_c_game
@@ -62,6 +62,11 @@ class ProjectFiles(unittest.TestCase):
         restart = {"restart": True, "initialFrames": 0, "includeImages": True}
         for options in (
             {"restart": True},
+            {**restart, "debugMode": "rom", "scale": 2},
+            {**restart, "cgb": True, "scale": 3},
+            {**restart, "cgb": False},
+            {**restart, "recording": {}},
+            {"initialFrames": 90, "includeImages": True, "scale": 4},
             restart,
             {**restart, "initialFrames": 3600},
             *({**restart, "scale": scale} for scale in range(1, 7)),
@@ -77,7 +82,10 @@ class ProjectFiles(unittest.TestCase):
             {"verify": "check"},
             {"romPath": "build/other.gb"},
             {**restart, "verify": "check"},
-            {**restart, "recording": {}},
+            {**restart, "recording": {"outputPath": "recordings"}},
+            {**restart, "recording": True},
+            {**restart, "debugMode": "source"},
+            {**restart, "cgb": 1},
             {**restart, "includeImages": 1},
             {**restart, "initialFrames": True},
             {**restart, "initialFrames": -1},
@@ -86,7 +94,7 @@ class ProjectFiles(unittest.TestCase):
             {**restart, "scale": 0},
             {**restart, "scale": False},
             {**restart, "scale": 6.0},
-            {"restart": True, "scale": 2},
+            {"restart": True, "scale": 2, "includeImages": False},
             {**restart, "romPath": ""},
         ):
             self.assertIs(v3_requests.request(name, option, "chat", None), option)
@@ -98,6 +106,29 @@ class ProjectFiles(unittest.TestCase):
         os.link(rom, build / "copy.gbc")
         self.assertEqual(v3_requests.request(name, {}, "chat", None), {})
         self.assertIs(v3_requests.request(name, restart, "chat", None), restart)
+
+    def test_implicit_image_and_header_requests_use_only_one_readable_rom(self):
+        rom = str(self.root / "build/game.gbc")
+        for tool, options, result in (
+            ("rom_inspect", {}, {"romPath": rom}),
+            (
+                "emulator_run",
+                {"restart": True, "scale": 4},
+                {"romPath": rom, "restart": True, "scale": 4, "includeImages": True},
+            ),
+        ):
+            name = "chromatic_" + tool
+            direct = v3_requests.request(name, options, "chat", None)
+            self.assertEqual(direct, result)
+            self.assertIsNone(scope.authorize(name, direct, "chat", None))
+            wrapped = {"calls": [{"name": name, "arguments": options}]}
+            sent = v3_requests.request("tool_call", wrapped, "chat", None)
+            self.assertEqual(scope.wrapped(sent), (name, result))
+            self.assertIsNone(scope.authorize("tool_call", sent, "chat", None))
+            self.assertIs(v3_requests.request("tool_call", sent, "chat", None), sent)
+        (self.root / "build/game.gb").write_bytes(b"another build")
+        for name, options in (("chromatic_rom_inspect", {}), ("chromatic_emulator_run", {"scale": 4})):
+            self.assertIs(v3_requests.request(name, options, "chat", None), options)
 
     def test_compiler_log_shorthand_is_read_only_and_bound_to_the_current_project(self):
         path = self.root / "build" / "logs" / "game.gbc.log"
@@ -207,17 +238,19 @@ class ProjectFiles(unittest.TestCase):
 
         def report():
             with patch.object(host.build.pipeline, "after_build", return_value={"pending": 2}):
-                result = host._build_extra(response, {}, "", "chat")
+                result = project_feedback.after_build(response, {}, "", "chat")
             self.assertEqual(result["testPlan"], {"pending": 2})
             return result.get("absentOptionalFiles")
 
-        self.assertEqual(report(), ["README.md", "play-routes.json"])
-        for target in ("play-routes.json", str(self.root / "play-routes.json")):
+        plan = "docs/game/TEST-PLAN.md"
+        self.assertEqual(report(), ["README.md", "play-routes.json", plan])
+        for target in ("play-routes.json", str(self.root / "play-routes.json"), plan, str(self.root / plan)):
             blocked = scope.authorize("read_file", {"path": target}, "chat", None)
             self.assertIn("write_file", blocked["message"])
             self.assertEqual(blocked["action"], "block")
         (self.root / "README.md").symlink_to("nonexistent")
-        self.assertEqual(report(), ["play-routes.json"])
+        self.assertEqual(report(), ["play-routes.json", plan])
+        (self.root / "docs").symlink_to(self.home.base)
         (self.root / "play-routes.json").touch()
         self.assertIsNone(report())
         (self.root / "play-routes.json").rename(self.root / "old.json")
@@ -232,10 +265,13 @@ class ProjectFiles(unittest.TestCase):
         def read():
             return json.loads(project_files.response("read_file", sent, original, native, self.access))
 
-        self.assertEqual(read()["absentOptionalFiles"], ["README.md", "play-routes.json"])
+        self.assertEqual(read()["absentOptionalFiles"], ["README.md", "play-routes.json", "docs/game/TEST-PLAN.md"])
         (self.root / "README.md").symlink_to("missing")
         (self.root / "play-routes.json").touch()
+        (self.root / "docs/game").mkdir(parents=True)
+        (self.root / "docs/game/TEST-PLAN.md").touch()
         self.assertNotIn("absentOptionalFiles", read())
+        self.assertEqual(read()["readBeforeReplacing"], ["play-routes.json", "docs/game/TEST-PLAN.md"])
         native.return_value = '{"error":"Denied"}'
         self.assertEqual(read(), {"error": "Denied"})
 

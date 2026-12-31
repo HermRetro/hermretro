@@ -198,7 +198,8 @@ export function checkInspection(options) {
     }
     case "memory":
     case "vram": {
-      if (!["vram", "wram", "oam", "hram", "sram"].includes(options.region)) {
+      const sizes = { vram: 0x2000, wram: 0x2000, oam: 0xa0, hram: 0x7f, sram: 0x2000, lcdc: 1 };
+      if (typeof options.region !== "string" || !Object.hasOwn(sizes, options.region)) {
         throw new EmulatorError("Memory inspection requires a named VRAM, WRAM, OAM, or HRAM region");
       }
       if (options.view === "vram" && options.region !== "vram") {
@@ -220,8 +221,7 @@ export function checkInspection(options) {
       if (options.workRamBank !== undefined && (options.workRamBank !== true || options.region !== "wram")) {
         throw new EmulatorError("workRamBank is true, with the wram region");
       }
-      const regionSize = { vram: 0x2000, wram: 0x2000, oam: 0xa0, hram: 0x7f, sram: 0x2000 }[options.region];
-      if (options.offset + options.length > regionSize) {
+      if (options.offset + options.length > sizes[options.region]) {
         throw new EmulatorError(`The requested byte range exceeds the ${options.region} region`);
       }
       if (options.bank !== undefined) {
