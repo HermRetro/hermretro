@@ -543,12 +543,15 @@ await runScenarios([
       scenario.games = answered({ ok: true, partial: true, games: [{ id: 'abc123abc123', title: 'Early game', state: 'ready' }] })
       await render()
       check('a partial shelf keeps unanswered save decisions for games outside the first page', () => {
-        assert.equal(dialog(), null)
+        assert.ok(!dialog())
         assert.ok(scenario.storage.gameJobs.update)
       })
-      scenario.games = full
+      scenario.games = answered({ ...full.data, unavailable: ['abc123abc123'] })
       await render()
-      assert.match(dialog().textContent, /Update anyway/)
+      check('an unrelated missing game never blocks a save decision for a known game', () => {
+        assert.match(dialog().textContent, /Update anyway/)
+      })
+      scenario.games = full
       scenario.status.data.flags = []
       await render()
       check('disabling drops both Discover update prompts and keeps the local rollback choice', () => {

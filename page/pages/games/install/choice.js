@@ -47,9 +47,11 @@ function choiceTitle(expect, game) {
   return expect?.mode === 'game' ? 'Replace your source with Game only?' : 'You edited this game'
 }
 
-export function ChoiceDialog({ ctx, jobs, games }) {
+export function ChoiceDialog({ ctx, jobs, games, complete }) {
   const ours = useStarted(ctx)
-  const job = Object.values(jobs).find(record => record.state === 'needsChoice' && ours[record.id]) ?? null
+  // A missing entry can only invalidate a choice after the entire shelf has loaded.
+  const job = Object.values(jobs).find(record => record.state === 'needsChoice' && ours[record.id] &&
+    (complete || games.some(item => item.id === record.game))) ?? null
   const game = job ? (games.find(item => item.id === job.game) ?? null) : null
   const discoverOn = useFlag('discover')
   // A shelf update and an install from Discover can both ask about saves. Go back is local.

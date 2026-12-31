@@ -47,15 +47,13 @@ const Announcer = memo(function Announcer({ jobs, games }) {
 })
 
 export function Downloaded({ ctx, complete, cards = [], games, jobs, installing }) {
-
   return jsxs('section', {
     'aria-label': 'Downloaded',
     className: 'cs-dl',
     children: [
       cards.length || installing.length ? jsx('h3', { className: 'cs-dl-title', children: 'Downloaded' }) : null,
       cards.length || installing.length ? jsx('div', { className: 'cs-shelf', children: [...cards, ...installing.map(job => jsx(Installing, { job }, job.id))] }) : null,
-      // Missing entries are conclusive only after the entire shelf has loaded.
-      complete && jsx(ChoiceDialog, { ctx, games, jobs }),
+      jsx(ChoiceDialog, { ctx, games, jobs, complete }),
       jsx(Announcer, { games, jobs })
     ]
   })

@@ -366,21 +366,6 @@ class _Handler(GuestRoutes):
         # Check the capture's route, pins and limits before inviting the client to send the body.
         return True if self.command == "POST" else super().handle_expect_100()
 
-    def _keep_save(self, receipts: game.saves.SaveReceipts, identifier: str, length: int):
-        asked = game.saves.save_epoch()
-        revision, write, after = self._save_query()
-        body = self._body(length)
-        if not body:
-            raise UploadError(400, "Expected the cartridge's RAM.")
-        registry = library.Registry(paths.library_dir())
-        try:
-            kept = game.saves.keep_battery_save(registry, identifier, body, revision, asked, receipts, write, after)
-        except game.saves.SaveChanged as error:
-            return self._json(409, {"error": str(error)})
-        except OSError:
-            return self._json(503, {"error": "Could not save game progress."})
-        return self._json(200, {"ok": True, "revision": kept})
-
     def do_POST(self):
         self._body_unread = True
         try:

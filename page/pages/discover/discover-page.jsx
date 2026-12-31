@@ -114,6 +114,7 @@ export function DiscoverPage({ shell }) {
         {!loading && limit < found.length ?
           <Button size="sm" variant="outline" onClick={more}>Show more</Button> : null}
       </>}
-    {shell.games.data ? <ChoiceDialog ctx={ctx} jobs={jobs} games={gameList}/> : null}
+    {shell.games.data ? <ChoiceDialog ctx={ctx} jobs={jobs} games={gameList}
+      complete={!shell.libraryError && !shell.games.data.partial && !shell.games.data.unavailable?.length}/> : null}
   </section>
 }

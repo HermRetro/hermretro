@@ -13,7 +13,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from ..toolchain import player_runtime
-from .. import game
+from .. import game, library
+from ..system import paths
 from .assets import (
     ASSET_VERSION_PARAM,
     IMMUTABLE,
@@ -71,6 +72,21 @@ class PlayerHTTPResponse(BaseHTTPRequestHandler):
         finally:
             self.connection.settimeout(timeout)
             self._body_unread = bool(reader.remaining)
+
+    def _keep_save(self, receipts: game.saves.SaveReceipts, identifier: str, length: int):
+        asked = game.saves.save_epoch()
+        revision, write, after = self._save_query()
+        body = self._body(length)
+        if not body:
+            raise UploadError(400, "Expected the cartridge's RAM.")
+        registry = library.Registry(paths.library_dir())
+        try:
+            kept = game.saves.keep_battery_save(registry, identifier, body, revision, asked, receipts, write, after)
+        except game.saves.SaveChanged as error:
+            return self._json(409, {"error": str(error)})
+        except OSError:
+            return self._json(503, {"error": "Could not save game progress."})
+        return self._json(200, {"ok": True, "revision": kept})
 
     def _save_query(self) -> tuple[str, str | None, str | None]:
         query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)

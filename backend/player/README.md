@@ -5,7 +5,7 @@ The loopback HTTP routes live in `server.py`. `frame.py` assembles the game or d
 **Battery saves**: a library game's frame starts its player on the game's battery save and its revision (the shim's
 `data-save`, `data-save-revision`), and the shim posts each write of the player's cartridge RAM to
 `codex-save?revision=<the one it replaces>&write=<id>`, one at a time. The library keeps up to 128 KiB
-in `<library>/saves/<id>.sav`. The server answers with the new revision. If the response is lost, the frame
+in `<library>/saves/<id>.sav`. `http_response.py` checks the write IDs and returns the new revision. If the response is lost, the frame
 retries the same bytes and write id before sending newer progress. The last write for each of 32 recent games
 can be acknowledged again while the game folder, save, original revision and reset epoch still match.
 On a final page exit, newer RAM can go immediately with `&after=<pending id>`. The server accepts the upload

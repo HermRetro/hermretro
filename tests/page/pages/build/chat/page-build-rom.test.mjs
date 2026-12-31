@@ -98,6 +98,18 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
   await choose(new File(['bad'], 'wrong.txt'))
   check('an invalid replacement keeps the selected ROM', () => assert.match(chip().textContent, /Private name.GBC/))
   await typeInto(element('textarea'), 'What does its header say?')
+  const catalog = scenario.models
+  scenario.models = { ...catalog, isFetching: true }
+  await view.rerender()
+  await press(send())
+  check('checking the provider keeps both drafts without starting a session or upload', () => {
+    assert.ok(chip() && send().disabled)
+    assert.equal(element('textarea').value, 'What does its header say?')
+    assert.equal(session, 0)
+    assert.deepEqual(uploads, [])
+  })
+  scenario.models = catalog
+  await view.rerender()
   await press(send())
   await settle()
   check('a failed chunk keeps the reservation until the upload is discarded', () => {

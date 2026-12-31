@@ -177,7 +177,7 @@ await runScenarios([
       await settle()
       check('the full shelf replaces the preview and supplies the count', () => {
         assert.ok(titles().includes(second.title))
-        assert.equal(studio.node.querySelector('.cs-gfolder[role="alert"]'), null)
+        assert.ok(!studio.node.querySelector('.cs-gfolder[role="alert"]'))
         assert.equal(studio.node.querySelector('.cs-library-count').textContent, '2')
       })
       await studio.close()
@@ -224,8 +224,8 @@ await runScenarios([
       await act(async () => retry.resolve({ ok: true, games: [second], recoveryFolders: [] }))
       await settle()
       check('a successful retry replaces the preview and clears resolved recovery folders', () => {
-        assert.equal(firstCard(), null)
-        assert.equal(folder(), null)
+        assert.ok(!firstCard())
+        assert.ok(!folder())
         assert.equal(studio.node.querySelector('.cs-library-count').textContent, '1')
         assert.doesNotMatch(studio.node.textContent, /Catalog unavailable/)
       })
