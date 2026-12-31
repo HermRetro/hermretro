@@ -45,6 +45,25 @@ class Job:
         self.result = self.error = self.choices = self.expect = None
         self.started = time.time()
         self.cancelled = self.committed = False
+        self.percent = None
+        self._progress_at = 0.0
+
+    def checkpoint(self):
+        with _lock:
+            if self.cancelled:
+                raise JobError("CANCELLED", "Sharing cancelled.")
+
+    def packing(self, done: int, total: int):
+        # Progress events also cross the gateway. Publish at most four per second.
+        percent = min(100, 100 * done // max(1, total))
+        now = time.monotonic()
+        with _lock:
+            if self.cancelled:
+                raise JobError("CANCELLED", "Sharing cancelled.")
+            if self.percent is not None and (self.percent == percent or now - self._progress_at < 0.25):
+                return
+            self.current, self.percent, self._progress_at = "packing", percent, now
+        self._announce()
 
     def commit(self, name):
         with _lock:
@@ -80,6 +99,8 @@ class Job:
                 "state": self.state,
                 "step": self.current,
             }
+            if self.current == "packing" and self.percent is not None:
+                record["percent"] = self.percent
             for key in ("result", "error", "choices", "expect"):
                 if getattr(self, key) is not None:
                     record[key] = getattr(self, key)
@@ -129,6 +150,13 @@ def start(request_id: str, intent: dict, run, *, title: str | None = None, check
             if known.intent != intent:
                 raise JobError("REQUEST_REUSED", "This request id belongs to another change. Nothing was started.")
         else:
+            if intent["kind"] in ("publish", "export") and any(
+                task.state == "running"
+                and task.intent["kind"] in ("publish", "export")
+                and task.intent["game"] == intent["game"]
+                for task in _jobs.values()
+            ):
+                raise JobError("GAME_BUSY", "This game is already being shared.")
             if check is not None:
                 check()
             known = _jobs[request_id] = Job(request_id, intent, title, broadcast)

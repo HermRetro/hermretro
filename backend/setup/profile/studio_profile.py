@@ -251,7 +251,11 @@ def _target_is_gone(link: Path) -> bool:
 
 def run_hermes(target: Path, *arguments: str) -> None:
     try:
-        done = hermes_api.run_profile_command(target, *arguments)
+        # A detached default-plugin installer must not race writes to a temporary
+        # profile or keep working in it after publication. Hermes still admits the
+        # explicit enable, and owns normal startup of the published profile.
+        staging = target.name.startswith(f".{STUDIO_PROFILE}-")
+        done = hermes_api.run_profile_command(target, *arguments, disable_lazy_installs=staging)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise StudioProfileError(
             "HERMES_COMMAND_FAILED",

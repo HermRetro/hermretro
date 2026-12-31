@@ -7,6 +7,8 @@
 `games {summary: true, catalog: true}` reads the whole shelf in order. Direct builds later in each section may
 have state `unchecked`. They show Play and omit the build status. Their Play and Install actions check the
 selected build through the same backend calls as any other card.
+On first load the page can show the newest cards while a large library is being read.
+Only the complete catalog enters the shared query cache and supplies totals and no-match results.
 The cards read these fields from the shelf summary (every field: [the game object](../../../.agents/skills/hermretro-dev-architecture/references/game-data.md#the-game-object)):
 `id`, `title`, `displayTitle`, `state` (the status and the primary action; `romChanged`: a game without its source whose checked ROM changed, Play disabled), `error`,
 `imageVersion`, `card` (`tagline`, `description`, `genres`, `complete`), `layout`
@@ -31,8 +33,8 @@ Visibility changes have their own confirmation. When a review answers `unlink`, 
 Unlink repository, which has a confirmation of its own; the form after it is a first upload's.
 Files changed on GitHub that an upload replaces are listed on the form and on the confirmation. Publish requires an existing public repository.
 Git and GitHub CLI setup (`share/share-setup.js`) is read once per dialog beside the first GitHub review, and again only
-after an install job, Check again, or an answer reporting `GH_MISSING`, `GH_SIGNED_OUT` or `NO_GIT`; such an answer
-waits for that status. Signed out, `share/sign-in.jsx` (in Build's Contributions too) starts GitHub CLI's web login. Its
+after an install job, Check again, a tool or sign-in failure, or an account change. A changed login or account ID
+invalidates the review. An inactive account offers account selection without requesting a fresh sign-in. Signed out, `share/sign-in.jsx` (in Build's Contributions too) starts GitHub CLI's web login. Its
 handle is kept in the workspace, so any game's Share shows the same one-time code and reads its state while shown.
 Every ending asks GitHub again. The terminal command shows only after a failure. Release notes
 (`share/share-notes.js`) are kept per game identity in the workspace with the commit they follow, so they survive
@@ -40,13 +42,20 @@ closing the dialog and are not offered once that version is replaced. Continue t
 A review with a key and nothing to look at goes straight to confirmation. Errors, Publish's local checks and
 submission findings, and any warning but the public history one (the confirmation shows it) open the checks screen
 first, whose button then opens the confirmation; the confirmation links back to it.
-The checks screen groups errors, warnings and passes. Fix in Chat sends one request for the entire report,
-including collapsed findings, through the selected game's Build sender. Busy conversations queue it. The
-in-memory return draft never restores a review, rights confirmation or hosting consent. The existing game
-card action still inserts its build-error draft without sending.
+The checks screen groups distinct errors, warnings and passes. Fix in Chat appends redacted game issues
+to the matching game's unsent Build draft. Blockers come first within a shared 3,000-character budget.
+Account and destination fixes stay in Share. Return to checks requests a fresh review. File, change and finding
+lists render in batches. Keyboard focus follows the first new row. `share/share-draft.js` keeps separate edits per game and destination for this visit, up to 24 games.
+Reopening never restores a review or approval. Sign-in pauses when hidden and backs off after connection errors.
+Export offers Web game when the gateway supports it. It packages the verified build as a standalone `index.html`.
+A name conflict offers a free name and checks it again on selection. `share/share-job.js` reconnects to the
+same request after closing. Progress comes from the job and cancellation ends at promotion.
 After confirmation the cartridge points to the export or GitHub. Job steps drive the checklist and animation.
 A finished upload or export is announced with `host.notify` (and Open on GitHub or Show in folder) only when its game's
-Share panel is closed (`useSharing` in `install/use-jobs.js`); a failure is a toast only then too.
+Share panel is closed (`useSharing` in `install/use-jobs.js`). A refused start follows the same rule.
+Games, Share and Contributions share one job reader. When they close, only outstanding Share IDs need a
+fallback read. The page keeps 100 completed jobs plus active work and choices. Packing percentages update
+the transfer without redrawing the shelf.
 Only a new repository gets a creation step. Cancel is available during startup and file checks.
 When Discover is enabled for development, Publish offers a listing preview and submission. Published games
 can read their submission status and withdraw a pending submission, including one awaiting check approval.
@@ -79,7 +88,9 @@ change is a job (`install/use-jobs.js`): its `requestId` is kept in `ctx.storage
 is asked, `plugin.hermretro.job` events (heard from `register`, for the plugin's whole life) and `game_jobs` (when the
 page opens, and every 2 s while one runs) follow it, a failure's sentence (a `RECOVERY_NEEDED` one names where the copy
 is) is told once with `host.notify`, a job the gateway no longer knows is dropped, and the shelf is read again when one
-ends. `install/choice.js` asks an edited game's update or go back (`needsChoice`): Keep mine changes nothing, Take theirs and
+ends. With the shelf closed, pending Share transfers and player swaps use a single status read every
+two seconds. Hiding the document stops that timer. Returning checks immediately if jobs are still pending.
+`install/choice.js` asks an edited game's update or go back (`needsChoice`): Keep mine changes nothing, Take theirs and
 Keep both send the change again with `choice` and the `expect` it was asked with; it closes by itself when the game's
 job or installed version changes. `install/use-updates.js` asks `game_check_updates` when the page opens and every hour
 (`refetchOnMount: 'always'`), and reads the shelf again on its answer and on each `plugin.hermretro.updates`. On a

@@ -156,7 +156,7 @@ export const useQuery = options => {
   seenQueries.set(key, scenario[key])
   notifyChangedQueries()
 
-  scenario.queries.push({ key, queryKey: options.queryKey, enabled: options.enabled, staleTime: options.staleTime, refetchOnMount: options.refetchOnMount, refetchInterval: options.refetchInterval })
+  scenario.queries.push({ key, queryKey: options.queryKey, enabled: options.enabled, staleTime: options.staleTime, gcTime: options.gcTime, refetchOnMount: options.refetchOnMount, refetchInterval: options.refetchInterval })
   scenario.fns[key] = (context = queryContext(options.queryKey)) => options.queryFn(context)
   scenario.queryFns.set(JSON.stringify(options.queryKey), scenario.fns[key])
   const live = scenario.useQuery?.(options)

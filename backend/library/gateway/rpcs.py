@@ -144,8 +144,13 @@ def rpc_games(ctx):
             snapshot = _seed_library(registry, registry.load())
             summary = isinstance(params, dict) and params.get("summary") is True
             catalog = summary and params.get("catalog") is True
-            listed, unavailable = registry.library_listing(snapshot=snapshot, summary=summary, catalog=catalog)
-            _with_jobs(listed, unavailable, snapshot["games"])
+            # Bound first paint before upgrading hundreds of legacy folders. Keep the full
+            # registry for chat ownership, but never report unseen jobs as missing games.
+            initial = catalog and params.get("initial") is True and len(snapshot["games"]) > 64
+            listed, unavailable = registry.library_listing(
+                snapshot=snapshot, summary=summary, catalog=catalog, initial=initial
+            )
+            _with_jobs(listed, unavailable, {} if initial else snapshot["games"])
             pending = registry.pending(host.profile_identity(), snapshot=snapshot)
             _route_games(listed, snapshot["games"], pending, lookup_titles=True)
             for game in listed:
@@ -155,6 +160,7 @@ def rpc_games(ctx):
             return {
                 "ok": True,
                 "games": listed,
+                **({"partial": True} if initial else {}),
                 "unavailable": unavailable,
                 "pending": pending,
                 "demo": _demo_entry(),

@@ -1,4 +1,5 @@
 import { jsx, jsxs, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useValue } from '#sdk'
+import { enterFullscreen } from '#shared/player/fullscreen.js'
 import { callStudioOnly, PlayerRouteConfirmed, studioPlayerRequest } from '#core/backend.js'
 import { RPC_PLAYER } from '#core/rpc.js'
 import { useGameImage } from '#areas/games/index.js'
@@ -9,6 +10,7 @@ import { CMD, SCREEN_H } from '#shared/player/protocol.js'
 import { AnnotateBar, AnnotatePanel } from './annotate-panel.js'
 import { sendMarks, useAnnotate } from './annotate.js'
 import { ControlBar } from './control-bar.js'
+import { playtestRecord } from './playtest-records.js'
 import { levelReport, playtestChecks, playtestKey } from './use-playtest.js'
 import { PlaytestPanel } from './playtest-panel.jsx'
 import { Pin, PinEditor } from './pin-editor.jsx'
@@ -78,7 +80,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const requestsAllowed = useContext(PlayerRequestsAllowed) && routeConfirmed
   const { key: target, actionsReady, canUseBackend } = useContext(StudioPlayerTarget)
   const explicit = useMemo(() => previewAt ? { previewAt, sessionId: stored } : null, [previewAt, stored])
-  const { player, opened } = usePlayerQuery({
+  const { player, opened, retryFrame } = usePlayerQuery({
     scope: 'build',
     id: game.id,
     reload,
@@ -113,14 +115,15 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const [pinned, setPinned] = useState(null)
   const [mark, setMark] = useState(null)
   const pin = mark && mark.frame === frameId && live ? mark : null
-  const bridge = usePlayerBridge({ ctx, frameKey: frameId, frameRef, scopeRef: rootRef, visible: live && !pin && !pinned })
+  const bridge = usePlayerBridge({ ctx, gameId: game?.id, frameKey: frameId, frameRef, scopeRef: rootRef, visible: live && !pin && !pinned })
   const annotate = useAnnotate(bridge)
   const { aside, guided, session } = useContext(PlanView)
   if (guided) {
     report = levelReport(session.cards.level) ?? report
     if (build?.n) note = 'Build ' + String(build.n).padStart(2, '0')
   }
-  const { items, pending } = playtestChecks(ctx, game.id, build?.n, report)
+  const record = playtestRecord(ctx, game, build, stored, player.data)
+  const { items, pending } = playtestChecks(ctx, record, report)
   const hasChecks = pending.length > 0
   const [panelOpen, setPanelOpen] = useState(() => !aside && prefs.panel && hasChecks)
   const [sending, setSending] = useState(false)
@@ -128,7 +131,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const full = useFullScreen(screenRef)
   const beside = Boolean(aside) && !annotate.active && !panelOpen
   const { size, narrow, rail, width } = usePopupSize(prefs.view, prefs.scale, testing || beside || annotate.active, full)
-  const sessionKey = playtestKey(target, game.id, stored, build?.n, player.data?.buildId ?? player.data?.romSha256)
+  const sessionKey = playtestKey(target, game.id, stored, build?.n, record.identity)
   const chosenPanel = useRef(prefs.panel)
 
   useEffect(() => {
@@ -153,7 +156,11 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
 
   const cancel = event => {
     event.preventDefault()
-    if (sending) return
+    if (screenRef.current && document.fullscreenElement === screenRef.current) {
+      void document.exitFullscreen().catch(() => {})
+      return
+    }
+    if (sending || full) return
     if (pin) setMark(null)
     else if (annotate.active) annotate.cancel()
     else onClose()
@@ -246,7 +253,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
 
   const feedback = player.data?.url && jsx(PlaytestPanel, {
     bridge, guided, onPinned: setPinned, build: build?.n, canUseBackend, ctx, enabled: requestsAllowed && ready, frameRef,
-    game, onSend, open: panelOpen, ready, report, sessionKey, setOpen: setPanelOpen,
+    game, onSend, open: panelOpen, ready, record, items, pending, sessionKey, setOpen: setPanelOpen,
     onPin: capture => setMark({ ...capture, frame: frameId })
   }, sessionKey)
 
@@ -267,7 +274,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
         finish,
         frame: bridge.frame,
         onClose,
-        onFull: () => void screenRef.current?.requestFullscreen?.()?.catch?.(() => {}),
+        onFull: () => void enterFullscreen(screenRef.current),
         onMore: id => (id === 'restart' ? bridge.press('restart') : bridge.press('record-video')),
         prefs,
         ready,
@@ -286,11 +293,12 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
             'data-view': prefs.view,
             inert: pin ? true : undefined,
             ref: screenRef,
+            tabIndex: -1,
             children: jsx('div', {
               className: 'cs-ip-fit',
               style: { width: `${size.width}px`, height: `${size.height}px` },
               children: [
-                jsx(PlayerStage, { ctx, frameKey, frameRef: setFrame, game, onLoad, player, query, ready, visible: true }, 'game'),
+                jsx(PlayerStage, { ctx, frameKey: frameId, frameRef: setFrame, game, onLoad, player, query, ready, retryFrame, visible: true }, 'game'),
                 guided && pinned && testing ? jsxs('div', {
                   className: 'cs-pt-frozen',
                   children: [jsx('img', { src: pinned.image, alt: 'Pinned frame' }), jsx(Pin, { point: pinned.pin })]

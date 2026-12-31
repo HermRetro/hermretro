@@ -55,8 +55,8 @@ PUBLISH_TOOL = {
             "review": {"type": "string", "description": "One-use review from preview or check."},
             "mode": {
                 "type": "string",
-                "enum": ["source", "game"],
-                "description": "source by default; an update keeps the last release's.",
+                "enum": ["source", "game", "web"],
+                "description": "source by default. Updates keep the last release’s mode. web is local only, a standalone index.html.",
             },
             "format": {"type": "string", "enum": ["folder", "zip"]},
             "destination": {"type": "string"},
@@ -306,7 +306,14 @@ def publish_handler(args: dict, **kwargs) -> str:
             answer = publish_game.check(Path(root), game, options, scope)
             return json.dumps({**_for_chat(answer), "nextStep": _check_step(answer, options)})
         if action == "preview":
-            return json.dumps(export_game.export(Path(root), game, args, scope))
+            answer = export_game.export(Path(root), game, args, scope)
+            files = answer["manifest"]
+            # Keep small replies compatible. A large review lists every path once
+            # without a hash and a repeated directory prefix for every asset.
+            if len(files) > 20:
+                answer["paths"] = _by_folder([item["path"] for item in answer.pop("manifest")])
+                answer["bytes"] = sum(item["size"] for item in files)
+            return json.dumps(answer)
         if set(args) - {"action", "review"}:
             raise publish_game.PublishError("INVALID_ARGUMENTS", "Use only action and the review key.")
         review = reviews.get(args.get("review"), scope, consume=True)

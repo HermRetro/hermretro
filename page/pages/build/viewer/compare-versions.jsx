@@ -5,7 +5,7 @@ import { AssetGame, forgetAsset, useAsset } from '#pages/build/assets/cache.js'
 
 export function CompareVersions({ path, previous, current, game, review, onStale, onClose }) {
   const root = useContext(AssetGame)
-  const { asset, state } = useAsset(path, 'kept:' + previous.id)
+  const { asset, state } = useAsset(path, 'kept:' + previous.id, true)
   const [saving, setSaving] = useState(false)
   async function restore() {
     setSaving(true)

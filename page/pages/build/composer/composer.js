@@ -1,11 +1,12 @@
-import { Button, Codicon, jsx, jsxs, Tip, useEffect, useLayoutEffect, useRef, useState, useValue } from '#sdk'
+import { Button, Codicon, jsx, jsxs, Tip, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useValue } from '#sdk'
 import { attachmentKey, mergeAttachments } from '#pages/build/chat/attachments.js'
 import { BUILD_INJECT } from '#pages/build/chat/store.js'
 import { AGENT } from '#core/ids.js'
 import { useMessageDraft } from './draft.js'
 import { AttachmentChip } from './attachment-chip.js'
 import { later } from './later.js'
-import { MENTION_AT, MentionPicker, useProjectAssets } from './mentions.js'
+import { useAssetCatalog } from '#pages/build/assets/catalog.js'
+import { MENTION_AT, MentionPicker, PAGE_SIZE } from './mentions.js'
 
 export function attachToBuild(stored, attachments, text = '') {
   const all = BUILD_INJECT.get()
@@ -23,13 +24,14 @@ export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, 
   const inPlayer = Boolean(closePlayer)
   const inject = useValue(BUILD_INJECT)[stored ?? ''] ?? null
   const box = useRef(null)
-  const assets = useProjectAssets(mention && game ? game.id : null, mention ? 'open' : 'closed')
+  const listId = useId()
+  const showing = Boolean(mention && game && !disabled)
+  const catalog = useAssetCatalog(showing ? game : null)
   const query = (mention?.query ?? '').toLowerCase()
-  const matches = Array.isArray(assets)
-    ? assets.filter(item => !query || String(item.name).toLowerCase().includes(query) || String(item.file ?? '').toLowerCase().includes(query)).slice(0, 8)
-    : assets === false
-      ? []
-      : null
+  const matches = useMemo(() => query ? catalog.items.filter(item =>
+    String(item.name).toLowerCase().includes(query) || String(item.file ?? '').toLowerCase().includes(query)
+  ) : catalog.items, [catalog.items, query])
+  const index = Math.min(pick, Math.max(0, matches.length - 1))
 
   // Ask about an asset or a frame (or Make cover art on the Games page) adds it here for the user to finish
   // and send. Each draft is used once, also when it was left before this box was on screen.
@@ -42,7 +44,10 @@ export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, 
       }
 
       if (inject.text) {
-        setText(current => (current.trim() ? `${current.trimEnd()}\n${inject.text}` : inject.text))
+        setText(current => {
+          if (current === inject.text || current.endsWith(`\n${inject.text}`)) return current
+          return current.trim() ? `${current.trimEnd()}\n${inject.text}` : inject.text
+        })
       }
 
       // A failed battery save leaves the player open. Keep each handoff in
@@ -86,7 +91,8 @@ export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, 
     }
 
     const element = box.current
-    const caret = element?.selectionStart ?? text.length
+    const caret = mention.start + 1 + mention.query.length
+    if (text.slice(mention.start, caret) !== `@${mention.query}`) return
     const next = `${text.slice(0, mention.start)}${text.slice(caret)}`.replace(/^\s+$/, '')
 
     setText(next)
@@ -152,7 +158,7 @@ export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, 
     children: [
       status,
       review,
-      mention && game && !disabled ? jsx(MentionPicker, { index: pick, items: matches, onHover: setPick, onPick: choose, query: mention.query }) : null,
+      showing ? jsx(MentionPicker, { id: listId, catalog, index, items: matches, onHover: setPick, onPick: choose, query: mention.query }) : null,
       attachments.length
         ? jsx('div', {
             className: 'cs-b-chips',
@@ -163,6 +169,9 @@ export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, 
         : null,
       jsx('textarea', {
         'aria-label': 'Message Hermes',
+        'aria-controls': showing ? listId : undefined,
+        'aria-activedescendant': showing && matches.length ? `${listId}-${index}` : undefined,
+        'aria-autocomplete': 'list',
         disabled: disabled && !draftOnly,
         onBlur: () => setMention(null),
         onChange: event => {
@@ -170,35 +179,38 @@ export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, 
           if (!disabled) track(event.target.value, event.target.selectionStart)
         },
         onKeyDown: event => {
-          if (!disabled && mention && game) {
-            const count = matches?.length ?? 0
-
+          if (event.nativeEvent?.isComposing || event.keyCode === 229) return
+          if (showing) {
+            const count = matches.length
             if (event.key === 'Escape') {
               event.preventDefault()
+              event.stopPropagation()
               setMention(null)
-
               return
             }
-
-            if (count && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+            if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return
+            const steps = { ArrowDown: 1, ArrowUp: -1, PageDown: PAGE_SIZE, PageUp: -PAGE_SIZE }
+            const delta = steps[event.key]
+            if (count && delta) {
               event.preventDefault()
-              setPick(value => (value + (event.key === 'ArrowDown' ? 1 : count - 1)) % count)
-
+              setPick(Math.abs(delta) === 1 ? (index + delta + count) % count : Math.max(0, Math.min(index + delta, count - 1)))
               return
             }
-
-            if (count && (event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey) {
+            if (event.key === 'Enter' || (count && event.key === 'Tab')) {
               event.preventDefault()
-              choose(matches[Math.min(pick, count - 1)])
-
+              if (count) choose(matches[index])
+              else catalog.retry?.()
               return
             }
           }
 
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent?.isComposing) {
+          if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault()
             send()
           }
+        },
+        onSelect: event => {
+          if (showing && event.target.selectionStart !== mention.start + mention.query.length + 1) setMention(null)
         },
         placeholder,
         ref: box,

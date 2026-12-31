@@ -1,4 +1,4 @@
-import { jsx, useEffect, useQuery, useRef, useValue } from '#sdk'
+import { jsx, useEffect, useQuery, useRef, useState, useValue } from '#sdk'
 import { DEMO_GAME, DEMO_ID, ID } from '#core/ids.js'
 import { PlayerAway, PlayerNotice, PlayerStage } from '#areas/player/index.js'
 import { RPC_PLAYER } from '#core/rpc.js'
@@ -14,8 +14,9 @@ export function SetupDemo({ ctx, flow }) {
     if (owner === null) claimLive('setup')
   }, [owner])
   useEffect(() => () => releaseLive('setup'), [])
+  const [attempt, setAttempt] = useState(0)
   const player = useQuery({
-    queryKey: [ID, 'setup-demo', flow.binding.owner.id, flow.binding.revision, flow.data.session],
+    queryKey: [ID, 'setup-demo', flow.binding.owner.id, flow.binding.revision, flow.data.session, attempt],
     queryFn: () => flow.read(RPC_PLAYER, { id: DEMO_ID, preparing: flow.state === 'installing' }, 30_000),
     enabled: active && flow.state !== 'offline',
     staleTime: Infinity,
@@ -28,9 +29,10 @@ export function SetupDemo({ ctx, flow }) {
     const timer = setTimeout(() => player.refetch(), flow.state === 'ready' ? 0 : 600)
     return () => clearTimeout(timer)
   }, [active, player.data?.pending, player.dataUpdatedAt, player.isFetching, player.isError, player.refetch, flow.state, flow.retry])
-  const frameKey = active ? player.data?.url ?? null : null
+  const frameKey = active && player.data?.url ? JSON.stringify([player.data.url, attempt]) : null
+  const retryFrame = flow.state === 'offline' || player.isFetching ? null : () => setAttempt(attempt + 1)
   const bridge = usePlayerBridge({ ctx, frameRef, frameKey, visible: active })
   if (!active) return jsx(PlayerAway, { onBring: () => claimLive('setup'), where: 'Playing beside the chat' })
   if (player.isError || player.data?.error) return jsx(PlayerNotice, { game: DEMO_GAME, player, onRefresh: player.refetch, refreshing: player.isFetching })
-  return jsx(PlayerStage, { ctx, game: DEMO_GAME, visible: true, frameKey, frameRef, player, ready: bridge.frame.ready })
+  return jsx(PlayerStage, { ctx, game: DEMO_GAME, visible: true, frameKey, frameRef, player, retryFrame, ready: bridge.frame.ready })
 }

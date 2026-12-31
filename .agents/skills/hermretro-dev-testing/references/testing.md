@@ -24,6 +24,25 @@ the navigation bar, editable conversation and attached composer (the asset butto
 HermRetro, then the Tinker Shop card from
 selecting Games, in milliseconds. It reports one visit after a browser reload and four warm visits.
 
+For a longer run, use `python tools/dev studio scenario games` in a disposable sandbox. This loads the
+scenario's saved state, replacing the current sandbox session. Run `python tools/dev ui stress 100`
+(2–100 switches) with both Tinker Shop and Lantern Reef on the shelf. It alternates games, exercises
+fullscreen every tenth switch, checks hidden playback and audio, and samples the renderer after garbage
+collection. The two ten-second idle windows include the host. Compare Games with the host alone on the
+same machine. A missing CPU value means the set of renderer processes changed.
+
+Compare median, p95, maximum and counts at or above each target. The clock runs from a DOM click
+through two animation callbacks after the destination appears. Games response, tab transitions,
+cartridges and a ready player have targets of 100, 200, 500 and 2,000 ms respectively. Machine timings
+are advisory. Broken transitions, duplicate players, continued playback and page errors fail the run.
+
+Open one of those games in Emulator, then use `python tools/dev ui endurance 3600` (1–3,600 seconds).
+Leave the player visible and wait for completion before rebuilding or reloading. The result separates
+emulated speed from rendered frames per second and includes the longest gap and per-minute heap samples
+where supported. If a terminal disconnects, the sandbox slot keeps its last completed run in
+`endurance.json`. Check `startedAt` and `seconds` before using the result. These probes run only on
+request in the development browser.
+
 For one test or build on a shared Linux machine use `python tools/dev bounded -- COMMAND [ARG ...]`.
 It runs from the checkout root with a five-minute deadline and up to 4,000,000 KiB of physical memory
 or a quarter of machine RAM, whichever is smaller. Node can reserve its normal virtual address space.

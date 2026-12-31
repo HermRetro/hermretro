@@ -30,6 +30,16 @@ class RemoteProfile(unittest.TestCase):
 
 
 class StudioProfile(StudioFixture):
+    def test_only_activation_in_private_staging_defers_background_installs(self):
+        self.profile_command.return_value = SimpleNamespace(returncode=0)
+        staging = self.target.with_name(".hermretro-test")
+        for target, deferred in ((staging, True), (self.target, False)):
+            with self.subTest(target=target):
+                sp.run_hermes(target, "plugins", "enable", "hermretro")
+                self.profile_command.assert_called_with(
+                    target, "plugins", "enable", "hermretro", disable_lazy_installs=deferred
+                )
+
     def test_unexpected_skills_during_activation_block_publication(self):
         def seed(target, *args):
             if args[:2] == ("plugins", "enable"):

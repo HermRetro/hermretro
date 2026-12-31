@@ -20,6 +20,8 @@ describes the game card, the object the page receives and the publishing contrac
 - `cartridge.py` (a ROM a Chromatic cartridge can hold), `play.py` (which player plays a game and an installed game's
   checked ROM), `direct_play.py` (the live player's receipt), `saves.py` (battery saves), `ownership.py` (which game
   holds a path, and whether it may have a chat) and `shelf_reads.py` (bounded reads of a game's files).
+  A shelf read reuses one project descriptor path while its directory revision matches. Limited scans
+  and migrations still check disk directly. The path is released at the end of the read.
 
 ## Front door
 

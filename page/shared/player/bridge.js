@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from '#sdk'
 import { backgroundOf } from '#shared/ui/background.js'
+import { captureSaved } from './capture-events.js'
 import { cleanImage, cleanMarks, cleanNote } from './frame-values.js'
 import { bindingsFor, gameKey } from './keys.js'
 import { savers } from './live.js'
@@ -8,7 +9,7 @@ import { CMD, FROM_FRAME, TO_FRAME } from './protocol.js'
 // Keys typed on the page (not inside the frame) still reach the game.
 // Where a key keeps its own meaning: typing; Enter on any control (it presses it); arrows in tabs,
 // radio groups and menus (they move between the choices).
-const TYPING = 'input, textarea, select, [contenteditable]'
+const TYPING = 'input, textarea, select, [contenteditable], [role=textbox], video[controls], audio[controls]'
 const CONTROL = 'button, a[href], [role=button], [role=tab], [role=radio], [role=menuitem], [role=menuitemradio]'
 const ARROW_GROUP = '[role=tab], [role=radio], [role=menuitem], [role=menuitemradio]'
 
@@ -32,7 +33,7 @@ function themeCss({ accent, background, ink }) {
 export function forwardsGameKey(event, bindings) {
   const target = event.target
 
-  if (!gameKey(event.key, bindings) || event.metaKey || event.ctrlKey || event.altKey || target?.closest?.(TYPING)) {
+  if (event.defaultPrevented || event.isComposing || !gameKey(event.key, bindings) || event.metaKey || event.ctrlKey || event.altKey || target?.closest?.(TYPING)) {
     return false
   }
 
@@ -45,7 +46,7 @@ export function forwardsGameKey(event, bindings) {
 
 /** `scopeRef`: when set (the page is shared with the chat), keys reach the game only after the user last clicked
  *  inside that element, so arrows and Enter in the chat stay the chat's. */
-export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, scopeRef = null, frameKey = null }) {
+export function usePlayerBridge({ ctx, frameRef, visible, gameId = null, onAnnotate = null, onEscape = null, scopeRef = null, frameKey = null }) {
   const [focused, setFocused] = useState(false)
   const [state, setState] = useState(IDLE)
   const [marks, setMarks] = useState([])
@@ -59,7 +60,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
   // keyup, as they went down, always follows, so no key stays held in the game.
   const held = useRef(new Map())
 
-  latest.current = { frameKey, onAnnotate, visible }
+  latest.current = { frameKey, gameId, onAnnotate, onEscape, visible }
 
   const post = useCallback(message => {
     try {
@@ -92,22 +93,25 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
     held.current.clear()
   }, [])
 
+  const cancelReplies = useCallback(() => {
+    for (const resolve of replies.current.values()) resolve()
+    replies.current.clear()
+  }, [])
+
   const resetFrame = useCallback(() => {
     bindings.current = undefined
     painted.current = ''
+    setFocused(false)
     setState(IDLE)
     setMarks([])
     held.current.clear()
     keeps.current = false
 
-    for (const resolve of replies.current.values()) {
-      resolve()
-    }
-
-    replies.current.clear()
+    cancelReplies()
   }, [])
 
   useEffect(resetFrame, [frameKey, resetFrame])
+  useEffect(() => cancelReplies, [cancelReplies])
 
   useEffect(() => {
     if (!scopeRef) {
@@ -136,14 +140,15 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
       new Promise(resolve => {
         const id = ++sequence.current
 
-        replies.current.set(id, (value = fallback) => resolve(value))
-        send(type, { id })
-        ctx.setTimeout(() => {
-          if (replies.current.has(id)) {
-            replies.current.delete(id)
-            resolve(fallback)
-          }
+        const cancel = ctx.setTimeout(() => {
+          replies.current.delete(id)
+          resolve(fallback)
         }, wait)
+        replies.current.set(id, (value = fallback) => {
+          cancel?.()
+          resolve(value)
+        })
+        send(type, { id })
       }),
     []
   )
@@ -165,7 +170,9 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
         syncVisibility()
         paint(false)
       },
+      [FROM_FRAME.CAPTURED]: () => captureSaved(latest.current.gameId),
       [FROM_FRAME.FOCUS]: data => setFocused(Boolean(data.value)),
+      [FROM_FRAME.ESCAPE]: () => latest.current.visible && latest.current.onEscape?.(),
       [FROM_FRAME.SNAP]: data => answer(data.id, cleanImage(data.url)),
       [FROM_FRAME.STATE]: data => {
         if (!painted.current) paint(true)
@@ -211,16 +218,14 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
         return
       }
 
-      if (!frameRef.current || !armed.current || !forwardsGameKey(event, bindings.current)) {
+      if (!down || document.visibilityState === 'hidden' || !frameRef.current || !armed.current || !forwardsGameKey(event, bindings.current)) {
         return
       }
 
       event.preventDefault()
 
-      if (!event.repeat) {
-        if (down) {
-          held.current.set(physical, { key: event.key, code: event.code })
-        }
+      if (!event.repeat && !pressed) {
+        held.current.set(physical, { key: event.key, code: event.code })
 
         send(CMD.KEY, { key: event.key, code: event.code, down })
       }
@@ -229,11 +234,15 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
     window.addEventListener('keydown', forward)
     window.addEventListener('keyup', forward)
     window.addEventListener('blur', releaseKeys)
+    document.addEventListener('visibilitychange', releaseKeys)
+    document.addEventListener('fullscreenchange', releaseKeys)
 
     return () => {
       window.removeEventListener('keydown', forward)
       window.removeEventListener('keyup', forward)
       window.removeEventListener('blur', releaseKeys)
+      document.removeEventListener('visibilitychange', releaseKeys)
+      document.removeEventListener('fullscreenchange', releaseKeys)
       releaseKeys()
     }
   }, [visible])

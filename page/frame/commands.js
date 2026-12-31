@@ -64,12 +64,25 @@ export function listenForCommands(annotate, saves, hold) {
     publish()
   }
 
+  // Escape inside a focused guest cannot bubble to the page. Let the player's own
+  // menus handle it first, then offer any unhandled press to the preview.
+  if (!annotate) {
+    addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !event.repeat && !event.defaultPrevented && !document.fullscreenElement) {
+        post({ cs: FROM_FRAME.ESCAPE })
+      }
+    })
+  }
   addEventListener('keydown', highlight, true)
   addEventListener('keyup', highlight, true)
-  addEventListener('blur', () => {
+  const clearKeys = () => {
     if (!held.size) return
     held.clear()
     publish()
+  }
+  addEventListener('blur', clearKeys)
+  document.addEventListener('hermretro-playback-change', () => {
+    if (document.hermretroPlaybackHeld) clearKeys()
   })
   addEventListener('focus', () => post({ cs: FROM_FRAME.FOCUS, value: true }))
   addEventListener('blur', () => post({ cs: FROM_FRAME.FOCUS, value: false }))

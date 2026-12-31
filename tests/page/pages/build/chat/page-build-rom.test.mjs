@@ -41,7 +41,12 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
     if (session === 2) throw new Error('Submission declined.')
     return { ok: true }
   }
-  const view = await mount(page)
+  let view = await mount(page)
+  const remount = async () => {
+    await view.close()
+    view = await mount(page)
+    await settle()
+  }
   await settle()
   const element = query => view.node.querySelector('.cs-b-new ' + query)
   const picker = () => element('input[accept=".gb,.gbc"]')
@@ -89,6 +94,8 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
   })
 
   await choose(file)
+  await choose(new File(['bad'], 'wrong.txt'))
+  check('an invalid replacement keeps the selected ROM', () => assert.match(chip().textContent, /Private name.GBC/))
   await typeInto(element('textarea'), 'What does its header say?')
   await press(send())
   await settle()
@@ -96,8 +103,15 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
     assert.deepEqual(uploads.map(row => row.action), ['romChunk', 'romChunk', 'romDiscard'])
     assert.deepEqual(uploads[2], { action: 'romDiscard', storedId: 'stored-1', requestId: uploads[0].requestId })
     assert.equal(messages.length, 0)
+    assert.equal(element('progress').value, chunk)
     assert.equal(actions.at(-1).action, 'start')
     assert.ok(send().disabled)
+  })
+  await remount()
+  check('returning during upload cleanup keeps acknowledged bytes and blocks a second start', () => {
+    assert.equal(element('progress').value, chunk)
+    assert.ok(send().disabled)
+    assert.equal(session, 1)
   })
   await act(async () => discards[0].resolve({ ok: true }))
   check('the discarded transfer cancels the pending chat and keeps both drafts', () => {
@@ -105,7 +119,16 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
     assert.equal(element('textarea').value, 'What does its header say?')
     assert.ok(chip() && !send().disabled)
   })
-  await press(send())
+  await remount()
+  check('Retry stays with the file after leaving and returning to New Game', () => {
+    assert.ok(!element('progress'))
+    assert.match(chip().textContent, /Private name.GBC/)
+    assert.equal(element('textarea').value, 'What does its header say?')
+    assert.doesNotMatch(JSON.stringify(scenario.storage), /Private name/)
+  })
+  const retry = element('.cs-b-chips .cs-v-b')
+  assert.equal(retry.textContent, 'Retry')
+  await press(retry)
   await settle()
   check('a rejected first message releases its completed handle before canceling the chat', () => {
     assert.equal(messages.length, 1)

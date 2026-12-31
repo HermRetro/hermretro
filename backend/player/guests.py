@@ -33,6 +33,7 @@ class Guest:
     sha256: str
     name: str  # ``game.gbc`` or ``game.gb``: what the bundled player's config names it
     title: str
+    release: str | None = None
 
     @property
     def pin(self) -> str:
@@ -63,16 +64,27 @@ class Guests:
         self._lock = threading.Lock()
         self._by_token: dict[str, Guest] = {}
 
-    def admit(self, rom: bytes, colour: bool, title: str) -> tuple[str, Guest]:
+    def admit(self, rom: bytes, colour: bool, title: str, *, preview: bool = False) -> tuple[str, Guest]:
         if not rom or len(rom) > game.cartridge.MAX_ROM_BYTES:
             raise PlayerError("That is not a ROM the player can hold.")
-        guest = Guest(bytes(rom), digest(rom), "game.gbc" if colour else "game.gb", title)
+        sha = digest(rom)
         token = secrets.token_hex(32)
+        release = secrets.token_hex(16) if preview else None
         with self._lock:
+            # Repeated previews share immutable bytes, never their access or cleanup handles.
+            data = next((item.rom for item in self._by_token.values() if item.sha256 == sha), None)
+            guest = Guest(data or bytes(rom), sha, "game.gbc" if colour else "game.gb", title, release)
             self._by_token[token] = guest
             while len(self._by_token) > MAX_GUESTS:
                 del self._by_token[next(iter(self._by_token))]
         return token, guest
+
+    def release_preview(self, handle: str) -> None:
+        with self._lock:
+            for token, guest in self._by_token.items():
+                if guest.release and secrets.compare_digest(guest.release.encode(), handle.encode()):
+                    del self._by_token[token]
+                    return
 
     def find(self, token: str) -> Guest | None:
         with self._lock:

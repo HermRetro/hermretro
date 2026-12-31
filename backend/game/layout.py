@@ -122,7 +122,7 @@ def state(root: Path, name: str) -> dict:
     if name in (INSTALL_FILE, IMPORTED_FILE):
         return play_record(root, name) or {}
     try:
-        data = shelf_reads.read_json(Path(root) / STATE_DIR / name)
+        data = shelf_reads.read_json(Path(root, STATE_DIR, name))
     except (OSError, ValueError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}
@@ -131,7 +131,7 @@ def state(root: Path, name: str) -> dict:
 def play_record(root: Path, name: str) -> dict | None:
     """A missing provenance record is normal. An unreadable one cannot authorize playback or builds."""
     try:
-        record = shelf_reads.record_json(Path(root) / STATE_DIR / name, MAX_PLAY_RECORD_BYTES)
+        record = shelf_reads.record_json(Path(root, STATE_DIR, name), MAX_PLAY_RECORD_BYTES)
         if record is None:
             return None
     except (ValueError, RecursionError) as error:

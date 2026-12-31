@@ -3,6 +3,8 @@
 // It signs in with a one-use link from `hermes webapp --no-open` (never a window: the browser is headless and nothing
 // is opened on the desktop). `python tools/dev ui <verb>` then posts {verb, ...} to /do with the token in
 // x-studio-token.
+import { endurance } from './endurance.mjs'
+import { stress } from './stress.mjs'
 import { timeReopen } from './time_reopen.mjs'
 import { timeSetup } from './time_setup.mjs'
 import { execFile } from 'node:child_process'
@@ -185,6 +187,15 @@ async function shot({ name, full, target, widths, themes }) {
 const VERBS = {
   'time-setup': () => timeSetup(page, sandbox),
   'time-reopen': () => timeReopen(page),
+  endurance: async ({ seconds }) => {
+    // A terminal may disconnect during a long run. Keep the latest completed measurement
+    // in the sandbox itself, without player URLs, credentials or game data.
+    const startedAt = new Date().toISOString()
+    const result = await endurance(page, seconds)
+    writeFileSync(path.join(sandbox, 'endurance.json'), JSON.stringify({ startedAt, seconds, ...result }))
+    return result
+  },
+  stress: ({ count }) => stress(page, openStudio, count),
   shot,
   text: async ({ target }) => ({ text: await (target ? await find(target) : page.locator('body')).ariaSnapshot() }),
   go: async ({ page: name }) => {

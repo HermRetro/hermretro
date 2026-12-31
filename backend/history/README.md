@@ -6,7 +6,7 @@ Only successful builds are kept here; whether each build passed is recorded by t
 
 ## What it adds
 
-- RPCs (`rpcs.py`): `builds`, `build_restore`.
+- RPCs (`rpcs.py`): `builds`, `build_preview`, `build_review`, `build_restore`.
 - Tools: none.
 - Hooks (`hooks.py`): `post_tool_call` — after a successful `chromatic_rom_build` of a library game, keeps a snapshot (chained after assets' `post_tool_call`). A C build's result names no `projectRoot`: its game is found from the chat's project or the ROM path. A folder below the game with a project file of its own (`game.descriptors.is_project_name`: a `.gbsproj` or a `gbdk.json`, any case, a file or a link) is another game's, never kept or restored.
 - Events emitted: none. Listens to: `library.game_moved` (`listeners.py`, `moved.py`: an installed game's edited copy that became a game of its own takes its snapshots to its new library id, each labelled with the remix's library id and game id, registering an undo callback when the folder moves, before publishing labels; another game's snapshots at the old id keep theirs), `library.game_deleted` (a deleted game, or its deleted source, leaves no snapshots). A snapshot names its game's identity: another game that takes the folder later never lists or restores it, and a game without its source restores nothing (`NO_SOURCE`).
@@ -29,8 +29,25 @@ snapshot's `buildRefs`, including when unchanged files reuse an existing snapsho
 Hermes tool call ID for the game's bound conversation. When a compact resume omits the body, the
 Build page matches the call ID and exact result timestamp against a stored result that carries the
 same reference. Without a confirmed match the outcome is unknown and Restore is disabled for that
-numbered build. The menu lists unmatched legacy snapshots and before-restore backups by date and time.
-Selecting one restores that snapshot by ID through the same validation and backup steps.
+numbered build. The menu lists unmatched snapshots and before-restore backups by date and time,
+including after a chat is removed or replaced. Listing checks the metadata's game, identity and reason.
+Selecting a dated copy restores by ID through the same validation and backup steps. For a build snapshot
+with a reference the page also sends that reference for verification.
+
+The closed Builds menu asks `builds` for one `checkRef`. It receives whether a single restore
+point matches and the reference and digest of the unique live output, if known. This reads snapshot
+metadata and the preview index without loading a ROM or querying chat history. Compact resumes use
+`evidenceOnly` to skip the preview index. Only unresolved compact calls need a conversation lookup.
+
+`previews.py` keeps the verified ROM for up to 200 build references per game in a separate
+32 MiB cache. The game's `previews.json` links each reference to the snapshot and ROM digest.
+Different binaries can share a source snapshot. Identical binaries share space. The menu reads only
+the index and opens a verified copy in the guest player on request. Source recovery works independently.
+`review.py` returns file counts and fingerprints for both sides of a proposed restore. If either
+has changed at confirmation, the user can review again before any files are replaced.
+
+The hook logs a warning if a size limit or write failure prevents a snapshot. A completed ROM build
+with a known reference and no matching restore point gets a warning in Builds. The build stays successful.
 
 ## What `build_restore` answers
 
@@ -45,12 +62,13 @@ Selecting one restores that snapshot by ID through the same validation and backu
   files, then rechecks each measured file's identity, size and timestamps to catch edits during that
   scan. A new file that appeared during restore is left in place and reported as a conflict.
 - A complete restore returns `{ok: true, restored, backup, changed, removed}`. `PARTIAL` returns
-  `ok: false` with those snapshot IDs and counts plus the first 20 file problems. The backed-up files
-  remain available, and a conflict leaves the live file in place. A reused snapshot records the backup's
+  `ok: false` with those snapshot IDs and counts plus the backup time (`backupAt` in milliseconds)
+  and the first 20 file problems. The backed-up files remain available, and a conflict leaves the
+  live file in place. A reused snapshot records the backup's
   date and restore target alongside its build references. Unexpected errors return `ERROR` and are logged.
-- The Build page shows the backup ID and first file problem for an incomplete restore. It asks the agent to rebuild
+- The Build page shows the backup time and first file problem for an incomplete restore. It asks the agent to rebuild
   after a complete restore and reports a rebuild submission failure separately. Reopening Builds shows
-  the backup for a manual restore.
+  Undo restore on the newest backup. Retry rebuild resends only a rejected rebuild request.
 
 ## Front door
 

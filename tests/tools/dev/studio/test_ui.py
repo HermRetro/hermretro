@@ -54,6 +54,18 @@ class UiTest(unittest.TestCase):
         )
         self.assertEqual(self.printed.getvalue(), "/shots/card.png\n- button Install\n")
 
+    def test_switch_stress_run_is_bounded(self):
+        self.assertEqual(studio_ui.requests(["stress 100"]), [("stress", {"count": 100, "timeout": 1090})])
+        for step in ("stress", "stress -1", "stress 1", "stress 101", "stress abc", "stress 10 20"):
+            with self.subTest(step=step), self.assertRaises(studio.StudioError):
+                studio_ui.requests([step])
+
+    def test_endurance_keeps_the_browser_request_open_but_bounds_the_run(self):
+        self.assertEqual(studio_ui.requests(["endurance 3600"]), [("endurance", {"seconds": 3600, "timeout": 3630})])
+        for step in ("endurance", "endurance -1", "endurance 0", "endurance 3601", "endurance abc", "endurance 1 2"):
+            with self.subTest(step=step), self.assertRaises(studio.StudioError):
+                studio_ui.requests([step])
+
     def test_a_failed_step_names_itself_and_ends_the_run(self):
         self.answers = {"click": studio.StudioError('nothing visible matches "Instal"')}
         with self.assertRaises(studio.StudioError) as failed:

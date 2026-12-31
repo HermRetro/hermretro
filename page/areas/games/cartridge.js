@@ -25,7 +25,7 @@ export function CartridgeButton({ image, imageRef, pending = false, title, note 
         {
           className: 'slot',
           children: thumb
-            ? jsx('img', { alt: cover ? `${title} cover art` : `${title} title screen`, className: waited.current ? 'late' : undefined, draggable: false, src: thumb })
+            ? jsx('img', { alt: cover ? `${title} cover art` : `${title} title screen`, className: waited.current ? 'late' : undefined, decoding: 'async', draggable: false, src: thumb })
             : jsxs('span', { className: 'ph', children: [title, note && !pending ? jsx('small', { children: note }, 'note') : null] })
         },
         'slot'

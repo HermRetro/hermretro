@@ -302,15 +302,18 @@ await runScenarios([
       await flushed(false)
       check('a failed save leaves that game playing under its own name', () => {
         assert.ok(frame() === comet); assert.ok(sent.some(command => command.type === 'resume'))
+        assert.ok(scenario.notices.some(notice => /Could not save progress/.test(notice.message)))
         assert.match(playing(), /^Comet Drift /); assert.equal(scenario.storage.emulatorGame, 'aaa111aaa111')
       })
 
       await tab('Games')
-      await click('Play', cardOf('Old Orbit'))
+      await click('Play', cardOf('Comet Drift'))
       await settle()
+      await tab('Games')
+      await click('Play', cardOf('Old Orbit'))
       await flushed(true)
-      await flushed(true)
-      check('a kept save lets the other game play', () => {
+      check('rapid choices take one save and the last game opens without a second flush', () => {
+        assert.equal(sent.filter(command => command.type === 'flush').length, 2) // first refusal, then one successful retry
         assert.ok(frame() && frame() !== comet); assert.match(playing(), /^Old Orbit /); assert.equal(scenario.storage.emulatorGame, 'ccc333ccc333')
       })
     }

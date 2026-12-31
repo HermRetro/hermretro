@@ -92,6 +92,11 @@ test('key highlights report pressed keys and skip empty blur posts', async () =>
     listenForCommands(null, null, () => {})
     posted.length = 0
 
+    dispatch('keydown', { type: 'keydown', key: 'Escape', defaultPrevented: true })
+    dispatch('keydown', { type: 'keydown', key: 'Escape', repeat: true })
+    assert.deepEqual(posted, [], 'a held key or dismissed player menu cannot close the preview')
+    dispatch('keydown', { type: 'keydown', key: 'Escape' })
+    assert.deepEqual(posted, [{ cs: FROM_FRAME.ESCAPE }])
     dispatch('blur', {})
     assert.deepEqual(posted.filter(m => m.cs === FROM_FRAME.KEYS), [], 'empty blur posts no keys message')
 
@@ -125,4 +130,24 @@ test('a worker attachment exposes Saved states only while connected', async () =
   delete root.dataset.history
   await tick()
   assert.deepEqual(posted.map(message => Boolean(message.history)), [false, true, false])
+})
+
+test('only a completed capture upload signals the gallery', async t => {
+  const { dom, posted } = frame('')
+  const { installFetch } = await import('#frame/sandbox.js')
+  const previous = globalThis.window
+  globalThis.window = dom.window
+  t.after(() => {
+    globalThis.window = previous
+    dom.window.close()
+  })
+  let ok = false
+  dom.window.fetch = async () => ({ ok })
+  installFetch()
+  await dom.window.fetch('./codex-captures', { method: 'POST' })
+  ok = true
+  await dom.window.fetch('./codex-captures')
+  await dom.window.fetch('./codex-save', { method: 'POST' })
+  await dom.window.fetch('./codex-captures', { method: 'POST' })
+  assert.deepEqual(posted.filter(event => event.cs === 'captured'), [{ cs: 'captured' }])
 })

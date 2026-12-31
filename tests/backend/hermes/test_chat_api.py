@@ -347,6 +347,15 @@ class DeleteChat(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout), [["config", "get", "key"], str(self.root / "profiles" / "studio")])
 
+    def test_only_the_requested_child_defers_lazy_installs(self):
+        key = "HERMES_DISABLE_LAZY_INSTALLS"
+        with mock.patch.dict(os.environ, {key: "0"}), mock.patch.object(api_chats.subprocess, "run") as run:
+            api.run_profile_command(self.root, "plugins", "enable", "hermretro", disable_lazy_installs=True)
+            self.assertEqual(run.call_args.kwargs["env"][key], "1")
+            self.assertEqual(os.environ[key], "0")
+            api.run_profile_command(self.root, "gateway", "attach")
+            self.assertEqual(run.call_args.kwargs["env"][key], "0")
+
     def test_default_profile_delete_cannot_follow_a_saved_active_profile(self):
         parent = {
             "HERMES_HOME": str(self.root / "profiles" / "other"),

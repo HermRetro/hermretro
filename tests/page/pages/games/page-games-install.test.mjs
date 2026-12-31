@@ -57,8 +57,11 @@ await runScenarios([
         if (!field().value) await typeInto(field(), 'someone/space-game')
         await click('Preview', modal())
       }
+      const shelfReads = () => scenario.invalidated.filter(key => key?.[1] === 'games').length
+      const readsBeforeCheck = shelfReads()
       await scenario.fns.gameUpdates()
       check('hourly checks use only the anonymous update method', () => {
+        assert.equal(shelfReads(), readsBeforeCheck)
         assert.deepEqual(sent('game_check_updates'), {})
         assert.equal(sent('game_updates'), undefined)
       })
@@ -68,7 +71,10 @@ await runScenarios([
         assert.equal(field().getAttribute('placeholder'), 'https://github.com/owner/game')
         assert.ok(button('Preview', modal()).disabled, 'nothing to read yet')
         const updates = scenario.queries.find(query => query.key === 'gameUpdates')
-        assert.equal(updates.refetchOnMount, 'always'); assert.equal(updates.refetchInterval, 3_600_000)
+        assert.equal(updates.enabled, true)
+        assert.equal(updates.staleTime, 15 * 60_000)
+        assert.equal(updates.gcTime, updates.staleTime)
+        assert.equal(updates.refetchInterval, 3_600_000)
       })
 
       // Reading: only the reply to the latest press, for the link still in the field, is kept.
@@ -125,6 +131,20 @@ await runScenarios([
         assert.ok(review() === null, 'the review card is closed')
         assert.match(section().textContent, /Installing…/)
       })
+      const search = shelf.node.querySelector('[aria-label="Search games"]')
+      await typeInto(search, 'SPACE')
+      check('matching an in-progress download keeps the card, count and empty state consistent', () => {
+        assert.ok(section().querySelector('.cs-gcard'))
+        assert.equal(shelf.node.querySelector('.cs-library-count').textContent, '1 / 2')
+        assert.ok(!shelf.node.textContent.includes('No matching games'))
+      })
+      await typeInto(search, 'not here')
+      check('an unrelated search hides the download card without stopping its progress announcement', () => {
+        assert.ok(!section().querySelector('.cs-gcard'))
+        assert.ok(shelf.node.textContent.includes('No matching games'))
+        assert.match(section().querySelector('[aria-live]').textContent, /Space Game: Installing/)
+      })
+      await typeInto(search, '')
       await preview()
       await act(async () => { replies.at(-1).resolve(READ) })
       await settle()
@@ -625,10 +645,19 @@ await runScenarios([
       check('a different new game defaults to Game + Source', () => assert.equal(selected(), 'Game + Source'))
       await click('Cancel', modal())
       original.repair = true
-      await addFromGitHub(click, shelf)
-      await typeInto(modal().querySelector('input'), 'example/game')
-      await click('Preview', modal())
+      const damaged = { ...game, state: 'unbuilt', install: { ...game.install, repair: true } }
+      scenario.games = answered({ ok: true, games: [damaged], unavailable: [], pending: [] })
+      await shelf.rerender()
+      check('a missing download leads with recovery while keeping Play disabled', () => {
+        assert.equal(doc.querySelector('.cs-gcard .main').textContent, 'Reinstall')
+        assert.ok(doc.querySelector('[data-shelf-id] .cs-cart').disabled)
+        assert.match(doc.querySelector('.cs-gcard .cs-gline').textContent, /Missing ROM/)
+      })
+      await click('Reinstall', shelf.node)
       await settle()
+      check('repair opens the matching review without starting an install', () => {
+        assert.equal(scenario.paramsByMethod['plugin.hermretro.game_install'], undefined)
+      })
       check('a matching preview keeps Game only to restore a missing ROM', () => {
         assert.equal(selected(), 'Game only')
         assert.match(modal().textContent, /Restore ROM/)

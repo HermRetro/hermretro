@@ -353,10 +353,39 @@ class BuildHistoryHost(unittest.TestCase):
             db.commit()
             self.assertNotIn("buildCalls", list_builds(args)["builds"][-1])
 
-    def test_the_hook_never_raises(self):
-        with mock.patch.object(snapshots, "take", side_effect=OSError("disk full")) as take:
-            self.hook()
-        take.assert_called_once()  # the failed snapshot was reached, and swallowed
+    def test_a_replacement_chat_can_restore_saved_files_but_cannot_claim_the_original_call(self):
+        registry = hermes_host.registry()
+        profile = hermes_host.profile_identity()
+        registry.bind(self.game, "original", profile)
+        ref = "a" * 32
+        result = json.dumps({"buildRef": ref, **json.loads(success(self.root))})
+        self.hook(result=result, conversation_id="original", session_id="original", tool_call_id="call_0")
+        registry.bind(self.game, "replacement", profile, replace="original")
+        (saved,) = history_rpcs.rpc_builds(None)({"game": self.game, "stored": "replacement"})["builds"]
+        self.assertEqual(saved["buildRefs"], [ref])
+        self.assertNotIn("buildCalls", saved)
+        scene = self.root / "project" / "scene.gbsres"
+        scene.write_text("newer")
+        restore = history_rpcs.rpc_build_restore(None)
+        params = {"game": self.game, "id": saved["id"]}
+        self.assertEqual(restore({**params, "buildRef": "b" * 32})["code"], "MISSING")
+        self.assertEqual(scene.read_text(), "newer")
+        self.assertTrue(restore({**params, "buildRef": ref})["ok"])
+        self.assertEqual(scene.read_text(), "{}")
+
+    def test_skipped_and_failed_snapshots_warn_and_leave_the_previous_copy_alone(self):
+        self.hook()
+        previous = self.listed()
+        result = json.dumps({"buildRef": "1" * 32, **json.loads(success(self.root))})
+        with mock.patch.object(history_hooks.logger, "warning") as warning:
+            with mock.patch.object(snapshots, "MAX_FILES", 0):
+                self.hook(result=result)
+            self.assertIn("more than 0 files", warning.call_args.args)
+            with mock.patch.object(snapshots, "take", side_effect=OSError("disk full")):
+                self.hook(result=result)
+            self.assertEqual(warning.call_count, 2)
+            self.assertTrue(warning.call_args.kwargs["exc_info"])
+        self.assertEqual(self.listed(), previous)
         registered_hook("post_tool_call")(tool_name=None)
         registered_hook("post_tool_call")()
 

@@ -47,8 +47,8 @@ function CheckList({ items, choose }) {
 }
 
 export function PlaytestPanel(props) {
-  const { bridge, ready, build, onPin, open, setOpen, frameRef, enabled } = props
-  const { answers, drafts, items, pending, update, send, sending } = usePlaytest(props)
+  const { bridge, ready, build, items, pending, onPin, open, setOpen, frameRef, enabled } = props
+  const { answers, drafts, update, send, sending } = usePlaytest(props)
   const [page, setPage] = useState('question')
   const [chosen, setChosen] = useState(null)
   const [editing, setEditing] = useState(false)

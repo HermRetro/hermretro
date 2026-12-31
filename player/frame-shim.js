@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 ad1b4f41e00e5d7efc78131cd5785a4e4d905709966fc310261e7d580766b3bd
- * body: sha256 0dbad0a106140b85c34c9bcd1f2afadc8185761b2b1aca5f8851bb9c5eeab921
+ * sources: sha256 cd16bd549dfbed9a801d1b20f11feac15f2a1b293281b88faf77e3ecd85cd6ad
+ * body: sha256 04f620afae57544c34c920aab2325c38db8b23d11d9ed3365f81b95f44c1ad94
  */
 (() => {
   // page/shared/player/protocol.js
@@ -30,6 +30,8 @@
     LISTENING: "listening",
     LOG: "log",
     FOCUS: "focus",
+    CAPTURED: "captured",
+    ESCAPE: "escape",
     KEYS: "keys",
     SNAP: "snap",
     NOTE: "annotate",
@@ -628,12 +630,23 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       } else if (!held.delete(key)) return;
       publish();
     };
+    if (!annotate) {
+      addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !event.repeat && !event.defaultPrevented && !document.fullscreenElement) {
+          post({ cs: FROM_FRAME.ESCAPE });
+        }
+      });
+    }
     addEventListener("keydown", highlight, true);
     addEventListener("keyup", highlight, true);
-    addEventListener("blur", () => {
+    const clearKeys = () => {
       if (!held.size) return;
       held.clear();
       publish();
+    };
+    addEventListener("blur", clearKeys);
+    document.addEventListener("hermretro-playback-change", () => {
+      if (document.hermretroPlaybackHeld) clearKeys();
     });
     addEventListener("focus", () => post({ cs: FROM_FRAME.FOCUS, value: true }));
     addEventListener("blur", () => post({ cs: FROM_FRAME.FOCUS, value: false }));
@@ -649,6 +662,9 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     if (!player.isPaused || player.isRewinding) {
       player.windowBlur();
     }
+    const pad = player.gamepad;
+    const connected = pad?.gp?.apiID !== void 0 && typeof pad.releaseGamepad === "function" && typeof pad.checkAlreadyConnected === "function";
+    if (connected) pad.releaseGamepad();
     let resumeOnRelease = !player.isPaused;
     if (resumeOnRelease) {
       player.cancelAnimationFrame();
@@ -658,8 +674,15 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     player.resume = () => {
       resumeOnRelease = true;
     };
-    return () => {
+    return (restart = false) => {
       player.resume = resume;
+      if (restart) return false;
+      if (connected && pad.gp?.apiID === void 0) {
+        try {
+          pad.checkAlreadyConnected();
+        } catch {
+        }
+      }
       if (resumeOnRelease) {
         resume.call(player);
       }
@@ -699,8 +722,9 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       const { Emulator, currentPlayer, context } = detail;
       const start = Emulator.start;
       Emulator.start = function(...args) {
-        const result = start.apply(this, args);
+        release?.(true);
         release = null;
+        const result = start.apply(this, args);
         player = currentPlayer();
         audioContext = context;
         sync();
@@ -893,7 +917,13 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       if (input instanceof Request && input.mode === "same-origin") {
         input = new Request(input, { mode: "cors", credentials: "omit" });
       }
-      return realFetch(input, init);
+      const response = realFetch(input, init);
+      const method = init?.method ?? input?.method;
+      if (method !== "POST" || !/(?:^|\/)codex-captures(?:[?#]|$)/.test(input?.url ?? String(input))) return response;
+      return response.then((result) => {
+        if (result.ok) post({ cs: FROM_FRAME.CAPTURED });
+        return result;
+      });
     };
   }
 

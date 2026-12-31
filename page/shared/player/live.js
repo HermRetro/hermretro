@@ -1,4 +1,4 @@
-import { atom } from '#sdk'
+import { atom, host } from '#sdk'
 
 // The surface running the one live player: 'page', 'side:<game id>' or null.
 export const LIVE_PLAYER = atom(null)
@@ -13,7 +13,7 @@ const claims = new Map()
 /** `change` replaces or removes the live player's frame: it runs once that frame's battery save is kept, the game held
  *  meanwhile. A frame whose save failed or did not answer is kept, its game running on, and `failed` runs. While the
  *  save is pending it returns `drop`: the change is no longer wanted, and the frame's game runs on. */
-export function afterSaves(change, failed = () => {}) {
+export function afterSaves(change, failed = saveFailed) {
   const saving = [...savers].map(save => save()).filter(Boolean)
   const resume = () => saving.forEach(save => save.resume())
 
@@ -46,7 +46,7 @@ export function afterSaves(change, failed = () => {}) {
 }
 
 /** `surface` takes the player once the frame it replaces kept its save; `failed` runs when that save failed. */
-export const claimLive = (surface, failed = () => {}) => {
+export const claimLive = (surface, failed = saveFailed) => {
   if (LIVE_PLAYER.get() !== surface && !claims.has(surface)) {
     const settled = then => () => {
       claims.delete(surface)
@@ -71,4 +71,8 @@ export const releaseLive = surface => {
 }
 
 /** `change` takes the player away from `surface`: after its save while that surface plays. */
-export const leaveLive = (surface, change) => (LIVE_PLAYER.get() === surface ? afterSaves(change) : change())
+export const leaveLive = (surface, change, failed) => (LIVE_PLAYER.get() === surface ? afterSaves(change, failed) : change())
+
+export function saveFailed() {
+  host.notify({ kind: 'warning', message: 'Could not save progress. The game stayed open.' })
+}

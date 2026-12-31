@@ -114,9 +114,13 @@ class PlayerServer:
         found = game.play.verified_meta(root)
         return self.url(identifier, found["sha256"] if found else None)
 
-    def guest_url(self, rom: bytes, colour: bool, title: str) -> dict:
-        token, guest = self.guests.admit(rom, colour, title)
-        return {"url": f"http://127.0.0.1:{self.port}/{token}/{guest.pin}/index.html", "romSha256": guest.sha256}
+    def guest_url(self, rom: bytes, colour: bool, title: str, *, preview: bool = False) -> dict:
+        token, guest = self.guests.admit(rom, colour, title, preview=preview)
+        return {
+            "url": f"http://127.0.0.1:{self.port}/{token}/{guest.pin}/index.html",
+            "romSha256": guest.sha256,
+            **({"release": guest.release} if guest.release else {}),
+        }
 
     def capture_url(self, identifier: str, cid: str) -> str:
         return self.base(identifier) + f"codex-captures/{cid}/media"
@@ -169,9 +173,16 @@ def get_server(resolve=None) -> PlayerServer:
         return _server
 
 
-def guest_url(rom: bytes, colour: bool, title: str = "") -> dict:
-    """``{url, romSha256}``; raises ``PlayerError``."""
-    return get_server().guest_url(rom, colour, title)
+def guest_url(rom: bytes, colour: bool, title: str = "", *, preview: bool = False) -> dict:
+    """``{url, romSha256, release?}``; raises ``PlayerError``."""
+    return get_server().guest_url(rom, colour, title, preview=preview)
+
+
+def release_preview(handle: str) -> None:
+    """Forget one closed preview. A late close never starts a new player server."""
+    with _server_lock:
+        if _server is not None:
+            _server.guests.release_preview(handle)
 
 
 class _Handler(GuestRoutes):

@@ -464,7 +464,14 @@ def up(desktop: Path, sync: bool = True) -> None:
     wait_for(lambda: answers(f"http://127.0.0.1:{ports['webapp']}/"), "the sandbox's gateway")
     serving = "{pid} {started}".format(**tracked()["gateway"])  # the pid too: macOS's start mark is to the second
     browser = studio_sync.stamp(
-        ("tools/dev/studio/browser.mjs", "tools/dev/studio/time_setup.mjs", "tools/dev/studio/time_reopen.mjs"), desktop
+        (
+            "tools/dev/studio/browser.mjs",
+            "tools/dev/studio/endurance.mjs",
+            "tools/dev/studio/stress.mjs",
+            "tools/dev/studio/time_setup.mjs",
+            "tools/dev/studio/time_reopen.mjs",
+        ),
+        desktop,
     )
     stop_older("browser", browser)
     port = SANDBOX / "browser.port"
