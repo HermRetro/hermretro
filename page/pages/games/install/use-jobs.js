@@ -10,7 +10,9 @@ import { RPC_GAME_DELETE, RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC
 import { remember } from '#shared/storage.js'
 import { revealOrCopy } from '#shared/ui/links.js'
 import { finishSwap, holdForSwap, restoreSwap } from '#areas/player/index.js'
-import { sameJob, useJobReader, watchPendingJobs } from './job-reader.js'
+import { useJobReader, watchPendingJobs } from './job-reader.js'
+import { jobHistory, running } from './job-history.js'
+export { jobFor, running } from './job-history.js'
 
 // ctx.storage: { requestId: { method, params, sentAt? } } of the jobs this page started and has not settled yet
 // (sentAt: when its start was answered, or failed on the way). OURS holds the same, so what shows them renders again
@@ -21,19 +23,16 @@ const SENDING = new Set()
 const SHARING = new Map()
 const JOBS = atom({})
 const SHELF_JOBS = atom({})
-const ended = new Set()
+const history = jobHistory()
 const swaps = new Map()
 const sharing = method => method === RPC_GAME_SHARE || method === RPC_GAME_SHARE_SETUP
 // Bumped when a job ends or the update check saw something: the shelf reads the library again.
 const STALE = atom(0)
 const refreshed = new WeakMap()
-const activeByGame = new WeakMap()
 
 const LABELS = { build: 'Building…', remix: 'Copying…', install: 'Installing…', update: 'Updating…', go_back: 'Going back…', delete: 'Deleting…' }
 
 export const jobLabel = job => LABELS[job?.kind] ?? 'Working…'
-
-export const running = job => job?.state === 'running'
 
 const registerJobs = createRegistration()
 
@@ -76,23 +75,8 @@ export function watchJobs(ctx) {
 function record(ctx, job) {
   const before = JOBS.get()[job.id]
 
-  // A start response or poll can arrive after the terminal event.
-  if (before && (!running(before) || sameJob(before, job))) return
-  // A late poll must not roll a transfer back to an earlier step or restore Cancel.
-  if (before && running(job) && ['export', 'publish'].includes(job.kind)) {
-    const steps = ['starting', 'checking', 'packing', 'saving', 'creating', 'publishing', 'submitting']
-    if (steps.indexOf(before.step) > steps.indexOf(job.step) || before.percent > job.percent) return
-  }
-  const next = { ...JOBS.get(), [job.id]: job }
-  // Match the gateway's 100-result history. Running jobs and choices are never evicted.
-  if (job.state === 'succeeded' || job.state === 'failed') {
-    ended.add(job.id)
-    if (ended.size > 100) {
-      const oldest = ended.values().next().value
-      ended.delete(oldest)
-      delete next[oldest]
-    }
-  }
+  const next = history.record(JOBS.get(), job, job.state === 'needsChoice' && started(ctx)[job.id])
+  if (next === JOBS.get()) return
   JOBS.set(next)
   // Packing percentages only concern the open transfer, not every cartridge on the shelf.
   if (job.step !== 'packing' || before?.step !== 'packing' || !running(job)) SHELF_JOBS.set(next)
@@ -201,11 +185,20 @@ function keep(ctx, next) {
   OURS.set(next)
 }
 
+function releaseChoice(id) {
+  const next = history.release(JOBS.get(), id)
+  if (next !== JOBS.get()) {
+    JOBS.set(next)
+    SHELF_JOBS.set(next)
+  }
+}
+
 export function forget(ctx, requestId) {
   const { [requestId]: _gone, ...rest } = started(ctx)
 
   endSwap(requestId, false)
   keep(ctx, rest)
+  releaseChoice(requestId)
 }
 
 export function useStarted(ctx) {
@@ -249,7 +242,7 @@ function refused(ctx, requestId, error, code) {
   return { error }
 }
 
-export async function startJob(ctx, method, params, progress) {
+export async function startJob(ctx, method, params, progress, replaces) {
   const requestId = randomUuid()
   const id = swapTarget(method, params)
   if (id) {
@@ -265,12 +258,22 @@ export async function startJob(ctx, method, params, progress) {
 
   // Optional display details stay local when a dialog is reopened. Only params go to the gateway.
   const next = { ...started(ctx), [requestId]: { method, params, ...(progress && { progress }) } }
+  // A choice can be cancelled or retired by a fresh shelf read while the player saves.
+  // Replace its entry in one write, only when the new request is ready to send.
+  if (replaces) {
+    if (!next[replaces.id] || JOBS.get()[replaces.id] !== replaces) {
+      endSwap(requestId, false)
+      return {}
+    }
+    delete next[replaces.id]
+  }
   if (OURS.get() === null || !remember(ctx, STARTED, next)) {
     endSwap(requestId, false)
     return { error: 'Could not save the request. Try again.' }
   }
   SENDING.add(requestId)
   OURS.set(next)
+  if (replaces) releaseChoice(replaces.id)
 
   let answer
 
@@ -348,7 +351,7 @@ export function useJobs(ctx, viaProfile, games) {
     // Preserve the gateway's choice order. Only completed records need oldest-first eviction.
     const finished = []
     for (const job of known.data.jobs) {
-      if (job.state === 'succeeded' || job.state === 'failed') finished.push(job)
+      if (!running(job) && !(job.state === 'needsChoice' && started(ctx)[job.id])) finished.push(job)
       else record(ctx, job)
     }
     for (const job of finished.reverse()) record(ctx, job)
@@ -380,19 +383,4 @@ export function useJobs(ctx, viaProfile, games) {
   }, [stale, queryClient, reader])
 
   return jobs
-}
-
-export function jobFor(jobs, game) {
-  const shelf = game.job ? (jobs[game.job.id] ?? game.job) : null
-
-  // The job store replaces the whole snapshot on change. Index it once for cards and announcements.
-  let active = activeByGame.get(jobs)
-  if (!active) {
-    active = new Map()
-    for (const job of Object.values(jobs)) {
-      if (running(job) && !active.has(job.game)) active.set(job.game, job)
-    }
-    activeByGame.set(jobs, active)
-  }
-  return active.get(game.id) ?? shelf
 }

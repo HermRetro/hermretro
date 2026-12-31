@@ -50,7 +50,29 @@ async function signIn(page) {
   return new URL(page.url()).origin
 }
 
-const browser = await chromium.launch({ headless: true, executablePath: chromiumPath() })
+const accelerated = process.argv[4] === '--gpu'
+const browser = await chromium.launch({
+  headless: true, executablePath: chromiumPath(),
+  args: accelerated ? ['--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface'] : []
+})
+
+// A Canvas2D game can have GPU compositing. Check the browser after each probe
+// so software fallback is never counted as an accelerated result.
+async function measured(result) {
+  if (!accelerated) return result
+  const session = await browser.newBrowserCDPSession()
+  try {
+    const { gpu } = await session.send('SystemInfo.getInfo')
+    const renderer = gpu.auxAttributes?.glRenderer || gpu.devices[0]?.deviceString
+    const features = gpu.featureStatus
+    if (!renderer || /swiftshader|llvmpipe|lavapipe|software/i.test(renderer) || features.gpu_compositing !== 'enabled') {
+      throw new Error('Hardware compositing is unavailable: ' + (renderer || 'unknown renderer'))
+    }
+    return { ...result, gpu: { renderer, compositing: features.gpu_compositing, canvas: features['2d_canvas'] } }
+  } finally {
+    await session.detach()
+  }
+}
 const context = await browser.newContext({
   viewport: VIEWPORT,
   colorScheme: 'dark',
@@ -191,11 +213,11 @@ const VERBS = {
     // A terminal may disconnect during a long run. Keep the latest completed measurement
     // in the sandbox itself, without player URLs, credentials or game data.
     const startedAt = new Date().toISOString()
-    const result = await endurance(page, seconds)
+    const result = await measured(await endurance(page, seconds))
     writeFileSync(path.join(sandbox, 'endurance.json'), JSON.stringify({ startedAt, seconds, ...result }))
     return result
   },
-  stress: ({ count }) => stress(page, openStudio, count),
+  stress: ({ count }) => stress(page, openStudio, count).then(measured),
   shot,
   text: async ({ target }) => ({ text: await (target ? await find(target) : page.locator('body')).ariaSnapshot() }),
   go: async ({ page: name }) => {

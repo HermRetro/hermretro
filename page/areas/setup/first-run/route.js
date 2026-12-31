@@ -136,7 +136,11 @@ async function readBinding(owner, previous) {
     if (data.studio_route || !ambient) return { ...binding, data, stale: !data.studio_route && routeProfile(route) === STUDIO_PROFILE }
     stale ||= data.session === ambient.session
   }
-  if (ambient) return { ...local, data: ambient, stale }
+  if (ambient) {
+    // Only a completed scan can establish that the studio is absent from Desktop's route list.
+    const studioMissing = starting && Array.isArray(routes) && !candidates.some(route => routeProfile(route) === STUDIO_PROFILE)
+    return { ...local, data: ambient, stale, studioMissing }
+  }
   // Old gateways predate first_run. Keep an explicit route for activation, including ambient status.
   for (const route of [...candidates.filter(item => routeProfile(item) === STUDIO_PROFILE), null, ...candidates.filter(item => routeProfile(item) !== STUDIO_PROFILE)]) {
     const binding = { owner, revision, route }

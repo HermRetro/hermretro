@@ -73,10 +73,3 @@ export function watchPendingJobs(ctx, registration, pending, read, accept) {
   update()
   return update
 }
-
-// Running records have only scalar fields. A poll can repeat the last event or start reply.
-export function sameJob(before, job) {
-  if (before === job) return true
-  const keys = Object.keys(before)
-  return keys.length === Object.keys(job).length && keys.every(key => before[key] === job[key])
-}

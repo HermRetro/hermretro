@@ -159,9 +159,9 @@ export function useStudioEmulator({
         seedPlay(choice.id)
         setEmu(curr => ({ id: choice.id, reload: curr.reload + 1 }))
         remember(ctx, EMULATOR_GAME, choice.id)
-      }, () => {
+      }, notified => {
         switching.current = null
-        saveFailed()
+        if (!notified) saveFailed()
       })
     }
     go('emulator')

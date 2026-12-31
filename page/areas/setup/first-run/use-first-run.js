@@ -8,6 +8,7 @@ import { IDLE_INTERVAL, returningStudio, toolChanges, verifiedStudio } from '#co
 import { activeVisit, routeRevisions } from '#core/routing.js'
 import { RPC_FIRST_RUN, RPC_INSTALL } from '#core/rpc.js'
 import { DISCOVERY_WINDOW, readFirstRun } from './route.js'
+import { newStudioRefresh } from './studio-refresh.js'
 
 const terminal = new Set(['failed', 'cancelled', 'interrupted'])
 function installProgress({ install }) {
@@ -130,6 +131,7 @@ export function useFirstRun(ctx) {
     // Only the first read on remount can reuse a route. Periodic checks,
     // gateway reconnects and explicit retries rediscover the roster.
     let reopening = !snapshot && !lastOperation.current ? confirmed : null
+    let refreshStudio
     async function tick() {
       readyScheduled = false
       const previous = reopening
@@ -160,6 +162,8 @@ export function useFirstRun(ctx) {
             later(0)
             return
           }
+          // Only the window that just accepted Start setup may request a foreground handoff.
+          if (binding === fresh && guided(created)) refreshStudio = newStudioRefresh(created, live, reads.signal)
           binding = { ...binding, data: created }
           published = true
         }
@@ -267,6 +271,9 @@ export function useFirstRun(ctx) {
         // Ask for the new route immediately, even when the installer is paused.
         if (published) { later(0); return }
         if (retry) { later(4000); return }
+        if (discovering && binding.studioMissing && progress.run_id === data.operation && !progress.cancel_requested_at) {
+          refreshStudio?.()
+        }
         if (progress.state === 'done' && data.studio_route && !applying) {
           if (guided(data)) {
             if (data.game_checked) { later(4000); return }

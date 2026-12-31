@@ -1,4 +1,4 @@
-import { host, useCallback, useEffect, useRef, useState } from '#sdk'
+import { useCallback, useEffect, useRef, useState } from '#sdk'
 import { backgroundOf } from '#shared/ui/background.js'
 import { captureSaved } from './capture-events.js'
 import { cleanImage, cleanMarks, cleanNote } from './frame-values.js'
@@ -297,19 +297,11 @@ export function usePlayerBridge({ ctx, frameRef, visible, gameId = null, onAnnot
   useEffect(() => {
     const save = () => {
       if (!keeps.current) return null
-      let dropped = false
-      const kept = ask(CMD.FLUSH, null).then(reply => {
-        // The recovery controls are in the player. A hidden or unresponsive frame can't show the failure.
-        if (!dropped && keeps.current && !reply && (reply === null || !latest.current.visible)) {
-          host.notify({ kind: 'error', message: reply === null ? 'The player did not confirm the save.' : 'Game progress is unsaved.' })
-        }
-        return reply === true
-      })
-      const resume = () => {
-        dropped = true
-        send(CMD.RESUME)
+      return {
+        kept: ask(CMD.FLUSH, null),
+        visible: () => latest.current.visible,
+        resume: () => send(CMD.RESUME)
       }
-      return { kept, resume }
     }
 
     savers.add(save)

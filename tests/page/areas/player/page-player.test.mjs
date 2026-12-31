@@ -315,6 +315,27 @@ await runScenarios([
         assert.match(playing(), /^Comet Drift /); assert.equal(scenario.storage.emulatorGame, 'aaa111aaa111')
       })
 
+      const beforeTimeout = scenario.notices.length
+      const { ctx } = helpers
+      const schedule = ctx.setTimeout
+      let expire
+      ctx.setTimeout = (fn, ms) => {
+        if (ms !== 2500) return schedule(fn, ms)
+        expire = fn
+        return () => { expire = null }
+      }
+      await tab('Games')
+      await click('Play', cardOf('Old Orbit'))
+      await act(async () => expire())
+      ctx.setTimeout = schedule
+      await flushed(true)
+      check('a timeout reports once and a late success cannot switch the game', () => {
+        assert.ok(frame() === comet)
+        assert.equal(scenario.notices.length, beforeTimeout + 1)
+        assert.equal(scenario.notices.at(-1).message, 'The player did not confirm the save.')
+        assert.equal(scenario.storage.emulatorGame, 'aaa111aaa111')
+      })
+
       await tab('Games')
       await click('Play', cardOf('Comet Drift'))
       await settle()
@@ -322,7 +343,7 @@ await runScenarios([
       await click('Play', cardOf('Old Orbit'))
       await flushed(true)
       check('rapid choices take one save and the last game opens without a second flush', () => {
-        assert.equal(sent.filter(command => command.type === 'flush').length, 2) // first refusal, then one successful retry
+        assert.equal(sent.filter(command => command.type === 'flush').length, 3) // refusal, timeout, then one successful retry
         assert.ok(frame() && frame() !== comet); assert.match(playing(), /^Old Orbit /); assert.equal(scenario.storage.emulatorGame, 'ccc333ccc333')
       })
     }

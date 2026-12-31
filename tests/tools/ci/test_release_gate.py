@@ -36,6 +36,14 @@ class ReleaseGate(unittest.TestCase):
         jobs = {"Installed studio / " + line.split()[-1] for line in workflow.splitlines() if "- os: " in line}
         self.assertEqual(jobs, {name for name in gate.required_release("fresh") if name.startswith("Installed studio")})
 
+    def test_manual_studio_uses_the_ci_minimum_and_preserves_callers_revision(self):
+        workflow = (ROOT / ".github/workflows/studio.yml").read_text()
+        self.assertIn("  workflow_dispatch:\n", workflow)
+        self.assertIn("github.event_name == 'workflow_dispatch' && !inputs.hermes", workflow)
+        self.assertIn(".github/workflows/ci.yml", workflow)
+        self.assertIn("ref: ${{ inputs.hermes || env.HERMES_REF }}", workflow)
+        self.assertIn("EXPECTED: ${{ steps.finished.outputs.sha || github.sha }}", workflow)
+
     def test_the_night_checks_the_installed_studio_and_reports_it(self):
         workflow = (ROOT / ".github/workflows/nightly.yml").read_text()
         studio = workflow.split("\n  sdk-studio:\n", 1)[1].split("\n\n", 1)[0]

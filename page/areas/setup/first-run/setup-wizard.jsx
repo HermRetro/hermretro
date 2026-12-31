@@ -48,9 +48,9 @@ function levelsFor(provider, model) {
 }
 
 function Models({ provider, pick, change, back, submit, busy }) {
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(null)
   const levels = levelsFor(provider, pick.model)
-  const needle = search.trim().toLowerCase()
+  const needle = search?.trim().toLowerCase() ?? ''
   const choices = useMemo(() => {
     const labels = new Map()
     const rows = provider.models.map(id => {
@@ -67,8 +67,8 @@ function Models({ provider, pick, change, back, submit, busy }) {
   const current = useRef(null)
   useEffect(() => { current.current?.scrollIntoView?.({ block: 'nearest' }) }, [provider.slug])
   return <>
-    {provider.models.length > 6 && <input type="search" aria-label="Search models" placeholder="Search models"
-      value={search} onChange={event => setSearch(event.target.value)} />}
+    {(provider.models.length > 6 || search !== null) && <input type="search" aria-label="Search models" placeholder="Search models"
+      value={search ?? ''} onChange={event => setSearch(event.target.value)} />}
     <div className="cs-fr-list" role="group" aria-label="Default model">
       {models.map(({ id, label }) =>
         <button className="cs-fr-option" key={id} aria-pressed={pick.model === id} title={id}
@@ -128,7 +128,7 @@ export function SetupWizard({ flow, ctx }) {
   const [adding, setAdding] = useState(false)
   const [restart, setRestart] = useState(false)
   const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [phase, setPhase] = useState(null)
   const [retry, setRetry] = useState(0)
   const beforeLoad = async current => {
     if (await restartNeeded(binding)) {
@@ -138,7 +138,9 @@ export function SetupWizard({ flow, ctx }) {
     if (current()) setRestart(false)
     return current()
   }
-  const { catalog, busy, refresh, connect, error: loadError } = useProviderCatalog(binding, { paused: restart || saving, beforeLoad })
+  const { catalog, busy, refresh, connect, replace, error: loadError } = useProviderCatalog(binding, {
+    paused: restart || !!phase, beforeLoad, warmEmpty: true
+  })
   const options = signedInProviders(catalog)
   const provider = options.find(row => row.slug === pick?.provider)
   const saved = savedDraftModel(ctx)
@@ -168,7 +170,7 @@ export function SetupWizard({ flow, ctx }) {
   const ready = review && data.game_checked && data.studio_route && flow.progress?.state === 'done' &&
     !flow.retry && !flow.error && !busy && !restart
   useEffect(() => {
-    if (!ready) { setSaving(false); return }
+    if (!ready) { setPhase(null); return }
     let current = true
     const { session, snapshot, operation } = data
     async function finish() {
@@ -179,10 +181,10 @@ export function SetupWizard({ flow, ctx }) {
         if (!allowedDraft(result, pick) || (pick.effort && !levelsFor(row, pick.model).some(([id]) => id === pick.effort))) {
           edit(null)
           setError('That model is no longer available. Choose another model.')
-          refresh()
+          replace(result)
           return
         }
-        setSaving(true)
+        setPhase('saving')
         const choice = { provider: pick.provider, model: pick.model, ...(pick.effort ? { effort: pick.effort } : {}) }
         saveDraftModel(ctx, choice)
         const done = await requestAt(binding, RPC_FIRST_RUN, { action: 'verify', session, operation, snapshot, model_confirmed: true })
@@ -195,12 +197,13 @@ export function SetupWizard({ flow, ctx }) {
         reload()
       } catch (err) {
         if (!current) return
-        setSaving(false)
+        setPhase(null)
         if (err.code === 'SETUP_CHANGED') reload()
         else setError(err.message)
       }
     }
     setError('')
+    setPhase('confirming')
     void finish()
     return () => { current = false }
   }, [ready, pick, retry, data.session, data.snapshot, data.operation, binding.owner, binding.revision])
@@ -217,7 +220,7 @@ export function SetupWizard({ flow, ctx }) {
     {(restart || error || loadError || missing) && <p role="alert">{restart ? RESTART_TO_LOAD : error || loadError ||
       (provider ? 'That model is no longer available.' : 'That provider is no longer available.')}</p>}
     {!restart && (review ?
-      <Checks flow={flow} provider={provider} pick={pick} saving={saving} error={error}
+      <Checks flow={flow} provider={provider} pick={pick} saving={phase === 'saving'} error={error}
         change={() => edit(pick)} retry={() => setRetry(n => n + 1)} /> : <>
       <div className="cs-fr-between">
         {provider ? <strong><Mark provider={provider} />{provider.name || provider.slug}</strong> :

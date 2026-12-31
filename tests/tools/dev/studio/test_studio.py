@@ -210,6 +210,18 @@ class UpTest(unittest.TestCase):
             studio.up(TOP)
         self.assertEqual(self.did, [f"build {TOP.name}", "stop broker", "start gateway", "reload"])
 
+    def test_rendering_mode_changes_only_the_linux_sandbox_browser(self):
+        with mock.patch.object(sys, "platform", "linux"), mock.patch.dict(os.environ, HERMRETRO_STUDIO_GPU="1"):
+            with mock.patch.object(studio, "start", wraps=self.start) as launch:
+                studio.up(TOP)
+                self.assertEqual(launch.call_args.args[1][-1], "--gpu")
+                studio.up(TOP)
+                self.assertEqual(self.did, ["stop browser", "start browser"])
+                os.environ.pop("HERMRETRO_STUDIO_GPU")
+                studio.up(TOP)
+                self.assertNotIn("--gpu", launch.call_args.args[1])
+                self.assertEqual(self.did, ["stop browser", "start browser"] * 2)
+
     def test_a_browser_that_cannot_reload_the_page_is_replaced(self):
         for failure in (studio.StudioError("the page did not open"), ConnectionResetError()):
             with self.subTest(failure=failure):

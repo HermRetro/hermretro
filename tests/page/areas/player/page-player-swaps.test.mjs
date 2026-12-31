@@ -175,8 +175,10 @@ const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, d
   await flushed(true)
   assert.equal(reads, 1)
   await click('Delete', doc.querySelector('.cs-delete'))
+  const beforeDelete = scenario.notices.length
   await flushed(false)
-  check('a failed final save blocks Delete and resumes the original game', () => {
+  check('a failed final save reports once, blocks Delete and resumes the original game', () => {
+    assert.equal(scenario.notices.length, beforeDelete + 1)
     assert.equal(count('flush'), 9)
     assert.equal(starts.length, prior)
     assert.ok(frame() === retained)

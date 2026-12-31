@@ -473,6 +473,10 @@ def up(desktop: Path, sync: bool = True) -> None:
         ),
         desktop,
     )
+    # Changing the test renderer only restarts this slot's headless browser.
+    gpu = sys.platform == "linux" and os.environ.get("HERMRETRO_STUDIO_GPU") == "1"
+    if gpu:
+        browser += "-vulkan"
     stop_older("browser", browser)
     port = SANDBOX / "browser.port"
     # The browser's entry names the gateway whose page it shows, so a page of an earlier gateway is reloaded even
@@ -487,7 +491,7 @@ def up(desktop: Path, sync: bool = True) -> None:
         port.unlink(missing_ok=True)
         start(
             "browser",
-            ["node", str(HERE / "browser.mjs"), str(SANDBOX), str(desktop)],
+            ["node", str(HERE / "browser.mjs"), str(SANDBOX), str(desktop)] + (["--gpu"] if gpu else []),
             record={"code": browser},
             STUDIO_TOKEN=settings()["token"],
         )

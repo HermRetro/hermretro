@@ -149,20 +149,29 @@ await runScenarios([
           gated()
         })
       }
-      current = { providers: [fresh, relay] }
+      const returning = Promise.withResolvers()
+      current = returning.promise
       await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
       await settle()
-      check('a new provider without a known logo appears on return', () => {
-        assert.deepEqual(reads.at(-1), { refresh: true })
+      await act(async () => dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange')))
+      await act(async () => returning.resolve({ providers: [fresh, relay] }))
+      await settle()
+      check('paired return events share one fresh lookup for a new provider without a known logo', () => {
+        assert.deepEqual(reads, [{}, { refresh: true }])
         assert.ok(button('Local service'))
       })
       await click('Local service')
       await click('Continue')
-      current = { providers: [relay] }
+      const confirming = Promise.withResolvers()
+      current = confirming.promise
       progress.state = 'done'
       await clock.fire()
       await settle()
-      check('a provider removed before confirmation cannot become the default', () => {
+      await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
+      await act(async () => confirming.resolve({ providers: [relay] }))
+      await settle()
+      check('confirmation survives refocus and reuses its fresh reply when the provider disappeared', () => {
+        assert.deepEqual(reads, [{}, { refresh: true }, { refresh: true }])
         assert.deepEqual(actions, ['check_game'])
         assert.ok(!scenario.storage.buildModel)
         assert.ok(!button('Local service'))
@@ -268,6 +277,72 @@ await runScenarios([
         assert.ok(button('gold/echo'))
         assert.equal(dom.window.document.querySelectorAll('.cs-fr-option').length, 1)
         assert.ok(button('Continue').disabled)
+        gated()
+      })
+      scenario.byMethod['model.options'] = { providers: [{ ...relay, models: ['replacement'] }] }
+      await click('Refresh')
+      await settle()
+      const search = dom.window.document.querySelector('input[type=search]')
+      check('a shorter model list keeps the active filter visible and recoverable', () => {
+        assert.equal(search?.value, 'gold')
+        shows('No matching models')
+        assert.ok(button('Continue').disabled)
+      })
+      await typeInto(search, '')
+      await click('Replacement')
+      check('clearing a filter restores the remaining model without accepting it automatically', () => {
+        assert.ok(!button('Continue').disabled)
+        assert.ok(!scenario.storage.buildModel)
+        gated()
+      })
+    }
+  },
+  {
+    name: 'page-wizard-cold-catalog',
+    body: async harness => {
+      const { act, dom, scenario, render, settle, check, click, button } = harness
+      const { clock, gated } = installing(harness)
+      const empty = { providers: [{ ...relay, models: [] }] }
+      const reads = []
+      let answer = empty
+      scenario.byMethod['model.options'] = params => { reads.push(params); return answer }
+      const focus = async () => {
+        await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
+        await settle()
+      }
+      await render()
+      await settle()
+      await clock.fire(2000)
+      await clock.fire(2000)
+      check('a connected empty catalog gets one background cache check and then stops', () => {
+        assert.deepEqual(reads, [{}, {}])
+        assert.ok(button('Refresh'))
+        gated()
+      })
+      await focus()
+      answer = catalog
+      await clock.fire(2000)
+      check('a warmed provider appears without manually refreshing or forcing discovery', () => {
+        assert.deepEqual(reads, [{}, {}, {}, {}])
+        assert.ok(button('Studio Relay'))
+      })
+      answer = { providers: [{ ...relay, authenticated: false }] }
+      await focus()
+      await clock.fire(2000)
+      check('signed-out accounts schedule no follow-up', () => {
+        assert.equal(reads.length, 5)
+        assert.ok(button('Sign in'))
+      })
+      answer = empty
+      await focus()
+      answer = catalog
+      await click('Refresh')
+      await settle()
+      await clock.fire(2000)
+      check('manual discovery retires a scheduled cache check', () => {
+        assert.equal(reads.length, 7)
+        assert.deepEqual(reads.at(-1), { refresh: true })
+        assert.ok(button('Studio Relay'))
         gated()
       })
     }

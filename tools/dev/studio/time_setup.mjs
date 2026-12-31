@@ -2,8 +2,24 @@
 // visible milestones, never the contents of provider or gateway messages.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { lstat, readFile } from 'node:fs/promises'
+import { lstat, open, readFile } from 'node:fs/promises'
 import path from 'node:path'
+
+// Start at the send boundary so a previous run or a later retry cannot satisfy the check.
+async function checkWorkshop(log, start, selected) {
+  const file = await open(log, 'r')
+  try {
+    for await (const line of file.readLines({ start })) {
+      const { script, named, model } = JSON.parse(line)
+      if (script !== 'first-build.json') continue
+      if (!named || model !== selected) throw new Error('The first workshop request missed the selected provider or model.')
+      return
+    }
+    throw new Error('The scripted provider did not receive the workshop request.')
+  } finally {
+    await file.close()
+  }
+}
 
 export async function timeSetup(page, sandbox) {
   const tools = path.join(sandbox, 'hermes', 'hermretro', '.cache', 'toolchain')
@@ -52,6 +68,9 @@ export async function timeSetup(page, sandbox) {
   const save = button('Continue')
   await save.waitFor()
   mark('models')
+  // The named endpoint defaults to script. Require a different model from its live list.
+  const selected = 'script-2'
+  await app.locator(`.cs-fr-option[title="${selected}"]`).click()
   await save.click()
   mark('save')
   await idea.waitFor({ timeout: 120_000 })
@@ -61,6 +80,11 @@ export async function timeSetup(page, sandbox) {
   await send.waitFor({ timeout: 120_000 })
   mark('sendEnabled')
   if (await idea.inputValue() !== prompt) throw new Error('New Game did not retain the idea.')
+  const log = path.join(sandbox, 'model.jsonl')
+  const startByte = await lstat(log).then(stat => stat.size, error => {
+    if (error.code !== 'ENOENT') throw error
+    return 0
+  })
   await send.click()
   mark('submit')
   await app.locator('.cs-b-new').waitFor({ state: 'hidden' })
@@ -71,5 +95,6 @@ export async function timeSetup(page, sandbox) {
   const player = app.locator('.cs-ip[aria-label="Play Tinker Shop"]:has(.cs-ip-bar button[aria-label="Pause"]:enabled)')
   await player.locator('.cs-rp-stage[data-shown="true"] iframe[title^="Tinker Shop in "]').waitFor({ timeout: 180_000 })
   mark('playable')
-  return { milliseconds: stamps }
+  await checkWorkshop(log, startByte, selected)
+  return { milliseconds: stamps, provider: 'sandbox', model: selected }
 }

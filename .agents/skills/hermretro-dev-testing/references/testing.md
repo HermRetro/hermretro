@@ -19,7 +19,8 @@ including automated choices, studio endpoint configuration, model selection, ver
 visible Tinker Shop player with a confirmed boot. From `providers` to `configured`, the fixture writes its local endpoint with five
 CLI calls. Only those calls disable background plugin installs so they don't queue extra work ahead of the first turn.
 Compare the same host and network. The sandbox model is scripted, so these times
-exclude real account sign-in and model generation latency. Repeat the scenario before each measurement.
+exclude real account sign-in and model generation latency. The check selects the second scripted model and verifies
+the first workshop request reached that endpoint and model. Repeat the scenario before each measurement.
 
 For a returning visit, leave that game open on Build and run `python tools/dev ui time-reopen`. It measures
 the navigation bar, editable conversation and attached composer (the asset button is enabled) from opening
@@ -44,6 +45,11 @@ emulated speed from rendered frames per second and includes the longest gap and 
 where supported. If a terminal disconnects, the sandbox slot keeps its last completed run in
 `endurance.json`. Check `startedAt` and `seconds` before using the result. These probes run only on
 request in the development browser.
+
+On a Linux machine with Vulkan, start the sandbox with `HERMRETRO_STUDIO_GPU=1 python tools/dev studio up`
+to exercise hardware compositing. Use the same prefix for any `studio scenario` that starts the browser.
+The stress and endurance commands report the detected renderer and fail on software fallback. Starting
+the sandbox without the flag returns it to the default renderer. This setting never affects the owner's Desktop.
 
 For one test or build on a shared Linux machine use `python tools/dev bounded -- COMMAND [ARG ...]`.
 It runs from the checkout root with a five-minute deadline and up to 4,000,000 KiB of physical memory
@@ -689,7 +695,9 @@ All modes write local review files only. Check the bundle before any separately 
 
 The shared `studio.yml` workflow runs the complete installed game on native Linux x64, Linux arm64 and
 Apple silicon. A release requires three individual successes, and the scheduled night runs it on dev with the
-newest Hermes. A manual Nightly dispatch with both inputs false runs the newest-Hermes checks without this
+newest Hermes. Run `gh workflow run studio.yml --ref <branch>` to test the pushed branch with CI's pinned
+Hermes on all three systems. This checks cold, preflight, existing-home and warm setup without publishing
+anything. Verify the run's commit matches the branch you intended. A manual Nightly dispatch with both inputs false runs the newest-Hermes checks without this
 matrix or scheduled maintenance.
 `tests/integration/hermes/studio_timings.py` sets warning targets and hard ceilings in seconds for
 first contact, installer admission, profile publication, setup, reopening a saved game and tool discovery.
