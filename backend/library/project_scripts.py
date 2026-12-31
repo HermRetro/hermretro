@@ -13,7 +13,7 @@ from pathlib import Path
 from ..build import plan_stages
 from ..system import engines, script_runner
 from .components.catalog import ART_FILES
-from . import access, source_files, workspace, write_guard
+from . import access, script_diagnostics, source_files, workspace, write_guard
 
 __all__ = ["ART_SCRIPT", "NAME", "ScriptError", "run"]
 
@@ -202,60 +202,19 @@ def _check(scope, registry, profile, ids, *, artwork=False):
     return current
 
 
-def _generator_hint(output):
-    """Small, actionable corrections for common V3 generators. Preserve the original failure."""
-    if "FileNotFoundError" in output and "play-routes.json" in output:
-        return (
-            "Use read_file and patch for play-routes.json in the game root. Scripts only see editable project folders."
-        )
-    if "FileNotFoundError" in output and "/frames/" in output and ".png" in output:
-        return 'Use chromatic_emulator_inspect with {"view":"screen","rect":[0,0,16,8]} for pixels. Pass values to the script via args.'
-    if "invalid literal for int()" in output and any(text in output for text in ("'.'", r"'\n'", "' '")):
-        return "In kit:art use art.gbart.grid(rows) for multiline art with dots, spaces and digits. Use pad=0 for short rows."
-    if "object of type 'int' has no len()" in output and "2bpp" in output.lower():
-        return "Pass a grid of rows to art.gbtiles.tiles(pixels). For ASCII rows use tiles(art.gbart.grid(rows))."
-    if "cannot be interpreted as an integer" in output and "'bytes'" in output:
-        return "Join tile blocks with b''.join(blocks). art.gbexport.c_array also accepts a list of byte blocks."
-    if "palette conflicts" in output and "Inspect .conflicts" in output:
-        return "Save .preview('scratch/atlas.png') and exit successfully before calling .header() to keep the preview."
-    overflow = (
-        "tiles exceed bank",
-        "atlas.counts[1]",
-        "too many unique tiles",
-        "tile bank overflow",
-        "tile budget exceeded",
-        "tile ids exceed",
-    )
-    if any(text in output.lower() for text in overflow) or re.search(
-        r"assert\s+len\((?:bg_)?tiles\)\s*<=?\s*(?:128|255|256|512)\b", output, re.IGNORECASE
-    ):
-        return (
-            "For a CGB background try atlas = art.gbatlas.pack(pic, first=0). It shares flips across two VRAM banks. "
-            "Check atlas.counts against sprite use. Load both with atlas.header(name) or split maps over 512 tiles."
-        )
-    if any(text in output for text in ("palette conflicts", "mixed palettes", "mixes palettes", "CONFLICTS:")):
-        return "One 8×8 cell can use four colors. With free slots try art.gbpalette.fit(pic, palettes, slots=8). Check .conflicts."
-    return None
-
-
-def _failure(code, output, engine):
-    message = output or f"Script exited with code {code}."
-    hint = None
-    if engines.of(engine).authoring_helpers:
-        if code in (-9, 137):
-            hint = (
-                "Possible resource limit (20s CPU, Linux 512 MiB). Split the work into smaller batches. "
-                "Return successfully to keep progress in scratch/. This run published nothing."
+def _missing_script(script, staged, v3):
+    """Only suggest a unique same-folder spelling. Never execute a different file."""
+    if v3 and re.fullmatch(r"[A-Za-z0-9_-]+\.py", script.name):
+        spelling = script.name.replace("-", "_")
+        matches = [p for p in staged if p.parent == script.parent and p.name.replace("-", "_") == spelling]
+        if len(matches) == 1:
+            return ScriptError(
+                f"Missing {script}. No script ran.",
+                hint=f"Check the filename. This project contains {matches[0]}.",
             )
-        elif engines.of(engine).game_plugins and (tip := _generator_hint(output)):
-            hint = tip
-        elif "FileNotFoundError" in output and (
-            "gbdk.json" in output or "build/" in output or engines.of(engine).game_plugins
-        ):
-            hint = "Only editable project folders are staged. Pass needed values via args."
-        elif "BlockingIOError" in output or "multiprocessing" in output:
-            hint = "Use a single process. Save intermediate results in scratch/ on successful exit."
-    return ScriptError(message, "SCRIPT_FAILED", hint)
+    return ScriptError(
+        "The script is not an editable file in this project. Save it under scratch/ or art/ before running it."
+    )
 
 
 def run(scope, registry, profile, ids, script: Path, params: list[str], *, error_detail=None) -> tuple[str, list[str]]:
@@ -286,17 +245,7 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
             work = Path(directory).resolve(strict=True)
             before = _stage(scope, work)
             if script not in before:
-                # A misspelled path never authorizes running a different helper.
-                if v3 and re.fullmatch(r"[A-Za-z0-9_-]+\.py", script.name):
-                    alternate = script.with_name(script.name.replace("-", "_"))
-                    if alternate in before:
-                        raise ScriptError(
-                            f"Missing {script}. No script ran.",
-                            hint=f"Check the filename. This project contains {alternate}.",
-                        )
-                raise ValueError(
-                    "The script is not an editable file in this project. Save it under scratch/ or art/ before running it."
-                )
+                raise _missing_script(script, before, v3)
             # A sibling art.py shadows the installed art/ namespace, even when the root comes first.
             prefer_art = (
                 engine.authoring_helpers
@@ -320,7 +269,8 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
                     "Use shorter batches within 20s CPU. Save progress in scratch/ on successful exit.",
                 ) from error
             if code:
-                raise _failure(code, output, scope.engine)
+                hint = script_diagnostics.failure_hint(code, output, v3=v3) if engine.authoring_helpers else None
+                raise ScriptError(output or f"Script exited with code {code}.", "SCRIPT_FAILED", hint)
             changed = _publish(scope, work, before, registry, profile, ids, artwork=artwork)
             return output, changed
     except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired) as error:

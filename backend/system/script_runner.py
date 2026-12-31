@@ -34,8 +34,41 @@ prefer_art = sys.argv.pop(1) == "1"
 game_modules = sys.argv.pop(1) == "1"
 detail = sys.argv.pop(1)
 if detail == "helper":
-    import traceback
+    import linecache, re, traceback
     workspace = os.getcwd()
+
+    def indexed_length(tb, site):
+        # Only a direct name[index] at the actual exception site. Never evaluate
+        # the expression, call user-defined methods or format local values.
+        if site.colno is None or site.end_colno is None or site.lineno != site.end_lineno:
+            return
+        line = linecache.getline(site.filename, site.lineno)
+        if len(line) > 1024:
+            return
+        expr = line.encode("utf-8")[site.colno:site.end_colno]
+        match = re.fullmatch(rb"([a-zA-Z_]\\w{0,47})\\s*\\[[-+*/%\\w\\s]{1,100}\\]", expr)
+        if not match:
+            return
+        name = match[1].decode("ascii")
+        while tb.tb_next:
+            tb = tb.tb_next
+        frame = tb.tb_frame
+        if frame.f_code.co_flags & 0x01:  # CO_OPTIMIZED
+            # Python 3.13+ exposes optimized local slots directly via a proxy.
+            # Older versions can run dictionary hooks when synchronizing locals.
+            if sys.version_info < (3, 13) or name not in frame.f_code.co_varnames:
+                return
+            namespace = frame.f_locals
+        elif frame.f_code.co_name == "<module>" and type(frame.f_locals) is dict:
+            namespace = frame.f_locals
+        else:
+            return
+        if len(namespace) > 1024:
+            return
+        # A missing-key lookup can invoke an arbitrary key's __eq__.
+        value = next((v for k, v in namespace.items() if type(k) is str and k == name), None)
+        if any(type(value) is cls for cls in (bytes, bytearray, list, tuple, str)):
+            return f"len({name}) = {len(value)}"
 sys.argv = sys.argv[1:]
 sys.path.insert(0, os.getcwd())
 if prefer_art:
@@ -52,12 +85,20 @@ except Exception as error:
     if detail == "helper" and error.__cause__ is None and error.__context__ is None:
         # Keep the editable call site and failing expression, including assertions without a message.
         frames = []
-        for frame in traceback.extract_tb(error.__traceback__):
+        trace = traceback.extract_tb(error.__traceback__)
+        for frame in trace:
             if frame.filename.startswith("<"):
                 continue
             file = os.path.relpath(frame.filename, workspace)
-            if not file.startswith("../"):
-                frames.append(f"{file}:{frame.lineno}: {(frame.line or '')[:180]}")
+            if file.startswith("../"):
+                continue
+            frames.append(f"{file}:{frame.lineno}: {(frame.line or '')[:180]}")
+            if file == script and frame is trace[-1] and type(error) is IndexError:
+                try:
+                    if size := indexed_length(error.__traceback__, frame):
+                        frames[-1] += f" ({size})"
+                except Exception:
+                    pass  # Optional context must never replace the original error.
         if frames:
             diagnosis = "".join(traceback.format_exception_only(type(error), error)).strip()
             raise SystemExit("\\n".join([*frames[-4:], diagnosis])) from None

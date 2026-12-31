@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from .gbart import blank, blit
 from .gbexport import c_array
 from .gbfont import glyphs
-from .gbtiles import tiles
+from .gbtiles import dimensions, tiles
 
 _REVERSE = bytes(int(f"{value:08b}"[::-1], 2) for value in range(256))
 
@@ -70,6 +70,15 @@ class Atlas:
     def counts(self):
         return tuple(len(data) // 16 for data in self.banks)
 
+    def region(self, x, y, w, h):
+        """Return (ids, attributes) in row order for a rectangle in tile coordinates."""
+        if any(type(n) is not int for n in (x, y, w, h)) or not (
+            0 <= x < x + w <= self.width and 0 <= y < y + h <= self.height
+        ):
+            raise ValueError(f"Choose a nonempty tile rectangle within {self.width}×{self.height}.")
+        starts = range(y * self.width + x, (y + h) * self.width + x, self.width)
+        return tuple(b"".join(data[i:i + w] for i in starts) for data in (self.ids, self.attributes))
+
     def header(self, name):
         """Include once after gb/gb.h. Call draw_NAME() with the display off."""
         data = c_array(name + "_ids", self.ids) + c_array(name + "_attrs", self.attributes)
@@ -93,7 +102,8 @@ def pack(pixels, *, first=0, palette=0):
         raise ValueError("Use a first tile ID from 0 to 255.")
     if type(palette) is not int or not 0 <= palette <= 7:
         raise ValueError("Use a background palette from 0 to 7.")
-    if len(pixels) > 256 or any(len(row) > 256 for row in pixels):
+    w, h = dimensions(pixels)
+    if w > 256 or h > 256:
         raise ValueError("Split the map into pages of at most 32×32 tiles.")
     raw = tiles(pixels)
     capacity = 256 - first
@@ -102,11 +112,13 @@ def pack(pixels, *, first=0, palette=0):
     unique = index.unique
     if len(unique) > 2 * capacity:
         excess = len(unique) - 2 * capacity
+        max_first = 256 - (len(unique) + 1) // 2
+        hint = f" If IDs are free, use first={max_first} or lower." if max_first >= 0 else ""
         raise TileBudgetError(
             f"{len(unique)} distinct tiles after flips, {2 * capacity} available from ID {first}. "
-            f"Reuse {excess} more tiles or split the map."
+            f"Reuse {excess} more tiles or split the map.{hint}"
         )
     banks = b"".join(unique[:capacity]), b"".join(unique[capacity:])
     ids = bytes(first + n % capacity for n, _ in cells)
     attrs = bytes(palette | (n // capacity << 3) | flip for n, flip in cells)
-    return Atlas(len(pixels[0]) // 8, len(pixels) // 8, first, banks, ids, attrs)
+    return Atlas(w // 8, h // 8, first, banks, ids, attrs)

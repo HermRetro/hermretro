@@ -1,13 +1,14 @@
 """Resolve mixed palette inks per 8×8 cell before encoding a GBC background."""
 
 from collections import Counter
-from itertools import chain
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from itertools import chain
 
 from .gbart import blank
 from .gbatlas import Atlas, TileBudgetError, pack
 from .gbexport import png
-from .gbtiles import palette
+from .gbtiles import dimensions, rgb555
 
 
 def _distance(left, right):
@@ -148,17 +149,24 @@ def _with_extra(colors, groups):
     return colors + list(chain.from_iterable(sorted(group) + [colors[0]] * (4 - len(group)) for group in groups))
 
 
-def fit(pixels, palettes, *, first=0, slots=None):
-    """Draw with ink 4 * slot + shade. Optional slots is the total palette budget, including supplied slots."""
-    w, h = len(pixels[0]) if pixels else 0, len(pixels)
-    if not (0 < w <= 256 and 0 < h <= 256) or w % 8 or h % 8 or any(len(row) != w for row in pixels):
-        raise ValueError("Use a rectangle of 1–32 whole 8×8 cells on each axis.")
-    if not 1 <= len(palettes) <= 8:
+def _hardware_colors(palettes):
+    if not isinstance(palettes, Sequence) or not 1 <= len(palettes) <= 8:
         raise ValueError("Supply one to eight palettes of four RGB colors each.")
     colors = []
-    for bank in palettes:
-        palette(bank)  # Validate the four RGB8 colors before comparing them at hardware precision.
-        colors.extend(tuple(v >> 3 for v in rgb) for rgb in bank)
+    for slot, bank in enumerate(palettes):
+        try:
+            colors.extend(rgb555(bank))
+        except ValueError as error:
+            raise ValueError(f"Palette {slot}: {error} For one palette use [four_rgb_triples].") from error
+    return colors
+
+
+def fit(pixels, palettes, *, first=0, slots=None):
+    """Draw with ink 4 * slot + shade. Optional slots is the total palette budget, including supplied slots."""
+    w, h = dimensions(pixels)
+    if w > 256 or h > 256:
+        raise ValueError("Split the map into pages of at most 32×32 tiles.")
+    colors = _hardware_colors(palettes)
     cells = list(_cells(pixels, len(colors)))
     if slots is not None and (type(slots) is not int or not len(palettes) <= slots <= 8):
         raise ValueError(f"Give a total budget of {len(palettes)}–8 background palette slots.")
@@ -172,6 +180,28 @@ def fit(pixels, palettes, *, first=0, slots=None):
                 pass
         colors = _with_extra(colors, extra)
     return _paint(cells, colors, w, h, first)
+
+
+def preflight(pixels, palettes=None, *, first=0, slots=None):
+    """Check export without writing anything. Omit palettes for pack(), supply them for fit()."""
+    try:
+        if palettes is None:
+            if slots is not None:
+                raise ValueError("Supply palettes when setting a palette slot budget.")
+            paint = None
+            atlas = pack(pixels, first=first)
+        else:
+            paint = fit(pixels, palettes, first=first, slots=slots)
+            atlas = paint.atlas
+    except ValueError as error:
+        return {"ok": False, "error": str(error)}
+
+    report = {"ok": True, "banks": atlas.counts, "capacity_per_bank": 256 - first}
+    if paint is not None:
+        report.update(palettes=len(paint.colors) // 4, conflicts=len(paint.conflicts), overfull=len(paint.overfull))
+        if paint.conflicts:
+            report.update(ok=False, error=paint._conflict_report())
+    return report
 
 
 def _paint(cells, colors, w, h, first):

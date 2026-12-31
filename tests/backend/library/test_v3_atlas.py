@@ -94,6 +94,106 @@ assert full.header("map").count("set_bkg_data(") == 4
         )
         self.assertTrue(result.get("ok"), result)
 
+    def test_region_retains_row_stride_banks_palette_and_flips(self):
+        result = self.script("""
+from art.gbart import blank, blit
+from art.gbatlas import label, pack
+
+scene = blank(24, 16)
+blit(scene, label("F"), 8, 0)
+blit(scene, label("F"), 0, 8, flip_y=True)
+blit(scene, label("F"), 16, 8, flip_x=True)
+art = pack(scene, first=255, palette=3)
+assert art.region(0, 0, 3, 2) == (art.ids, art.attributes)
+assert art.region(1, 0, 2, 2) == (bytes([255]*4), bytes([11, 3, 3, 43]))
+assert art.region(0, 1, 1, 1) == (bytes([255]), bytes([75]))
+for args in [(-1, 0, 1, 1), (0, -1, 1, 1), (0, 0, 0, 1), (0, 1, 2, 2), (1, 0, 3, 1), (False, 0, 1, 1)]:
+    try:
+        art.region(*args)
+    except ValueError as error:
+        assert '3×2' in str(error)
+    else:
+        raise AssertionError(args)
+""")
+        self.assertTrue(result.get("ok"), result)
+
+    def test_preflight_checks_export_limits_without_using_spare_slots_or_writing_files(self):
+        self.call("add", names=["kit:art"])
+        result = self.script(
+            PATTERN
+            + """
+from art.gbpalette import preflight
+from json import dumps
+
+assert preflight(unique(4), first=254) == dict(ok=True, banks=(2, 2), capacity_per_bank=2)
+overflow = preflight(unique(5), first=254)
+assert not overflow["ok"] and "5 distinct tiles" in overflow["error"] and "first=253" in overflow["error"]
+assert "first=" not in preflight(unique(513))["error"]
+colors = [(i*8,0,0) for i in range(8)]
+banks = [colors[:4],colors[4:]]
+art = [[1,5]*4 for _ in range(8)]
+check = preflight(art, banks)
+assert not check["ok"] and check["conflicts"] == 1 and check["palettes"] == 2
+assert "slots=8" in check["error"] and "(0,0)" in check["error"]
+exact = preflight(art, banks, slots=3)
+assert exact["ok"] and exact["palettes"] == 3 and exact["banks"] == (1,0)
+assert art[0] == [1,5]*4 and len(banks) == 2
+art[4][:5] = range(5)
+over = preflight(art, banks, slots=8)
+assert not over["ok"] and over["overfull"] == 1 and "slots=8" not in over["error"]
+for pic, options, detail in [
+    ([], {}, "8×8"), ([0]*8, {}, "rows"), (["1"*8]*8, {}, "grid"),
+    (blank(8, 8) + [None], {}, "rows"), (blank(8,8) + [[0]*7], dict(palettes=banks), "Row 8"),
+    (blank(264, 8), {}, "32×32"), (blank(8,8,8), dict(palettes=banks), "Pixel (0,0)"),
+    (art, dict(palettes=colors[:4]), "Palette 0"), (art, dict(slots=4), "palettes"),
+    (art, dict(palettes=[[{1,2,3}]*4]), "RGB triple"), (art, dict(palettes=None, first=-1), "first"),
+    (art, dict(palettes=[[0]*4]), "Color 0"), (art, dict(palettes=banks,slots=1), "2–8"),
+]:
+    report = preflight(pic, **options)
+    assert not report["ok"] and detail in report["error"], report
+    dumps(report)
+"""
+        )
+        self.assertTrue(result.get("ok"), result)
+        self.assertEqual(result["changed"], [])
+
+    def test_pose_sketches_require_whole_objects_and_padding_never_crops(self):
+        self.call("add", names=["kit:art"])
+        result = self.script("""
+from art.gbart import grid, blank, line
+from art.gbactors import poses
+rows = ["3" + "."*22]*23
+pose = grid(rows, size=(24,24), pad=0)
+assert len(pose) == 24 and all(len(row)==24 for row in pose)
+assert pose[22] == [3]+[0]*23 and pose[23] == [0]*24
+assert poses([pose]).slots == 3
+rows = [".1......"]*8
+assert poses([rows]) == poses(["\\n".join(rows)]) == poses([grid(rows)])
+assert poses([[list(row) for row in rows]]) == poses([grid(rows)])
+assert poses([rows*2], tall=True) == poses([grid(rows*2)], tall=True)
+for operation, detail in [
+    (lambda: grid(rows, size=(9, 8)), "row 0"),
+    (lambda: grid(rows, size=(8, 9)), "expected 9"),
+    (lambda: grid(rows, size=(7, 8), pad=0), "expected 7"),
+    (lambda: grid(rows, size=(8, 7), pad=0), "height of 7"),
+    (lambda: grid(rows, size=(8, True), pad=0), "size"),
+    (lambda: grid(rows, size=(257, 8), pad=0), "256×256"),
+    (lambda: grid(rows, size=(8, 2**32), pad=0), "256×256"),
+    (lambda: poses([pose, blank(24,25)]), "Pose 1:"),
+    (lambda: poses([pose, blank(24,25)]), "24×25"),
+    (lambda: poses([pose, ["!"]*8]), "Unknown pixel"),
+    (lambda: poses([[list(rows[0])] + blank(8,7)]), "needs an index"),
+    (lambda: line(pose, 0, 0, 2.5, 1, 3), "integer"),
+]:
+    try:
+        operation()
+    except ValueError as error:
+        assert detail in str(error), error
+    else:
+        raise AssertionError(detail)
+""")
+        self.assertTrue(result.get("ok"), result)
+
     def test_palette_conflicts_are_reported_together_and_approximations_require_opt_in(self):
         self.call("add", names=["kit:art"])
         result = self.script("""

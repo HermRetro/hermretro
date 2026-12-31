@@ -7,27 +7,44 @@ def blank(width, height, ink=0):
     return [[ink] * width for _ in range(height)]
 
 
-def grid(rows, key=None, *, pad=None):
-    """Decode an ASCII sketch. With pad=0, extend short rows on the right using ink zero."""
+def grid(rows, key=None, *, pad=None, size=None):
+    """Decode ASCII. An explicit size checks one map page. pad=0 extends right and down, never crops."""
     if isinstance(rows, str):
         rows = rows.strip("\r\n").splitlines()
     if pad is not None and (type(pad) is not int or not 0 <= pad <= 31):
         raise ValueError("Use a padding ink from 0 to 31.")
+    width = height = None
+    if size is not None:
+        if not isinstance(size, (tuple, list)) or len(size) != 2 or any(type(n) is not int or n < 1 for n in size):
+            raise ValueError("Use size=(width, height) with positive integers.")
+        width, height = size
+        if width > 256 or height > 256:
+            raise ValueError("Split the requested size into pages of at most 256×256 pixels.")
     if key is None:
         key = {".": 0, " ": 0, "0": 0, "1": 1, "2": 2, "3": 3}
     pixels = []
     for y, row in enumerate(rows):
-        if not row or (pad is None and pixels and len(row) != len(pixels[0])):
-            width = len(pixels[0]) if pixels else "a positive width"
-            raise ValueError(f"Check width at row {y}. Got {len(row)}, expected {width}. Use pad=0 for short rows.")
+        if not row:
+            raise ValueError(f"Row {y} is empty. Supply at least one pixel.")
+        if height is not None and y >= height:
+            raise ValueError(f"Row {y} exceeds the requested height of {height}.")
+        if width is None and pad is None:
+            width = len(row)
+        if width is not None and (len(row) > width or (pad is None and len(row) < width)):
+            hint = " Use pad=0 for short rows." if len(row) < width else ""
+            raise ValueError(f"Check width at row {y}. Got {len(row)}, expected {width}.{hint}")
         try:
             pixels.append([key[c] for c in row])
         except KeyError as exc:
             raise ValueError(f"Unknown pixel {exc} at row {y}.") from exc
     if not pixels:
         raise ValueError("Supply at least one row.")
+    if height is not None and len(pixels) < height:
+        if pad is None:
+            raise ValueError(f"Got {len(pixels)} rows, expected {height}. Use pad=0 to extend down.")
+        pixels.extend(blank(width, height - len(pixels), pad))
     if pad is not None:
-        width = max(map(len, pixels))
+        width = width or max(map(len, pixels))
         for row in pixels:
             row.extend([pad] * (width - len(row)))
     return pixels
@@ -44,6 +61,8 @@ def blit(dst, src, x, y, *, transparent=None, flip_x=False, flip_y=False):
 
 def line(dst, x, y, end_x, end_y, ink):
     """Draw between integer endpoints, inclusive."""
+    if any(not isinstance(n, int) for n in (x, y, end_x, end_y)):
+        raise ValueError("Use integer endpoints for line().")
     dx, dy = abs(end_x - x), -abs(end_y - y)
     sx, sy = (1 if x < end_x else -1), (1 if y < end_y else -1)
     error = dx + dy

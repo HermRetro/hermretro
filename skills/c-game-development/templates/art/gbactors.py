@@ -2,9 +2,10 @@
 
 from dataclasses import dataclass
 
+from .gbart import grid
 from .gbatlas import TileIndex
 from .gbexport import c_array
-from .gbtiles import tiles
+from .gbtiles import dimensions, tiles
 
 
 @dataclass(frozen=True)
@@ -69,8 +70,19 @@ void show_{name}(uint8_t slot, uint8_t pose, int16_t x, int16_t y, uint8_t pal) 
 """
 
 
+def _pose_pixels(image):
+    """Accept strings and editable character grids. Never reinterpret mixed numeric and ASCII inks."""
+    if isinstance(image, str):
+        return grid(image)
+    if isinstance(image, (list, tuple)) and all(
+        isinstance(row, (str, list, tuple)) and all(isinstance(ink, str) for ink in row) for row in image
+    ):
+        return grid(image)
+    return image
+
+
 def poses(images, *, tall=False):
-    """Use tall=True with SPRITES_8x16. Object pairs stay in one bank at even tile IDs."""
+    """Pack indexed grids or ASCII sketches. Use tall=True with SPRITES_8x16."""
     if type(tall) is not bool:
         raise ValueError("Choose tall=True for 8×16 objects or omit it for 8×8.")
     tiles_per_object = 2 if tall else 1
@@ -83,10 +95,15 @@ def poses(images, *, tall=False):
     for n, pixels in enumerate(images):
         if n >= 255:
             raise ValueError("Split sheets longer than 255 poses.")
-        if len(pixels) > 144 or any(len(row) > 160 for row in pixels):
-            raise ValueError(f"Pose {n} exceeds the 160×144 screen.")
-        raw = tiles(pixels, tall=tall)
-        columns = len(pixels[0]) // 8
+        try:
+            pixels = _pose_pixels(pixels)
+            w, h = dimensions(pixels, tall=tall)
+            if w > 160 or h > 144:
+                raise ValueError("Image exceeds the 160×144 screen.")
+            raw = tiles(pixels, tall=tall)
+        except ValueError as error:
+            raise ValueError(f"Pose {n}: {error}") from error
+        columns = w // 8
         frame = []
         row_counts = {}
         for start in range(0, len(raw), stride):

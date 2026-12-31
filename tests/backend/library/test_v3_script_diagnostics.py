@@ -14,6 +14,25 @@ from .plugin_fixture import ComponentCase
 
 
 class ScriptPaths(ComponentCase):
+    def test_only_suggest_a_unique_same_folder_spelling_without_running_it(self):
+        scratch = self.one / "scratch"
+        art = self.one / "art"
+        scratch.mkdir()
+        art.mkdir(exist_ok=True)
+        (scratch / "make-art-v2.py").write_text("print('one')")
+        (art / "make_art_v2.py").write_text("print('two')")
+        args = {"script": "scratch/make_art_v2.py"}
+        with patch.object(script_runner, "run") as run:
+            result = json.loads(project_script.handle(args, session_id="one"))
+            self.assertEqual(result["code"], "SCRIPT_REFUSED", result)
+            self.assertIn("scratch/make-art-v2.py", result["nextStep"])
+            self.assertNotIn("art/make_art_v2.py", result["nextStep"])
+            (scratch / "make-art_v2.py").write_text("print('three')")
+            result = json.loads(project_script.handle(args, session_id="one"))
+            self.assertEqual(result["code"], "SCRIPT_REFUSED", result)
+            self.assertNotIn("make-art", result["nextStep"])
+            run.assert_not_called()
+
     def test_absolute_game_paths_run_only_the_staged_copy(self):
         def inspect(work, script, params, *_):
             self.assertEqual(script, relative)
@@ -164,6 +183,85 @@ class ScriptDiagnostics(ComponentCase):
         self.assertIn("FileNotFoundError", result["error"])
         self.assertIn("editable project folders", result["nextStep"])
 
+    def test_identify_the_failing_slice_without_echoing_contents_or_publishing(self):
+        result = self.failed(
+            "open('scratch/partial.h','w').close()\n"
+            "tiles = ['private row']\n"
+            "raw = tiles[16:32]\n"
+            "label = 'é'; a, b = tiles[0], raw[1]\n"
+        )
+        self.assertIn("IndexError", result["error"])
+        self.assertIn("len(raw) = 0", result["error"])
+        self.assertNotIn("len(tiles)", result["error"])
+        self.assertNotIn("private row", result["error"])
+        self.assertIn("slice", result["nextStep"])
+        self.assertIn("VRAM bank", result["nextStep"])
+        self.assertIn("row width", result["nextStep"])
+        self.assertFalse((self.scratch / "partial.h").exists())
+
+    def test_identify_named_tile_buffers_inside_functions_when_direct_slots_are_available(self):
+        result = self.failed(
+            "def decode(raw, y):\n    lo, hi = raw[y * 2], raw[y * 2 + 1]\nblock = bytes(15)\ndecode(block, 7)\n"
+        )
+        self.assertIn("IndexError", result["error"])
+        self.assertIn("slice", result["nextStep"])
+        if sys.version_info >= (3, 13):
+            self.assertIn("len(raw) = 15", result["error"])
+
+    def test_no_guess_for_nested_expressions_or_calls_to_custom_length_and_comparison_methods(self):
+        (self.scratch / "helper.py").write_text("rows = []\nprint(rows[0])\n")
+        for source in (
+            "import helper\n",
+            "rows = [[]]\nprint(rows[0][1])\n",
+            "class Meta(type):\n"
+            "    def __eq__(self, other): raise SystemExit('comparison hook')\n"
+            "class Rows(list, metaclass=Meta):\n"
+            "    def __len__(self): raise SystemExit('length hook')\n"
+            "    def __repr__(self): raise SystemExit('repr hook')\n"
+            "rows = Rows()\nprint(rows[5])\n",
+            "def index():\n    print('called')\n    return 1\nrows = []\nprint(rows[index()])\n",
+            "class FrameDict(dict):\n"
+            "    def items(self): raise SystemExit('namespace hook')\n"
+            "class Meta(type):\n"
+            "    def __prepare__(name, bases): return FrameDict()\n"
+            "class Table(metaclass=Meta):\n"
+            "    rows = []\n"
+            "    rows[0]\n",
+        ):
+            with self.subTest(source=source):
+                error = self.failed(source)["error"]
+                self.assertIn("IndexError", error)
+                self.assertNotIn("hook", error)
+                self.assertLessEqual(error.count("called"), 1)
+                self.assertNotIn("len(rows)", error)
+
+    def test_report_a_correctable_input_problem_before_unrelated_log_text(self):
+        for code, error, hint in (
+            ("FONT = {}\nprint(FONT['0'])", "KeyError", "glyphs"),
+            ("assert len('abc'.split()) == 2", "AssertionError", None),
+            ("row = '.' * 23\nassert len(row) == 24", "AssertionError", "row width"),
+            ("print('palette conflicts')\nprint(sum([[0,1], [2,3]]))", "TypeError", "Flatten"),
+            ("for r, g, b in [(1, 2, 3, 4)]: pass", "ValueError", "triples"),
+            ("colors = {k: [x for k, x in {}.items()]}", "NameError", "outer dictionary"),
+            ("tile = '.'\nprint(tile & 1)", "TypeError", "grid"),
+            ("raise ValueError('Use a rectangular grid of whole 8×8 blocks. Got 24×25.')", "ValueError", "height"),
+            ("raise ValueError(\"Pixel (1, 1) needs an index 0–3. Got '.'.\")", "ValueError", "grid"),
+            (
+                "class Pen:\n"
+                "    def rectangle(self, rect): raise ValueError('y1 must be greater than or equal to y0')\n"
+                "Pen().rectangle((1, 2, 3, 0))",
+                "ValueError",
+                "positive",
+            ),
+        ):
+            with self.subTest(code=code):
+                result = self.failed(code)
+                self.assertIn(error, result["error"])
+                if hint:
+                    self.assertIn(hint, result["nextStep"])
+                else:
+                    self.assertNotIn("row width", result["nextStep"])
+
     def test_suggest_a_staged_helper_without_running_a_different_script(self):
         (self.scratch / "make_art.py").write_text("open('scratch/ran', 'w').close()")
         answer = self.run_script("scratch/make-art.py")
@@ -220,6 +318,8 @@ class ScriptDiagnostics(ComponentCase):
             ("raise ValueError('too many unique tiles (257)')", "ValueError", "gbatlas"),
             ("open('outside/frames/example.png')", "FileNotFoundError", "chromatic_emulator_inspect"),
             ("raise ValueError('3 palette conflicts')", "ValueError", "slots=8"),
+            ("raise ValueError('block palette conflict 1,7')", "ValueError", "default palette"),
+            ("assert False, 'sprite tile 1 merged'", "AssertionError", "flip flags"),
         ):
             with self.subTest(code=code):
                 result = self.failed(code)
