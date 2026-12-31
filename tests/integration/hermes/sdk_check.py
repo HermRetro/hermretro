@@ -240,8 +240,9 @@ class Probe(unittest.TestCase):
                 with patch("backend.hermes.scope.authorize", return_value=None):
                     self.assertEqual(invoke(call, arguments), "simulated")
                 resolve.assert_called_once_with(item)
-                resolve.reset_mock()
+                handler.assert_called_once()
                 self.assertIs(type(handler.call_args.args[0]["durationSeconds"]), type(duration))
+            resolve.reset_mock()
 
     def check_shared_process(self, root, status, get_plugin_manager, registry):
         # A gateway can serve both profiles in the same process. Only the
