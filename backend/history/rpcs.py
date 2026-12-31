@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .. import game
+from .. import game, player
 from ..hermes import host
 from ..hermes.declare import rpc
-from . import snapshots
+from . import previews, review, snapshots
 from .build_refs import confirm_build_calls
 
 logger = host.logger
@@ -32,7 +32,10 @@ def rpc_builds(ctx):
             listed = snapshots.list_snapshots(_snapshots_dir(), library_id, stored=stored, identity=identity)
             if stored:
                 confirm_build_calls(host.profile_home() / "state.db", stored, listed)
-            return {"ok": True, "builds": listed}
+            if listed:
+                previews.attach(_snapshots_dir() / library_id, root, listed)
+                return {"ok": True, "builds": listed, "canReview": True}
+            return {"ok": True, "builds": []}
         except Exception as error:
             logger.exception("hermretro builds failed")
             return {"ok": False, "code": "ERROR", "error": f"{type(error).__name__}: {error}"}
@@ -60,6 +63,7 @@ def rpc_build_restore(ctx):
                     identifier,
                     build_ref=params.get("buildRef"),
                     build_at=params.get("buildAt"),
+                    review=params.get("review"),
                     identity=game.layout.game_identity(root),
                 )
             if restored.get("problems"):
@@ -72,3 +76,54 @@ def rpc_build_restore(ctx):
             return {"ok": False, "code": "ERROR", "error": f"{type(error).__name__}: {error}"}
 
     return build_restore
+
+
+@rpc("build_review")
+def rpc_build_review(ctx):
+    def build_review(params, **_kwargs):
+        params = params if isinstance(params, dict) else {}
+        library_id = str(params.get("game") or "")
+        root = host.game_root(library_id)
+        if root is None or not game.ownership.chat_allowed(root):
+            return {"ok": False, "code": "NO_SOURCE", "error": "No game files to restore."}
+        try:
+            with game.game_card.folder_lock(root):
+                if root.resolve(strict=True) != root.absolute():
+                    raise OSError("The game moved.")
+                return review.compare(
+                    _snapshots_dir() / library_id, library_id, root, str(params.get("id") or ""), params.get("buildRef")
+                )
+        except snapshots.SnapshotError as error:
+            return {"ok": False, "code": error.code, "error": str(error)}
+        except (OSError, RuntimeError):
+            return {"ok": False, "code": "UNAVAILABLE", "error": "Could not check the game files."}
+
+    return build_review
+
+
+@rpc("build_preview")
+def rpc_build_preview(ctx):
+    def build_preview(params, **_kwargs):
+        params = params if isinstance(params, dict) else {}
+        library_id = str(params.get("game") or "")
+        root = host.game_root(library_id)
+        if root is None or not game.ownership.chat_allowed(root):
+            return {"ok": False, "code": "NO_GAME", "error": "Game unavailable."}
+        try:
+            with game.game_card.folder_lock(root):
+                if root.resolve(strict=True) != root.absolute():
+                    raise OSError("The game moved.")
+                data = previews.load(
+                    _snapshots_dir() / library_id,
+                    library_id,
+                    game.layout.game_identity(root),
+                    str(params.get("id") or ""),
+                    str(params.get("buildRef") or ""),
+                )
+            if data and (info := game.cartridge.check_bytes(data))["ok"]:
+                return {"ok": True, **player.guest_url(data, info["colour"], info["title"])}
+        except (OSError, RuntimeError, player.PlayerError):
+            logger.warning("hermretro: could not open the saved build", exc_info=True)
+        return {"ok": False, "code": "UNAVAILABLE", "error": "Preview unavailable."}
+
+    return build_preview

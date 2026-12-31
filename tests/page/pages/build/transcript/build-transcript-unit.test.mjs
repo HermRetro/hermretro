@@ -5,6 +5,20 @@ import { registerAliases } from '../../../aliases.mjs'
 
 registerAliases()
 
+test('an identical rebuild in another chat needs the live file and matching playable ROM to be current', async () => {
+  const { historyRows } = await import('#pages/build/header/build-snapshots.js')
+  const game = { state: 'ready', rom: { sha256: 'one' }, web: { sha256: 'one' } }
+  const builds = [{ state: 'built', key: 'a', buildRef: 'a', romSha256: 'one' }]
+  const copies = [{ id: '10', reason: 'build', at: 10, buildRefs: ['a', 'b'], previews: [
+    { ref: 'b', at: 20, sha256: 'one', live: true }, { ref: 'a', at: 10, sha256: 'one', live: false }
+  ] }]
+  const [old, live] = historyRows(builds, copies, game)
+  assert.ok(old.matches && !old.current)
+  assert.ok(live.current && live.snapshot.buildRef === 'b')
+  assert.ok(!historyRows(builds, copies, { ...game, web: { sha256: 'other' } }).some(row => row.current))
+  assert.ok(!historyRows(builds, copies, { ...game, state: 'changed' }).some(row => row.current))
+})
+
 test('provider markup is hidden across segments without changing ordinary chat or the original messages', async () => {
   const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
   const user = { kind: 'user', text: 'Explain <tool_call>.' }

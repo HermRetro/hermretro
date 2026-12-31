@@ -115,7 +115,16 @@ backup protected during a restore.
   when a stored result in the bound conversation carries the recorded build reference. The page uses
   these two fields together when the gateway omits a result body. Without a confirmed match or a result
   body that establishes the outcome, the build shows as unknown. Historical times in `builds` use milliseconds.
-  An unmatched legacy snapshot or before-restore backup is selectable by its saved date and time.
+  Saved builds from other conversations and before-restore backups are selectable by date and time.
+- Successful game builds with a verified output can keep a playable ROM. `previews.json`
+  in the game's snapshot folder maps up to 200 build references to their saved files and
+  `preview-<sha256>.gb`. Each game retains up to 32 MiB of unique ROMs. Listing reads the index
+  and checks a file stamp to distinguish rebuilds with identical bytes.
+  `build_preview` checks ownership, reference, digest and cartridge before starting a guest player.
+  The source snapshot is restorable even if its preview has expired.
+- `build_review` compares the selection to the live project. Its `review` value binds both
+  fingerprints. A restore using a stale comparison returns `CHANGED` before making a backup
+  or replacing files. Older callers can omit the comparison.
 - Under one per-game lock, `build_restore` verifies the supplied `buildRef` or historical `buildAt`
   against the selected snapshot. An explicitly selected saved snapshot supplies its `id`. Either
   selection checks the saved file count, byte total and fingerprint. The restore then
@@ -129,7 +138,7 @@ backup protected during a restore.
   to that inode's stamp for verifying remaining links. A final scan verifies the resulting project
   paths and contents against the selected snapshot. An unexpected file is preserved and reported.
   Incomplete restores include the verified backup ID, operation counts and up to 20 file problems.
-  A complete restore requests a rebuild.
+  The page uses `backupAt` to identify the backup. A complete restore requests a rebuild.
 
 ## The game card (`game.json` + `cover.png`)
 

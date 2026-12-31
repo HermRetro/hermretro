@@ -260,13 +260,14 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   Edited since build #n / Build #n didn't finish / No builds yet) and Builds ▾: every build newest
   first, with Show to jump to the build's turn and highlight it. Restore matches a completed build to its
   saved snapshot by reference. Compact result rows use the call ID and exact result timestamp
-  confirmed for that reference. The current build offers Restore after the project changes.
-  Legacy snapshots without an exact match and before-restore backups appear by date and time,
-  including for games without a conversation. Backup rows also show the ID. Confirming a selection
-  calls `build_restore` to save the current project and put the earlier files back. A complete restore
-  submits a rebuild and opens a conversation when needed. An incomplete restore shows the file
-  problem and the ID of the backup users can select in Builds. A failed rebuild submission reports
-  that the files were restored. Open in full chat stays in the switcher's right-click menu and the
+  confirmed for that reference. Current requires an up-to-date game and matching ROM digest.
+  A file stamp distinguishes identical rebuilds. Dated entries include builds from other chats, legacy snapshots and backups.
+  Preview runs a verified saved ROM in the guest player without using the game's battery save.
+  Restore and Undo restore request file counts with `build_review`. Confirming sends the comparison
+  to `build_restore`, which checks for intervening edits and backs up the project. The newest backup
+  offers Undo restore. A complete restore submits a rebuild and opens a conversation when needed.
+  Retry rebuild resends only that request. An incomplete restore identifies the backup by date.
+  Open in full chat stays in the switcher's right-click menu and the
   stuck status.
 - **@ assets.** Typing `@` (at the start or after a space) in the message box, or its @ Asset button,
   lists the game's pictures from the `assets` RPC; what follows filters by name or file, ↑/↓ and

@@ -4,7 +4,6 @@ never change that one), and symbolic links are skipped everywhere (never followe
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import shutil
@@ -21,7 +20,7 @@ from ..system.errors import CodedError
 from ..system.locks import file_lock, history_lock
 from ..system.host_os import clone_file, ignores_case, supports_file_clone
 from . import clone_source
-from .build_refs import build_history, cached_listing, public_snapshot, record_build
+from .build_refs import build_history, cached_listing, fingerprint as _fingerprint, public_snapshot, record_build
 from .restore_files import (
     Digest,
     DirectoryId,
@@ -63,6 +62,15 @@ class SavedSnapshot:
     files: dict[str, Path]
     digests: dict[str, Digest]
     stamps: dict[str, tuple[FileStamp, Digest]]
+
+    def restorable(self, root: Path) -> dict[str, Digest]:
+        # Older snapshots can contain save files or other folders now protected.
+        folds = ignores_case(root)
+        return {
+            name: digest
+            for name, digest in self.digests.items()
+            if "/" not in name or not _excluded(name.partition("/")[0], folds)
+        }
 
 
 def _excluded(name: str, folds: bool) -> bool:
@@ -113,19 +121,11 @@ def walk(root: Path, *, stored: bool = False, live: LiveTree | None = None) -> d
     return found
 
 
-def _fingerprint(digests: dict[str, tuple[int, str]]) -> str:
-    digest = hashlib.sha256()
-    for relative in sorted(digests):
-        size, sha = digests[relative]
-        digest.update(f"{relative}\0{size}\0{sha}\n".encode("utf-8", "surrogateescape"))
-    return digest.hexdigest()
-
-
 def game_dir(base: Path, game: str) -> Path:
     return Path(base) / game
 
 
-def _write_json(path: Path, value: dict) -> None:
+def _write_json(path: Path, value: dict | list) -> None:
     safe_io.atomic_write_json(path, value, indent=1, sort_keys=True, create_parent=False, suffix=".part")
 
 
@@ -162,8 +162,10 @@ def _snapshot_id(value: str) -> bool:
 def _listing_meta(folder: Path) -> dict | None:
     path = folder / META
     try:
-        info = path.stat()
-        if stat.S_ISREG(info.st_mode) and info.st_ino and info.st_ctime_ns:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode):
+            return None
+        if info.st_ino and info.st_ctime_ns:
             return cached_listing(path, shelf_reads.stamp(info))
     except ValueError:
         return None
@@ -177,8 +179,9 @@ def list_snapshots(base: Path, game: str, *, stored: str | None = None, identity
     listed = []
     for identifier in _ids(folder):
         meta = _listing_meta(folder / identifier)
-        if meta is not None and not other_game(meta, identity):
-            listed.append(public_snapshot(meta, identifier, stored))
+        if meta is None or meta.get("game") != game or meta.get("reason") not in REASONS or other_game(meta, identity):
+            continue
+        listed.append(public_snapshot(meta, identifier, stored))
     return listed
 
 
@@ -356,6 +359,7 @@ def _take_locked(
     *,
     live: LiveTree | None = None,
     selected: SavedSnapshot | None = None,
+    review: str | None = None,
     build_ref: str | None = None,
     build_call: tuple[str, str] | None = None,
     identity: str | None = None,
@@ -367,6 +371,8 @@ def _take_locked(
     if total > MAX_BYTES:
         return {"skipped": f"larger than {MAX_BYTES // (1024 * 1024)} MB"}
     fingerprint = _fingerprint(digests)
+    if review is not None and selected and review != fingerprint + selected.meta["fingerprint"]:
+        raise SnapshotError("CHANGED", "The files changed. Review this restore again.")
     at = int(now_ms if now_ms is not None else time.time() * 1000)
     from_id = selected.id if selected is not None else None
     newest = next(iter(_ids(folder)), None)
@@ -390,7 +396,7 @@ def _take_locked(
                     meta["backup"] = {"at": at, "from": from_id}
                 if reason == "build" or from_id:
                     _write_json(folder / previous.id / META, meta)
-                return {"id": previous.id, "created": False}
+                return {"id": previous.id, "created": False, **({"at": at} if from_id else {})}
             newest = None  # a changed or damaged snapshot is never reused
     occurrence = at
     while os.path.lexists(folder / str(at)) or os.path.lexists(folder / f"{at}.part"):
@@ -468,7 +474,7 @@ def _take_locked(
         shutil.rmtree(partial, ignore_errors=True)
         raise
     _prune(folder, keep, protect={str(at), from_id})
-    return {"id": str(at), "created": True}
+    return {"id": str(at), "created": True, **({"at": at} if from_id else {})}
 
 
 def _check_tree(
@@ -534,6 +540,7 @@ def restore(
     *,
     build_ref: str | None = None,
     build_at: int | None = None,
+    review: str | None = None,
     now_ms: int | None = None,
     identity: str | None = None,
 ) -> dict:
@@ -550,7 +557,7 @@ def restore(
         except OSError as error:
             raise SnapshotError("NO_GAME", f"The registered project folder could not be opened ({error}).") from error
         selected = _read_snapshot(folder / identifier, game)
-        meta, wanted, digests = selected.meta, selected.files, selected.digests
+        meta = selected.meta
         if other_game(meta, identity):
             raise SnapshotError("MISSING", "That build is no longer kept.")
         if (build_ref is not None and build_ref not in build_history(meta, "buildRefs")) or (
@@ -571,6 +578,7 @@ def restore(
                 now_ms,
                 KEEP,
                 selected=selected,
+                review=review,
                 live=live,
                 identity=identity,
             )
@@ -578,18 +586,13 @@ def restore(
             raise SnapshotError("BACKUP_FAILED", f"The current project could not be backed up ({error}).") from error
         if backup.get("skipped"):
             raise SnapshotError("TOO_LARGE", "The current project could not be backed up (" + backup["skipped"] + ").")
-        # Older snapshots can contain files in a folder that is now excluded, in any case where the volume folds it.
-        folds = ignores_case(root)
-        wanted = {
-            name: path
-            for name, path in wanted.items()
-            if "/" not in name or not _excluded(name.partition("/")[0], folds)
-        }
-        digests = {name: digests[name] for name in wanted}
+        digests = selected.restorable(root)
+        wanted = {name: selected.files[name] for name in digests}
         changed, removed, problems = _restore_files(root, wanted, digests, live)
         if not problems:
             problems = _verify_restore(root, root_id, digests)
     answer = {"restored": identifier, "backup": backup["id"], "changed": changed, "removed": removed}
     if problems:
+        answer["backupAt"] = backup["at"]
         answer["problems"] = problems[:20]
     return answer

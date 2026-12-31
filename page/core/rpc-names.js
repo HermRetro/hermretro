@@ -28,7 +28,9 @@ export const RPC_NAMES = Object.freeze({
   benchmark_timeline: `plugin.${ID}.benchmark_timeline`,
   benchmark_transcript: `plugin.${ID}.benchmark_transcript`,
   build: `plugin.${ID}.build`,
+  build_preview: `plugin.${ID}.build_preview`,
   build_restore: `plugin.${ID}.build_restore`,
+  build_review: `plugin.${ID}.build_review`,
   builds: `plugin.${ID}.builds`,
   capture_image: `plugin.${ID}.capture_image`,
   captures: `plugin.${ID}.captures`,
@@ -91,7 +93,9 @@ export const RPC_BENCHMARK_SETUP_SAVE = RPC_NAMES.benchmark_setup_save // backen
 export const RPC_BENCHMARK_TIMELINE = RPC_NAMES.benchmark_timeline // backend/benchmark/rpcs.py
 export const RPC_BENCHMARK_TRANSCRIPT = RPC_NAMES.benchmark_transcript // backend/benchmark/rpcs.py
 export const RPC_BUILD = RPC_NAMES.build // backend/build/gateway/build_rpcs.py
+export const RPC_BUILD_PREVIEW = RPC_NAMES.build_preview // backend/history/rpcs.py
 export const RPC_BUILD_RESTORE = RPC_NAMES.build_restore // backend/history/rpcs.py
+export const RPC_BUILD_REVIEW = RPC_NAMES.build_review // backend/history/rpcs.py
 export const RPC_BUILDS = RPC_NAMES.builds // backend/history/rpcs.py
 export const RPC_CAPTURE_IMAGE = RPC_NAMES.capture_image // backend/player/rpcs.py
 export const RPC_CAPTURES = RPC_NAMES.captures // backend/player/rpcs.py

@@ -1,4 +1,5 @@
 import { Slot } from '#core/slots.js'
+import { routingVisit, studioConnection } from '#core/routing.js'
 import { Button, jsx, jsxs, useEffect, useRef, useState, useValue } from '#sdk'
 import { Background } from '#core/background.js'
 import { AGENT } from '#core/ids.js'
@@ -52,6 +53,21 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
 
   useEffect(() => setPopup(null), [shownStored, game?.id])
 
+  const lastBuild = builds.at(-1)
+  const completedBuild = lastBuild?.buildRef ?? lastBuild?.key
+  const refreshed = useRef(null)
+  // Some turns compile without presenting a player. Refresh the shelf once for that
+  // result so the header and Builds use the ROM actually on disk, including after Undo.
+  useEffect(() => {
+    if (!shownStored || !completedBuild || shownChat?.busy || shownChat?.opening) return
+    const previous = refreshed.current
+    refreshed.current = { stored: shownStored, completedBuild }
+    if (!shownChat?.lastCompleteAt || (previous?.stored === shownStored && previous.completedBuild === completedBuild)) return
+    if (lastBuild.state !== 'built' || game?.state !== 'ready' || !lastBuild.romSha256 || lastBuild.romSha256 !== game.rom?.sha256) {
+      onLibraryChanged()
+    }
+  }, [shownStored, completedBuild, shownChat?.busy, shownChat?.opening, shownChat?.lastCompleteAt])
+
   const switcher = jsx(BuildSwitcher, {
     entries,
     library,
@@ -84,15 +100,16 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
             game && !elsewhere ? jsx(Slot, { name: 'build.gameActions', props: { ctx, game, busy: updating, conversation: conv } }) : null,
             game && !elsewhere
               ? jsx(BuildsMenu, {
-                  builds,
+                  ctx, builds,
                   busy: Boolean(shownChat?.busy || shownChat?.opening || shownChat?.missing || shownChat?.failure || startingGame || updating),
                   game,
                   stored: shownStored,
-                  onRestore: (snapshot, target, buildTitle) => !refuseWhileUpdating() && restoreProjectBuild(
-                    game.id, snapshot, target, buildTitle, (text, shown) => send(text, [], shown, { mustLand: true }), onLibraryChanged
+                  onRebuild: (text, shown) => !refuseWhileUpdating() && send(text, [], shown, { mustLand: true }),
+                  onRestore: (snapshot, target, buildTitle, rebuild) => !refuseWhileUpdating() && restoreProjectBuild(
+                    game.id, snapshot, target, buildTitle, rebuild, onLibraryChanged
                   ),
                   onShow: key => setFocusTurn({ key, stored: shownStored })
-                }, game.id)
+                }, JSON.stringify([routingVisit().id, studioConnection(), game.id, game.gameIdentity]))
               : null,
             pendingItem && !shownChat?.busy
               ? jsx(Button, { onClick: () => void discard(pendingItem), size: 'sm', variant: 'ghost', children: 'Discard' })

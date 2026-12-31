@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -11,12 +12,24 @@ from ..hermes import api as hermes_api
 
 _BUILD_REF_PREFIX = re.compile(r'^\{\s*"buildRef"\s*:\s*"([0-9a-f]{32})"\s*[,}]')
 _SPILL_PREVIEW = re.compile(r"^Preview \(first [0-9]+ chars\):\n", re.MULTILINE)
-_LISTING_FIELDS = ("identity", "at", "builds", "files", "bytes", "reason", "buildRefs", "buildCalls", "from", "backup")
+_LISTING_FIELDS = (
+    "game",
+    "identity",
+    "at",
+    "builds",
+    "files",
+    "bytes",
+    "reason",
+    "buildRefs",
+    "buildCalls",
+    "from",
+    "backup",
+)
 
 
 @lru_cache(maxsize=128)
 def cached_listing(path: Path, revision: tuple[int, ...]) -> dict | None:
-    """Keep only the fields needed by other_game and public_snapshot, never the per-file digests and stamps."""
+    """Keep only the fields needed for listing and identity checks, never the per-file digests and stamps."""
     with path.open(encoding="utf-8") as source:
         text = source.read()
         if shelf_reads.stamp(os.fstat(source.fileno())) != revision:
@@ -25,6 +38,14 @@ def cached_listing(path: Path, revision: tuple[int, ...]) -> dict | None:
     if not isinstance(meta, dict):
         return None
     return {key: meta[key] for key in _LISTING_FIELDS if key in meta}
+
+
+def fingerprint(digests: dict[str, tuple[int, str]]) -> str:
+    digest = hashlib.sha256()
+    for relative in sorted(digests):
+        size, sha = digests[relative]
+        digest.update(f"{relative}\0{size}\0{sha}\n".encode("utf-8", "surrogateescape"))
+    return digest.hexdigest()
 
 
 def build_history(meta: dict, key: str) -> list:
