@@ -1,10 +1,12 @@
 import { atom, createContext, useCallback, useContext, useLayoutEffect, useRef, useSyncExternalStore, useValue } from '#sdk'
 import { callStudioOnly } from '#core/backend.js'
+import { routingVisit, studioConnection } from '#core/routing.js'
 import { RPC_ASSET } from '#core/rpc.js'
 
 /** Every image is asked for as that game's: the backend answers only its files and the saved frames, so a reply in
  *  one game's chat never shows another game's. */
 export const AssetGame = createContext(null)
+export const AssetIdentity = createContext(null)
 
 /** True around a part of the page that is far from view: its pictures are not asked for until it is false (what is
  *  already loaded still shows). */
@@ -15,6 +17,7 @@ const activeAssets = new Map()
 const assetCache = new Map()
 const unusedCachedAssets = new Set()
 const assetQueue = new Set()
+const selectedAssets = new Set()
 const PUT_BACK = atom(0)
 const ASSET_CACHE_LIMIT = 200
 const ASSET_CACHE_BYTES = 32 * 1024 * 1024
@@ -23,7 +26,8 @@ const LOADING_ASSET = { state: 'loading' }
 const NO_ASSET = { state: 'none' }
 let cachedBytes = 0, assetsLoading = 0, pumpScheduled = false
 
-const assetKey = (path, version, root) => JSON.stringify([root, path, version])
+export const assetVisit = () => JSON.stringify([routingVisit().id, studioConnection()])
+const assetKey = (path, version, root, visit, identity) => JSON.stringify([visit, identity, root, path, version])
 const findAsset = key => activeAssets.get(key) ?? assetCache.get(key)
 const expired = entry => Boolean(entry?.failedAt) && Date.now() - entry.failedAt > ASSET_RETRY_MS
 
@@ -38,9 +42,11 @@ function dropCachedAsset(key) {
 }
 
 function keepCachedAsset(entry) {
-  // Budget the retained data URL and metadata as two bytes per character. Decoded images belong to their views.
+  // Include RGBA storage for the decoded image and up to two recolored copies of a sprite.
   const { dataUrl = '', ...metadata } = entry.result.asset ?? {}
-  const bytes = 2 * (entry.key.length + dataUrl.length + JSON.stringify(metadata).length)
+  const pixels = (metadata.width || 0) * (metadata.height || 0)
+  const copies = metadata.sprite || metadata.kind === 'sprite' ? 3 : 1
+  const bytes = 4 * pixels * copies + 2 * (entry.key.length + dataUrl.length + JSON.stringify(metadata).length)
 
   // A completed request with no view may use spare room, but should not evict art from the current game.
   const spare = assetCache.size < ASSET_CACHE_LIMIT && cachedBytes + bytes <= ASSET_CACHE_BYTES
@@ -67,7 +73,7 @@ async function loadAsset(entry) {
     const saved = typeof version === 'string' && version.startsWith('kept:') ? version.slice(5) : null
     const answer = await callStudioOnly(RPC_ASSET, { path, root, ...(saved ? { version: saved } : at ? { at } : {}) }, 20_000)
 
-    result = answer?.ok && typeof answer.dataUrl === 'string'
+    result = answer?.ok && typeof answer.dataUrl === 'string' && answer.dataUrl.length > 0
       ? { state: 'ok', asset: answer }
       : { state: 'none', code: answer?.code ?? null }
   } catch {
@@ -92,10 +98,11 @@ async function loadAsset(entry) {
 function pumpAssets() {
   pumpScheduled = false
   while (assetsLoading < 4 && assetQueue.size) {
-    const entry = assetQueue.values().next().value
+    const entry = selectedAssets.values().next().value ?? assetQueue.values().next().value
 
+    selectedAssets.delete(entry)
     assetQueue.delete(entry)
-    if (!entry.listeners.size) {
+    if (!entry.listeners.size || entry.visit !== assetVisit()) {
       activeAssets.delete(entry.key)
 
       continue
@@ -117,13 +124,14 @@ function scheduleAssetPump() {
   }
 }
 
-export function subscribeAsset(path, version, root, listener) {
-  const key = assetKey(path, version, root)
+export function subscribeAsset(path, version, root, listener, priority = false, identity = null) {
+  const visit = assetVisit()
+  const key = assetKey(path, version, root, visit, identity)
   let entry = findAsset(key)
   const retry = expired(entry)
 
   if (!entry) {
-    entry = { key, path, version, root, listeners: new Set(), result: LOADING_ASSET, failedAt: 0 }
+    entry = { key, path, version, root, visit, priority: 0, listeners: new Set(), result: LOADING_ASSET, failedAt: 0 }
     assetQueue.add(entry)
   } else if (retry) {
     dropCachedAsset(key)
@@ -137,6 +145,8 @@ export function subscribeAsset(path, version, root, listener) {
 
   activeAssets.set(key, entry)
   entry.listeners.add(listener)
+  if (priority) entry.priority++
+  if (entry.priority && assetQueue.has(entry)) selectedAssets.add(entry)
   scheduleAssetPump()
   if (retry) {
     for (const notify of entry.listeners) notify(entry.result)
@@ -145,7 +155,9 @@ export function subscribeAsset(path, version, root, listener) {
   }
 
   return () => {
-    entry.listeners.delete(listener)
+    if (!entry.listeners.delete(listener)) return
+    if (priority) entry.priority--
+    if (!entry.priority) selectedAssets.delete(entry)
     if (!entry.listeners.size) {
       queueMicrotask(() => {
         if (entry.listeners.size || activeAssets.get(key) !== entry) return
@@ -168,6 +180,7 @@ export function forgetAsset(...paths) {
   for (const [key, entry] of activeAssets) {
     if (matches(entry)) {
       activeAssets.delete(key)
+      selectedAssets.delete(entry)
       assetQueue.delete(entry)
     }
   }
@@ -180,15 +193,17 @@ export function usePutBack() {
   return useValue(PUT_BACK)
 }
 
-export function useAsset(path, version) {
+export function useAsset(path, version, priority = false) {
   const putBack = usePutBack()
   const root = useContext(AssetGame)
+  const identity = useContext(AssetIdentity)
   const held = useContext(AssetHold)
-  const key = path ? assetKey(path, version, root) : null
+  const visit = assetVisit()
+  const key = path ? assetKey(path, version, root, visit, identity) : null
   const retry = key && !held ? expired(findAsset(key)) : false
   const subscribe = useCallback(
-    listener => path && !held ? subscribeAsset(path, version, root, listener) : () => {},
-    [path, version, root, putBack, retry, held]
+    listener => path && !held ? subscribeAsset(path, version, root, listener, priority, identity) : () => {},
+    [path, version, root, visit, identity, putBack, retry, held, priority]
   )
 
   return useSyncExternalStore(subscribe, () => key ? (findAsset(key)?.result ?? LOADING_ASSET) : NO_ASSET)
@@ -197,19 +212,21 @@ export function useAsset(path, version) {
 /** Keep a loaded popup opener mounted while its image refreshes for the same game and version. */
 export function useAssetPreview(path, version) {
   const root = useContext(AssetGame)
+  const identity = useContext(AssetIdentity)
+  const visit = assetVisit()
   const result = useAsset(path, version)
   const { state, asset } = result
   const previous = useRef(null)
 
   useLayoutEffect(() => {
     if (state !== 'loading') {
-      previous.current = state === 'ok' ? { path, version, root, asset } : null
+      previous.current = state === 'ok' ? { path, version, root, visit, identity, asset } : null
     }
-  }, [path, version, root, state, asset])
+  }, [path, version, root, visit, identity, state, asset])
 
   const kept = previous.current
 
-  return state === 'loading' && kept?.path === path && kept.version === version && kept.root === root
+  return state === 'loading' && kept?.path === path && kept.version === version && kept.root === root && kept.visit === visit && kept.identity === identity
     ? { state: 'ok', asset: kept.asset }
     : result
 }

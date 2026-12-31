@@ -8,8 +8,8 @@ export const SCREEN = { width: 160, height: 144 }
 
 export function OnBackground({ background, sprite, image, colors, animation, tiles, scale }) {
   const ref = useRef(null)
-  const { asset: loaded } = useAsset(background.path, background.version)
-  const backdrop = useImage(loaded?.dataUrl, loaded)
+  const { asset: loaded } = useAsset(background.path, background.version, true)
+  const backdrop = useImage(loaded)
   const { canvasWidth: width, canvasHeight: height } = sprite
 
   useLayoutEffect(() => {

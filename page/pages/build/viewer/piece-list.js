@@ -1,9 +1,12 @@
-import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
+import { Codicon, jsx, jsxs, memo, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { useAsset } from '#pages/build/assets/cache.js'
-import { AssetImage } from '#pages/build/assets/images.js'
+import { CatalogStatus } from '#pages/build/assets/catalog.js'
+import { AssetImage, SheetFrame } from '#pages/build/assets/images.js'
 import { baseName } from '#core/paths.js'
 import { stateAnimation } from './pieces.js'
 import { SpriteFrameCanvas } from './stage.js'
+
+const observers = new Map()
 
 export function useInList(rootOf = node => node.parentElement) {
   const ref = useRef(null)
@@ -16,20 +19,29 @@ export function useInList(rootOf = node => node.parentElement) {
       return undefined
     }
 
-    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { root: rootOf(node), rootMargin: '120px' })
-
+    const root = rootOf(node)
+    if (!observers.has(root)) {
+      const targets = new Map()
+      const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) targets.get(entry.target)?.(entry.isIntersecting)
+      }, { root, rootMargin: '120px' })
+      observers.set(root, { observer, targets })
+    }
+    const { observer, targets } = observers.get(root)
+    targets.set(node, setNear)
     observer.observe(node)
 
-    return () => observer.disconnect()
+    return () => {
+      targets.delete(node)
+      observer.unobserve(node)
+      if (!targets.size) {
+        observer.disconnect()
+        observers.delete(root)
+      }
+    }
   }, [])
 
   return [ref, near]
-}
-
-function PieceName({ piece }) {
-  const { asset: loaded } = useAsset(piece.path, piece.version)
-
-  return jsx('span', { className: 'cs-v-row-name', children: piece.name ?? loaded?.name ?? baseName(piece.path) })
 }
 
 export function PieceThumb({ piece, near }) {
@@ -39,11 +51,7 @@ export function PieceThumb({ piece, near }) {
 function PieceRow({ piece, on, noted, sprite, onPick }) {
   const [ref, near] = useInList()
 
-  useEffect(() => {
-    if (on) {
-      ref.current?.scrollIntoView?.({ block: 'nearest' })
-    }
-  }, [on])
+  const { asset: loaded } = useAsset(near || on || sprite ? piece.path : null, piece.version)
 
   return jsxs('button', {
     'aria-pressed': on,
@@ -53,8 +61,8 @@ function PieceRow({ piece, on, noted, sprite, onPick }) {
     type: 'button',
     children: [
       piece.kind === 'sprite' ? jsx(Codicon, { name: sprite ? 'chevron-down' : 'chevron-right', size: 12 }) : null,
-      jsx(PieceThumb, { near: near || on, piece }),
-      near || on ? jsx(PieceName, { piece }) : jsx('span', { className: 'cs-v-row-name', children: piece.name ?? baseName(piece.path) }),
+      jsx('span', { 'aria-hidden': true, className: `cs-v-th${piece.kind === 'background' ? ' wide' : ''}`, children: loaded ? jsx(SheetFrame, { loaded }) : null }),
+      jsx('span', { className: 'cs-v-row-name', children: piece.name ?? loaded?.name ?? baseName(piece.path) }),
       noted ? jsx('em', { 'aria-label': 'Noted' }) : sprite?.states.length > 1 ? jsx('i', { children: sprite.states.length }) : null
     ]
   })
@@ -83,11 +91,24 @@ function StateRow({ sprite, state, position }) {
   })
 }
 
-export function PieceList({ sections, selected, notes, sprite, onPick }) {
+export const PieceList = memo(function PieceList({ catalog, sections, selected, notes, sprite, onPick, follow }) {
+  const list = useRef(null)
+  useLayoutEffect(() => {
+    const row = list.current?.querySelector('.cs-v-row.on')
+    // Metadata may expand the selected row into states after keyboard focus first arrived.
+    const focused = document.activeElement
+    if (follow.current || (list.current?.contains(focused) && focused?.matches('.cs-v-row'))) {
+      row?.focus({ preventScroll: true })
+    }
+    follow.current = false
+    row?.scrollIntoView?.({ block: 'nearest' })
+  }, [selected, sprite?.stateIndex])
+
   return jsx('nav', {
     'aria-label': 'Pieces',
     className: 'cs-v-list',
-    children: sections.map(([name, pieces]) => [
+    ref: list,
+    children: [jsx(CatalogStatus, { catalog }, 'status'), ...sections.map(([name, pieces]) => [
       jsx('small', { children: name }, `h:${name}`),
       ...pieces.flatMap(piece => {
         const on = piece === selected
@@ -98,6 +119,6 @@ export function PieceList({ sections, selected, notes, sprite, onPick }) {
           ...(expanded ? sprite.states.map((state, position) => jsx(StateRow, { position, sprite, state }, `${piece.key}:${position}`)) : [])
         ]
       })
-    ])
+    ])]
   })
-}
+})

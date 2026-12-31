@@ -35,6 +35,63 @@ class AssetListLimit(unittest.TestCase):
         self.assertEqual(answer["assets"][-1]["name"], "image398")
         self.assertIs(answer["truncated"], True)
 
+    def test_pages_follow_folder_and_component_order_even_if_the_last_file_disappears(self):
+        paths = [
+            "sprites/a/old.png",
+            "sprites/b/leaf.png",
+            "sprites/b.png",
+            "backgrounds/a.png",
+            "ui/z.png",
+            "fonts/a.png",
+        ]
+        for name in paths:
+            path = self.root / "assets" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"picture")
+        read = assets_rpcs.rpc_assets(None)
+        with mock.patch.object(assets_rpcs, "ASSET_LIST_LIMIT", 3):
+            first = read({"game": self.game})
+            self.assertEqual(first["next"], "assets/sprites/b/leaf.png")
+            (self.root / first["next"]).unlink()
+            with mock.patch.object(Path, "iterdir", autospec=True, side_effect=Path.iterdir) as walk:
+                second = read({"game": self.game, "after": first["next"]})
+            self.assertNotIn(self.root / "assets/sprites/a", [call.args[0] for call in walk.call_args_list])
+            third = read({"game": self.game, "after": second["next"]})
+        self.assertFalse(third["truncated"])
+        self.assertNotIn("next", third)
+        self.assertEqual(
+            [row["relative"] for page in (first, second, third) for row in page["assets"]],
+            ["cover.png", *("assets/" + name for name in paths)],
+        )
+
+    def test_cover_cursor_and_nested_game_on_later_page(self):
+        add_images(self.root, 2)
+        nested = self.root / "assets/sprites/Another"
+        add_images(nested, 2)
+        self.assertIsNotNone(host.registry().upsert(str(nested)))
+        read = assets_rpcs.rpc_assets(None)
+        with mock.patch.object(assets_rpcs, "ASSET_LIST_LIMIT", 1):
+            first = read({"root": str(self.root)})
+            self.assertEqual(first["next"], "cover.png")
+            second = read({"root": str(self.root), "after": first["next"]})
+            self.assertEqual(second["assets"][0]["name"], "image000")
+            third = read({"root": str(self.root), "after": second["next"]})
+            self.assertEqual(third["assets"][0]["name"], "image001")
+            self.assertFalse(third["truncated"])
+
+    def test_invalid_cursors_do_not_restart_or_change_the_walk(self):
+        for value in [
+            "",
+            1,
+            {},
+            "/tmp/art.png",
+            "assets/other/ok.png",
+            "assets/sprites/../outside.png",
+            "assets/ui/a.txt",
+        ]:
+            with self.subTest(value=value):
+                self.assertEqual(assets_rpcs.rpc_assets(None)({"game": self.game, "after": value})["code"], "INVALID")
+
     def test_the_walk_stops_before_the_next_subtree_and_loads_ownership_once(self):
         sprites = self.root / "assets" / "sprites"
         first, later = sprites / "000", sprites / "zzz"

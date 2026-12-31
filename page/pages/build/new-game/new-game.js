@@ -1,4 +1,4 @@
-import { Codicon, jsx, jsxs, useLayoutEffect, useRef, useValue } from '#sdk'
+import { Codicon, jsx, jsxs, useLayoutEffect, useRef, useState, useValue } from '#sdk'
 import { useFlag } from '#core/feature-flags.js'
 import { ProviderNotice } from '#pages/build/composer/provider-notice.js'
 import { AttachmentChip } from '#pages/build/composer/attachment-chip.js'
@@ -26,11 +26,14 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
   const busy = useValue(starting)
   const box = useRef(null)
   const selected = useValue(attachment)
+  const [uploaded, progress] = useState(0)
+  const [failed, setFailed] = useState(false)
   const allowRom = canAttachRom && mode === 'build'
   const rom = allowRom && selected && sameStudio(selected) ? selected : null
   const ready = onStart && modelReady && !busy && !updating && Boolean(idea.trim() || rom)
 
   useLayoutEffect(() => {
+    setFailed(false)
     if (selected && !rom) attachment.set(null)
   }, [attachment, selected, rom])
 
@@ -68,11 +71,15 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
     }
 
     starting.set(true)
+    progress(0)
+    setFailed(false)
 
     try {
-      if ((await onStart({ idea, name: '', plan: mode === 'plan', rom })) === true) {
+      if ((await onStart({ idea, name: '', plan: mode === 'plan', rom, onProgress: progress })) === true) {
         clear(draft)
         if (attachment.get() === rom) attachment.set(null)
+      } else if (rom) {
+        setFailed(true)
       }
     } finally {
       starting.set(false)
@@ -95,9 +102,13 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
       jsxs('div', {
         className: 'cs-b-comp',
         children: [
-          rom && jsx('div', { className: 'cs-b-chips', children: jsx(AttachmentChip, {
-            item: { name: rom.file.name, path: rom.file.name }, disabled: busy, onRemove: () => attachment.set(null)
-          }) }),
+          rom && jsxs('div', { className: 'cs-b-chips', children: [
+            jsx(AttachmentChip, {
+              item: { name: rom.file.name, path: rom.file.name }, disabled: busy, onRemove: () => attachment.set(null)
+            }),
+            busy ? jsx('progress', { 'aria-label': 'Attaching ROM', max: rom.file.size, value: uploaded })
+              : failed ? jsx('button', { className: 'cs-v-b', type: 'button', disabled: !ready, onClick: start, children: 'Retry' }) : null
+          ] }),
           jsx('textarea', {
             'aria-label': 'Your game idea',
             disabled: busy,

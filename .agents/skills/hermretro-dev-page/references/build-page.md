@@ -151,7 +151,10 @@ pictures the Build page's @ picker lists: the game card's cover first, then ever
 skipped, and so are a nested game's pictures), at most 400. Each is `{path, relative, name, file, kind, modifiedAt, bytes}`; `name` is the
 sidecar's (`.gbsres`) name when there is one, `kind` one of `cover`, `sprite`, `background`, `ui`.
 Within each asset folder, paths are sorted by component. `truncated` is true only when an eligible image
-was left out. The page loads image data through `asset`. Failure: `NO_GAME`.
+was left out. In that case the RPC also returns `next`. Send it back as `after` with the same game or root.
+A malformed marker returns `INVALID`. An unknown game returns `NO_GAME`. Build shares each walk across
+mounted views of the same game and revision, retries failed pages in place, and shows a partial count if an
+older studio omits `next`. The page loads image data through `asset`.
 
 ### Page
 
@@ -269,8 +272,9 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   that the files were restored. Open in full chat stays in the switcher's right-click menu and the
   stuck status.
 - **@ assets.** Typing `@` (at the start or after a space) in the message box, or its @ Asset button,
-  lists the game's pictures from the `assets` RPC; what follows filters by name or file, ↑/↓ and
-  Enter/Tab pick, Esc closes. The pick leaves the text and is attached as an `@name` chip (sent as
+  lists the game's pictures from the `assets` RPC. Filter by name or file, move through matches with
+  ↑/↓ or Page Up/Down, pick with Enter/Tab, and close with Esc. Eight rows are shown at a time.
+  Enter never sends the message while the picker is open. The pick leaves the text and is attached as an `@name` chip (sent as
   "About <path>:" like any attachment); the user's bubble shows it as `@name`.
 - **New Game** keeps its two choices over a game the page draws behind them: the Nous Girl plays a
   Game Boy Color style level by herself, behind the frosted message box and choices, which take no
@@ -285,8 +289,10 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   `image_url`; project-relative paths joined to the
   game's root) show as thumbnails on the step's row. Sprite sheets show one frame. An image line in a reply
   (`MEDIA:<image>`) is drawn by the page too, at the version the reply delivered. Images come from the
-  `asset` RPC, four at a time. Completed results are cached per game, path and version, up to 200 entries and
-  32 MiB of estimated payload storage. A sprite's decoded sheet is kept with its cached result (a `WeakMap` in
+  `asset` RPC, four at a time, with the selected preview ahead of queued thumbnails.
+  Results are cached per studio visit, game, path and version, up to 200 entries and 32 MiB
+  including estimated decoded pixels and palette copies. Large sprite sheets recolor only the
+  blocks in use. Zoom keeps each canvas within 4 megapixels. A sprite's decoded sheet is kept with its cached result (a `WeakMap` in
   `assets/images.js`), so it is drawn at once when it comes back and goes when the result does. Mounted views can keep an evicted result, and queued loads with no
   remaining views are dropped. The Build page provides its game's project folder
   (`AssetGame` in `page/pages/build/assets/cache.js`: the game's, else the one the conversation's first step made),

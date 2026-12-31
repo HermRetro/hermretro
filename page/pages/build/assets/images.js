@@ -1,7 +1,7 @@
-import { jsx, jsxs, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
+import { jsx, jsxs, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from '#sdk'
 import { useVisibleInterval } from '#shared/ui/time.js'
 import { useAsset, useAssetPreview } from './cache.js'
-import { drawSpriteFrame, paintSheet, spriteFrameMs } from './sprite.js'
+import { drawSpriteFrame, paintSheet, recolor, spriteFrameMs } from './sprite.js'
 
 export function AssetThumb({ asset, onOpen, size = 'sm', fresh = false }) {
   const { state, asset: loaded } = useAssetPreview(asset.path, asset.version)
@@ -38,7 +38,7 @@ export function useSpriteTick(moving, frameMs) {
 /** Without the backend's tiles (an older backend) the sheet's first frame, still with the green cleared. */
 function SpriteImage({ loaded, animate = false }) {
   const ref = useRef(null)
-  const image = useImage(loaded.dataUrl, loaded)
+  const image = useImage(loaded)
   const sprite = loaded.sprite
   const moving = sprite.moving?.frames?.length > 1 ? sprite.moving : null
   const frames = animate && moving ? moving.frames : null
@@ -52,25 +52,26 @@ function SpriteImage({ loaded, animate = false }) {
     const canvas = ref.current
     const context = canvas?.getContext?.('2d')
 
-    if (!context || !image) {
+    if (!context) return
+    if (!image) {
+      context.clearRect(0, 0, canvas.width, canvas.height)
       return
     }
 
-    const scale = 4
-    const pxWidth = width * scale
-    const pxHeight = height * scale
+    const scale = canvasScale(width, height, 4)
+    const pxWidth = Math.max(1, Math.round(width * scale))
+    const pxHeight = Math.max(1, Math.round(height * scale))
 
     if (canvas.width !== pxWidth) canvas.width = pxWidth
     if (canvas.height !== pxHeight) canvas.height = pxHeight
     context.imageSmoothingEnabled = false
     context.clearRect(0, 0, canvas.width, canvas.height)
 
-    const sheet = paintSheet(image, sprite.palette ?? null)
-
     if (tiles?.length) {
-      drawSpriteFrame(context, sheet, tiles, { flip, height, left: 0, scale, top: 0, width })
+      drawSpriteFrame(context, paintSheet(image, sprite.palette), tiles, { flip, height, left: 0, scale, top: 0, width })
     } else {
-      context.drawImage(sheet, 0, 0, sprite.frameWidth ?? width, sprite.frameHeight ?? height, 0, 0, width * scale, height * scale)
+      context.drawImage(image, 0, 0, sprite.frameWidth ?? width, sprite.frameHeight ?? height, 0, 0, pxWidth, pxHeight)
+      recolor(context, sprite.palette)
     }
   }, [image, tiles, flip, width, height, sprite.palette?.join(',')])
 
@@ -106,39 +107,39 @@ export function AssetStrip({ assets, onOpen, size = 'sm', freshFrom = null }) {
 // A loaded asset → its decoded picture, for as long as the asset cache keeps that asset (its budget is the limit).
 const decoded = new WeakMap()
 
-/** `src` decoded. With `owner` (the loaded asset it belongs to), a picture decoded before is there at once. */
-export function useImage(src, owner = null) {
-  const [image, setImage] = useState(() => (owner && decoded.get(owner)) ?? null)
-
-  useEffect(() => {
-    const known = (owner && decoded.get(owner)) ?? null
-
-    setImage(known)
-
-    if (!src || known) {
-      return undefined
+// One decode per RPC result, including simultaneous thumbnails, scene actors and the stage.
+// A failed decode stays distinct from an image still loading. Retry fetches a fresh owner.
+export function watchImage(owner, listener) {
+  if (!owner?.dataUrl) return () => {}
+  let entry = decoded.get(owner)
+  if (!entry) {
+    const image = document.createElement('img')
+    entry = { result: null, listeners: new Set() }
+    decoded.set(owner, entry)
+    const finish = result => {
+      image.onload = image.onerror = null
+      entry.result = result
+      for (const notify of entry.listeners) notify(result)
+      entry.listeners.clear()
     }
+    image.onload = () => finish(image)
+    image.onerror = () => finish(false)
+    image.src = owner.dataUrl
+  }
 
-    let live = true
-    const element = document.createElement('img')
+  if (entry.result !== null) listener(entry.result)
+  else entry.listeners.add(listener)
+  return () => entry.listeners.delete(listener)
+}
 
-    element.onload = () => {
-      if (live) {
-        if (owner) {
-          decoded.set(owner, element)
-        }
+export function useImage(owner) {
+  const subscribe = useCallback(listener => watchImage(owner, listener), [owner])
+  return useSyncExternalStore(subscribe, () => decoded.get(owner)?.result ?? null)
+}
 
-        setImage(element)
-      }
-    }
-    element.src = src
-
-    return () => {
-      live = false
-    }
-  }, [src])
-
-  return image
+// The CSS size controls zoom. Keep each canvas below 4 megapixels even for a large scene.
+export function canvasScale(width, height, scale) {
+  return Math.min(scale, 4096 / Math.max(width, height), Math.sqrt(4194304 / (width * height)))
 }
 
 export function FrameCanvas({ image, frame, scale }) {
@@ -157,14 +158,15 @@ export function FrameCanvas({ image, frame, scale }) {
       return
     }
 
-    const pxWidth = frame.w * scale
-    const pxHeight = frame.h * scale
+    const ratio = canvasScale(frame.w, frame.h, scale)
+    const pxWidth = Math.max(1, Math.round(frame.w * ratio))
+    const pxHeight = Math.max(1, Math.round(frame.h * ratio))
 
     if (canvas.width !== pxWidth) canvas.width = pxWidth
     if (canvas.height !== pxHeight) canvas.height = pxHeight
     context.imageSmoothingEnabled = false
     context.clearRect(0, 0, canvas.width, canvas.height)
-    context.drawImage(image, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w * scale, frame.h * scale)
+    context.drawImage(image, frame.x, frame.y, frame.w, frame.h, 0, 0, pxWidth, pxHeight)
   }, [image, frame?.x, frame?.y, frame?.w, frame?.h, scale])
 
   return jsx('canvas', { ref })

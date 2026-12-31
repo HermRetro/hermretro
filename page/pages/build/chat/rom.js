@@ -12,7 +12,7 @@ const PREFIX = `Inspect the attached ROM read-only with ${ROM_INSPECT_TOOL} usin
 export const sameStudio = rom => rom.visit === routingVisit() && rom.connection === studioConnection()
 
 // No filename or local path goes to the model. Only the broker's per-chat handle can be inspected.
-export async function attachRom(storedId, rom) {
+export async function attachRom(storedId, rom, onProgress) {
   const { file } = rom
   const path = /\.gbc$/i.test(file.name) ? 'game.gbc' : 'game.gb'
   const requestId = randomUuid()
@@ -27,6 +27,7 @@ export async function attachRom(storedId, rom) {
   const send = async (action, fields) => {
     if (!sameStudio(rom)) throw new Error('The studio connection changed.')
     const answer = await callStudioOnly(RPC_GAME_INSPECT, { action, storedId, requestId, sequence, ...fields })
+    if (!sameStudio(rom)) throw new Error('The studio connection changed.')
     if (!answer?.ok) throw new Error(answer?.error || 'Could not attach the ROM.')
     return answer
   }
@@ -35,6 +36,7 @@ export async function attachRom(storedId, rom) {
       const data = await base64(file.slice(offset, offset + CHUNK))
       await send('romChunk', { chunks: [{ path, offset, data }] })
       sequence++
+      onProgress?.(Math.min(file.size, offset + CHUNK))
     }
     const { romPath, sizeBytes } = await send('romAttach')
     if (typeof romPath === 'string' && ROM_PATH.test(romPath)) handle = romPath

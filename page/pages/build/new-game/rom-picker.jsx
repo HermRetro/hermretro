@@ -8,7 +8,6 @@ export function RomPicker({ disabled, select }) {
     event.target.value = ''
     if (!file || disabled) return
     if (!/\.gbc?$/i.test(file.name) || !file.size || file.size > 8 * 1024 * 1024) {
-      select(null)
       host.notify({ kind: 'error', message: 'Choose a nonempty .gb or .gbc file up to 8 MiB.' })
       return
     }

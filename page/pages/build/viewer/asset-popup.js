@@ -1,11 +1,12 @@
-import { Codicon, jsx, jsxs, useEffect, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
+import { Codicon, jsx, jsxs, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
 import { CompareVersions } from './compare-versions.jsx'
-import { useAsset, usePutBack } from '#pages/build/assets/cache.js'
+import { assetVisit, forgetAsset, useAsset, usePutBack } from '#pages/build/assets/cache.js'
 import { canSendAssetChange } from '#pages/build/assets/changes.js'
 import { useImage } from '#pages/build/assets/images.js'
 import { KIND_NAMES } from '#pages/build/assets/kinds.js'
 import { spriteAnimations, spriteFrameMs } from '#pages/build/assets/sprite.js'
-import { useProjectAssets } from '#pages/build/composer/mentions.js'
+import { useAssetCatalog } from '#pages/build/assets/catalog.js'
+import { useVisibleInterval } from '#shared/ui/time.js'
 import { baseName } from '#core/paths.js'
 import { CoverInGame, SceneCanvas } from './in-game.js'
 import { useAssetInfo } from './info.js'
@@ -27,8 +28,18 @@ function Segment({ className = '', labels, value, onPick }) {
   })
 }
 
+// Discard the opener synchronously on navigation, before a new game's first render can use it.
+export function useAssetPopup(game, stored, root) {
+  const scope = JSON.stringify([assetVisit(), stored, game?.id, game?.gameIdentity, root])
+  const [opened, change] = useState(null)
+  const open = useCallback(value => change(value && { scope, value }), [scope])
+  if (opened && opened.scope !== scope) change(null)
+  return [opened?.scope === scope ? opened.value : null, open]
+}
+
 export function AssetPopup({ inline = false, review, onStale, assets, index, state: openState = null, opener, chat, game, notes, onNotes, onSend, onClose }) {
-  const project = useProjectAssets(game?.id, game?.sourceDigest)
+  const catalog = useAssetCatalog(game)
+  const project = catalog.items
   const lastChange = chat?.lastAssetChange
   const [changed, setChanged] = useState(() => ({ last: lastChange, paths: new Set() }))
 
@@ -37,20 +48,20 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
   }
 
   const sections = useMemo(() => pieceSections(assets, assets[index], project, changed.paths), [assets, index, project, changed.paths])
-  const pieces = sections.flatMap(([, list]) => list)
+  const pieces = useMemo(() => sections.flatMap(([, list]) => list), [sections])
   const [picked, setPicked] = useState(() => ({ key: `turn:${assets[index].path}`, path: assets[index].path, version: assets[index].version, state: openState }))
-  const piece = pieces.find(entry => entry.key === picked.key) ?? pieces.find(entry => entry.path === picked.path) ?? null
+  const piece = useMemo(() => pieces.find(entry => entry.key === picked.key) ?? pieces.find(entry => entry.path === picked.path) ?? null, [pieces, picked])
   const path = picked.path
 
-  const { state, asset: loaded } = useAsset(path, changed.paths.has(path) ? null : picked.version)
-  const image = useImage(loaded?.dataUrl, loaded)
+  const { state, asset: loaded } = useAsset(path, changed.paths.has(path) ? null : picked.version, true)
+  const image = useImage(loaded)
   const refresh = [chat?.lastCompleteAt ?? 0, usePutBack()].join(':')
   const info = useAssetInfo(path, refresh)
   const kind = info?.kind ?? (loaded?.sprite ? 'sprite' : loaded?.kind) ?? 'image'
   const sprite = kind === 'sprite' ? (info?.sprite ?? null) : null
   const states = useMemo(() => spriteStates(spriteAnimations(sprite)), [sprite])
   const scenes = info?.scenes ?? []
-  const backgrounds = pieces.filter(entry => entry.kind === 'background')
+  const backgrounds = useMemo(() => pieces.filter(entry => entry.kind === 'background'), [pieces])
   const views = kind === 'sprite'
     ? ['Alone', ...(sprite && backgrounds.length ? [ON_BACKGROUND] : []), ...(scenes.length ? ['In game'] : [])]
     : kind === 'cover' ? ['Image', 'In game'] : kind === 'background' ? ['Image', ...(scenes.length ? ['In game'] : [])] : []
@@ -101,15 +112,9 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
 
   useEffect(() => setFrame(0), [stateIndex, facing])
 
-  useEffect(() => {
-    if (!animating || !playing) {
-      return undefined
-    }
-
-    const id = setInterval(() => setFrame(value => (value + 1) % frames.length), spriteFrameMs(sprite?.animSpeed) / speed)
-
-    return () => clearInterval(id)
-  }, [animating, playing, frames.length, sprite?.animSpeed, speed])
+  useVisibleInterval(animating && playing && Boolean(image) && !comparingNow, spriteFrameMs(sprite?.animSpeed) / speed, () => {
+    setFrame(value => (value + 1) % frames.length)
+  })
 
   useLayoutEffect(() => {
     const previous = opener ?? document.activeElement
@@ -142,7 +147,14 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
     setView(next)
     setZoom('fit')
   }
-  const pick = next => setPicked({ key: next.key, path: next.path, version: next.version })
+  const follow = useRef(false)
+  const pick = useCallback(next => {
+    follow.current = Boolean(document.activeElement?.closest?.('.cs-v-list'))
+    setPicked({ key: next.key, path: next.path, version: next.version })
+  }, [])
+  const listSprite = useMemo(() => sprite && states.length
+    ? { colors, direction: facing, image, info: sprite, onState: setStateIndex, stateIndex: states.indexOf(shownState), states }
+    : null, [sprite, states, colors, facing, image, shownState])
   const stepPiece = delta => pick(pieces[(pieces.indexOf(piece) + delta + pieces.length) % pieces.length])
   const stepFrame = delta => {
     setPlaying(false)
@@ -155,6 +167,7 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
     close: onClose,
     note: canWrite ? () => inputRef.current?.focus() : null,
     piece: moving ? stepPiece : null,
+    edge: moving ? end => pick(pieces.at(end)) : null,
     play: animating ? () => setPlaying(value => !value) : null,
     side: sideFrames ? stepFrame : moving ? stepPiece : null,
     zoom: zoomable ? delta => setZoom(delta > 0 ? zoomIn(scale) : zoomOut(scale)) : null
@@ -162,10 +175,13 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
 
   let stage
 
-  if (state === 'loading' || (!image && state !== 'none')) {
+  if (state === 'loading' || (image === null && state !== 'none')) {
     stage = jsx('span', { className: 'cs-b-th lg loading' })
   } else if (!image) {
-    stage = jsx('p', { className: 'cs-small', children: 'This picture could not be loaded.' })
+    stage = jsxs('p', { className: 'cs-small', role: 'status', children: [
+      'This picture could not be loaded. ',
+      jsx('button', { className: 'cs-v-b', type: 'button', onClick: () => forgetAsset(path), children: 'Retry' })
+    ] })
   } else if (shownView === ON_BACKGROUND) {
     stage = jsx(OnBackground, { animation, background: backdrop, colors, image, scale, sprite, tiles: frames[shownFrame] })
   } else if (shownView === 'In game' && kind === 'cover') {
@@ -229,7 +245,7 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
               onPick: pick,
               sections,
               selected: piece,
-              sprite: sprite && states.length ? { colors, direction: facing, image, info: sprite, onState: setStateIndex, stateIndex: states.indexOf(shownState), states } : null
+              catalog, follow, sprite: listSprite
             }),
             jsxs('div', {
               className: 'cs-v-main',

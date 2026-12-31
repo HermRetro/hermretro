@@ -43,6 +43,9 @@ export const VIEWER_CSS = `
 .cs-v-scroll:active { cursor: grabbing; }
 .cs-v-stage-in { align-items: center; box-sizing: border-box; display: flex; justify-content: center; min-height: 100%; min-width: 100%; padding: 24px 60px; width: max-content; }
 .cs-v-canvas { flex: none; }
+.cs-v-canvas canvas { height: 100%; width: 100%; }
+.cs-v-list > [role='status'] { margin: 8px 12px; }
+.cs-v-list > [role='status'] button { margin-top: 6px; }
 .cs-v-canvas canvas, .cs-v-px { display: block; image-rendering: pixelated; }
 .cs-v-arrow { align-items: center; appearance: none; background: color-mix(in srgb, var(--ui-bg-editor) 85%, transparent); border: 0; box-shadow: inset 0 0 0 1px var(--ui-stroke-secondary); color: var(--ui-text-primary); cursor: pointer; display: flex; height: 48px; justify-content: center; position: absolute; top: calc(50% - 24px); width: 36px; z-index: 2; }
 .cs-v-arrow:hover { box-shadow: inset 0 0 0 1px var(--ui-accent); }

@@ -2,7 +2,7 @@ import { Codicon, jsx, jsxs, useContext, useEffect, useMemo, useRef, useState } 
 import { useAsset } from '#pages/build/assets/cache.js'
 import { AssetImage, useImage, useSpriteTick } from '#pages/build/assets/images.js'
 import { spriteAnimations, spriteFrameMs } from '#pages/build/assets/sprite.js'
-import { useProjectAssets } from '#pages/build/composer/mentions.js'
+import { assetCount, CatalogStatus, useAssetCatalog } from '#pages/build/assets/catalog.js'
 import { useAssetInfo } from '#pages/build/viewer/info.js'
 import { useInList } from '#pages/build/viewer/piece-list.js'
 import { projectPiece, spriteStates, stateAnimation, stateDirections } from '#pages/build/viewer/pieces.js'
@@ -44,7 +44,7 @@ function artMarks({ fresh, noted }) {
   return [fresh ? jsx('i', { children: 'New' }, 'new') : null, noted ? jsx('em', { 'aria-label': 'Noted' }, 'noted') : null]
 }
 
-function ArtRail({ lists, shown, onPick }) {
+function ArtRail({ catalog, lists, shown, onPick }) {
   return jsx('nav', {
     className: 'cs-b-pm-rail',
     role: 'tablist',
@@ -63,7 +63,7 @@ function ArtRail({ lists, shown, onPick }) {
         onClick: () => onPick(filter),
         role: 'tab',
         type: 'button',
-        children: [label, jsx('i', { children: count })]
+        children: [label, jsx('i', { children: assetCount(catalog, count) })]
       }, filter)
     })
   })
@@ -118,7 +118,7 @@ function SpriteSet({ asset, awake }) {
 
   const info = useAssetInfo(asked ? asset.path : null, asset.modifiedAt)
   const { asset: loaded } = useAsset(awake ? piece.path : null, piece.version)
-  const image = useImage(loaded?.dataUrl, loaded)
+  const image = useImage(loaded)
   const sprite = info?.sprite ?? null
   const states = useMemo(() => spriteStates(spriteAnimations(sprite)), [sprite])
   const moving = awake && states.some(state => Object.values(state.byDirection).some(animation => animation.frames.length > 1))
@@ -154,13 +154,16 @@ function SpriteRow({ asset, awake, fresh, noted }) {
   })
 }
 
-export function ArtCard({ game, notes, since,guided }) {
-  const assets = useProjectAssets(game?.id, game?.sourceDigest)
+export function ArtCard({ game, notes, since, guided }) {
+  const catalog = useAssetCatalog(game)
+  const assets = catalog.items
   const [expanded, expand] = useState(false)
   const [filter, setFilter] = useState('all')
   const [card, awake] = useInList(() => null)
   const scroller = useRef(null)
-  const lists = artFilters(assets, notes, since)
+  const lists = useMemo(() => artFilters(assets, notes, since), [assets, notes, since])
+  const total = assetCount(catalog, lists.all.length)
+  const status = jsx(CatalogStatus, { catalog, empty: lists.all.length ? null : 'No artwork yet' })
   const fresh = new Set(lists.new.map(asset => asset.path))
   const marks = asset => ({ asset, awake, fresh: fresh.has(asset.path), noted: Boolean(notes[asset.path]) })
 
@@ -180,7 +183,8 @@ export function ArtCard({ game, notes, since,guided }) {
       ref: card,
       children: [
         jsx('div', { className: 'cs-gd-tiles', children: cast.map(asset => jsx(ArtTile, { ...marks(asset), compact: true }, asset.path)) }),
-        jsx('button', { className: 'cs-gd-all-art', onClick: () => expand(true), children: 'All pieces (' + lists.all.length + ')' })
+        jsx('button', { className: 'cs-gd-all-art', onClick: () => expand(true), children: 'All pieces (' + total + ')' }),
+        status
       ]
     })
   }
@@ -189,12 +193,13 @@ export function ArtCard({ game, notes, since,guided }) {
     ref: card,
     children: [
       guided && expanded ? jsx('button', { className: 'cs-gd-all-art', onClick: () => expand(false), children: 'Back to cast' }) :
-      jsx('span', { className: 'cs-b-pm-eyebrow', children: assets ? `Art · ${lists.all.length} pieces` : 'Art' }),
+      jsx('span', { className: 'cs-b-pm-eyebrow', children: lists.all.length ? `Art · ${total} pieces` : 'Art' }),
+      status,
       lists.all.length
         ? jsxs('div', {
             className: 'cs-b-pm-art',
             children: [
-              jsx(ArtRail, { lists, onPick: setFilter, shown: filter }),
+              jsx(ArtRail, { catalog, lists, onPick: setFilter, shown: filter }),
               jsx('div', {
                 className: 'cs-b-pm-art-scroll',
                 ref: scroller,

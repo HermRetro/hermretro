@@ -185,6 +185,21 @@ await runScenarios([
           assert.deepEqual([...dialog.querySelectorAll('.cs-v-keys > span')].map(node => node.textContent), ['↑ ↓Pieces', '← →Pieces', '+ −Zoom', 'NChange', 'EscClose'])
         })
 
+        await act(() => dialog.querySelector('.cs-v-row.on').focus())
+        await key('keydown', 'Home', active())
+        await settle()
+        check('Home focuses the selected first piece, including its expanded sprite state', () => {
+          assert.ok(active() === dialog.querySelector('.cs-v-row.on'))
+          assert.match(text('.cs-v-name'), /Frog/)
+        })
+        await key('keydown', 'End', active())
+        await settle()
+        check('End follows the last piece instead of leaving focus on the old row', () => {
+          assert.ok(active() === dialog.querySelector('.cs-v-row.on'))
+          assert.equal(text('.cs-v-name'), 'Cave')
+        })
+        await key('keydown', 'ArrowUp', active())
+        await settle()
         await key('keydown', 'n', dialog)
         const input = dialog.querySelector('.cs-v-input')
         check('N goes to the change box', () => assert.ok(active() === input))
@@ -219,7 +234,7 @@ await runScenarios([
         constructor(callback) { this.callback = callback }
         observe(node) {
           listed.set(node, this.callback)
-          queueMicrotask(() => this.callback([{ isIntersecting: !node.closest('.cs-v-list') }]))
+          queueMicrotask(() => this.callback([{ target: node, isIntersecting: !node.closest('.cs-v-list') }]))
         }
         unobserve() {}
         disconnect() {}
@@ -235,7 +250,7 @@ await runScenarios([
       })
       check('a list row out of view loads no picture', () => assert.ok(!requests.some(request => request.path === toad)))
       const toadRow = [...bare.node.querySelectorAll('.cs-v-row')].find(node => node.textContent === 'Toad')
-      const scrollTo = isIntersecting => act(async () => listed.get(toadRow)([{ isIntersecting }]))
+      const scrollTo = isIntersecting => act(async () => listed.get(toadRow)([{ target: toadRow, isIntersecting }]))
       await scrollTo(true)
       await settle()
       check('a row coming into view shows its picture', () => assert.ok(toadRow.querySelector('img')))

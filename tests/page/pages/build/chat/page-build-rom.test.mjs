@@ -89,6 +89,8 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
   })
 
   await choose(file)
+  await choose(new File(['bad'], 'wrong.txt'))
+  check('an invalid replacement keeps the selected ROM', () => assert.match(chip().textContent, /Private name.GBC/))
   await typeInto(element('textarea'), 'What does its header say?')
   await press(send())
   await settle()
@@ -96,6 +98,7 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
     assert.deepEqual(uploads.map(row => row.action), ['romChunk', 'romChunk', 'romDiscard'])
     assert.deepEqual(uploads[2], { action: 'romDiscard', storedId: 'stored-1', requestId: uploads[0].requestId })
     assert.equal(messages.length, 0)
+    assert.equal(element('progress').value, chunk)
     assert.equal(actions.at(-1).action, 'start')
     assert.ok(send().disabled)
   })
@@ -105,7 +108,9 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
     assert.equal(element('textarea').value, 'What does its header say?')
     assert.ok(chip() && !send().disabled)
   })
-  await press(send())
+  const retry = element('.cs-b-chips .cs-v-b')
+  assert.equal(retry.textContent, 'Retry')
+  await press(retry)
   await settle()
   check('a rejected first message releases its completed handle before canceling the chat', () => {
     assert.equal(messages.length, 1)

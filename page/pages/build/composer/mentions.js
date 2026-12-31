@@ -1,66 +1,67 @@
-import { jsx, jsxs, useEffect, useState } from '#sdk'
+import { Codicon, jsx, jsxs, useLayoutEffect, useRef } from '#sdk'
 import { useAsset } from '#pages/build/assets/cache.js'
 import { SheetFrame } from '#pages/build/assets/images.js'
 import { KIND_NAMES } from '#pages/build/assets/kinds.js'
-import { callStudioOnly } from '#core/backend.js'
+import { assetCount, CatalogStatus } from '#pages/build/assets/catalog.js'
 import { AGENT } from '#core/ids.js'
-import { RPC_ASSETS } from '#core/rpc.js'
 
 export const MENTION_AT = /(^|\s)@([^\s@]{0,40})$/
 
-export function MentionPicker({ items, query, index, onPick, onHover }) {
+export const PAGE_SIZE = 8
+
+export function MentionPicker({ id, catalog, items, query, index, onPick, onHover }) {
+  const start = index - index % PAGE_SIZE
+  const end = Math.min(start + PAGE_SIZE, items.length)
+  const count = assetCount(catalog, items.length)
+  const selected = useRef(null)
+  const page = (label, icon, position) => jsx('button', {
+    'aria-label': label,
+    className: 'cs-v-b',
+    disabled: position < 0 || position >= items.length,
+    onMouseDown: event => event.preventDefault(),
+    onClick: () => onHover(position),
+    type: 'button',
+    children: jsx(Codicon, { name: icon, size: 14 })
+  })
+  useLayoutEffect(() => {
+    selected.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [index, items.length])
+
   return jsxs('div', {
     className: 'cs-b-mention',
-    role: 'listbox',
     children: [
-      jsxs('div', { className: 'cs-b-mention-head', children: [jsx('span', { className: 'cs-eyebrow', children: 'Assets' }), jsx('span', { className: 'cs-faint', children: items === null ? 'Loading…' : query ? `matching \u201c${query}\u201d` : `${items.length} in this game` })] }),
-      items && items.length
-        ? items.map((item, position) =>
-            jsxs(
-              'button',
-              {
-                'aria-selected': position === index,
-                className: 'cs-b-mention-row',
-                onClick: () => onPick(item),
-                onMouseDown: event => event.preventDefault(),
-                onMouseEnter: () => onHover(position),
-                role: 'option',
-                type: 'button',
-                children: [jsx(AssetTile, { asset: { path: item.path, version: `list:${item.modifiedAt}` } }), jsx('b', { children: item.name }), jsx('span', { className: 'cs-faint', children: KIND_NAMES[item.kind] ?? 'Image' })]
-              },
-              item.path
-            )
-          )
-        : items
-          ? jsx('p', { className: 'cs-small cs-faint', children: query ? 'No asset matches that.' : `No pictures yet. They show up here as ${AGENT} draws them.` })
-          : null
+      jsxs('div', { className: 'cs-b-mention-head', children: [
+        jsx('span', { className: 'cs-eyebrow', children: 'Assets' }),
+        items.length ? jsx('span', { className: 'cs-faint', children: items.length > PAGE_SIZE
+          ? `${start + 1}–${end} of ${count}`
+          : query ? `${count} matching` : `${count} in this game` }) : null,
+        items.length > PAGE_SIZE ? jsxs('span', { children: [
+          page('Previous assets', 'chevron-left', start - PAGE_SIZE),
+          page('Next assets', 'chevron-right', end)
+        ] }) : null
+      ] }),
+      jsx(CatalogStatus, { catalog, empty: items.length ? null : query ? 'No asset matches that.' : `No pictures yet. They show up here as ${AGENT} draws them.` }),
+      jsx('div', {
+        'aria-label': 'Assets', id, role: 'listbox',
+        children: items.slice(start, end).map((item, offset) => {
+          const position = start + offset
+          return jsxs('button', {
+            'aria-selected': position === index,
+            className: 'cs-b-mention-row',
+            id: `${id}-${position}`,
+            onClick: () => onPick(item),
+            onMouseDown: event => event.preventDefault(),
+            onMouseMove: () => onHover(position),
+            ref: position === index ? selected : null,
+            role: 'option',
+            tabIndex: -1,
+            type: 'button',
+            children: [jsx(AssetTile, { asset: { path: item.path, version: `list:${item.modifiedAt}` } }), jsx('b', { children: item.name }), jsx('span', { className: 'cs-faint', children: KIND_NAMES[item.kind] ?? 'Image' })]
+          }, item.path)
+        })
+      })
     ]
   })
-}
-
-/** `false` when the backend cannot list them (an older one, or a game not in the library yet). */
-export function useProjectAssets(gameId, refresh) {
-  const [list, setList] = useState(null)
-
-  useEffect(() => {
-    if (!gameId) {
-      setList(false)
-
-      return undefined
-    }
-
-    let live = true
-
-    callStudioOnly(RPC_ASSETS, { game: gameId }, 20_000)
-      .then(answer => live && setList(answer?.ok && Array.isArray(answer.assets) ? answer.assets : false))
-      .catch(() => live && setList(false))
-
-    return () => {
-      live = false
-    }
-  }, [gameId, refresh])
-
-  return list
 }
 
 /** Not a button: it sits inside one. */

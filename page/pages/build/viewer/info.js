@@ -1,10 +1,13 @@
 import { useContext, useEffect, useState } from '#sdk'
-import { AssetGame, subscribeAsset, usePutBack } from '#pages/build/assets/cache.js'
+import { AssetGame, AssetIdentity, assetVisit, subscribeAsset, usePutBack } from '#pages/build/assets/cache.js'
+import { watchImage } from '#pages/build/assets/images.js'
 import { callStudioOnly } from '#core/backend.js'
 import { RPC_ASSET_INFO } from '#core/rpc.js'
 
 export function useAssetInfo(path, refresh) {
   const root = useContext(AssetGame)
+  const identity = useContext(AssetIdentity)
+  const visit = assetVisit()
   const [result, setResult] = useState(null)
 
   useEffect(() => {
@@ -17,42 +20,43 @@ export function useAssetInfo(path, refresh) {
     let live = true
 
     callStudioOnly(RPC_ASSET_INFO, { path, root }, 20_000)
-      .then(answer => live && setResult(answer?.ok ? { path, root, refresh, answer } : null))
+      .then(answer => live && setResult(answer?.ok ? { path, root, visit, identity, refresh, answer } : null))
       .catch(() => live && setResult(null))
 
     return () => {
       live = false
     }
-  }, [path, root, refresh])
+  }, [path, root, visit, identity, refresh])
 
-  return result && result.path === path && result.root === root && result.refresh === refresh ? result.answer : null
+  return result && result.visit === visit && result.identity === identity && result.path === path && result.root === root && result.refresh === refresh ? result.answer : null
 }
 
 export function useImages(paths, version) {
   const root = useContext(AssetGame)
+  const identity = useContext(AssetIdentity)
   const putBack = usePutBack()
-  const [images, setImages] = useState({})
-  const key = paths.join('\n')
+  const [batch, setBatch] = useState(null)
+  const key = JSON.stringify([assetVisit(), identity, root, version, putBack, paths])
 
   useEffect(() => {
-    let live = true
-
-    setImages({})
-
-    const unsubscribe = paths.map(path => subscribeAsset(path, version, root, ({ asset }) => {
-      if (!asset) return
-
-      const element = document.createElement('img')
-
-      element.onload = () => live && setImages(current => ({ ...current, [path]: element }))
-      element.src = asset.dataUrl
-    }))
-
+    const unsubscribe = paths.map(path => {
+      let stopImage
+      const stopAsset = subscribeAsset(path, version, root, ({ asset }) => {
+        stopImage?.()
+        stopImage = watchImage(asset, image => {
+          if (!image) return
+          setBatch(current => ({ key, images: { ...(current?.key === key ? current.images : {}), [path]: image } }))
+        })
+      }, true, identity)
+      return () => {
+        stopImage?.()
+        stopAsset()
+      }
+    })
     return () => {
-      live = false
       for (const stop of unsubscribe) stop()
     }
-  }, [key, version, root, putBack])
+  }, [key])
 
-  return images
+  return batch?.key === key ? batch.images : {}
 }

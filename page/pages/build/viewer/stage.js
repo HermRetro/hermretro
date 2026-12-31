@@ -1,6 +1,6 @@
 import { Codicon, createContext, jsx, jsxs, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { AGENT } from '#core/ids.js'
-import { FrameCanvas } from '#pages/build/assets/images.js'
+import { canvasScale, FrameCanvas } from '#pages/build/assets/images.js'
 import { drawSpriteFrame, paintSheet } from '#pages/build/assets/sprite.js'
 import { watchSize } from '#shared/ui/watch-size.js'
 
@@ -66,8 +66,9 @@ export function SpriteFrameCanvas({ image, sprite, tiles, flip, scale, colors, u
       return
     }
 
-    const pxWidth = width * scale
-    const pxHeight = height * scale
+    const ratio = canvasScale(width, height, scale)
+    const pxWidth = Math.max(1, Math.round(width * ratio))
+    const pxHeight = Math.max(1, Math.round(height * ratio))
 
     if (canvas.width !== pxWidth) canvas.width = pxWidth
     if (canvas.height !== pxHeight) canvas.height = pxHeight
@@ -78,14 +79,14 @@ export function SpriteFrameCanvas({ image, sprite, tiles, flip, scale, colors, u
 
     if (under) {
       context.globalAlpha = 0.28
-      drawSpriteFrame(context, sheet, under, { flip, height, left: 0, scale, top: 0, width })
+      drawSpriteFrame(context, sheet, under, { flip, height, left: 0, scale: ratio, top: 0, width })
       context.globalAlpha = 1
     }
 
-    drawSpriteFrame(context, sheet, tiles, { flip, height, left: 0, scale, top: 0, width })
+    drawSpriteFrame(context, sheet, tiles, { flip, height, left: 0, scale: ratio, top: 0, width })
   }, [image, tiles, under, flip, scale, colors?.join(','), width, height])
 
-  return jsx('canvas', { className: 'cs-v-px', ref })
+  return jsx('canvas', { className: 'cs-v-px', ref, style: canvasScale(width, height, scale) === scale ? undefined : { width: width * scale, height: height * scale } })
 }
 
 function ZoomControl({ scale, setZoom }) {

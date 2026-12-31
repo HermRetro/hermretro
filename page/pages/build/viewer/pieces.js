@@ -14,7 +14,8 @@ export function pieceSections(opened, chosen, project, changed) {
   const pieces = (project || [])
     .filter(asset => SECTIONS.some(([kind]) => kind === asset.kind))
     .map(asset => fresh(projectPiece(asset)))
-  const turn = [...asked.keys()].filter(path => !pieces.some(piece => piece.path === path)).map(path => fresh({ key: `turn:${path}`, path }))
+  const included = new Set(pieces.map(piece => piece.path))
+  const turn = [...asked.keys()].filter(path => !included.has(path)).map(path => fresh({ key: `turn:${path}`, path }))
 
   return [['This turn', turn], ...SECTIONS.map(([kind, name]) => [name, pieces.filter(piece => piece.kind === kind)])].filter(([, list]) => list.length)
 }
