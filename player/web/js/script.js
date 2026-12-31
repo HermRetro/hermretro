@@ -1078,10 +1078,9 @@ Audio.ctx = new AudioContext();
 class Video {
   constructor(module, e, el) {
     this.module = module;
-    // Both iPhone and Desktop Safari dont't upscale using image-rendering: pixelated
-    // on webgl canvases. See https://bugs.webkit.org/show_bug.cgi?id=193895.
-    // For now, default to Canvas2D.
-    if (window.navigator.userAgent.match(/iPhone|iPad|15.[0-9] Safari/)) {
+    // A single 160 x 144 image needs no GL pass. Keep the layered renderer for
+    // SGB borders, except on Safari (https://bugs.webkit.org/show_bug.cgi?id=193895).
+    if (!sgbEnabled || window.navigator.userAgent.match(/iPhone|iPad|15.[0-9] Safari/)) {
       this.renderer = new Canvas2DRenderer(el);
     } else {
       try {
@@ -1163,6 +1162,8 @@ class Canvas2DRenderer {
 class WebGLRenderer {
   constructor(el) {
     const gl = (this.gl = el.getContext("webgl", {
+      // Let the existing Canvas2D path handle software-only displays.
+      failIfMajorPerformanceCaveat: true,
       preserveDrawingBuffer: true,
     }));
     if (gl === null) {

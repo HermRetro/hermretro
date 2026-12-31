@@ -33,7 +33,7 @@ await runScenarios([
       const active = scenario.queries.findLast(query => query.key === 'games' && query.enabled)
       await scenario.queryFns.get(JSON.stringify(active.queryKey))()
       check('the Games query asks the gateway for the catalog', () => {
-        assert.deepEqual(scenario.paramsByMethod[method], { summary: true, catalog: true })
+        assert.deepEqual(scenario.paramsByMethod[method], { summary: true, catalog: true, initial: true })
       })
       await click('Play', card)
       const playerKey = () => scenario.queries.findLast(query => query.key === 'player').queryKey
@@ -118,7 +118,7 @@ await runScenarios([
       scenario.status = answered(await scenario.fns.status())
       await studio.rerender()
       await settle()
-      const catalogRequest = [route.connectionId, { summary: true, catalog: true }]
+      const catalogRequest = [route.connectionId, { summary: true, catalog: true, initial: true }]
       assert.deepEqual(requests, [catalogRequest])
       await act(async () => emit({
         type: 'plugin.hermretro.job',
@@ -135,6 +135,36 @@ await runScenarios([
       await settle()
       check('the replacement catalog shows the confirmed empty shelf', () => {
         assert.match(studio.node.textContent, /No games yet/)
+      })
+      await studio.close()
+    }
+  },
+  {
+    name: 'page-games-first-cards', liveQueries: ['games'],
+    body: async ({ act, buildScenario, check, mount, page, scenario, settle }) => {
+      buildScenario()
+      scenario.storage.page = 'games'
+      scenario.byMethod['plugin.hermretro.status'] = scenario.status.data
+      const [first, second] = libraryGames(1000)
+      const all = Promise.withResolvers()
+      const reads = []
+      scenario.byMethod['plugin.hermretro.games'] = params => {
+        reads.push(params)
+        return params.initial ? { ok: true, games: [first], partial: true } : all.promise
+      }
+      const studio = await mount(page)
+      await settle()
+      const titles = () => [...studio.node.querySelectorAll('.cs-gcard h3')].map(node => node.textContent)
+      check('shows first cards before the full shelf arrives without publishing a final count', () => {
+        assert.deepEqual(reads, [{ summary: true, catalog: true, initial: true }, { summary: true, catalog: true }])
+        assert.ok(titles().includes(first.title))
+        assert.equal(studio.node.querySelector('.cs-library-count').getAttribute('aria-busy'), 'true')
+      })
+      await act(async () => all.resolve({ ok: true, games: [first, second], unavailable: [] }))
+      await settle()
+      check('the full shelf replaces the preview and supplies the count', () => {
+        assert.ok(titles().includes(second.title))
+        assert.equal(studio.node.querySelector('.cs-library-count').textContent, '2')
       })
       await studio.close()
     }

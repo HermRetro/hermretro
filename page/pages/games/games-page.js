@@ -111,7 +111,8 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
   const partialError = Array.isArray(unavailable) && unavailable.length ? 'Some games could not be read.' : null
   const libraryError = shell.libraryError || partialError
   const device = useDeviceOps(ctx, games.data?.games)
-  useUpdateCheck(shell.viaProfile, games.data?.games)
+  const partial = games.data?.partial
+  useUpdateCheck(shell.viaProfile, partial ? undefined : games.data?.games)
 
   const onNewGame = () => shell.go('build', 'new')
   const setup = useDeviceSetup(ctx)
@@ -125,7 +126,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
   const actions = useCardActions(ctx, shell.go, setup, device, open, share)
   const pending = useMemo(() => Object.values(jobs).filter(job =>
     job.kind === 'install' && running(job) && job.game !== reviewing), [jobs, reviewing])
-  const view = useLibraryView(shell.libraryVisit, list, unavailable, pending)
+  const view = useLibraryView(shell.libraryVisit, list, unavailable, pending, partial)
 
   // A refresh can move the card out of the filter. Keep its dialog only for the same project.
   const shared = sharing && list?.find(game => game.id === sharing.id && game.projectRoot === sharing.root && !game.install && !game.imported)
@@ -242,9 +243,9 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
 
   return library([
     jsx(PageHead, { title: 'Your games', children: [jsx(DeviceChip, { hardwareOn, onSetUpDevice }, 'hw'), addGame, newGame] }, 'head'),
-    jsx(LibraryTools, { view, total: list.length + pending.length, refresh: notice ? null : refresh }, 'tools'),
+    jsx(LibraryTools, { view, total: partial ? null : list.length + pending.length, refresh: notice ? null : refresh }, 'tools'),
     notice,
-    view.filtered && !view.count ? jsx('h3', { className: 'cs-dl-title', children: 'No matching games' }, 'no-match') : null,
+    view.filtered && !view.count && !partial ? jsx('h3', { className: 'cs-dl-title', children: 'No matching games' }, 'no-match') : null,
     mine.length || !view.filtered ? jsxs('section', {
       'aria-label': 'My games',
       className: 'cs-mine',

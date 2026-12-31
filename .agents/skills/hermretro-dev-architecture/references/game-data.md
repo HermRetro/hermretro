@@ -225,6 +225,9 @@ built game as changed. Unknown keys are kept (later fields need no migration).
 per section, a direct build with a plausible native ROM can have state `unchecked`, with null `rom`, `web`
 and `flash` and `webExport: false`. Play and Install check the selected game before opening it or preparing a
 hardware write. The regular summary and the legacy response check every build as usual.
+On a cold catalog read, `initial: true` allows a temporary preview of the 24 newest entries
+for libraries over 64 entries. A response marked `partial: true` always needs the full catalog read.
+Only a complete response establishes membership, duplicate identities and totals.
 
 One entry of the `games` RPC's `games[]` (`describe` in `backend/library/shelf.py`, then `rpc_games` in
 `backend/library/gateway/rpcs.py`, which reshapes `chat` and `session` and drops `updatedAt`):

@@ -44,10 +44,26 @@ class ShelfCatalog(unittest.TestCase):
             after = self.read({"summary": True, "catalog": True})
             self.assertEqual(after["games"][-1]["state"], "unbuilt")
 
+    def test_large_first_read_limits_disk_work_and_the_next_read_is_authoritative(self):
+        for index in range(70):
+            make_library_game(self.home, f"Shelf-{index:02d}")
+        request = {"summary": True, "catalog": True}
+        with patch.object(shelf, "describe", wraps=shelf.describe) as describe:
+            preview = self.read({**request, "initial": True})
+            self.assertTrue(preview["partial"])
+            self.assertEqual(describe.call_count, 24)
+        self.assertEqual(preview["unavailable"], [])
+        complete = self.read(request)
+        self.assertNotIn("partial", complete)
+        self.assertEqual(len(complete["games"]), 70)
+        self.assertEqual(preview["games"], complete["games"][:24])
+        self.assertEqual(self.read({"summary": True, "initial": True}), self.read({"summary": True}))
+
     def test_small_catalog_and_legacy_reads_keep_the_complete_shape(self):
         make_library_game(self.home)
         catalog = self.read({"summary": True, "catalog": True})
         self.assertTrue(catalog["ok"], catalog)
+        self.assertEqual(catalog, self.read({"summary": True, "catalog": True, "initial": True}))
         self.assertEqual(catalog, self.read({"summary": True}))
         legacy = self.read({"catalog": True})
         self.assertEqual(legacy, self.read({}))

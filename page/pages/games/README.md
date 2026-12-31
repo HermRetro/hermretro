@@ -7,6 +7,8 @@
 `games {summary: true, catalog: true}` reads the whole shelf in order. Direct builds later in each section may
 have state `unchecked`. They show Play and omit the build status. Their Play and Install actions check the
 selected build through the same backend calls as any other card.
+On first load the page can show the newest cards while a large library is being read.
+Only the complete catalog enters the shared query cache and supplies totals and no-match results.
 The cards read these fields from the shelf summary (every field: [the game object](../../../.agents/skills/hermretro-dev-architecture/references/game-data.md#the-game-object)):
 `id`, `title`, `displayTitle`, `state` (the status and the primary action; `romChanged`: a game without its source whose checked ROM changed, Play disabled), `error`,
 `imageVersion`, `card` (`tagline`, `description`, `genres`, `complete`), `layout`

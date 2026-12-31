@@ -55,6 +55,7 @@ export async function endurance(page, seconds) {
           throw new Error('The player stopped or changed during the run.')
         }
         return {
+          renderer: video.renderer?.gl ? 'WebGL' : video.renderer?.ctx ? 'Canvas2D' : 'unknown',
           displayedFps: Math.round(100 * displayed / last.seconds) / 100,
           speedPercent: Math.round(1000 * last.simulatedSeconds / last.seconds) / 10,
           longestGapMs: Math.round(longestGap), samples

@@ -19,6 +19,32 @@ await (async () => {
   })
 })()
 
+test('the standard screen presents the original RGBA pixels without a WebGL context', () => {
+  const source = readFileSync(new URL('../../../player/web/js/script.js', import.meta.url), 'utf8')
+  const Video = runInNewContext(source.slice(source.indexOf('class Video {'), source.indexOf('class Rewind {')) + '\nVideo', {
+    sgbEnabled: false, SCREEN_WIDTH: 160, SCREEN_HEIGHT: 144, vm: { canvas: { useSgbBorder: false } },
+    makeWasmBuffer: (module, ptr, size) => module.HEAP8.subarray(ptr, ptr + size)
+  })
+  const pixels = Uint8Array.from({ length: 160 * 144 * 4 }, (_, i) => i % 256)
+  const contexts = []
+  const frames = []
+  const video = new Video({
+    HEAP8: pixels, _get_frame_buffer_ptr: () => 0, _get_frame_buffer_size: () => pixels.length,
+    _get_sgb_frame_buffer_ptr: () => 0, _get_sgb_frame_buffer_size: () => 0
+  }, 0, { getContext: type => {
+    contexts.push(type)
+    return {
+      createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: (image, x, y) => frames.push([new Uint8Array(image.data), x, y])
+    }
+  } })
+  video.uploadTexture()
+  video.renderTexture()
+  video.destroy()
+  assert.deepEqual(contexts, ['2d'])
+  assert.deepEqual(frames, [[pixels, 0, 0]])
+})
+
 // --- player-gamepad ---
 await (async () => {
   const source = readFileSync(new URL('../../../player/web/js/script.js', import.meta.url), 'utf8')

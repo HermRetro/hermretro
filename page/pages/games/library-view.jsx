@@ -44,14 +44,14 @@ function results(games, index, filter, words) {
 }
 
 // Keep navigation in the mounted studio. Never write searches, game names or scroll events to disk.
-export function useLibraryView(visit, games, unavailable, pending) {
+export function useLibraryView(visit, games, unavailable, pending, partial = false) {
   // Remember names for unreadable entries only until the next confirmed removal.
   const missing = useMemo(() => {
     if (!Array.isArray(unavailable)) return []
     return unavailable.map(id => visit.titles?.get(id)).filter(Boolean)
   }, [visit, unavailable])
   useLayoutEffect(() => {
-    if (!games) return
+    if (!games || partial) return
     const titles = new Map(games.map(game => [game.id, title(game)]))
     if (Array.isArray(unavailable)) {
       for (const id of unavailable) {
@@ -59,7 +59,7 @@ export function useLibraryView(visit, games, unavailable, pending) {
       }
     }
     visit.titles = titles
-  }, [visit, games, unavailable])
+  }, [visit, games, unavailable, partial])
 
   const [options, choose] = useState(() => visit.options ?? initial)
   const words = useMemo(() => fold(options.search).split(/\s+/).filter(Boolean), [options.search])
@@ -70,7 +70,7 @@ export function useLibraryView(visit, games, unavailable, pending) {
   const installing = ['all', 'downloaded'].includes(options.filter)
     ? pending.filter(job => words.every(word => fold(job.title || '').includes(word))) : []
   const count = shown.length + installing.length
-  const navigation = useShelfNavigation(visit, shown, options, Boolean(games?.length))
+  const navigation = useShelfNavigation(visit, shown, options, !partial && Boolean(games?.length))
   useLayoutEffect(() => {
     visit.options = options
   }, [visit, options])
@@ -117,7 +117,7 @@ export function LibraryTools({ view, total, refresh }) {
       <option value="az">Title A–Z</option>
       <option value="za">Title Z–A</option>
     </select>
-    <span className="cs-library-count" role="status">{filtered ? count + ' / ' : ''}{total}</span>
+    <span className="cs-library-count" role="status" aria-busy={total === null}>{total === null ? '…' : filtered ? count + ' / ' + total : total}</span>
     {filtered && <Button size="sm" variant="ghost" onClick={() => { clear(); search.current?.focus() }}>Clear filters</Button>}
     {refresh}
   </div>
