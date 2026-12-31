@@ -64,6 +64,15 @@ export function listenForCommands(annotate, saves, hold) {
     publish()
   }
 
+  // Escape inside a focused guest cannot bubble to the page. Let the player's own
+  // menus handle it first, then offer any unhandled press to the preview.
+  if (!annotate) {
+    addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !event.repeat && !event.defaultPrevented && !document.fullscreenElement) {
+        post({ cs: FROM_FRAME.ESCAPE })
+      }
+    })
+  }
   addEventListener('keydown', highlight, true)
   addEventListener('keyup', highlight, true)
   const clearKeys = () => {

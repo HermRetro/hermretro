@@ -432,7 +432,7 @@ await runScenarios([
         assert.ok(!build14b.node.querySelector('.cs-ip'))
       })
       check('the header shows the build pill and a Builds menu', () => {
-        assert.equal(build14b.node.querySelector('.cs-b-pill').textContent, 'Build #1 · up to date')
+        assert.equal(build14b.node.querySelector('.cs-b-pill').textContent, 'Built · up to date')
         assert.ok(button('Builds'))
       })
       await act(async () => { build14b.node.querySelector('.cs-b-wk-assets').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
@@ -585,7 +585,13 @@ await runScenarios([
         ])
       })
       await frame('tool.progress', { ...call, percent: 50 })
-      await frame('tool.complete', { ...call, result: { buildRef: ref } })
+      // No present_game event follows this compile. The new shelf data needs a refresh.
+      const sha = 'b'.repeat(64)
+      scenario.games = answered({ games: [{
+        id: game, title: 'Frog Post', source: true, projectRoot: '/home/u/games/FrogPost', kind: 'gbstudio',
+        state: 'ready', rom: { sha256: sha }, web: { sha256: sha }, session: { storedId: 'st-frog' }
+      }], device: { hardwareEnabled: false, skipped: true } })
+      await frame('tool.complete', { ...call, result: { buildRef: ref, structuredContent: { success: true, sha256: sha } } })
       await frame('message.complete', { text: 'The pond is built.' })
       await settle()
       await click('Builds', view.node.querySelector('.cs-b-head'))
@@ -594,7 +600,9 @@ await runScenarios([
         const [row, ...other] = view.node.querySelectorAll('.cs-b-brow')
         assert.equal(other.length, 0)
         assert.match(row.textContent, /#1Build the pond/)
-        assert.equal([...row.querySelectorAll('button')].find(button => button.textContent === 'Restore').disabled, false)
+        assert.match(row.textContent, /Current/)
+        assert.doesNotMatch(row.textContent, /Restore/)
+        assert.match(view.node.querySelector('.cs-b-pill').textContent, /Build #1 · up to date/)
         assert.match(view.node.querySelector('.cs-b-wk-head').textContent, /1 step/)
       })
       await view.close()

@@ -69,6 +69,7 @@ export function stepInfo(name, result, exactCall = true) {
   return {
     error: (text(parsed.error) ?? engineError(parsed, content))?.slice(0, 400) ?? null,
     ...(parsed.guidedPlaytest === true ? { guidedPlaytest: true } : {}),
+    ...(build.buildRef ? { romSha256: text(content.romSha256 ?? content.sha256 ?? content.rom?.sha256) } : {}),
     projectRoot: text(content.projectRoot),
     assetPath: text(content.assetPath),
     ...(imported.length ? { assetPaths: imported } : {}),

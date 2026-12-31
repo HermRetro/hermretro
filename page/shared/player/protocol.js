@@ -23,6 +23,7 @@ export const FROM_FRAME = Object.freeze({
   LOG: 'log',
   FOCUS: 'focus',
   CAPTURED: 'captured',
+  ESCAPE: 'escape',
   KEYS: 'keys',
   SNAP: 'snap',
   NOTE: 'annotate',

@@ -148,8 +148,6 @@ export function useBuildConversation({
     }
   }, [stored, chat?.lastCompleteAt, chat?.busy])
 
-  const inlinePlayer = useInlinePlayer(playerVisit, game, chat, !waitingForSelection && !elsewhere, onLibraryChanged)
-
   // Nothing that starts work in the hermretro profile runs while hermretro is updating (the update reloads it).
   const refuseWhileUpdating = () => {
     if (!isUpdating()) {
@@ -245,6 +243,7 @@ export function useBuildConversation({
   }
 
   const builds = settledBuilds.current.value
+  const inlinePlayer = useInlinePlayer(playerVisit, game, chat, !waitingForSelection && !elsewhere, onLibraryChanged, builds.at(-1))
 
   // Bind a blank conversation to its game on the first message.
   const send = async (text, attachments = [], shown = text, options) => {

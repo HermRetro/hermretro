@@ -230,6 +230,7 @@ export function buildHistory(turns) {
       title: report?.title ?? (asked ? (asked.length > 48 ? `${asked.slice(0, 47)}…` : asked) : `Build ${builds.length + 1}`),
       endAt,
       unfinished: Boolean(mergeUnfinished(report?.unfinished, shown)),
+      ...(canMatchSnapshot(compile) && compile.info?.romSha256 ? { romSha256: compile.info.romSha256 } : {}),
       buildRef: canMatchSnapshot(compile) ? compile.info?.buildRef ?? null : null,
       resultCall: canMatchSnapshot(compile) ? compile.resultCall ?? null : null,
       thumb

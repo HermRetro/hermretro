@@ -82,6 +82,10 @@ in none of it, so a guest's frame can name no library route. Its page context ha
 screenshots and recordings are then browser downloads) and its shim registers no annotation host, so nothing in it
 asks Hermes. No folder is known for a guest and nothing is written for one.
 
+Build previews use `guest_url(..., preview=True)`. Equal ROMs share immutable bytes. Each preview
+has its own release handle separate from its URL. `release_preview(handle)` drops only that preview
+and leaves a stopped server stopped. The four-guest limit still applies if a client disconnects.
+
 ## What it adds
 
 - RPCs (`rpcs.py`): `player`, `skins_folder`, `captures`, `capture_image`.
@@ -90,7 +94,7 @@ asks Hermes. No folder is known for a guest and nothing is written for one.
 
 ## Front door
 
-`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `capture_root` and `clips` (a game's captures and the Chromatic's clips: `backend/device/`), `get_server`, `guest_url` (a ROM played from memory: Guests, above), `screenshot_bytes`. Standard library only (never imports `rpcs.py` from `__init__.py`).
+`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `capture_root` and `clips` (a game's captures and the Chromatic's clips: `backend/device/`), `get_server`, `guest_url` (a ROM played from memory: Guests, above), `release_preview`, `screenshot_bytes`. Standard library only (never imports `rpcs.py` from `__init__.py`).
 
 ## Tests
 

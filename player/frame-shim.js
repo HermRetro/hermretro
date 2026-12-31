@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 5cd54dac622a31b42906f06246f7abf35219463c81c6535838f6e1aaa803c45a
- * body: sha256 245c80ab926ddf9410ab481c551723c61b7bf5eb14bdb59954d3783932b39608
+ * sources: sha256 cd16bd549dfbed9a801d1b20f11feac15f2a1b293281b88faf77e3ecd85cd6ad
+ * body: sha256 04f620afae57544c34c920aab2325c38db8b23d11d9ed3365f81b95f44c1ad94
  */
 (() => {
   // page/shared/player/protocol.js
@@ -31,6 +31,7 @@
     LOG: "log",
     FOCUS: "focus",
     CAPTURED: "captured",
+    ESCAPE: "escape",
     KEYS: "keys",
     SNAP: "snap",
     NOTE: "annotate",
@@ -629,6 +630,13 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       } else if (!held.delete(key)) return;
       publish();
     };
+    if (!annotate) {
+      addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !event.repeat && !event.defaultPrevented && !document.fullscreenElement) {
+          post({ cs: FROM_FRAME.ESCAPE });
+        }
+      });
+    }
     addEventListener("keydown", highlight, true);
     addEventListener("keyup", highlight, true);
     const clearKeys = () => {

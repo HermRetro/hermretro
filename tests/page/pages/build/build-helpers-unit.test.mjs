@@ -92,19 +92,20 @@ await (async () => {
   test('nothing known leaves the history as it is', () => {
     const history = items()
 
-    assert.ok(answered(history, { shown: null, confirmed: new Set() }) === history)
+    assert.ok(answered(history, { shown: null, confirmed: new Map() }) === history)
   })
 
   test('thoughts are drawn or dropped once their flag is known', () => {
-    assert.deepEqual(answered(items(), { shown: true, confirmed: new Set() })[1], { kind: 'thought', text: 'hm', held: false })
-    assert.deepEqual(answered(items(), { shown: false, confirmed: new Set() }).map(item => item.kind), ['user', 'tools'])
+    assert.deepEqual(answered(items(), { shown: true, confirmed: new Map() })[1], { kind: 'thought', text: 'hm', held: false })
+    assert.deepEqual(answered(items(), { shown: false, confirmed: new Map() }).map(item => item.kind), ['user', 'tools'])
   })
 
   test('a confirmed build is done, also in a transcript that has grown since', () => {
     const grown = [...items(), { kind: 'assistant', text: 'more' }]
-    const settled = answered(grown, { shown: null, confirmed: new Set([build]) })
+    const settled = answered(grown, { shown: null, confirmed: new Map([[build, 'exact']]) })
 
     assert.deepEqual(settled[2].tools.map(tool => tool.state), ['done', 'done'])
+    assert.equal(settled[2].tools[0].info.buildRef, 'exact')
     assert.ok(settled[2].tools[1] === other); assert.ok(settled[1] === grown[1]); assert.equal(build.state, 'unknown')
   })
 
@@ -135,10 +136,10 @@ await (async () => {
     const [first, last] = [Promise.withResolvers(), Promise.withResolvers()]
     const wait = waiting('st-idle', [first.promise, last.promise])
 
-    first.resolve({ shown: true, confirmed: new Set() })
+    first.resolve({ shown: true, confirmed: new Map() })
     await flush()
     assert.equal(wait.drawn, false)
-    last.resolve({ shown: null, confirmed: new Set() })
+    last.resolve({ shown: null, confirmed: new Map() })
     await flush()
     assert.equal(wait.drawn, true)
   })

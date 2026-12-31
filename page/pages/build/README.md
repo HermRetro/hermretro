@@ -237,14 +237,14 @@ are tiles. A piece opens the art popup on it, an animation on that state (the op
 |---|---|---|
 | The game's title and the game switcher (its menu of games, the library view, the right-click menu, and the "N needs you" / "N working" / new-reply marks for other games) | `header/switcher.js` `BuildSwitcher` (`switcherEntries` gives its rows) | `.cs-b-sw*`, `.cs-b-ctx`, `.cs-b-needs`, `.cs-b-others`, `.cs-b-otherdot` |
 | The status pill (working, up to date, edited since a build, failed, outcome unknown, no builds yet) | `header/builds-menu.js` `BuildPill` | `.cs-b-pill*` |
-| The Builds menu (the conversation's builds, Show and Restore) | `header/builds-menu.js` `BuildsMenu` | `.cs-b-brow*`, `.cs-b-sw-pop.cs-b-builds` |
+| The Builds menu (Show, Preview, Restore and Undo restore) | `header/builds-menu.js` `BuildsMenu` and `header/build-history.jsx` `BuildHistory` | `.cs-b-brow*`, `.cs-b-sw-pop.cs-b-builds` |
 
 Their styles are in `build.css.js` (`HEADER_CSS`; narrow-window and reduced-motion changes in
 `BUILD_RESPONSIVE_CSS`); the header row itself, `.cs-b-head`, is in `transcript/transcript.css.js`.
 `build-page.js` is near the size limit (`tests/repo/test_layout.py`: a warning above 400 lines, a failure above 600),
 so a new header part goes in its own file in `header/`, with a row in the table above.
 
-`snapshotFor` (`header/build-snapshots.js`) matches ROM builds using the result's `buildRef`. When the compact
+`snapshotLookup` (`header/build-snapshots.js`) indexes ROM builds once per listing by the result's `buildRef`. When the compact
 transcript omits the result body, it requires the call ID and exact tool-result timestamp confirmed
 by the `builds` RPC for the bound conversation. A later single-file probe in the same turn leaves
 the confirmed game build and its restore point in place. A turn containing only probes shows the
@@ -252,10 +252,15 @@ last attempt without a restore point. Compact ROM results without that evidence
 show an unknown outcome. A raw validation error from a single wrapped tool call is paired with that step by
 its outer call ID. When Hermes rejects a batch, the trace shows the error once on its first visible
 step. Each member keeps its failed state for build history. Optimistic follow-ups in a running turn share the original request's work and build.
-Legacy snapshots that have no exact match and before-restore backups get their own dated Restore rows.
-The confirmation restores the chosen snapshot by ID.
-`header/build-restore.js` submits a rebuild after a complete restore. It reports an incomplete restore with
-the backup ID and reports a failed rebuild submission separately.
+Dated rows include other chats' saved builds and before-restore backups. Current compares the ready game's
+ROM digest and file revision. The closed header checks one reference. The open menu initially mounts
+up to 24 rows, reserving room for dated copies and the latest Undo restore. Show more expands each
+group independently. Arrow keys, Home and End move between actions. Escape steps back from a preview
+or cancels confirmation before closing the menu. `header/build-preview.js` releases its guest when
+closed, on a timeout or mismatch, or when a cancelled request eventually answers.
+`header/build-restore.js` requests a comparison when selecting Restore or Undo restore. Confirmation
+sends the comparison back to detect intervening edits. A complete restore requests a rebuild.
+Retry rebuild resends only that request. An incomplete restore reports the backup time.
 
 ## Adding a tab here
 
