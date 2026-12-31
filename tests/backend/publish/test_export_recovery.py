@@ -10,9 +10,10 @@ from unittest import mock
 from backend.game import release
 from backend.library.gateway import jobs
 from backend.publish import publish_github
-from backend.publish.gateway import export_game, share_rpcs
+from backend.publish.gateway import export_game, publish_scan, share_rpcs
 from backend.toolchain import player_runtime
 from tests.backend.publish.publish_fakes import PublishBase
+from tests.support import direct_receipt, record_build
 
 
 class ExportRecovery(PublishBase):
@@ -59,6 +60,58 @@ class ExportRecovery(PublishBase):
                     encoded = re.search(f'id="{name}">([^<]+)</script>', page)[1]
                     self.assertEqual(base64.b64decode(encoded, validate=True), data)
         self.assertEqual(before, self.folder_bytes())
+
+    def test_web_reuses_only_verified_player_settings_and_pins_them(self):
+        receipt = direct_receipt(self.root)
+        receipt["config"]["customControls"]["a"] = ["v", "</script>"]
+        record_build(self.root, directPlayer=receipt)
+        with mock.patch.object(player_runtime, "runtime", return_value=b"player"):
+            preview = self.preview(mode="web", name="custom")
+            self.assertTrue(preview["ok"], preview)
+            receipt["config"]["customControls"]["a"][0] = "q"
+            record_build(self.root, directPlayer=receipt)
+            self.assertEqual(self.call(action="export", review=preview["review"])["code"], "REVIEW_CHANGED")
+            preview = self.preview(mode="web", name="custom")
+            saved = self.call(action="export", review=preview["review"])
+            html = (Path(saved["path"]) / "index.html").read_text()
+            self.assertIn('"colorCorrection": "none"', html)
+            self.assertIn(r'"a": ["q", "\u003c/script>"]', html)
+            self.assertIn("body {background:#123456}", html)
+            self.assertNotIn("Bolt &", html)
+            self.assertNotIn("rom/bolt.gbc", html)
+            receipt["sourceRevision"] = "f" * 64
+            record_build(self.root, directPlayer=receipt)
+            preview = self.preview(mode="web", name="default")
+            saved = self.call(action="export", review=preview["review"])
+            html = (Path(saved["path"]) / "index.html").read_text()
+            self.assertIn('"colorCorrection": "default"', html)
+            self.assertNotIn("body {background:#123456}", html)
+
+    def test_invalid_destinations_and_names_skip_packaging(self):
+        with mock.patch.object(export_game.package, "prepare", side_effect=AssertionError):
+            for name in ("", " ", " Game", "Game ", "..", "a/b", "a\\b", 0, "星" * 81):
+                self.assertEqual(self.preview(name=name)["code"], "BAD_PARAMS", name)
+            for folder in (
+                "",
+                "relative",
+                "~missing-hermretro-account/subfolder",
+                str(self.root),
+                str(self.root / "README.md"),
+            ):
+                answer = self.call(action="preview", destination=folder)
+                self.assertEqual(answer["code"], "BAD_PARAMS", folder)
+
+    def test_large_files_can_stop_mid_scan_without_changing_line_numbers(self):
+        sample = "a\r\nb\rc\nd\ve\ff\x1cg\x1dh\x1ei\x85j\u2028k\u2029\nlast"
+        self.assertEqual(list(publish_scan._lines(sample)), sample.splitlines())
+        for name, data in (("level.c", b"walking\n"), ("sprites.png", b"walking\0")):
+            (self.root / name).write_bytes(data * 1024)
+            stop = jobs.JobError("CANCELLED", "Sharing cancelled.")
+            with mock.patch.object(publish_scan, "line_findings", return_value=[]) as inspect:
+                with self.assertRaises(jobs.JobError) as raised:
+                    publish_scan.scan(self.root, [name], checkpoint=mock.Mock(side_effect=[None, None, stop]))
+                self.assertEqual(raised.exception.code, "CANCELLED")
+                self.assertTrue(0 < inspect.call_count < 1024)
 
     def test_large_agent_preview_lists_all_paths_without_per_file_hashes(self):
         files = [f"scene{i}.gbsres" for i in range(40)]

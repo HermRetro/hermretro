@@ -1,11 +1,13 @@
 import { Codicon, useMemo, useState } from '#sdk'
 import { moveFocus } from '#shared/ui/arrow-keys.js'
+import { useBatch } from './share-list.jsx'
 import { ShareCartridge } from './share-transfer.jsx'
 
 export function Choices({ label, choices, value, change }) {
   return <div className="cs-share-options" role="group" aria-label={label}
     onKeyDown={event => {
-      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) moveFocus(event, event.currentTarget, 'button')
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) moveFocus(event, event.currentTarget, 'button')
     }}>
     {choices.map(([key, text, icon]) => <button type="button" key={key} aria-pressed={key === value} onClick={() => key !== value && change(key)}>
       {icon ? <Codicon name={icon} size={14} /> : null}{text}
@@ -13,8 +15,8 @@ export function Choices({ label, choices, value, change }) {
   </div>
 }
 
-export function Row({ name, children }) {
-  return <div className="cs-share-row"><span>{name}</span>{children}</div>
+export function Row({ name, children, focus }) {
+  return <div className="cs-share-row" {...focus}><span>{name}</span>{children}</div>
 }
 
 export function Action({ icon, label, hint, click }) {
@@ -89,7 +91,6 @@ export function Summary({ game, report, visibility, manage, discover }) {
 }
 
 export function Files({ report, changes = false }) {
-  const [limit, setLimit] = useState(40)
   const edited = useMemo(() => new Set(report?.changed), [report?.changed])
   const added = useMemo(() => new Set(report?.added), [report?.added])
   const files = useMemo(() => {
@@ -97,12 +98,13 @@ export function Files({ report, changes = false }) {
     return changes ? all.filter(file => edited.has(file.path)) : all
   }, [changes, edited, report?.manifest])
   const removed = report?.removed || []
+  const { limit, row, more } = useBatch(files.length + removed.length)
   return <div className="cs-share-details">
-    {files.slice(0, limit).map(file => <Row key={file.path} name={file.path}>
+    {files.slice(0, limit).map((file, i) => <Row key={file.path} name={file.path} focus={row(i)}>
       <code>{added.has(file.path) ? 'Added · ' : edited.has(file.path) ? 'Modified · ' : ''}{size(file.size)}</code>
     </Row>)}
-    {removed.slice(0, Math.max(0, limit - files.length)).map(name => <Row key={name} name={name}><code>Removed</code></Row>)}
-    {files.length + removed.length > limit && <button type="button" onClick={() => setLimit(count => count + 40)}>Show more files</button>}
+    {removed.slice(0, Math.max(0, limit - files.length)).map((name, i) => <Row key={name} name={name} focus={row(i + files.length)}><code>Removed</code></Row>)}
+    {more}
   </div>
 }
 
@@ -141,7 +143,8 @@ export function ShareForm({ report, draft, accounts, change, browse, sourceLabel
   const folder = draft.destination ?? report?.destination ?? ''
   const name = draft.name ?? report?.name ?? ''
   const repo = draft.repo ?? report?.repo?.name?.split('/').pop() ?? ''
-  const path = folder && name ? folder.replace(/\/$/, '') + '/' + name + (draft.format === 'zip' && !name.toLowerCase().endsWith('.zip') ? '.zip' : '') : ''
+  const preview = folder && name ? folder.replace(/\/$/, '') + '/' + name + (draft.format === 'zip' && !name.toLowerCase().endsWith('.zip') ? '.zip' : '') : ''
+  const path = report?.review && report.path || preview
   const field = (label, key, initial, options) => {
     const value = confirmed ? initial : draft[key] ?? initial ?? ''
     const required = key === 'changes'
@@ -170,7 +173,7 @@ export function ShareForm({ report, draft, accounts, change, browse, sourceLabel
       {field('File name','name',name)}
       <AvailableName {...{ report, draft, change }} />
     </div>
-    {path && <Note title="Export path" icon="desktop-download"><code>{path}</code><br /><code>{mode === 'web' ? 'index.html' : report?.rom || (report?.manifest && 'ROM not included')}</code></Note>}
+    {path && <Note title="Export path" icon="desktop-download"><code>{path}</code><br /><code>{mode === 'web' ? report?.entryPoint || (report?.review && 'index.html') : report?.manifest && (report.rom || 'ROM not included')}</code></Note>}
   </>
   return <>
     <div className="cs-share-grid">

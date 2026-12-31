@@ -7,6 +7,7 @@ import html
 import json
 from pathlib import Path
 
+from ...game import direct_play
 from ...system import paths
 from ...toolchain import player_runtime
 from . import package
@@ -30,7 +31,10 @@ _BOOT = """
     getItem() {
       try {
         const text = window.localStorage.getItem(key)
-        if (text && text.length <= 524288 && Array.isArray(JSON.parse(text))) return text
+        if (!text || text.length > 524289) return null
+        const data = JSON.parse(text)
+        if (Array.isArray(data) && data.length <= 131072 &&
+            data.every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255)) return text
       } catch {}
       return null
     },
@@ -46,7 +50,7 @@ _BOOT = """
 """
 
 
-def _write(target: Path, rom: Path, sha: str, title: str, runtime: bytes, checkpoint):
+def _write(target: Path, rom: Path, sha: str, title: str, runtime: bytes, checkpoint, direct):
     web = paths.PLUGIN_ROOT / "player/web"
 
     def text(name):
@@ -56,13 +60,21 @@ def _write(target: Path, rom: Path, sha: str, title: str, runtime: bytes, checkp
     controls = text("index.html").split("<body>", 1)[1].split("<script", 1)[0]
     config = json.loads(text("gbstudio.json"))
     config.pop("project", None)
+    # A direct player receipt holds the keyboard map and colours used by Studio.
+    # Keep project metadata, paths and scripts out of the standalone page.
+    background = ""
+    if direct:
+        for key in ("customControls", "colorCorrection"):
+            config[key] = direct["config"][key]
+        if direct["background"]:
+            background = "body {background:#" + direct["background"] + "}"
     config["rom"] = "game" + rom.suffix
     settings = json.dumps(config).replace("<", "\\u003c")
     notices = "\n".join(text(f"LICENSES/{name}-LICENSE.txt") for name in ("gb-studio", "binjgb"))
     head = f"""<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)}</title>
-<style>{text("css/style.css")}</style></head>
+<style>{text("css/style.css")}{background}</style></head>
 <body data-build="{sha}">{controls}
 <template id="licenses">{html.escape(notices)}</template>
 <script type="application/octet-stream" id="runtime">{base64.b64encode(runtime).decode()}</script>
@@ -91,7 +103,7 @@ def _write(target: Path, rom: Path, sha: str, title: str, runtime: bytes, checkp
         output.write(tail.encode())
 
 
-def prepare(copy: Path, output: Path, ready: dict, title: str, checkpoint=None):
+def prepare(root: Path, build, copy: Path, output: Path, ready: dict, title: str, checkpoint=None):
     # The game card and README are outside the standalone player. Keep all blockers,
     # licence and privacy findings, but omit editorial warnings about excluded files.
     ready["warnings"] = [item for item in ready["warnings"] if item["code"] not in ("CARD", "README_LINK")]
@@ -104,6 +116,11 @@ def prepare(copy: Path, output: Path, ready: dict, title: str, checkpoint=None):
         ready["problems"].append(package.finding("NO_PLAYER", "", "Check the emulator in Setup and try again."))
         return
     sha = next(item["sha256"] for item in original if item["path"] == ready["rom"])
+    if checkpoint:
+        checkpoint()
+    direct = direct_play.current(root, build, verify_sources=True)
+    if direct and direct["romSha256"] != sha:
+        direct = None
     output.mkdir()
-    _write(output / "index.html", copy / ready["rom"], sha, title, runtime, checkpoint)
+    _write(output / "index.html", copy / ready["rom"], sha, title, runtime, checkpoint, direct)
     ready["manifest"] = package.manifest(output, ["index.html"], checkpoint)

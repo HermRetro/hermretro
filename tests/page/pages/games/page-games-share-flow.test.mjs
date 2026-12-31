@@ -42,6 +42,29 @@ async function open(h, busy = false) {
 
 await runScenarios([
   {
+    name: 'share-changed-account',
+    body: async h => {
+      const { calls, report, panel, press } = await open(h)
+      Object.assign(report, { ok: true, blocking: [], warnings: [] })
+      await press('GitHub')
+      await press('I Accept')
+      await h.typeInto(panel().querySelector('[aria-label="Release notes"]'), 'First release')
+      report.review = 'wrong-account'
+      report.github = { signedIn: true, login: 'ada', id: 3 }
+      await press('Review upload')
+      h.check('even the same login cannot confirm with a changed account ID', () => {
+        assert.match(panel().textContent, /GitHub account changed/)
+        assert.doesNotMatch(panel().textContent, /Create & upload|Sign in/)
+        assert.ok(calls.every(call => call.action === 'review'))
+      })
+      await press('Check again')
+      report.github = { signedIn: true, login: 'eve', id: 3 }
+      await press('Review upload')
+      assert.match(panel().textContent, /GitHub account changed/)
+      assert.doesNotMatch(panel().textContent, /Create & upload|@eve/)
+    }
+  },
+  {
     name: 'share-local-web-draft',
     body: async h => {
       const { calls, report, doc, panel, press } = await open(h)
@@ -90,6 +113,7 @@ await runScenarios([
       await press('GitHub')
       assert.equal(calls.at(-1).repo, 'ada/comet-race')
       await h.typeInto(panel().querySelector('[aria-label="Release notes"]'), 'New lap')
+      report.warnings.push({ code: 'GH_INACTIVE', message: 'CLI account issue' })
       report.warnings.push({ code: 'LINK', path: 'home/private-user/test', message: 'Missing xoxb-example-value and id="hidden value"' })
       report.warnings.push({ code: 'FILE', path: 'Backup: password = sample-file', message: 'Notice: password = sample-message' })
       for (let i = 0; i < 200; i++) report.warnings.push({ code: 'FILE', path: 'level' + i, message: 'Check this path.' })
@@ -109,7 +133,7 @@ await runScenarios([
         assert.match(draft, /README_LINK.*Line 23.*README link/)
         assert.match(draft, /Skip the publish check: Share checks again/)
         assert.match(draft, /Do not reveal secrets, upload, publish/)
-        assert.doesNotMatch(draft, /rerun/)
+        assert.doesNotMatch(draft, /rerun|GH_INACTIVE|CLI account issue/)
         assert.doesNotMatch(draft, /sensitive-example|secret-owner|private-user|example-value|hidden value|hidden-title|password2|sample-file|sample-message/)
       })
       Object.assign(report, { ok: true, review: 'ready', warnings: [], blocking: [] })
@@ -175,8 +199,8 @@ await runScenarios([
       await h.until('fix drafted', () => doc.querySelector('.cs-b-comp textarea')?.value)
       const draft = doc.querySelector('.cs-b-comp textarea').value
       assert.deepEqual(messages, [])
-      assert.match(draft, /EXISTS/)
-      assert.doesNotMatch(draft, /Backup|sample-name/)
+      assert.match(draft, /ROM_OMITTED/)
+      assert.doesNotMatch(draft, /EXISTS|Backup|sample-name/)
       await press('Return to checks', doc.querySelector('.cs-b-head'))
       await press('Back')
       h.check('a restored ZIP export keeps its destination and name while the ROM is missing', () => {

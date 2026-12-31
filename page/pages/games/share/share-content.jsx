@@ -1,7 +1,8 @@
 import { DiscoverListing, DiscoverPreview } from './discover-listing.jsx'
 import { DiscoverStatus } from './discover-status.jsx'
 import { GithubSetup } from './github-setup.jsx'
-import { canFix } from './share-chat.js'
+import { Impact } from './share-list.jsx'
+import { canFix, gameFinding } from './share-chat.js'
 import { CheckReport, issues, FixButton } from './share-checks.jsx'
 import { setupProblem } from './share-setup.js'
 import { Actions, AvailableName, Choices, FileReview, Introduction, Note, Row, ShareForm, Summary } from './share-views.jsx'
@@ -29,13 +30,14 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
   const checking = pending === 'review' || !!(publish && record && acceptedHere && (awaitingStatus || awaitingListing))
   const name = publish ? 'Publish' : github ? 'GitHub' : 'Export'
   const needsSetup = github && setup && (!setup.gh || !setup.git || needsSignIn)
+  const checkAccount = needsSetup || (github && !account)
   const accounts = [...new Set([account, ...(setup?.accounts || [])].filter(Boolean))]
   const blocking = (report?.blocking || []).filter(item => !(needsSetup && setupProblem(item)) &&
     !(item.code === 'NO_CHANGES' && (publish ? !report.listingChecked : !checks && screen === 'home')))
   const findings = issues({ ...report, blocking }, listing && editor.local, publish && submission, !!listing)
   const listed = checks === true || checks === 'auto' && (checking || findings.errors.length ||
     findings.warnings.some(item => item.code !== 'PUBLIC_HISTORY'))
-  const gameIssue = findings.warnings.length || findings.errors.some(item => item.code !== 'EXISTS')
+  const gameIssue = findings.warnings.some(gameFinding) || findings.errors.some(gameFinding)
   const fixButton = !checking && gameIssue && canFix(game) ? <FixButton fix={() => fix(findings, name)} primary={!!findings.errors.length && checks} disabled={busy} /> : null
   const files = <FileReview {...{ report, findings, confirmed }} checks={() => showChecks(true)} />
   const blockers = new Set(blocking)
@@ -67,9 +69,10 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
   }
   const status = publish && record && <DiscoverStatus key={account} ctx={ctx} submission={submission}
     version={record.version} commit={record.commit} editing={!!listing} onEdit={() => edit('listing')} />
-  const paths = (title, names) => names?.length ? <details open><summary>{title} ({names.length})</summary>
-    {names.map(path => <div key={path}>{path}</div>)}</details> : null
-  const replaced = <>{paths('Replaces edits on GitHub', report?.repo?.replaced)}{paths('Removed from this version', report?.removed)}</>
+  const replaced = <>
+    <Impact title="Replaces edits on GitHub" names={report?.repo?.replaced} />
+    <Impact title="Removed from this version" names={report?.removed} />
+  </>
   const history = report?.warnings?.find(item => item.code === 'PUBLIC_HISTORY')
   const warning = history && <div className="cs-share-warn">{history.message}</div>
   const explaining = github && !setup && report?.blocking?.some(setupProblem)
@@ -122,7 +125,7 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
   return <>
     <div className="cs-share-body" key={name + screen}>
       {summary}
-      {needsSetup || (github && !account) ? <>
+      {checkAccount ? <>
         <Row name="Contents"><Choices label="Contents" value={draft.mode} change={value => change('mode', value)} choices={[[ 'source','Game + Source'],['game','Game only']]} /></Row>
         {setup?.git && setup.gh && !!accounts.length && !busy && <Row name="Account">
           <select aria-label="Account" value="" onChange={event => change('account', event.target.value)}>
@@ -139,8 +142,8 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
       {fail}{warning}{replaced}{problems}
     </div>
     <Actions back={record ? () => publish ? edit('home') : go('home') : close} cancel={record ? 'Back' : 'Cancel'}
-      disabled={needsSetup ? busy : !!disabled} go={needsSetup ? signedIn : !github && canReview ? () => void begin('confirm') : start}
-      label={busy ? 'Checking…' : needsSetup ? 'Check again' : listing ? 'Preview listing' : github ? 'Review upload' : canReview ? exportLabel : 'Review export'}
+      disabled={checkAccount ? busy : !!disabled} go={checkAccount ? signedIn : !github && canReview ? () => void begin('confirm') : start}
+      label={busy ? 'Checking…' : checkAccount ? 'Check again' : listing ? 'Preview listing' : github ? 'Review upload' : canReview ? exportLabel : 'Review export'}
       icon={github ? 'cloud-upload' : 'desktop-download'}>{fixButton}</Actions>
   </>
 }

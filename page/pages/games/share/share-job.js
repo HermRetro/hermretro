@@ -8,10 +8,15 @@ export function useShareJob(ctx, game) {
   const started = useStarted(ctx)
   const [request, setRequest] = useState(() => Object.keys(started || {}).find(id => {
     const entry = started[id]
-    return entry.params.id === game.id && [RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP].includes(entry.method)
+    return entry.params.id === game.id && (!entry.progress?.identity || entry.progress.identity === game.gameIdentity) && [RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP].includes(entry.method)
   }))
-  const job = jobs[request]
-  useSharing(game.id)
+  // A visible receipt can outlive the bounded job history.
+  const receipt = useRef(null)
+  const job = jobs[request] ?? (receipt.current?.id === request ? receipt.current : null)
+  useEffect(() => {
+    receipt.current = job?.state === 'succeeded' ? job : null
+  }, [job])
+  useSharing(game)
   const initial = started?.[request]
   const [progress, setProgress] = useState(() => initial?.progress)
   const [cancelling, setCancelling] = useState(false)
@@ -30,6 +35,7 @@ export function useShareJob(ctx, game) {
     if (lock.current || request) return
     lock.current = true
     setPending(action)
+    if (details && game.gameIdentity) details = { ...details, identity: game.gameIdentity }
     setProgress(details)
     try {
       const method = action === 'confirm' ? RPC_GAME_SHARE : RPC_GAME_SHARE_SETUP

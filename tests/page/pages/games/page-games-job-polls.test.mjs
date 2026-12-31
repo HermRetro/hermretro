@@ -29,6 +29,19 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, emit, rende
     await settle()
   }
 
+  let requests = 0
+  scenario.byMethod[rpc] = () => { requests++; return { ok: true, jobs: [] } }
+  scenario.byMethod['plugin.hermretro.game_share'] = { ok: true, manifest: [] }
+  const buttons = selector => [...dom.window.document.querySelectorAll(selector + ' button')]
+  await act(async () => buttons('.cs-gcard').find(b => b.textContent === 'Share').click())
+  await settle()
+  check('Share alongside Games reuses the existing jobs query', () => {
+    assert.ok(dom.window.document.querySelector('.cs-share'))
+    assert.equal(requests, 0)
+  })
+  await act(async () => buttons('.cs-share').find(b => b.textContent === 'Cancel').click())
+  await settle()
+
   await tell(job)
   const before = images()
   assert.ok(before > 0 && busy())
@@ -71,6 +84,14 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, emit, rende
     assert.equal(latest().refetchInterval, false)
     assert.equal(images(), ended)
   })
+
+  const packing = { ...job, id: 'large', kind: 'export', step: 'packing' }
+  await tell({ ...packing, percent: 1 })
+  const packed = images()
+  await tell({ ...packing, percent: 2 })
+  await tell({ ...packing, percent: 3 })
+  check('packing progress does not redraw the game shelf', () => assert.equal(images(), packed))
+  await tell({ ...packing, state: 'succeeded', result: { path: '/games/large.zip' } })
 
   await poll([{ ...job, id: 'two' }])
   assert.ok(busy())

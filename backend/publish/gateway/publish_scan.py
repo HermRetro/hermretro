@@ -59,6 +59,19 @@ class HardLink(OSError):
     """A file the game shares with another name (``st_nlink`` above 1): it may be a file from outside the game."""
 
 
+# Match str.splitlines without allocating an array of every line of a large source file.
+_LINE_BREAK = re.compile(r"\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]")
+
+
+def _lines(text):
+    start = 0
+    for match in _LINE_BREAK.finditer(text):
+        yield text[start : match.start()]
+        start = match.end()
+    if start < len(text):
+        yield text[start:]
+
+
 def scan(root: Path, files: list[str], *, checkpoint=None) -> dict:
     """``{blocking, warnings}`` for the files a publish holds (``files``, relative to ``root``). Each finding is
     ``{code, path, message}`` (``line`` too for text). A blocking finding stops the publish until it is fixed; a
@@ -95,10 +108,14 @@ def scan(root: Path, files: list[str], *, checkpoint=None) -> dict:
             # Included .bin data may also be readable text. Keep the full text scan when decoding succeeds.
             if not binary and not (suffix == ".bin" and relative.startswith("assets/")):
                 warnings.append(_finding("NOT_TEXT", relative, f"{relative} is not text; only its strings were read."))
-            for match in STRINGS.finditer(data):
+            for index, match in enumerate(STRINGS.finditer(data)):
+                if checkpoint and index % 256 == 0:
+                    checkpoint()
                 blocking += line_findings(relative, 0, match.group().decode("ascii"), _own=own_home)
             continue
-        for number, line in enumerate(text.splitlines(), start=1):
+        for number, line in enumerate(_lines(text), start=1):
+            if checkpoint and number % 256 == 0:
+                checkpoint()
             blocking += line_findings(relative, number, line, _own=own_home)
     if total > install_check.MAX_TOTAL_BYTES:
         limit = install_check.MAX_TOTAL_BYTES // (1024 * 1024)

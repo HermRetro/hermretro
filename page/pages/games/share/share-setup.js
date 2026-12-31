@@ -4,6 +4,19 @@ import { RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
 
 export const setupProblem = item => ['GH_MISSING', 'GH_SIGNED_OUT', 'NO_GIT'].includes(item.code)
 
+// A changed CLI default must never substitute a different user at confirmation.
+export function changedAccount(requested, previous, next) {
+  if (!next?.signedIn) return false
+  if (requested && requested.toLowerCase() !== next.login?.toLowerCase()) return true
+  return previous?.signedIn && previous.id != null && next.id != null && previous.id !== next.id
+}
+
+export function accountFailure(error) {
+  const problems = [error, ...(error?.problems || [])].filter(Boolean)
+  if (problems.some(setupProblem)) return 'setup'
+  if (problems.some(item => item.code === 'GH_INACTIVE')) return 'inactive'
+}
+
 export function useSetup() {
   const [setup, setSetup] = useState(null)
   const [error, setError] = useState('')

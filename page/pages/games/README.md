@@ -31,8 +31,8 @@ Visibility changes have their own confirmation. When a review answers `unlink`, 
 Unlink repository, which has a confirmation of its own; the form after it is a first upload's.
 Files changed on GitHub that an upload replaces are listed on the form and on the confirmation. Publish requires an existing public repository.
 Git and GitHub CLI setup (`share/share-setup.js`) is read once per dialog beside the first GitHub review, and again only
-after an install job, Check again, or an answer reporting `GH_MISSING`, `GH_SIGNED_OUT` or `NO_GIT`; such an answer
-waits for that status. Signed out, `share/sign-in.jsx` (in Build's Contributions too) starts GitHub CLI's web login. Its
+after an install job, Check again, a tool or sign-in failure, or an account change. A changed login or account ID
+invalidates the review. An inactive account offers account selection without requesting a fresh sign-in. Signed out, `share/sign-in.jsx` (in Build's Contributions too) starts GitHub CLI's web login. Its
 handle is kept in the workspace, so any game's Share shows the same one-time code and reads its state while shown.
 Every ending asks GitHub again. The terminal command shows only after a failure. Release notes
 (`share/share-notes.js`) are kept per game identity in the workspace with the commit they follow, so they survive
@@ -40,16 +40,20 @@ closing the dialog and are not offered once that version is replaced. Continue t
 A review with a key and nothing to look at goes straight to confirmation. Errors, Publish's local checks and
 submission findings, and any warning but the public history one (the confirmation shows it) open the checks screen
 first, whose button then opens the confirmation; the confirmation links back to it.
-The checks screen groups distinct errors, warnings and passes. Fix in Chat appends a bounded, redacted summary
-to the matching game's unsent Build draft. Return to checks requests a fresh review. File and finding lists render
-in batches. `share/share-draft.js` keeps separate edits per game and destination for this visit, up to 24 games.
+The checks screen groups distinct errors, warnings and passes. Fix in Chat appends redacted game issues
+to the matching game's unsent Build draft. Blockers come first within a shared 3,000-character budget.
+Account and destination fixes stay in Share. Return to checks requests a fresh review. File, change and finding
+lists render in batches. Keyboard focus follows the first new row. `share/share-draft.js` keeps separate edits per game and destination for this visit, up to 24 games.
 Reopening never restores a review or approval. Sign-in pauses when hidden and backs off after connection errors.
 Export offers Web game when the gateway supports it. It packages the verified build as a standalone `index.html`.
 A name conflict offers a free name and checks it again on selection. `share/share-job.js` reconnects to the
 same request after closing. Progress comes from the job and cancellation ends at promotion.
 After confirmation the cartridge points to the export or GitHub. Job steps drive the checklist and animation.
 A finished upload or export is announced with `host.notify` (and Open on GitHub or Show in folder) only when its game's
-Share panel is closed (`useSharing` in `install/use-jobs.js`); a failure is a toast only then too.
+Share panel is closed (`useSharing` in `install/use-jobs.js`). A refused start follows the same rule.
+Games, Share and Contributions share one job reader. When they close, only outstanding Share IDs need a
+fallback read. The page keeps 100 completed jobs plus active work and choices. Packing percentages update
+the transfer without redrawing the shelf.
 Only a new repository gets a creation step. Cancel is available during startup and file checks.
 When Discover is enabled for development, Publish offers a listing preview and submission. Published games
 can read their submission status and withdraw a pending submission, including one awaiting check approval.

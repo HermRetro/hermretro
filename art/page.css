@@ -3,8 +3,8 @@
  * Source: page/ (non-critical page and area CSS). Rebuild: node tools/bundle/bundle.mjs
  * Served by the backend (page_art) once per session so desktop/plugin.js stays well under the install-scanner cap.
  * build: esbuild 0.28.2
- * sources: sha256 8d3c157ee6e06e6ad7e5a6b752113a67a8f9a896b2ab4b004643fc8cdb786433
- * body: sha256 46c603f3c26eb527ee5bd96e85ca1a90df681a2feae319675f1ad72d166d7022
+ * sources: sha256 efc8704af64d2fb7b6a16cae6fc0a31d40d0a5682e7066f6f6f5f0ad42832817
+ * body: sha256 e1cd8a47cb1404a0ffa60804a95bee6672c62d3e24756add0cf6db45c0c11549
  */
 .cs-opt-gear{align-items:center;appearance:none;background:transparent;border:0;box-shadow:inset 0 0 0 1px var(--ui-stroke-secondary);color:var(--ui-text-tertiary);cursor:pointer;display:inline-flex;font:700
 10.5px/1 var(--dt-font-mono, "JetBrains Mono", ui-monospace, monospace);gap:8px;height:28px;letter-spacing:.12em;padding:0 12px;text-transform:uppercase}.cs-opt-gear:hover{background:var(--ui-bg-quaternary);
@@ -786,9 +786,13 @@ border:none;padding:0;min-height:0;font:700 11px/1.5 var(--dt-font-mono, "JetBra
 .cs-share-report summary small{float:right;color:var(--ui-text-secondary);font:11px/1.5 var(--dt-font-mono, "JetBrains Mono", ui-monospace, monospace);text-transform:none}.cs-share-finding,.cs-share-passed{
 display:flex;gap:10px;padding:6px 0 12px 20px;align-items:baseline}.cs-share-passed{padding-block:5px;color:var(--ui-text-secondary)}.cs-share-passed>:first-child{color:var(--ui-green)}.cs-share-finding>
 div{flex:1;min-width:0;color:var(--ui-text-secondary);line-height:1.55}.cs-share-finding b{font-size:14px;color:var(--ui-text-primary)}.cs-share-finding code{font-size:11px}.cs-share-finding+.cs-share-finding,
-.cs-share-report details+details{border-top:1px solid var(--ui-stroke-secondary)}@media(max-width:550px){.cs-share .cs-share-header .cs-share-options{gap:14px}.cs-share .cs-share-header .cs-share-options
-button{font-size:14px;gap:4px}.cs-share-grid,.cs-share-grid.cs-share-export{grid-template-columns:minmax(0,1fr)}.cs-share .cs-share-actions{gap:6px}.cs-share .cs-share-actions button{font-size:10px}.cs-share
-.cs-share-actions .cs-share-primary{min-width:0;font-size:14px}.cs-share .cs-share-actions button .codicon{display:none}.cs-share-finding{padding-left:0}.cs-share .cs-share-hero h3{font-size:20px}}.cs-share-inner:has(.cs-share-transfer){
+.cs-share-report details+details{border-top:1px solid var(--ui-stroke-secondary)}.cs-share .cs-share-more{display:block;margin:6px 0;min-height:32px;padding:6px 10px;cursor:pointer;background:transparent;
+color:var(--ui-accent);border:1px solid var(--ui-stroke-secondary);font:700 11px/1.3 var(--dt-font-mono, "JetBrains Mono", ui-monospace, monospace);text-transform:uppercase;letter-spacing:.06em}.cs-share
+[tabindex="-1"]:focus-visible,.cs-share :is(button,summary):focus-visible{outline:2px solid var(--ui-accent);outline-offset:-2px;scroll-margin-block:52px}.cs-share .cs-share-review button{max-width:100%;
+white-space:normal;overflow-wrap:anywhere}.cs-share .cs-share-path input{min-width:0}@media(max-width:550px){.cs-share .cs-share-header .cs-share-options{gap:14px}.cs-share .cs-share-header .cs-share-options
+button{font-size:14px;gap:4px}.cs-share-grid,.cs-share-grid.cs-share-export{grid-template-columns:minmax(0,1fr)}.cs-share .cs-share-actions{gap:6px;flex-wrap:wrap}.cs-share .cs-share-options button{min-width:0;
+white-space:normal;overflow-wrap:anywhere}.cs-share .cs-share-header .cs-share-options{flex-wrap:wrap;justify-content:center}.cs-share .cs-share-actions button{font-size:10px}.cs-share .cs-share-actions
+.cs-share-primary{min-width:0;font-size:14px}.cs-share .cs-share-actions button .codicon{display:none}.cs-share-finding{padding-left:0}.cs-share .cs-share-hero h3{font-size:20px}}.cs-share-inner:has(.cs-share-transfer){
 --share-glow: color-mix(in srgb, var(--ui-accent) 70%, var(--ui-text-primary));--share-complete: color-mix(in srgb, var(--ui-green) 70%, var(--ui-text-primary));--share-fill: color-mix(in srgb, var(--ui-accent)
 50%, var(--ui-bg-editor));--share-sky: color-mix(in srgb, var(--ui-accent) 6%, var(--ui-bg-editor));--share-dots: radial-gradient(color-mix(in srgb, var(--ui-accent) 20%, transparent) 1px, transparent
 1px) center top / 14px 14px}.cs-share .cs-share-inner:has(.cs-share-transfer) .cs-share-header{background:var(--share-dots),var(--share-sky);border:0;padding:20px 0 14px;--share-heading: 29px}.cs-share-transfer{

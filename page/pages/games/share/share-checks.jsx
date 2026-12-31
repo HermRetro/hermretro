@@ -1,5 +1,7 @@
 import { Codicon, useState } from '#sdk'
 
+import { useBatch } from './share-list.jsx'
+
 const labels = {
   CARD: 'Incomplete game details', HOME_PATH: 'Local folder path found', README_LINK: 'Broken README link',
   UNUSED_ASSET: 'Unused asset', SECRET: 'Possible secret', ROM_OMITTED: 'ROM omitted', NO_ROM: 'No game build',
@@ -50,10 +52,10 @@ export function issues(report, local, submission, editing) {
   return { errors: errors.filter(unique), warnings: warnings.filter(unique), passed, count: seen.size }
 }
 
-function Finding({ item, icon }) {
+function Finding({ item, icon, focus }) {
   const [show, setShow] = useState(false)
   const title = item.name || labels[item.code] || item.code?.replaceAll('_', ' ').toLowerCase() || 'Check'
-  return <div className="cs-share-finding">
+  return <div className="cs-share-finding" {...focus}>
     <Codicon name={icon} size={15} />
     <div>
       <div className="cs-share-bar"><b>{title}</b>
@@ -71,10 +73,10 @@ function count(n, name) {
 }
 
 function Findings({ rows, icon }) {
-  const [limit, setLimit] = useState(30)
+  const { limit, row, more } = useBatch(rows.length, 30, 'Show more')
   return <>
-    {rows.slice(0, limit).map((item, i) => <Finding key={i} item={item} icon={icon} />)}
-    {rows.length > limit && <button type="button" onClick={() => setLimit(n => n + 30)}>Show more</button>}
+    {rows.slice(0, limit).map((item, i) => <Finding key={i} item={item} icon={icon} focus={row(i)} />)}
+    {more}
   </>
 }
 

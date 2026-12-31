@@ -9,9 +9,11 @@ const fields = {
   publish: ['account', 'repo', 'mode', 'modeChosen', 'visibility', 'license', 'copyright', 'bump']
 }
 
+export const shareKey = (ctx, game) => JSON.stringify([ctx.workspace, game.id, game.gameIdentity, game.projectRoot])
+
 export function useShareDraft(ctx, game, kind, defaults, resume, completed) {
   const visit = routingVisit()
-  const key = JSON.stringify([ctx.workspace, game.id, game.gameIdentity, game.projectRoot])
+  const key = shareKey(ctx, game)
   const [forms, setForms] = useState(() => {
     const saved = drafts.get(visit)?.get(key) ?? {}
     return resume ? { ...saved, [kind]: resume.draft } : saved

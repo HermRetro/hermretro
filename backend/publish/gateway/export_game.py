@@ -76,39 +76,60 @@ def _available(folder, name, fmt):
     return None
 
 
+def _destination(root: Path, value) -> Path:
+    if not isinstance(value, str) or not value.isprintable():
+        raise JobError("BAD_PARAMS", "Choose an absolute destination folder.")
+    try:
+        folder = Path(value).expanduser()
+        if not folder.is_absolute():
+            raise JobError("BAD_PARAMS", "Choose an absolute destination folder.")
+        folder = folder.resolve()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise JobError("BAD_PARAMS", "Choose an accessible destination folder.") from error
+    new_downloads = folder == Path.home() / "Downloads" and not os.path.lexists(folder)
+    if folder.is_relative_to(root.resolve()) or not (new_downloads or folder.is_dir()):
+        raise JobError("BAD_PARAMS", "Choose an existing folder outside the game.")
+    return folder
+
+
+def _validate_name(name):
+    if (
+        not isinstance(name, str)
+        or not name.isprintable()
+        or not name
+        or name != name.strip()
+        or name.startswith(".")
+        or "/" in name
+        or "\\" in name
+        or len(name.encode()) > 240
+    ):
+        raise JobError("BAD_PARAMS", "Use a short file name without slashes or surrounding spaces.")
+
+
 def export(root, game, options, scope, review=None, job=None):
     mode = options.get("mode", "source")
     fmt = options.get("format", "folder")
     if mode not in ("source", "game", "web") or fmt not in ("folder", "zip"):
         raise JobError("BAD_PARAMS", "Choose Source, Game only or Web game and Folder or ZIP.")
-    folder = options.get("destination") or str(Path.home() / "Downloads")
-    if not isinstance(folder, str) or not folder.isprintable() or not Path(folder).expanduser().is_absolute():
-        raise JobError("BAD_PARAMS", "Choose an absolute destination folder.")
-    folder = Path(folder).expanduser().resolve()
-    if folder.is_relative_to(root.resolve()) or not folder.is_dir() and folder != Path.home() / "Downloads":
-        raise JobError("BAD_PARAMS", "Choose an existing folder outside the game.")
+    folder = _destination(root, options.get("destination", str(Path.home() / "Downloads")))
+    name = options.get("name")
+    if "name" in options:
+        _validate_name(name)
     with publish_game._game_lock(root), publish_copy.staging(root) as work:
         copy = work / "game"
         checkpoint = job.checkpoint if job else None
-        ready = package.prepare(root, copy, publish_game._entry(game), mode == "source", checkpoint=checkpoint)
+        entry = publish_game._entry(game)
+        ready = package.prepare(root, copy, entry, mode == "source", checkpoint=checkpoint)
         card = game_card.load(copy)
         slug = publish_game.suggested_repo("game", str(card.get("title") or ""), root).split("/")[1].lower()
         version = release.first_version(card)
         if mode == "web":
             output = work / "web"
-            web_export.prepare(copy, output, ready, str(card.get("title") or slug), checkpoint)
+            web_export.prepare(
+                root, entry.get("lastBuild"), copy, output, ready, str(card.get("title") or slug), checkpoint
+            )
             copy = output
-        name = options.get("name") or f"{slug}-{version}" + ("-web" if mode == "web" else "")
-        if (
-            not isinstance(name, str)
-            or not name.isprintable()
-            or not name.strip()
-            or name.startswith(".")
-            or "/" in name
-            or "\\" in name
-            or len(name.encode()) > 240
-        ):
-            raise JobError("BAD_PARAMS", "Choose a short file name without slashes.")
+        name = name or f"{slug}-{version}" + ("-web" if mode == "web" else "")
         target = folder / (name + ".zip" if fmt == "zip" and not name.lower().endswith(".zip") else name)
         conflict = os.path.lexists(target)
         if conflict:
