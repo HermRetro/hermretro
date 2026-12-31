@@ -53,7 +53,7 @@ async function signIn(page) {
 const accelerated = process.argv[4] === '--gpu'
 const browser = await chromium.launch({
   headless: true, executablePath: chromiumPath(),
-  args: accelerated ? ['--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface'] : []
+  args: accelerated ? ['--enable-gpu', '--use-angle=vulkan'] : []
 })
 
 // A Canvas2D game can have GPU compositing. Check the browser after each probe
@@ -66,7 +66,7 @@ async function measured(result) {
     const renderer = gpu.auxAttributes?.glRenderer || gpu.devices[0]?.deviceString
     const features = gpu.featureStatus
     if (!renderer || /swiftshader|llvmpipe|lavapipe|software/i.test(renderer) || features.gpu_compositing !== 'enabled') {
-      throw new Error('Hardware compositing is unavailable: ' + (renderer || 'unknown renderer'))
+      throw new Error(`GPU compositing ${features.gpu_compositing || 'unknown'} on ${renderer || 'unknown renderer'}`)
     }
     return { ...result, gpu: { renderer, compositing: features.gpu_compositing, canvas: features['2d_canvas'] } }
   } finally {
