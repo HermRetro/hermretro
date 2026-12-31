@@ -28,8 +28,17 @@ function useSignIn(ctx, ended) {
     if (!handle || busy) return
     let live = true
     let timer
+    let reading = false
+    let failures = 0
+    function visibility() {
+      clearTimeout(timer)
+      if (document.visibilityState !== 'hidden') void read()
+    }
     async function read() {
+      if (reading || !live || document.visibilityState === 'hidden') return
+      reading = true
       const answer = await callStudioOnly(RPC_GAME_SHARE_SETUP, { action: 'signInStatus', signIn: handle }).catch(() => null)
+      reading = false
       if (!live) return
       if (answer && !answer.ok) {
         setError(answer.error)
@@ -43,11 +52,15 @@ function useSignIn(ctx, ended) {
         return
       }
       if (answer?.code) setPrompt(answer)
-      timer = setTimeout(read, answer && !answer.code ? CODE_MS : POLL_MS)
+      failures = answer ? 0 : Math.min(4, failures + 1)
+      const delay = failures ? POLL_MS * 2 ** (failures - 1) : answer.code ? POLL_MS : CODE_MS
+      if (document.visibilityState !== 'hidden') timer = setTimeout(read, delay)
     }
+    document.addEventListener('visibilitychange', visibility)
     void read()
     return () => {
       live = false
+      document.removeEventListener('visibilitychange', visibility)
       clearTimeout(timer)
     }
   }, [handle, busy])

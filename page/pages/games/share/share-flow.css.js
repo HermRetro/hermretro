@@ -20,6 +20,8 @@ export const SHARE_FLOW_CSS = `
 .cs-share-intro > :first-child { color: var(--ui-accent); margin-top: 2px; }
 .cs-share-intro h3, .cs-share-note h3 { font-size: 19px; }
 .cs-share-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 18px; margin: 14px 0; }
+.cs-share-grid.cs-share-export { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.cs-share-grid.cs-share-export .cs-share-options button { flex: auto; }
 .cs-share-grid.single { grid-template-columns: minmax(0,1fr); }
 .cs-share-grid .cs-share-row { display: grid; grid-template-columns: minmax(0,1fr); border: 0; gap: 6px; padding: 0; align-content: start; }
 .cs-share-grid .cs-share-row > span { font: 700 16px/1.15 ${DISPLAY}; text-transform: uppercase; }
@@ -54,7 +56,7 @@ export const SHARE_FLOW_CSS = `
 @media (max-width: 550px) {
   .cs-share .cs-share-header .cs-share-options { gap: 14px; }
   .cs-share .cs-share-header .cs-share-options button { font-size: 14px; gap: 4px; }
-  .cs-share-grid { grid-template-columns: minmax(0,1fr); }
+  .cs-share-grid, .cs-share-grid.cs-share-export { grid-template-columns: minmax(0,1fr); }
   .cs-share .cs-share-actions { gap: 6px; }
   .cs-share .cs-share-actions button { font-size: 10px; }
   .cs-share .cs-share-actions .cs-share-primary { min-width: 0; font-size: 14px; }

@@ -2,9 +2,11 @@ import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, host
 import { callStudioOnly, studioError } from '#core/backend.js'
 import { useFlag } from '#core/feature-flags.js'
 import { ShareTransfer } from './share-transfer.jsx'
-import { RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
+import { RPC_GAME_SHARE } from '#core/rpc.js'
 import { ShareResult } from './share-result.jsx'
-import { running, sharingNotice, startJob, useJobs, useSharing, useStarted } from '#pages/games/install/use-jobs.js'
+import { useShareDraft } from './share-draft.js'
+import { useShareJob } from './share-job.js'
+import { sharingNotice } from '#pages/games/install/use-jobs.js'
 import { useListing, useSubmission } from './discover.js'
 import { ID } from '#core/ids.js'
 import { workspaceKey } from '#core/workspace.js'
@@ -33,7 +35,7 @@ export function ShareButton({ ctx, game, busy, shelf = false, conversation }) {
         ? <button className="secondary" type="button" disabled={busy} onClick={show}>{label}</button>
         : <Button variant="outline" size="sm" disabled={busy} onClick={show}>{label}</Button>}
       {open && <Dialog open={open} onOpenChange={setOpen}>
-        <SharePanel opener={opener} key={game.id} ctx={ctx} game={game} resume={resume} close={() => setOpen(false)} />
+        <SharePanel opener={opener} key={JSON.stringify([ctx.workspace, game.id, game.gameIdentity, game.projectRoot])} ctx={ctx} game={game} resume={resume} close={() => setOpen(false)} />
       </Dialog>}
     </>
   )
@@ -46,15 +48,10 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   const [checks, showChecks] = useState(!!resume)
   const [accepted, setAccepted] = useState(resume?.accepted || {})
   const [resumeListing] = useState(resume?.listing)
-  const initialExport = useRef(!resume)
 
-  const jobs = useJobs(ctx, 'share', [game])
-  const started = useStarted(ctx)
-  const [request, setRequest] = useState(() => Object.keys(started || {}).find(id => started[id].params.id === game.id && [RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP].includes(started[id].method)))
-  const job = jobs[request]
-  useSharing(game.id)
-  const [progress, setProgress] = useState(() => started?.[request]?.progress)
-  const [kind, setKind] = useState(() => started?.[request]?.params.kind || (started?.[request]?.method === RPC_GAME_SHARE_SETUP ? 'publish' : resume?.kind || (game.published ? 'publish' : 'export')))
+  const transferJob = useShareJob(ctx, game)
+  const { request, job, progress, installing, waiting, lost } = transferJob
+  const [kind, setKind] = useState(() => transferJob.kind || resume?.kind || (game.published ? 'publish' : 'export'))
   const github = kind !== 'export'
   const publish = kind === 'discover'
   const rpcKind = github ? 'publish' : 'export'
@@ -64,7 +61,6 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   const intro = !acceptedHere && (publish ? !!game.published : github && !game.published)
   const [hasRom, setHasRom] = useState(() => ['ready', 'unchecked'].includes(game.state))
   const exported = { mode: game.source === false ? 'game' : 'source', format: hasRom ? 'zip' : 'folder' }
-  const [edits, setDraft] = useState(resume?.draft || exported)
   const [report, setReport] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
   const [needsSignIn, setNeedsSignIn] = useState(false)
@@ -75,10 +71,10 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   const [reviewed, setReviewed] = useState(null)
   const seq = useRef(0)
   const refresh = () => setRevision(n => n + 1)
-  const waiting = Boolean(request && (!job || running(job)))
-  const installing = started?.[request]?.method === RPC_GAME_SHARE_SETUP || ['installCli', 'installGit'].includes(job?.kind)
   const result = job?.result && !installing ? job.result : report?.settled ? report : null
 
+  const { edits, setDraft, restored } = useShareDraft(ctx, game, kind, exported, resume, !!result)
+  const initialExport = useRef(!resume)
   const account = github && report?.github?.signedIn ? report.github.login : null
   const record = github && report?.published
   const notes = useNotes(ctx, game, kind, record?.commit)
@@ -99,22 +95,28 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     if (job?.state === 'failed') {
       showChecks(false)
       setReviewed(null)
-      setError(job.error?.error || 'Try again.')
-      setRequest(null)
+      const cancelled = job.error?.code === 'CANCELLED'
+      setError(cancelled ? '' : job.error?.error || 'Try again.')
+      if (cancelled && !report) refresh()
+      if (github && setupProblem(job.error || {})) {
+        setNeedsSignIn(true)
+        void readSetup()
+      }
+      transferJob.clear()
       setConfirmed(false)
       setReport(old => old && { ...old, review: null })
     } else if (installing && job?.state === 'succeeded') {
-      setRequest(null)
+      transferJob.clear()
       expire()
       refresh()
-    } else if (request && !job && !started?.[request]) {
+    } else if (lost) {
       setReviewed(null)
-      setRequest(null)
+      transferJob.clear()
       setConfirmed(false)
       setReport(null)
       setError('Connection lost. Check the destination before retrying.')
     }
-  }, [request, job, started, installing])
+  }, [request, job, lost, installing])
 
   async function review(final, recheckListing = false) {
     if (final && publish && !listing) return
@@ -146,6 +148,9 @@ function SharePanel({ ctx, game, close, opener, resume }) {
         if (current !== seq.current) return
         showChecks(false)
       }
+      if (params.mode === 'web' && answer?.review && answer.mode !== 'web') {
+        throw new Error('Web export is unavailable. Reopen HermRetro and try again.')
+      }
       if (!answer || answer.error) {
         setError(answer?.error || 'Could not review the game.')
         setReport(old => old && { ...old, review: null })
@@ -162,10 +167,10 @@ function SharePanel({ ctx, game, close, opener, resume }) {
         setError('GitHub did not confirm visibility. Update the studio and check again.')
         return
       }
-      if (answer.rom) setHasRom(true)
+      if (answer.rom || answer.entryPoint) setHasRom(true)
       else if (omitted || unfit) setHasRom(false)
       // A fast shelf read may not know which files are current. Only adjust the initial export.
-      if (!github && initialExport.current && !final && draft.mode === 'source') {
+      if (!github && initialExport.current && !restored && !final && draft.mode === 'source') {
         initialExport.current = false
         const noSource = answer.blocking?.some(item => item.code === 'NO_SOURCE')
         if (noSource || (draft.format === 'zip' && omitted)) {
@@ -191,7 +196,11 @@ function SharePanel({ ctx, game, close, opener, resume }) {
       setReviewed(final && answer.review ? discover : null)
       setConfirmed(Boolean(final && answer.review && (!editor.enabled || discover)))
     } catch (reason) {
-      if (current === seq.current) setError(studioError(reason, 'review the game'))
+      if (current === seq.current) {
+        setReport(old => old && { ...old, review: null })
+        setConfirmed(false)
+        setError(studioError(reason, 'review the game'))
+      }
     } finally {
       if (current === seq.current) setPending(null)
     }
@@ -218,20 +227,21 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   }
 
   function change(key, value) {
-    if (pending === 'save') return
+    if (pending === 'save' || pending === 'confirm') return
     if (['mode', 'format'].includes(key)) initialExport.current = false
+    invalidate()
     if (key === 'account') {
       editor.toggle(false)
       setReport(null)
-    } else invalidate()
+    }
     setDraft(old => ({
-      ...old, [key]: value,
+      ...old, [key === 'availableName' ? 'name' : key]: value,
       ...(key === 'repo' && { account }),
       ...(key === 'mode' && { modeChosen: true }),
       ...(key === 'account' && { repo: undefined, copyright: undefined })
     }))
     if (key === 'changes') notes.keep(value)
-    if (['mode', 'format', 'account', 'bump', 'visibility'].includes(key)) refresh()
+    if (['mode', 'format', 'account', 'bump', 'visibility', 'availableName'].includes(key)) refresh()
   }
 
   function signInEnded(done) {
@@ -249,7 +259,6 @@ function SharePanel({ ctx, game, close, opener, resume }) {
 
   function tab(next) {
     if (next === kind || pending === 'save') return
-    if (next === 'export' && initialExport.current) setDraft(old => ({ ...old, ...exported }))
     seq.current += 1
     setPending(null)
     setError('')
@@ -263,22 +272,18 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     setKind(next)
   }
 
-  async function begin(action) {
-    if (reviewed && !discoverOn || action === 'confirm' && publish && !reviewed) return
-    setPending(action)
+  function begin(action) {
+    if (pending || (reviewed && !discoverOn) || (action === 'confirm' && (!report?.review || publish && !reviewed))) return
     setError('')
-    const setupJob = action !== 'confirm'
-    const details = setupJob ? null : github ? { create: report.repo?.state === 'missing', submit: !!reviewed } : { format: report.format }
-    setProgress(details)
-    const reply = await startJob(ctx, setupJob ? RPC_GAME_SHARE_SETUP : RPC_GAME_SHARE,
-      setupJob ? { action, id: game.id } : { action, id: game.id, kind: rpcKind, review: report.review, ...(reviewed ? { submit: true } : {}) }, details)
-    setPending(null)
-    if (reply.error) {
+    const confirming = action === 'confirm'
+    const details = !confirming ? null : github ? { create: report.repo?.state === 'missing', submit: !!reviewed } : { format: report.format }
+    const params = confirming ? { kind: rpcKind, review: report.review, ...(reviewed ? { submit: true } : {}) } : {}
+    return transferJob.begin(action, params, details, setPending, message => {
       setReviewed(null)
-      setError(reply.error)
+      setError(message)
       setConfirmed(false)
       setReport(old => old && { ...old, review: null })
-    } else setRequest(reply.job?.id || reply.requestId)
+    })
   }
 
   function editPublished() {
@@ -288,28 +293,24 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     setReviewed(null)
     showChecks(false)
     setConfirmed(false)
-    setRequest(null)
+    transferJob.clear()
     setReport(null)
     setDraft({
       account: result.account, mode: result.mode || draft.mode,
-      format: draft.format, destination: draft.destination, name: draft.name
-    })
+      modeChosen: true
+    }, 'discover')
     notes.publish(result.commit)
     refresh()
   }
 
-  async function cancel() {
-    try {
-      const answer = await callStudioOnly(RPC_GAME_SHARE, { action: 'cancel', id: game.id, requestId: request })
-      if (!answer?.ok) setError(answer?.error)
-    } catch (reason) {
-      setError(studioError(reason, 'cancel sharing'))
-    }
-  }
-
   async function browse() {
-    const picked = await ctx.os.pickOpenPath({ directories: true, title: 'Export destination' })
-    if (picked) change('destination', picked)
+    const current = seq.current
+    try {
+      const picked = await ctx.os.pickOpenPath({ directories: true, title: 'Export destination' })
+      if (picked && current === seq.current) change('destination', picked)
+    } catch (reason) {
+      if (current === seq.current) setError(studioError(reason, 'choose the export folder'))
+    }
   }
 
   async function save(params) {
@@ -385,7 +386,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
       <DialogTitle className="cs-share-heading">Share game</DialogTitle>
       {!result && !publishing && <Choices label="Destination" value={kind} change={tab} choices={destinations} />}
     </DialogHeader>
-    {transfer ? <ShareTransfer game={game} github={github} job={job} progress={progress} cancel={cancel} error={error}>{outcome}</ShareTransfer> :
+    {transfer ? <ShareTransfer game={game} github={github} job={job} progress={progress} cancelling={transferJob.cancelling} cancel={() => transferJob.cancel(setError)} error={error}>{outcome}</ShareTransfer> :
       result ? outcome : publishing ? <div className="cs-share-result" role="status">{!job ? 'Connecting…' : job.step === 'starting' ? 'Starting…' : 'Installing…'}</div> :
       <ShareContent {...{ ctx, game, report, pending, error: error || github && setupError, confirmed, fix, navigation, upload, discover }} />}
   </DialogContent>

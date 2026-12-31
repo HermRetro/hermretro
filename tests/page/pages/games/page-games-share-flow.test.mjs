@@ -29,7 +29,7 @@ async function open(h, busy = false) {
       return { ok: true }
     }
     if (params.action === 'discoverStatus') return report.submission || { ok: true, status: 'live', live: { title: 'Drift', version: '0.9.0', commit: 'old' } }
-    return { ...report }
+    return { webSupported: true, mode: params.mode, format: params.format, ...report }
   }
   await mount(page)
   await settle()
@@ -42,9 +42,45 @@ async function open(h, busy = false) {
 
 await runScenarios([
   {
+    name: 'share-local-web-draft',
+    body: async h => {
+      const { calls, report, doc, panel, press } = await open(h)
+      Object.assign(report, { ok: true, blocking: [], warnings: [], review: 'web', name: 'comet-web', destination: '/Downloads' })
+      await press('Web game')
+      await press('Folder')
+      assert.match(panel().textContent, /index.html/)
+      await h.typeInto(panel().querySelector('input[aria-label="Destination"]'), '/Games')
+      await h.typeInto(panel().querySelector('[aria-label="File name"]'), 'drift')
+      await press('GitHub')
+      await press('I Accept')
+      assert.notEqual(calls.at(-1).mode, 'web')
+      assert.doesNotMatch(panel().textContent, /Web game|\/Games/)
+      await press('Export')
+      assert.equal(calls.at(-1).mode, 'web')
+      await press('Cancel')
+      Object.assign(report, { ok: false, review: null, availableName: 'drift-2', blocking: [{ code: 'EXISTS', message: 'Name taken.' }] })
+      await press('Share', doc.querySelector('.cs-gcard'))
+      const { name, destination, mode, format } = calls.at(-1)
+      assert.deepEqual([name, destination, mode, format], ['drift', '/Games', 'web', 'folder'])
+      await press('Review export')
+      assert.match(panel().textContent, /Export blocked/)
+      assert.doesNotMatch(panel().textContent, /Fix in Chat/)
+      Object.assign(report, { ok: true, review: 'fresh', blocking: [] })
+      await press('Use drift-2')
+      assert.equal(calls.at(-1).name, 'drift-2')
+      assert.match(panel().textContent, /Export folder/)
+      report.mode = 'source'
+      await press('ZIP')
+      assert.match(panel().textContent, /Web export is unavailable/)
+      assert.doesNotMatch(panel().textContent, /Export ZIP/)
+      assert.ok(calls.every(call => call.action === 'review'))
+    }
+  },
+  {
     name: 'share-fix-in-game-chat',
     body: async h => {
       const { messages, calls, report, doc, panel, press } = await open(h)
+      report.blocking.push({ ...report.blocking[0] })
       await press('GitHub')
       assert.equal(calls.length, 1)
       await press('I Accept')
@@ -56,20 +92,25 @@ await runScenarios([
       await h.typeInto(panel().querySelector('[aria-label="Release notes"]'), 'New lap')
       report.warnings.push({ code: 'LINK', path: 'home/private-user/test', message: 'Missing xoxb-example-value and id="hidden value"' })
       report.warnings.push({ code: 'FILE', path: 'Backup: password = sample-file', message: 'Notice: password = sample-message' })
+      for (let i = 0; i < 200; i++) report.warnings.push({ code: 'FILE', path: 'level' + i, message: 'Check this path.' })
       await press('Review upload')
       assert.match(panel().textContent, /Upload blocked/)
+      assert.equal(panel().querySelectorAll('.cs-share-finding').length, 31)
       await h.act(async () => panel().querySelector('[data-tone=warning] summary').click())
       await press('Fix in Chat')
-      await h.until('fix delivered', () => messages.length)
-      h.check('one automatic message includes collapsed warnings and redacts sensitive values', () => {
-        assert.equal(messages.length, 1)
-        assert.equal(messages[0].session_id, 'runtime-comet')
-        assert.match(messages[0].text, /SECRET.*README.md.*Line 12/)
-        assert.match(messages[0].text, /README_LINK.*Line 23.*README link/)
-        assert.match(messages[0].text, /Skip the publish check: Share checks again/)
-        assert.match(messages[0].text, /Do not reveal secrets, upload, publish/)
-        assert.doesNotMatch(messages[0].text, /rerun/)
-        assert.doesNotMatch(messages[0].text, /sensitive-example|secret-owner|private-user|example-value|hidden value|hidden-title|password2|sample-file|sample-message/)
+      await h.until('fix drafted', () => doc.querySelector('.cs-b-comp textarea')?.value)
+      const draft = doc.querySelector('.cs-b-comp textarea').value
+      assert.deepEqual(messages, [])
+      h.check('one unsent draft includes collapsed warnings and redacts sensitive values', () => {
+        assert.match(draft, /SECRET.*README.md.*Line 12/)
+        assert.equal(draft.match(/SECRET/g).length, 1)
+        assert.ok(draft.length < 3600)
+        assert.match(draft, /more in Share checks/)
+        assert.match(draft, /README_LINK.*Line 23.*README link/)
+        assert.match(draft, /Skip the publish check: Share checks again/)
+        assert.match(draft, /Do not reveal secrets, upload, publish/)
+        assert.doesNotMatch(draft, /rerun/)
+        assert.doesNotMatch(draft, /sensitive-example|secret-owner|private-user|example-value|hidden value|hidden-title|password2|sample-file|sample-message/)
       })
       Object.assign(report, { ok: true, review: 'ready', warnings: [], blocking: [] })
       await press('Return to checks', doc.querySelector('.cs-b-head'))
@@ -131,9 +172,11 @@ await runScenarios([
       report.blocking = [{ code: 'EXISTS', path: 'Backup: password = sample-name', message: 'That name is taken.' }]
       await press('Review export')
       await press('Fix in Chat')
-      await h.until('fix delivered', () => messages.length)
-      assert.match(messages[0].text, /EXISTS/)
-      assert.doesNotMatch(messages[0].text, /Backup|sample-name/)
+      await h.until('fix drafted', () => doc.querySelector('.cs-b-comp textarea')?.value)
+      const draft = doc.querySelector('.cs-b-comp textarea').value
+      assert.deepEqual(messages, [])
+      assert.match(draft, /EXISTS/)
+      assert.doesNotMatch(draft, /Backup|sample-name/)
       await press('Return to checks', doc.querySelector('.cs-b-head'))
       await press('Back')
       h.check('a restored ZIP export keeps its destination and name while the ROM is missing', () => {
@@ -164,10 +207,12 @@ await runScenarios([
         assert.match(panel().textContent, /Cover image failed verification/)
       })
       await press('Fix in Chat')
-      await h.until('fix delivered', () => messages.length)
+      await h.until('fix drafted', () => doc.querySelector('.cs-b-comp textarea')?.value)
+      const draft = doc.querySelector('.cs-b-comp textarea').value
+      assert.deepEqual(messages, [])
       h.check('Discover feedback alone is actionable from the editor', () => {
-        assert.match(messages[0].text, /Cover image failed verification/)
-        assert.doesNotMatch(messages[0].text, /NO_README|NO_CHANGES/)
+        assert.match(draft, /Cover image failed verification/)
+        assert.doesNotMatch(draft, /NO_README|NO_CHANGES/)
         assert.equal(calls.some(call => ['discoverSubmit','confirm'].includes(call.action)), false)
       })
       report.submission = { ok: true, status: 'none' }
@@ -214,16 +259,17 @@ await runScenarios([
     }
   },
   {
-    name: 'share-queued-fix',
+    name: 'share-unsent-fix',
     body: async h => {
       const { messages, doc, press } = await open(h, true)
       const composer = doc.querySelector('.cs-b-comp textarea')
       await h.typeInto(composer, 'keep this draft')
       await press('Fix in Chat')
-      h.check('a busy Build session queues the fix without consuming the composer', () => {
+      h.check('a busy Build session appends the fix without sending or overwriting the draft', () => {
         assert.equal(messages.length, 0)
-        assert.match(doc.querySelector('.cs-b-user.queued').textContent, /README_LINK/)
-        assert.equal(composer.value, 'keep this draft')
+        assert.ok(!doc.querySelector('.cs-b-user.queued'))
+        assert.match(composer.value, /^keep this draft\nFix the Export/)
+        assert.match(composer.value, /README_LINK/)
       })
     }
   },

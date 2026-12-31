@@ -20,14 +20,15 @@ export function useSetup() {
       if (!status?.ok) throw new Error(status?.error || 'Could not check GitHub setup.')
       setSetup(status)
     } catch (reason) {
+      if (current !== seq.current) return
       stale.current = true
-      if (current === seq.current) setError(studioError(reason, 'check GitHub setup'))
+      setError(studioError(reason, 'check GitHub setup'))
     }
   }
 
   return {
     setup, error, read,
-    expire() { stale.current = true },
+    expire() { seq.current += 1; stale.current = true },
     readIfStale() {
       if (!stale.current) return false
       void read()

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import ctypes
 import os
-import shutil
+import hashlib
+from contextlib import nullcontext
 import sys
 import tempfile
 import zipfile
@@ -12,7 +13,7 @@ from pathlib import Path
 
 from ...game import game_card, release
 from ...library.gateway import JobError
-from . import package, publish_copy, publish_game, reviews
+from . import package, publish_copy, publish_game, reviews, web_export
 
 
 def _promote(src: Path, dest: Path):
@@ -30,16 +31,32 @@ def _promote(src: Path, dest: Path):
 def _write(copy, manifest, target, zipped, job):
     with tempfile.TemporaryDirectory(prefix=".hermretro-export-", dir=target.parent) as temp:
         stage = Path(temp) / target.name
-        if zipped:
-            with zipfile.ZipFile(stage, "x", zipfile.ZIP_DEFLATED) as archive:
-                for item in manifest:
-                    archive.write(copy / item["path"], item["path"])
-        else:
+        total = sum(item["size"] for item in manifest)
+        done = 0
+        if job:
+            job.packing(done, total)
+        if not zipped:
             stage.mkdir()
+        with zipfile.ZipFile(stage, "x", zipfile.ZIP_DEFLATED) if zipped else nullcontext() as archive:
             for item in manifest:
-                path = stage / item["path"]
-                path.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(copy / item["path"], path)
+                name = item["path"]
+                if job:
+                    job.checkpoint()
+                if not archive:
+                    (stage / name).parent.mkdir(parents=True, exist_ok=True)
+                digest = hashlib.sha256()
+                with (
+                    (copy / name).open("rb") as source,
+                    archive.open(name, "w") if archive else (stage / name).open("xb") as output,
+                ):
+                    while data := source.read(256 * 1024):
+                        output.write(data)
+                        digest.update(data)
+                        done += len(data)
+                        if job:
+                            job.packing(done, total)
+                if digest.hexdigest() != item["sha256"]:
+                    raise JobError("REVIEW_CHANGED", "The export changed. Review it again.")
         if job:
             job.commit("saving")
         try:
@@ -48,11 +65,22 @@ def _write(copy, manifest, target, zipped, job):
             raise JobError("EXISTS", "That name is taken. Choose another name.") from error
 
 
+def _available(folder, name, fmt):
+    stem = name[:-4] if fmt == "zip" and name.lower().endswith(".zip") else name
+    for n in range(2, 102):
+        candidate = f"{stem}-{n}"
+        if len(candidate.encode()) > 240:
+            break
+        if not os.path.lexists(folder / (candidate + (".zip" if fmt == "zip" else ""))):
+            return candidate
+    return None
+
+
 def export(root, game, options, scope, review=None, job=None):
     mode = options.get("mode", "source")
     fmt = options.get("format", "folder")
-    if mode not in ("source", "game") or fmt not in ("folder", "zip"):
-        raise JobError("BAD_PARAMS", "Choose Source or Game only and Folder or ZIP.")
+    if mode not in ("source", "game", "web") or fmt not in ("folder", "zip"):
+        raise JobError("BAD_PARAMS", "Choose Source, Game only or Web game and Folder or ZIP.")
     folder = options.get("destination") or str(Path.home() / "Downloads")
     if not isinstance(folder, str) or not folder.isprintable() or not Path(folder).expanduser().is_absolute():
         raise JobError("BAD_PARAMS", "Choose an absolute destination folder.")
@@ -61,11 +89,16 @@ def export(root, game, options, scope, review=None, job=None):
         raise JobError("BAD_PARAMS", "Choose an existing folder outside the game.")
     with publish_game._game_lock(root), publish_copy.staging(root) as work:
         copy = work / "game"
-        ready = package.prepare(root, copy, publish_game._entry(game), mode == "source")
+        checkpoint = job.checkpoint if job else None
+        ready = package.prepare(root, copy, publish_game._entry(game), mode == "source", checkpoint=checkpoint)
         card = game_card.load(copy)
         slug = publish_game.suggested_repo("game", str(card.get("title") or ""), root).split("/")[1].lower()
         version = release.first_version(card)
-        name = options.get("name") or f"{slug}-{version}"
+        if mode == "web":
+            output = work / "web"
+            web_export.prepare(copy, output, ready, str(card.get("title") or slug), checkpoint)
+            copy = output
+        name = options.get("name") or f"{slug}-{version}" + ("-web" if mode == "web" else "")
         if (
             not isinstance(name, str)
             or not name.isprintable()
@@ -76,8 +109,9 @@ def export(root, game, options, scope, review=None, job=None):
             or len(name.encode()) > 240
         ):
             raise JobError("BAD_PARAMS", "Choose a short file name without slashes.")
-        target = folder / (name.removesuffix(".zip") + ".zip" if fmt == "zip" else name)
-        if os.path.lexists(target):
+        target = folder / (name + ".zip" if fmt == "zip" and not name.lower().endswith(".zip") else name)
+        conflict = os.path.lexists(target)
+        if conflict:
             ready["problems"].append(package.finding("EXISTS", name, "That name is taken. Choose another name."))
         summary = {
             "destination": str(folder),
@@ -87,7 +121,8 @@ def export(root, game, options, scope, review=None, job=None):
             "mode": mode,
             "format": fmt,
             "files": len(ready["manifest"]),
-            "rom": ready["rom"],
+            "rom": ready["rom"] if mode != "web" else None,
+            **({"entryPoint": "index.html"} if mode == "web" and ready["manifest"] else {}),
         }
         stamp = folder.stat() if folder.is_dir() else None
         value = [ready, summary, (stamp.st_dev, stamp.st_ino) if stamp else None]
@@ -95,17 +130,20 @@ def export(root, game, options, scope, review=None, job=None):
             review.verify(value)
             if not folder.exists():
                 if job:
-                    job.commit("saving")
+                    job.checkpoint()
                 folder.mkdir()
             _write(copy, ready["manifest"], target, fmt == "zip", job)
             return {"ok": True, **summary}
         answer = {
             "ok": not ready["problems"],
             **summary,
+            "webSupported": True,
             "manifest": ready["manifest"],
             "warnings": ready["warnings"],
             "blocking": ready["problems"],
         }
+        if conflict:
+            answer["availableName"] = _available(folder, name, fmt)
         if answer["ok"]:
             chosen = {"mode": mode, "format": fmt, "destination": str(folder), "name": name}
             answer["review"] = reviews.issue(scope, chosen, summary, value)

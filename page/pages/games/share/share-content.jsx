@@ -4,7 +4,7 @@ import { GithubSetup } from './github-setup.jsx'
 import { canFix } from './share-chat.js'
 import { CheckReport, issues, FixButton } from './share-checks.jsx'
 import { setupProblem } from './share-setup.js'
-import { Actions, Choices, FileReview, Introduction, Note, Row, ShareForm, Summary } from './share-views.jsx'
+import { Actions, AvailableName, Choices, FileReview, Introduction, Note, Row, ShareForm, Summary } from './share-views.jsx'
 import { PublishMenu, Repository, Unlink } from './share-manage.jsx'
 
 function Gate({ title, text, label, close, tab }) {
@@ -35,9 +35,11 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
   const findings = issues({ ...report, blocking }, listing && editor.local, publish && submission, !!listing)
   const listed = checks === true || checks === 'auto' && (checking || findings.errors.length ||
     findings.warnings.some(item => item.code !== 'PUBLIC_HISTORY'))
-  const fixButton = !checking && findings.count && canFix(game) ? <FixButton fix={() => fix(findings, name)} primary={!!findings.errors.length && checks} disabled={busy} /> : null
+  const gameIssue = findings.warnings.length || findings.errors.some(item => item.code !== 'EXISTS')
+  const fixButton = !checking && gameIssue && canFix(game) ? <FixButton fix={() => fix(findings, name)} primary={!!findings.errors.length && checks} disabled={busy} /> : null
   const files = <FileReview {...{ report, findings, confirmed }} checks={() => showChecks(true)} />
-  const problems = <>{blocking.map((item, i) => <div key={i} role="alert">{item.message}</div>)}{files}</>
+  const blockers = new Set(blocking)
+  const problems = <>{findings.errors.filter(item => blockers.has(item)).slice(0, 3).map((item, i) => <div key={i} role="alert">{item.message}</div>)}{files}</>
   const menu = { ctx, game, report, screen, go, close, busy, submission, save, edit,
     alerts: findings.count ? <>{problems}<div className="cs-share-bar">{fixButton}</div></> : null }
   const introPage = <Introduction publish={publish} accept={accept} close={close} key={kind} />
@@ -52,7 +54,8 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
   </div>
   const summary = <Summary game={game} report={report} visibility={github ? account && visibility : 'local'} />
   const submitBusy = ['discoverSubmit', 'discoverWithdraw'].includes(submission.busy)
-  const disabled = busy || submitBusy || (github && account && (!draft.changes?.trim() || (publish && (!listing || !editor.ready))))
+  const missingPath = !github && [draft.destination, draft.name].some(value => value !== undefined && !value.trim())
+  const disabled = busy || missingPath || submitBusy || (github && account && (!draft.changes?.trim() || (publish && (!listing || !editor.ready))))
   const start = () => void review(true)
   const recheck = () => {
     if (publish) {
@@ -90,6 +93,7 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
   if (report && (listed || checks === 'auto' && !(confirmed && canReview))) return <>
     <div className="cs-share-body" key="checks">
       {fail}
+      {!github && !checking && <AvailableName {...{ report, draft, change }} />}
       {checking ? <Note title="Checking game…" icon="refresh">{name}</Note> :
         <CheckReport findings={findings} name={name} game={game} action={action}
           incomplete={error ? 'Checks incomplete' : listing && !report.listingChecked ? 'Listing check incomplete' : null} />}

@@ -17,6 +17,7 @@ under Share. Never run a repository command, sign in for the user, ask for crede
 ## Steps
 
 1. **Choose the destination and contents.** Export saves a local folder or ZIP without an account.
+   For an offline browser game choose local `mode: "web"`. Open `index.html` after extracting the ZIP.
    GitHub publishes public files. A first release defaults to `mode: "source"`, which includes a verified current ROM
    when available. Use `mode: "game"` only on request, for the ROM and public game files without the project. An
    update keeps the last mode. Going from Game only to Source publishes the project for good: say so. An
@@ -27,7 +28,8 @@ under Share. Never run a repository command, sign in for the user, ask for crede
    only if it goes out, then how to play. It links and names only published files, never `docs/`. Never change, rebuild
    or reorganize files without the user's agreement. Once they agree, fix every blocking finding and check again.
 4. **Check.** For local files call `chromatic_game_publish {"action":"preview","format":"folder"}` or choose `zip`,
-   with optional `destination` (absolute folder) and `name`. For GitHub first draft a one-line changelog, up to 300
+   with optional `destination` (absolute folder) and `name`. Large previews list `paths` by folder (`.` is the root)
+   and total `bytes`. For GitHub first draft a one-line changelog, up to 300
    characters, from what really changed. Pass it in the first check with any chosen `mode`, `account`, `repo`
    (owner/name), `license`, `copyright` or `bump` (patch, minor or major):
    `chromatic_game_publish {"action":"check","changes":"Added a night level and a save slot."}`.

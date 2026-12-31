@@ -59,7 +59,7 @@ class HardLink(OSError):
     """A file the game shares with another name (``st_nlink`` above 1): it may be a file from outside the game."""
 
 
-def scan(root: Path, files: list[str]) -> dict:
+def scan(root: Path, files: list[str], *, checkpoint=None) -> dict:
     """``{blocking, warnings}`` for the files a publish holds (``files``, relative to ``root``). Each finding is
     ``{code, path, message}`` (``line`` too for text). A blocking finding stops the publish until it is fixed; a
     warning is shown to the author and does not."""
@@ -67,6 +67,8 @@ def scan(root: Path, files: list[str]) -> dict:
     blocking, warnings, code, total = [], [], [], 0
     own_home = os.path.expanduser("~").rstrip("/\\")
     for relative in files:
+        if checkpoint:
+            checkpoint()
         suffix = Path(relative).suffix.lower()
         if relative.startswith("plugins/") and suffix in CODE_SUFFIXES:
             code.append(relative)

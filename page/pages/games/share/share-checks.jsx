@@ -36,11 +36,18 @@ export function issues(report, local, submission, editing) {
   const passed = checks.filter(item => item.status === 'passed').map(item => item.name)
   if (report?.manifest?.length) {
     passed.push('File manifest')
-    if (report.rom && !errors.some(item => item.code?.startsWith('ROM_'))) passed.push('Game build')
+    if ((report.rom || report.entryPoint) && !errors.some(item => item.code?.startsWith('ROM_'))) passed.push('Game build')
     if (report.github?.signedIn) passed.push('GitHub sign-in')
     if (report.review) passed.push('Destination')
   }
-  return { errors, warnings, passed, count: errors.length + warnings.length }
+  const seen = new Set()
+  function unique(item) {
+    const key = JSON.stringify([item.code, item.name, item.path, item.line, item.message, item.files, item.status, item.retryAfter])
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  }
+  return { errors: errors.filter(unique), warnings: warnings.filter(unique), passed, count: seen.size }
 }
 
 function Finding({ item, icon }) {
@@ -63,6 +70,14 @@ function count(n, name) {
   return n + ' ' + name + (n === 1 ? '' : 's')
 }
 
+function Findings({ rows, icon }) {
+  const [limit, setLimit] = useState(30)
+  return <>
+    {rows.slice(0, limit).map((item, i) => <Finding key={i} item={item} icon={icon} />)}
+    {rows.length > limit && <button type="button" onClick={() => setLimit(n => n + 30)}>Show more</button>}
+  </>
+}
+
 export function CheckReport({ findings, name, action, game, incomplete }) {
   const { errors, warnings, passed } = findings
   const failed = errors.length
@@ -78,7 +93,7 @@ export function CheckReport({ findings, name, action, game, incomplete }) {
     {[[errors, 'error', 'Must fix'], [warnings, 'warning', 'Optional fixes']].map(([rows, icon, label]) =>
       rows.length ? <details key={icon} data-tone={icon} open>
         <summary>{count(rows.length, icon)}<small>{label}</small></summary>
-        {rows.map((item, i) => <Finding key={i} item={item} icon={icon} />)}
+        <Findings rows={rows} icon={icon} />
       </details> : null)}
     {passed.length ? <details data-tone="pass" open={!findings.count}><summary>Passed ({passed.length})</summary>
       {passed.map((name, i) => <div className="cs-share-passed" key={i}><Codicon name="check" size={14} />{name}</div>)}

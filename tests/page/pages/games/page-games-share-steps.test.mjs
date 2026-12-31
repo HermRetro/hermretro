@@ -69,6 +69,31 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
 
 await runScenarios([
   {
+    name: 'share-repeat-start-and-retry',
+    body: async h => {
+      const { calls, panel, share, type, press, finish } = await open(h)
+      await share()
+      await type('File name', 'space-flight')
+      await press('Review export')
+      const confirm = panel().querySelector('button.cs-share-primary')
+      await h.act(async () => { confirm.click(); confirm.click() })
+      await h.settle()
+      const submits = () => calls.filter(item => item.action === 'confirm')
+      assert.equal(submits().length, 1)
+      await finish({ kind: 'export', state: 'failed', error: { code: 'IO_ERROR', error: 'Disk full.' } }, submits()[0].requestId)
+      await h.settle()
+      h.check('two rapid clicks start once and retry requires a fresh review with the same name', () => {
+        assert.match(panel().textContent, /Disk full/)
+        assert.match(panel().textContent, /Review export/)
+        assert.doesNotMatch(panel().textContent, /Export ZIP/)
+        assert.equal(panel().querySelector('input[aria-label="File name"]').value, 'space-flight')
+      })
+      await press('Review export')
+      assert.equal(calls.at(-1).name, 'space-flight')
+      assert.equal(submits().length, 1)
+    }
+  },
+  {
     name: 'share-update-in-four-clicks',
     body: async h => {
       const { calls, panel, press, share, type, clicks } = await open(h, { published: record })

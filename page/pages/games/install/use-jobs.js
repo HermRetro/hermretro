@@ -73,6 +73,11 @@ function record(ctx, job) {
 
   // A start response or poll can arrive after the terminal event.
   if (before && (!running(before) || sameJob(before, job))) return
+  // A late poll must not roll a transfer back to an earlier step or restore Cancel.
+  if (before && running(job) && ['export', 'publish'].includes(job.kind)) {
+    const steps = ['starting', 'checking', 'packing', 'saving', 'creating', 'publishing', 'submitting']
+    if (steps.indexOf(before.step) > steps.indexOf(job.step) || before.percent > job.percent) return
+  }
   JOBS.set({ ...JOBS.get(), [job.id]: job })
 
   if (!running(job) && before?.state !== job.state) {
@@ -239,7 +244,7 @@ export async function startJob(ctx, method, params, progress) {
   } catch (error) {
     if (error instanceof StudioProfileMissing || describeRequestError(error).notLoaded) {
       forget(ctx, requestId) // it never reached a backend that runs it
-      return { error: studioError(error, 'install games') }
+      return { error: studioError(error, method === RPC_GAME_SHARE ? 'share the game' : 'install games') }
     }
 
     return { requestId }

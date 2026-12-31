@@ -40,10 +40,13 @@ closing the dialog and are not offered once that version is replaced. Continue t
 A review with a key and nothing to look at goes straight to confirmation. Errors, Publish's local checks and
 submission findings, and any warning but the public history one (the confirmation shows it) open the checks screen
 first, whose button then opens the confirmation; the confirmation links back to it.
-The checks screen groups errors, warnings and passes. Fix in Chat sends one request for the entire report,
-including collapsed findings, through the selected game's Build sender. Busy conversations queue it. The
-in-memory return draft never restores a review, rights confirmation or hosting consent. The existing game
-card action still inserts its build-error draft without sending.
+The checks screen groups distinct errors, warnings and passes. Fix in Chat appends a bounded, redacted summary
+to the matching game's unsent Build draft. Return to checks requests a fresh review. File and finding lists render
+in batches. `share/share-draft.js` keeps separate edits per game and destination for this visit, up to 24 games.
+Reopening never restores a review or approval. Sign-in pauses when hidden and backs off after connection errors.
+Export offers Web game when the gateway supports it. It packages the verified build as a standalone `index.html`.
+A name conflict offers a free name and checks it again on selection. `share/share-job.js` reconnects to the
+same request after closing. Progress comes from the job and cancellation ends at promotion.
 After confirmation the cartridge points to the export or GitHub. Job steps drive the checklist and animation.
 A finished upload or export is announced with `host.notify` (and Open on GitHub or Show in folder) only when its game's
 Share panel is closed (`useSharing` in `install/use-jobs.js`); a failure is a toast only then too.

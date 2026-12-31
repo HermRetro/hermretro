@@ -1,4 +1,4 @@
-import { Button } from '#sdk'
+import { Button, useState } from '#sdk'
 import { useFlag } from '#core/feature-flags.js'
 import { ExternalLink, revealOrCopy } from '#shared/ui/links.js'
 import { useSubmission } from './discover.js'
@@ -19,6 +19,15 @@ function SubmissionResult({ ctx, game, result, record, onEdit, fix }) {
 export function ShareResult({ ctx, result, close, game, onEdit, transfer, fix }) {
   const discoverOn = useFlag('discover')
   const record = result.settled || result
+  const [copied, setCopied] = useState(false)
+  async function copyLink() {
+    try {
+      const ok = await ctx.os.writeClipboard(record.url)
+      setCopied(ok === false ? 'failed' : 'done')
+    } catch {
+      setCopied('failed')
+    }
+  }
   return <div className="cs-share-result">
     {!transfer && <h3>{record.result === 'dropped' ? 'Upload interrupted' : record.url ? 'Uploaded' : 'Exported'}</h3>}
     {record.visibility && <strong>{record.visibility === 'private' ? 'Private repository' : 'Public repository'}</strong>}
@@ -27,7 +36,8 @@ export function ShareResult({ ctx, result, close, game, onEdit, transfer, fix })
     <div className="cs-share-actions">
       {record.url ? <ExternalLink ctx={ctx} href={record.url}>Open on GitHub</ExternalLink> :
         <Button variant="outline" onClick={() => void revealOrCopy(ctx, record.path, 'Export path copied.')}>Show in folder</Button>}
-      {record.url ? <Button variant="outline" onClick={() => void ctx.os.writeClipboard(record.url)}>Copy link</Button> : null}
+      {record.url ? <Button variant="outline" onClick={() => void copyLink()}>{copied === 'done' ? 'Copied' : 'Copy link'}</Button> : null}
+      {copied === 'failed' && <code role="alert">{record.url}</code>}
       {discoverOn && record.url && record.visibility === 'public' && !result.submission && <Button variant="outline" onClick={onEdit}>Continue to Publish</Button>}
       <Button onClick={close}>Done</Button>
     </div>
