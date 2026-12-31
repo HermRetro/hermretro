@@ -28,7 +28,8 @@ In a fresh ModRetro **Build it** draft, `new-game/rom-picker.jsx` accepts one .g
 The selection stays in memory until the first message. After the studio reserves the conversation,
 `chat/rom.js` transfers the bytes through `game_inspect` in 192 KiB chunks. The model receives a
 read-only inspection handle for this conversation. Switching to Guided or another engine clears
-the selection. A failed transfer or submission leaves the draft ready to retry in a fresh session.
+the selection. A failed transfer or definite refusal leaves the draft ready to retry in a fresh session.
+A missing acknowledgement keeps the same conversation, submission ID and inspection handle.
 
 `player/use-inline-player.js` refreshes the launch card when the selected game has a new presentation and its
 conversation is idle. A New Game conversation can receive its first presentation before the library lists
@@ -66,7 +67,10 @@ Replacing the listeners preserves queued tokens, open-request checks and the ret
 Final disposal cancels queued renders and prompt timers and releases each connection, including handles
 still being acquired. Replies from those checks cannot update the chat, apply held model choices or
 restart polling after disposal. Disposal also detaches live sessions and invalidates pending opens.
-Selecting a conversation again retains its current studio route and reloads the transcript. A failed
+Selecting a conversation again retains its current studio route and reloads the transcript.
+Status checks back off on a lost connection. If a turn finished offline, Build reads its history
+before releasing the next queued reply. An unfinished compiler step has an unknown outcome until
+Hermes supplies a result. A successful presentation can still show a playable copy. A failed
 submission stays available for retry with its attachments. Only an attached running turn can show
 prompt controls, and a fresh check restores questions and approvals that are still open.
 `transcript/step-words.js` reads backend tool labels and hidden steps from `#core/tool-words.js`. Change
@@ -93,13 +97,23 @@ turn's key is its place among the turns (`deriveTurns`). A trace that opens or c
 **Drafts.** Build restores the selection and New Game idea once setup identifies the studio.
 A workspace follows the connection, studio profile, installation and setup session through tool repairs.
 `composer/draft.js` stores up to 20 unsent messages of up to 32,768 UTF-16 code units each in
-`buildDrafts`. Longer edits, attachments and game drafts without a stable game identity stay in memory. Binding moves an edit from its game to its
-conversation. The transcript taking a message clears only that edit, including when the transcript offers Retry.
+`buildDrafts`. Saved drafts include bounded attachment references. Thumbnails, files, longer edits and
+game drafts without a stable game identity stay in memory. Binding moves an edit from its game to
+its conversation. The transcript taking a message clears only that edit. The `buildDelivery` record
+keeps the original prompt and submission ID for manual retry until Hermes confirms receipt.
 
 During a turn the composer saves replies in `buildQueue` for this connection, workspace and conversation
 (`chat/queue.js`). **Send now** delivers one as a follow-up. The queue listener in `chat/send-queued.js`
 sends the others in order when idle, including after switching games or reopening a saved conversation.
-Messages already held by Hermes stay in its queue.
+Local unsent replies can be edited, moved or removed. Only attachment references go into storage.
+A separate `buildQueueEdit` record restores an open editor after reload. The original reply waits
+until Save (Ctrl/Cmd+Enter) or Cancel (Escape). If the turn ended while editing, the queue stays
+paused until Resume queue. Dismissing a failed submit also leaves later messages paused.
+A model cost confirmation belongs to that selection. Choosing another model discards the old
+question. Canceling a model switch leaves queued replies paused.
+Stop pauses local replies before requesting
+`session.interrupt` with `hold_queue`. Resume queue releases a Hermes hold through `prompt.resume_queue`
+before resuming local delivery. Messages already held by Hermes stay in its queue.
 
 **Playtest feedback.** The checklist records the played build's identity, conversation and studio. A
 reused build number cannot inherit another version's checkmarks. Earlier unresolved reports in
@@ -114,6 +128,7 @@ so removing the first mark leaves the others in context.
 **Tests:** `tests/page/pages/build/page-build.test.mjs` (New Game, streamed conversation, selection, redirects and the shelf),
 `tests/page/pages/build/chat/page-build-rom.test.mjs` and `tests/page/pages/build/chat/rom.test.mjs` (ROM selection, transfer, retry, connection changes and history),
 `tests/page/pages/build/transcript/page-build-queue.test.mjs` (Send now, recovery and automatic delivery),
+`tests/page/pages/build/transcript/page-build-reliability.test.mjs` (Stop, queue editing, resume and late receipts),
 `tests/page/pages/build/transcript/page-build-transcript.test.mjs` (traces, media, far turns, interrupted conversations, reattach and unfinished turns),
 `tests/page/pages/build/transcript/build-transcript-unit.test.mjs` (call history, traces, turn keys and steps),
 `tests/page/pages/build/transcript/build-thought.test.mjs` (a thought's two lines and its fold),

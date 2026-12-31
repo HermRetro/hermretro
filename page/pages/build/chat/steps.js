@@ -1,9 +1,18 @@
 import { DELEGATE_TOOL, PRESENT_TOOL, REPORT_TOOL, ROM_BUILD_TOOL } from '#core/tools.js'
 import { delegationOf } from './helpers.js'
-import { normalizeReport, normalizeUnfinished } from './report.js'
+import { reportOf, normalizeReport, normalizeUnfinished } from './report.js'
 import { toolBuildInfo, toolResultObject } from '#core/tool-results.js'
 
 export { toolFailed } from '#core/tool-results.js'
+
+// An end-of-turn event (including an idle resume) is not a compiler result.
+export const isCompile = name => name === ROM_BUILD_TOOL || name === 'chromatic_web_build'
+
+export function stepState(name, info, result, exact) {
+  if (!isCompile(name)) return 'done'
+  const data = exact && toolResultObject(result)
+  return info?.buildRef || data?.ok === true || data?.structuredContent?.success === true ? 'done' : 'unknown'
+}
 
 /** A warning is not the reason. */
 function engineError(parsed, content) {
@@ -104,4 +113,48 @@ export function withInfo(chat, info) {
   return next.model === current.model && next.provider === current.provider && next.effort === current.effort && next.fast === current.fast
     ? chat
     : { ...chat, info: next }
+}
+
+export function updateTool(chat, id, change) {
+  if (!id) {
+    return chat
+  }
+
+  const matches = tool => tool.callId === id && tool.state === 'running' && tool.turn === (chat.turn ?? null)
+
+  for (let index = chat.items.length - 1; index >= 0; index--) {
+    const item = chat.items[index]
+
+    if ((item.kind === 'user' && !item.followup) || item.kind === 'end') {
+      break
+    }
+
+    if (item.kind === 'tools' && item.tools.some(matches)) {
+      const items = [...chat.items]
+
+      items[index] = { ...item, tools: item.tools.map(tool => matches(tool) ? change(tool) : tool) }
+
+      return { ...chat, items }
+    }
+  }
+
+  return chat
+}
+
+export function finishTool(tool, payload, calls, failureId, now) {
+  const exact = (tool.gatewayId ?? tool.id) === payload.tool_id || (!payload.tool_id && calls.length === 1)
+  const info = stepInfo(tool.name, payload.result, exact)
+  return {
+    ...tool,
+    args: tool.args ?? stepArgs(payload.args),
+    report: tool.report ?? reportOf(tool.name, calls[0]?.args),
+    state: failureId ? 'failed' : stepState(tool.name, info, payload.result, exact),
+    failureId,
+    summary: payload.summary ?? null,
+    finishedAt: now,
+    duration: typeof payload.duration_s === 'number' ? payload.duration_s : tool.startedAt ? (now - tool.startedAt) / 1000 : null,
+    image: typeof payload.image_path === 'string' ? payload.image_path : null,
+    info,
+    progress: null
+  }
 }

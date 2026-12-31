@@ -1,146 +1,22 @@
 import { host } from '#sdk'
 import { describeRequestError } from '#core/backend.js'
-import { routingVisit, studioConnection, studioTarget } from '#core/routing.js'
+import { studioTarget } from '#core/routing.js'
 import { isUpdating, UPDATING_MESSAGE } from '#areas/update/index.js'
-import { prepareBuildChat, waitForPlugins } from './binding.js'
 import { messageWithAttachments } from './attachments.js'
-import { newChatChoice, settleBuildPick } from './model-pick.js'
-import { refreshHelpers } from './helper-actions.js'
-import { historyItems } from './history.js'
-import { answered, answersSoon, historyAnswers } from './history-answers.js'
-import { automaticReplies, failedDelivery } from './queue.js'
-import { closeThought, endTurn, pendingState, queuedTurns } from './reducer.js'
+import { settleBuildPick } from './model-pick.js'
+import { keepDelivery, uncertainDelivery } from './delivery.js'
+import { automaticReplies, failedDelivery, parkReplies } from './queue.js'
+import { closeThought, endTurn, pendingState } from './reducer.js'
 import { APPROVAL_LABELS, schedulePromptCheck } from './requests.js'
-import { withInfo } from './steps.js'
-import { BUILD_CHATS, buildChatIdle, buildRuntime, chatRequest, detachedChat, newId, patchChat, retainChatRoute } from './store.js'
+import { BUILD_CHATS, buildChatIdle, chatRequest, newId, patchChat, requestRejected } from './store.js'
+import { openBuildChat, reopenBuildChat } from './session.js'
+export { createBuildChat, openBuildChat, reopenBuildChat } from './session.js'
 
-export async function openBuildChat(stored, game) {
-  const known = BUILD_CHATS.get()[stored]
-  if (known?.runtime || known?.opening) return
-
-  game ??= known?.game
-  // A stored id can be opened again while the old connection is still answering.
-  const visit = routingVisit()
-  const connection = studioConnection()
-  const sameRoute = () => routingVisit() === visit && studioConnection() === connection
-  let resuming = false
-  const openId = Symbol()
-  const active = () => BUILD_CHATS.get()[stored]?.openId === openId
-  function stillOpening() {
-    if (!active()) return false
-    if (!sameRoute()) throw new Error('The studio connection changed.')
-    return true
-  }
-  patchChat(stored, chat => ({ ...chat, game, openId, opening: true, failure: null }))
-
-  try {
-    await retainChatRoute()
-    if (!stillOpening()) return
-    await waitForPlugins()
-    if (!stillOpening()) return
-    resuming = true
-    const result = await chatRequest('session.resume', { session_id: stored, display_projection: true }, 60_000)
-    if (!stillOpening()) return
-    const runtime = result?.session_id
-    if (runtime) buildRuntime.set(runtime, stored)
-
-    const running = typeof result?.running === 'boolean' ? result.running : Boolean(BUILD_CHATS.get()[stored]?.busy)
-    const pending = result?.pending ?? result?.info?.pending_submissions
-    const at = Date.now()
-    const items = historyItems(result?.messages, running, result?.display_messages)
-    // An idle conversation with nothing on screen yet stays undrawn (`unsettled`) until its history's answers are in.
-    const unsettled = !running && !known?.items?.length
-
-    patchChat(stored, chat => ({
-      ...withInfo(chat, result?.info),
-      runtime,
-      opening: unsettled,
-      unsettled,
-      // Rejected submissions exist only in this page, never in the gateway's history.
-      items: chat.failedTurn ? [...items, ...chat.failedTurn] : items,
-      reply: null,
-      queued: queuedTurns(pending, at),
-      ...pendingState(pending),
-      lostFailure: null,
-      missing: false,
-      busy: running,
-      // History's steps carry no turn id: the running turn's events settle them whatever turn this had.
-      turn: null,
-      activity: running ? (chat.activity ?? 'thinking') : null,
-      turnStartedAt: running ? (chat.turnStartedAt ?? Date.now()) : null,
-      lastEventAt: Date.now(),
-      unreachable: 0
-    }))
-    if (!active()) return
-    // A turn already running at attachment may never send another start event.
-    if (runtime && running) schedulePromptCheck(stored)
-    void refreshHelpers(stored)
-
-    const answers = historyAnswers(stored, game, runtime, items)
-
-    for (const answer of answers) {
-      void answer.then(known => {
-        if (active()) patchChat(stored, chat => ({ ...chat, items: answered(chat.items, known) }))
-      })
-    }
-
-    if (unsettled) {
-      await answersSoon(stored, answers)
-      if (!active()) return
-      patchChat(stored, chat => ({ ...chat, opening: false, unsettled: false }))
-    }
-  } catch (error) {
-    if (!active()) return
-    const { message } = describeRequestError(error)
-
-    // Only a definite "no such session" means it was removed; anything else can be retried.
-    const missing = resuming && sameRoute() && (error?.code === 4007 || /^session not found$/i.test(message.trim()))
-
-    patchChat(stored, chat => ({ ...chat, opening: false, unsettled: false, failure: message, missing }))
-  }
-}
-
-export async function reopenBuildChat(stored) {
-  if (BUILD_CHATS.get()[stored]?.opening) return
-
-  for (const [runtime, owner] of buildRuntime) {
-    if (owner === stored) buildRuntime.delete(runtime)
-  }
-
-  patchChat(stored, chat => ({ ...detachedChat(chat), outbox: chat.outbox, delivering: chat.delivering }))
-  await openBuildChat(stored)
-}
-
-export async function createBuildChat(title, pick, catalog) {
-  await retainChatRoute()
-  const confirmed = await prepareBuildChat(catalog)
-  if (isUpdating()) throw new Error(UPDATING_MESSAGE)
-  const choice = newChatChoice(pick, confirmed)
-  // On the canonical gateway a title finds an existing session before creating one. This title is a Build label only.
-  const result = await chatRequest('session.create', { hidden: true, source: 'gui', ...choice }, 60_000)
-  const stored = result?.stored_session_id ?? result?.session_id
-  const runtime = result?.session_id
-  const info = result?.info
-
-  if (!stored || !runtime) {
-    throw new Error('Hermes did not return a session.')
-  }
-  if (result.message_count > 0 || result.messages?.length) {
-    throw new Error('Hermes returned an existing conversation. Your message was not sent.')
-  }
-  if (choice.model && (info?.model !== choice.model || info?.provider !== choice.provider)) {
-    throw new Error(`Hermes did not confirm ${choice.model} (${choice.provider}) for the new conversation. Your message was not sent.`)
-  }
-
-  buildRuntime.set(runtime, stored)
-  patchChat(stored, chat => ({ ...withInfo(chat, info), runtime, title, items: [] }))
-
-  return stored
-}
-
-/** True once the transcript owns the message, even if it must offer a retry; with `mustLand`, once Hermes accepted
- *  it. */
-export async function sendBuildChat(stored, text, shown = text, attachments = [], { mustLand = false, assetChange = null, retryInPlayer = false, queuedReply = null, afterTurn = null, onAccepted } = {}) {
+// A first message with a missing receipt belongs to the reserved chat.
+// Other mustLand senders keep their own drafts until Hermes takes them.
+export async function sendBuildChat(stored, text, shown = text, attachments = [], options = {}) {
+  const { ctx, retry, fromTurn, firstMessage = false, mustLand = false, assetChange = null,
+    retryInPlayer = false, queuedReply = null, afterTurn = null, onAccepted } = options
   // An update is swapping and reloading the plugin: no new turn starts until it is done.
   if (isUpdating()) {
     host.notify({ kind: 'warning', message: UPDATING_MESSAGE })
@@ -164,9 +40,16 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
   const settled = before?.runtime && !before.busy && before.heldPick ? await settleBuildPick(stored) : { ok: true }
   const chat = BUILD_CHATS.get()[stored]
 
+  if (before?.runtime && (chat?.runtime !== before.runtime || chat.openId !== before.openId)) return false
+  if (retry && (chat?.failedTurn?.[1]?.resend !== retry || chat.busy || chat.stopping ||
+      chat.queueHeld || chat.delivering || chat.lost?.length || chat.queued?.length)) return false
+  if (fromTurn && (chat?.busy || chat?.submitting || chat?.items.at(-1) !== fromTurn)) return false
   if (assetChange && (chat?.assetChange !== assetChange || !buildChatIdle(chat))) return false
   if (afterTurn && (!buildChatIdle(chat) || chat.items.at(-1) !== afterTurn || chat.outbox?.rows.length)) return false
 
+  const named = messageWithAttachments(text, attachments)
+  const prior = retryInPlayer && chat?.items.at(-1) === chat?.failedTurn?.at(-1) && chat?.failedTurn?.[0]
+  const playerRetry = prior && prior.text === shown && prior.payload === named ? prior : null
   const now = Date.now()
   const live = Boolean(chat?.runtime)
   // Whether a turn was already running when this was sent: only then can the message really wait.
@@ -178,21 +61,29 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
     kind: 'user',
     text: shown,
     at: now,
-    submission: queuedReply?.submission ?? newId(),
+    submission: queuedReply?.submission ?? retry?.submission ?? playerRetry?.submission ?? newId(),
     followup: Boolean(chat?.busy),
     ...(assetChange ? { assetChange } : {}),
     ...(chat?.info?.model ? { model: chat.info.model, effort: chat.info.effort ?? '' } : {}),
     ...(attachments.length ? { attachments } : {})
   }
 
+  const resend = { submission: user.submission, text, shown, attachments }
+  const direct = !behindTurn && !queuedReply
+  const forget = direct && (onAccepted || firstMessage || retry) ? keepDelivery(ctx, stored, resend) : null
   patchChat(stored, current => ({
     ...current,
+    ...(!behindTurn ? {
+      submitting: user.submission,
+      previousTurn: current.turn ?? current.previousTurn,
+      turn: null
+    } : {}),
     busy: live && !paused,
     activity: live && !paused ? 'thinking' : current.activity,
     turnStartedAt: live && !paused ? (current.busy && current.turnStartedAt ? current.turnStartedAt : now) : current.turnStartedAt,
     lastEventAt: now,
     failedTurn: null,
-    items: [...closeThought(current).items, user]
+    items: [...(retry || playerRetry ? current.items.slice(0, -current.failedTurn.length) : closeThought(current).items), user]
   }))
 
   onAccepted?.()
@@ -201,11 +92,12 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
     if (queuedReply) return failedDelivery(stored, queuedReply, chat, message)
     // The player retains editable feedback and records results only after a successful send.
     const error = { kind: 'error', text: message }
-    if (!retryInPlayer && !afterTurn) error.resend = { text, shown, attachments }
+    if (!retryInPlayer && !afterTurn) error.resend = resend
 
-    patchChat(stored, current => {
+    parkReplies(stored, current => {
       const ended = endTurn({ ...current, items: [...current.items, error] }, 'error')
-      return { ...ended, failedTurn: [{ ...user, followup: false }, error, ended.items.at(-1)] }
+      const kept = { ...user, followup: false, ...(retryInPlayer ? { payload: named } : {}) }
+      return { ...ended, failedTurn: [kept, error, ended.items.at(-1)] }
     })
   }
 
@@ -227,9 +119,17 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
 
   try {
     // `submission_id` makes a retried submit the same admission (the canonical gateway requires one).
-    const named = messageWithAttachments(text, attachments)
+    const reply = await chatRequest('prompt.submit', { session_id: chat.runtime, submission_id: user.submission, text: named }, 30_000)
 
-    const reply = await chatRequest('prompt.submit', { session_id: chat.runtime, submission_id: user.submission, text: named })
+    if (requestRejected(reply)) throw new Error(reply.error || 'Submission rejected.')
+    if (!reply || (reply.submission_id && reply.submission_id !== user.submission)) throw new Error('Delivery unconfirmed.')
+    forget?.()
+    const current = BUILD_CHATS.get()[stored]
+    if (current?.openId !== chat.openId || current?.runtime !== chat.runtime) return true
+    if (reply.status === 'terminal' || reply.status === 'unknown') {
+      if (current.submitting === user.submission || (queuedReply && current.delivering === queuedReply)) await reopenBuildChat(stored)
+      return true
+    }
 
     // Only a submit behind another turn waits. Hermes also answers "queued" for a New Game's
     // first message, which starts at once.
@@ -259,26 +159,33 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
   } catch (error) {
     const { message } = describeRequestError(error)
 
-    failed(message)
+    const current = BUILD_CHATS.get()[stored]
+    if (direct && (current?.openId !== chat.openId || current?.runtime !== chat.runtime)) {
+      return Boolean(firstMessage || !mustLand || current?.admissions?.includes(user.submission))
+    }
+    if (direct && (current.submitting !== user.submission || current.admissions?.includes(user.submission))) {
+      // The start, completion or admission beat a lost submit acknowledgement.
+      forget?.()
+      return true
+    }
+    const uncertain = uncertainDelivery(message)
+    if (firstMessage && !uncertain) forget?.()
+    failed(uncertain ? 'Delivery unconfirmed.' : message)
 
     // The runtime went away (gateway restart): attach again so the next message works.
     if (/not.?found|4007|unknown session/i.test(message)) {
       void reopenBuildChat(stored)
     }
 
-    return !mustLand
+    return !mustLand || (firstMessage && uncertain)
+  } finally {
+    if (!behindTurn) patchChat(stored, current => current.submitting === user.submission ? { ...current, submitting: null } : current)
   }
 
   return true
 }
 
-export async function stopBuildChat(stored) {
-  const chat = BUILD_CHATS.get()[stored]
-
-  if (chat?.runtime) {
-    await chatRequest('session.interrupt', { session_id: chat.runtime }).catch(() => {})
-  }
-}
+export { stopBuildChat } from './stop.js'
 
 /** Hermes does not run a dropped lost turn again; what it saved stays. */
 export async function resumeBuildChat(stored) {
@@ -295,11 +202,16 @@ export async function resumeBuildChat(stored) {
     return
   }
 
+  const active = () => {
+    const current = BUILD_CHATS.get()[stored]
+    return current?.runtime === chat.runtime && current.openId === chat.openId
+  }
   patchChat(stored, current => ({ ...current, resuming: true, lostFailure: null }))
 
   try {
     // Read the lost turns fresh: this also gives the app the generation each acknowledgement needs.
     const snapshot = await chatRequest('session.resume', { session_id: stored, omit_messages: true }, 60_000)
+    if (!active()) return
     const runtime = snapshot?.session_id ?? chat.runtime
     const pending = snapshot?.pending ?? snapshot?.info?.pending_submissions ?? []
 
@@ -315,17 +227,18 @@ export async function resumeBuildChat(stored) {
       }
 
       await chatRequest('prompt.resolve_unknown', { session_id: runtime, admission_id: turn.id })
+      if (!active()) return
     }
 
     const waiting = Array.isArray(pending) && pending.some(row => row?.status === 'queued')
     const automatic = automaticReplies(BUILD_CHATS.get()[stored])
     patchChat(stored, current => ({ ...current, lost: [], resuming: false }))
 
-    if (!waiting && !automatic.length) {
+    if (!waiting && !automatic.length && !snapshot?.running && !BUILD_CHATS.get()[stored]?.busy) {
       await sendBuildChat(stored, 'Your last turn was cut off when Hermes restarted. Continue where you left off.', 'Continue')
     }
   } catch (error) {
-    patchChat(stored, current => ({ ...current, resuming: false, lostFailure: describeRequestError(error).message }))
+    if (active()) patchChat(stored, current => ({ ...current, resuming: false, lostFailure: describeRequestError(error).message }))
   }
 }
 
@@ -337,6 +250,10 @@ export async function answerBuildPrompt(stored, item, answer) {
     return
   }
 
+  const active = () => {
+    const current = BUILD_CHATS.get()[stored]
+    return current?.runtime === chat.runtime && current.openId === chat.openId
+  }
   const payload = item.payload ?? {}
   let call
 
@@ -346,6 +263,7 @@ export async function answerBuildPrompt(stored, item, answer) {
     call = (async () => {
       try {
         for (const [qid, value] of Object.entries(answer ?? {})) {
+          if (!active()) return
           await chatRequest('clarify.lock', { request_id: item.requestId, question_id: qid, answer: value ?? '' })
         }
       } catch (error) {
@@ -353,6 +271,7 @@ export async function answerBuildPrompt(stored, item, answer) {
           throw error
         }
 
+        if (!active()) return
         const reply = await chatRequest('request.answer', { id: item.requestId, result: { answers: answer, outcome: 'submitted' } })
 
         if (reply?.status === 'expired') {
@@ -371,6 +290,7 @@ export async function answerBuildPrompt(stored, item, answer) {
 
   try {
     await call
+    if (!active()) return
 
     const label = typeof answer === 'string' ? answer : Object.values(answer ?? {}).map(value => value ?? 'skipped').join('; ')
 

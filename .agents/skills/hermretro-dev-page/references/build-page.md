@@ -402,7 +402,13 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   held by Hermes (`pending` rows with status `queued`) wait for their own `message.start` as before.
   Guided discussion leaves the current card open. An explicit revision request calls `withdraw` before sending
   or steering. A refused withdrawal cancels the send. Playtest feedback stays with the player until it lands.
-  Stop interrupts; a stopped reply says so and offers Carry on.
+  Edit, move and remove act only on local replies that have never been sent. An open editor
+  suspends delivery and restores its own draft on reload. Save (Ctrl/Cmd+Enter) or Cancel (Escape)
+  leaves the queue paused if the turn ended. Dismiss on a failed submit parks later messages.
+  Stop parks unsent replies before requesting an interrupt with `hold_queue`. A terminal event or an idle check
+  confirms the stop. Resume queue releases Hermes's hold and then resumes local delivery.
+  A retry uses the original `submission_id`, including after reconnecting. A lost receipt for
+  the first submission keeps the reserved conversation and any attached ROM.
   A failed build offers "Ask HermRetro to fix it"; a failed send offers Try again.
 - **A lost turn** (the gateway restarted mid-turn; `pending` row with status `unknown`, from
   `session.resume` or a `session.info` event) pauses the conversation: Hermes runs nothing after it.

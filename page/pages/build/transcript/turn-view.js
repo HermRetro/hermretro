@@ -146,7 +146,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
                 : null,
               ...parts.intro.map((item, index) => jsx(AgentText, { item, featuredPaths, onOpenAsset: openAsset, root }, `i${index}`)),
               showWorked
-                ? jsx(Worked, { compacting, endedAt: end?.at ?? null, folded: quiet, foldKey: stored && `${stored}:${turn.key}`, live, onOpenAsset: openAsset, parts, root, startedAt: startedAt ?? turnStartedAt ?? (live ? Date.now() : null), status: workStatus }, 'worked')
+                ? jsx(Worked, { compacting, endedAt: end?.at ?? null, folded: quiet, foldKey: stored && `${stored}:${turn.key}`, live, onOpenAsset: openAsset, parts, root, startedAt: turnStartedAt ?? startedAt ?? (live ? Date.now() : null), status: workStatus }, 'worked')
                 : null,
               group.length ? jsx(HelperGroup, { helpers: group, picked: pickedHelper, stored }, 'helpers') : null,
               waitingOn.length ? jsx(HelperWaiting, { helpers: waitingOn, stored }, 'waiting') : null,
@@ -173,7 +173,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
                       isLast && !chatBusy && /(?:sign in again|authentication (?:failed|required|expired)|invalid api key|oauth.{0,25}expired)/i.test(item.text) &&
                         jsx(Button, { size: 'sm', variant: 'outline', onClick: () => host.navigate(providerSettings(/api key/i.test(item.text) ? 'keys' : 'accounts', undefined, ambientConnection())), children: 'Reconnect provider' }),
                       isLast && !chatBusy && item.resend
-                        ? jsx('div', { className: 'cs-row', children: jsx(Button, { onClick: () => onSend(item.resend.text, item.resend.shown, item.resend.attachments ?? []), size: 'sm', variant: 'outline', children: 'Try again' }) })
+                        ? jsx('div', { className: 'cs-row', children: jsx(Button, { onClick: () => onSend(item.resend.text, item.resend.shown, item.resend.attachments ?? [], { retry: item.resend }), size: 'sm', variant: 'outline', children: 'Try again' }) })
                         : null
                     ]
                   },
@@ -187,7 +187,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
                       jsxs('div', { className: 'cs-row', children: [jsx(Codicon, { name: 'error', size: 14 }), jsx('b', { children: 'The build failed' })] }),
                       jsx('p', { className: 'cs-small', children: parts.buildFailed }),
                       isLast && !chatBusy
-                        ? jsx('div', { className: 'cs-row', children: jsx(Button, { onClick: () => onSend('The build failed. Please fix it and build again.'), size: 'sm', variant: 'outline', children: `Ask ${AGENT} to fix it` }) })
+                        ? jsx('div', { className: 'cs-row', children: jsx(Button, { onClick: () => onSend('The build failed. Please fix it and build again.', undefined, [], { fromTurn: end }), size: 'sm', variant: 'outline', children: `Ask ${AGENT} to fix it` }) })
                         : null
                     ]
                   })
@@ -196,8 +196,8 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
                 ? jsxs('div', {
                     className: 'cs-b-stopped',
                     children: [
-                      jsx('span', { children: 'You stopped it here. Nothing is lost, and the last build still plays.' }),
-                      jsx(Button, { onClick: () => onSend('Please carry on where you left off.'), size: 'sm', variant: 'outline', children: 'Carry on' })
+                      jsx('span', { children: 'Stopped' }),
+                      jsx(Button, { onClick: () => onSend('Please carry on where you left off.', undefined, [], { fromTurn: end }), size: 'sm', variant: 'outline', children: 'Carry on' })
                     ]
                   })
                 : null,

@@ -150,7 +150,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
     assert.deepEqual(queued(), ['', 'After the frog'])
     assert.equal(saved()[0].attachments[0].path, path)
     assert.equal(saved()[0].retry, true)
-    assert.equal(view.node.querySelectorAll('.cs-b-user.queued button').length, 1)
+    assert.deepEqual([...view.node.querySelectorAll('.cs-b-user.queued button:not([aria-label])')].map(b => b.textContent), ['Try again', 'Dismiss'])
   })
   scenario.byMethod['prompt.submit'] = normal
   await click('Try again', rows()[0])

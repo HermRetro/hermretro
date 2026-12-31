@@ -31,6 +31,12 @@ function flushChatEvents() {
 
     const chat = BUILD_CHATS.get()[stored]
 
+    const failed = chat?.failedTurn?.[0].submission
+    if (failed && chat.admissions?.includes(failed)) {
+      // A late session receipt wins over the local retry card.
+      void reopenBuildChat(stored)
+      continue
+    }
     if (chat && !chat.busy && chat.heldPick) {
       void applyBuildPick(stored)
     }
@@ -82,7 +88,7 @@ const registerChats = createRegistration()
 export function watchBuildChats(ctx) {
   const listen = typeof ctx.onEvent === 'function' ? ctx.onEvent : typeof host.onEvent === 'function' ? host.onEvent : null
 
-  startPromptChecks()
+  startPromptChecks(reopenBuildChat)
   const registration = registerChats(ctx, () => {
     stopPromptChecks()
     queuedFlush?.cancel()
@@ -106,6 +112,7 @@ export function watchBuildChats(ctx) {
       // The gateway's replay no longer covers this session (it restarted or the socket fell behind):
       // attach again and reload the transcript.
       if (event.type === 'session.replay_gap') {
+        queuedEvents.delete(stored)
         void reopenBuildChat(stored)
 
         return

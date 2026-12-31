@@ -23,7 +23,7 @@ export function injectBuildDraft(stored, text) {
 export const BUILD_CHATS = atom({})
 
 export const nextReply = chat => chat?.outbox?.rows.find(row => !row.uncertain)
-export const buildChatIdle = chat => Boolean(chat?.runtime && !chat.busy && !chat.opening && !chat.queued?.length && !nextReply(chat) && !chat.delivering && !chat.lost?.length)
+export const buildChatIdle = chat => Boolean(chat?.runtime && !chat.busy && !chat.submitting && !chat.stopping && !chat.queueHeld && !chat.opening && !chat.queued?.length && !nextReply(chat) && !chat.delivering && !chat.lost?.length)
 // Games opening their first or replacement thread. Keep the guard when leaving the Build page.
 export const BUILD_STARTING = atom(new Set())
 // Runtime session id (what events carry) → stored session id.
@@ -76,7 +76,7 @@ export async function retainChatRoute() {
 }
 
 export function detachedChat(chat) {
-  return { ...chat, activity: null, outbox: null, delivering: null, openId: null, runtime: null, seq: null, epoch: null, segments: {}, opening: false, unsettled: false, waiting: false, failure: null }
+  return { ...chat, activity: null, applyingPick: null, submitting: null, editing: null, stopping: null, resuming: false, outbox: null, delivering: null, openId: null, runtime: null, seq: null, epoch: null, segments: {}, opening: false, unsettled: false, waiting: false, failure: null }
 }
 
 export function releaseBuildChats() {
@@ -96,6 +96,8 @@ export function releaseBuildChats() {
     BUILD_CHATS.set(next)
   }
 }
+
+export const requestRejected = reply => reply?.ok === false || ['rejected', 'failed', 'error'].includes(reply?.status)
 
 export async function chatRequest(method, params = {}, timeoutMs) {
   const target = studioTarget()
@@ -136,28 +138,30 @@ export function patchChat(stored, change) {
 
 const noopUnsubscribe = () => () => {}
 const subscribeChats = listener => (BUILD_CHATS.listen ?? noopUnsubscribe)(listener)
-const waitingCache = new WeakMap()
+// Status, composer and switcher read the same immutable rows. A request from
+// a completed turn must never take over the next turn's message box.
+const activityCache = new WeakMap()
+const idle = { prompt: null, tool: null }
 
-function hasUnansweredPrompt(items) {
-  if (!items?.length) return false
-  let cached = waitingCache.get(items)
-  if (cached === undefined) {
-    cached = items.some(item => (item.kind === 'clarify' || item.kind === 'approval') && !item.answered)
-    waitingCache.set(items, cached)
+export function activeWork(items) {
+  if (!items?.length) return idle
+  const known = activityCache.get(items)
+  if (known) return known
+
+  let prompt = null
+  let tool = null
+  for (let index = items.length - 1; index >= 0; index--) {
+    const item = items[index]
+    if (item.kind === 'end') break
+    if ((item.kind === 'clarify' || item.kind === 'approval') && !item.answered) prompt = item
+    if (!tool && item.kind === 'tools') tool = item.tools.findLast(step => step.state === 'running') ?? null
   }
-  return cached
+  const work = prompt || tool ? { prompt, tool } : idle
+  activityCache.set(items, work)
+  return work
 }
 
-function sameChatStates(prev, next) {
-  const keys = Object.keys(next)
-  if (keys.length !== Object.keys(prev).length) return false
-  for (const key of keys) {
-    const a = prev[key]
-    const b = next[key]
-    if (!a || a.busy !== b.busy || a.waiting !== b.waiting || a.unread !== b.unread) return false
-  }
-  return true
-}
+export const hasUnansweredPrompt = items => Boolean(activeWork(items).prompt)
 
 // Only the reducer and queue need the unfinished reply and its replay bookkeeping.
 // Words reach the page through items. Keep activity, lastEventAt and every other field live.
@@ -196,15 +200,21 @@ export function useBuildChatStates(activeStored) {
     if (cache.current.chats === chats && cache.current.active === activeStored) {
       return cache.current.value
     }
-    const next = {}
-    for (const [key, value] of Object.entries(chats)) {
-      next[key] = {
-        busy: Boolean(value?.busy),
-        waiting: hasUnansweredPrompt(value?.items),
-        unread: key !== activeStored && (value?.lastCompleteAt ?? 0) > (value?.seenAt ?? 0)
-      }
+    const previous = cache.current
+    const keys = Object.keys(chats)
+    let kept = previous.value
+    for (const key of keys) {
+      const chat = chats[key]
+      if (previous.chats?.[key] === chat && previous.active === activeStored) continue
+      const busy = Boolean(chat?.busy)
+      const waiting = hasUnansweredPrompt(chat?.items)
+      const unread = key !== activeStored && (chat?.lastCompleteAt ?? 0) > (chat?.seenAt ?? 0)
+      const prior = previous.value[key]
+      if (prior && prior.busy === busy && prior.waiting === waiting && prior.unread === unread) continue
+      if (kept === previous.value) kept = { ...kept }
+      kept[key] = { busy, waiting, unread }
     }
-    const kept = sameChatStates(cache.current.value, next) ? cache.current.value : next
+    if (Object.keys(kept).length !== keys.length) kept = Object.fromEntries(keys.map(key => [key, kept[key]]))
     cache.current = { chats, active: activeStored, value: kept }
     return kept
   })

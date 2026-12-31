@@ -180,8 +180,8 @@ export function useBuildConversation({
       if (rom) upload = await attachRom(id, rom, onProgress)
       if (!current()) throw new Error('The studio connection changed.')
 
-      // Only a first message Hermes accepted starts the game: otherwise New Game keeps the idea to send again.
-      submitted = await sendBuildChat(id, idea.trim(), idea.trim(), upload ? [upload.item] : [], { mustLand: true })
+      // Keep the same conversation and ROM on a lost receipt. A definite refusal leaves the idea in New Game.
+      submitted = await sendBuildChat(id, idea.trim(), idea.trim(), upload ? [upload.item] : [], { ctx, firstMessage: true, mustLand: true })
       if (!submitted) {
         if (!isUpdating()) {
           host.notify({ kind: 'error', message: 'Could not start the conversation: Hermes did not take the first message.' })
@@ -277,7 +277,7 @@ export function useBuildConversation({
       bindDraft(ctx, stored, game, target)
       setLocal(current => ({ ...current, bound: { ...current.bound, [id]: { stored: target, replaces: stored } } }))
       onLibraryChanged()
-      return await sendBuildChat(target, text, shown, attachments, options)
+      return await sendBuildChat(target, text, shown, attachments, { ...options, ctx })
     } catch (error) {
       host.notify({ kind: 'error', message: `Could not start the conversation: ${describeRequestError(error).message}` })
       return false

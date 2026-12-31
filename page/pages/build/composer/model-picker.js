@@ -236,8 +236,8 @@ export function ChatModelPicker({ ctx, stored, chat, disabled }) {
     // A model that asks first is not on its way until Use it: until then the panel keeps the model in use.
     pending: chat?.pickConfirm ? null : (chat?.heldPick ?? null),
     waiting: Boolean(chat?.busy && chat?.heldPick),
-    onCancelConfirm: () => cancelBuildPick(stored),
-    onConfirm: () => void applyBuildPick(stored, { confirmed: true }),
+    onCancelConfirm: () => cancelBuildPick(stored, chat.pickConfirm),
+    onConfirm: () => void applyBuildPick(stored, chat.pickConfirm),
     onEffort: effort => void pickBuildModel(stored, { effort }),
     onFast: fast => void pickBuildModel(stored, { fast }),
     // A model pick says whether that model has fast mode, so a Fast picked before it is applied is checked against it.

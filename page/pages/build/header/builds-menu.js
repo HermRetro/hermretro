@@ -16,7 +16,7 @@ export function BuildPill({ builds, chat, game, checked }) {
   if (chat?.busy) {
     return jsxs('span', {
       className: 'cs-b-pill busy',
-      children: [jsx('i', { className: 'cs-b-spin' }), 'Working · ', jsx(Elapsed, { since: chat.turnStartedAt ?? Date.now() })]
+      children: [jsx('i', { className: 'cs-b-spin' }), chat.stopping ? 'Stopping · ' : 'Working · ', jsx(Elapsed, { since: chat.turnStartedAt ?? Date.now() })]
     })
   }
 
@@ -30,15 +30,18 @@ export function BuildPill({ builds, chat, game, checked }) {
   } else if (game.state === 'changed') {
     tone = 'warn'
     label = good ? `Edited since build #${good}` : 'Edited since the last build'
+  } else if (game.state === 'failed') {
+    tone = 'bad'
+    label = 'The last build failed'
+  } else if (good && builds[good - 1]?.unfinished) {
+    tone = 'warn'
+    label = `Build #${good} · unfinished`
   } else if (good && game.state === 'ready') {
     tone = 'good'
     label = `Build #${good} · up to date`
   } else if (game.state === 'ready') {
     tone = 'good'
     label = 'Built · up to date'
-  } else if (game.state === 'failed') {
-    tone = 'bad'
-    label = 'The last build failed'
   } else {
     label = 'No builds yet'
   }

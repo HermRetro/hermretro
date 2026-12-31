@@ -8,6 +8,7 @@ export const COMPOSER_CSS = `
 .cs-b-send:disabled { background: var(--ui-bg-quaternary); color: var(--ui-text-quaternary); cursor: default; }
 .cs-b-send:not(:disabled):active, .cs-b-stop:active { transform: scale(.94); }
 .cs-b-stop { background: var(--ui-text-primary); }
+.cs-b-stop:disabled { cursor: wait; opacity: .55; }
 .cs-b-stop i { background: var(--ui-bg-editor); border-radius: 2px; height: 10px; width: 10px; }
 .cs-b-status { align-items: center; animation: cs-b-in .18s ease-out; border-bottom: 1px solid var(--ui-stroke-tertiary); display: flex; flex-wrap: wrap; font-size: 12px; gap: 8px; margin: -1px -1px 0 -6px; padding: 0 0 8px; }
 .cs-b-status b { color: var(--ui-text-primary); font-weight: 600; }

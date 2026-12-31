@@ -224,3 +224,19 @@ test('contributionsActive gates 5s polling to active PRs, drafts, pending work, 
   assert.equal(contributionsActive({ ok: true, pulls: [], pending: 'submitting' }, false), true)
   assert.equal(contributionsActive({ ok: true, pulls: [], setup: true }, false), true)
 })
+
+test('activity ignores old prompts and only scans the current turn once', async () => {
+  const { activeWork } = await import('#pages/build/chat/store.js')
+  const oldest = { kind: 'clarify' }
+  const tool = { state: 'running' }
+  let reads = 0
+  const items = [{ get kind() { throw new Error('read a previous turn') } }, { kind: 'end' },
+    oldest, { kind: 'approval' }, { get kind() { reads++; return 'tools' }, tools: [tool] }]
+  const work = activeWork(items)
+  const first = reads
+  assert.equal(work.prompt, oldest)
+  assert.equal(work.tool, tool)
+  assert.equal(activeWork(items), work)
+  assert.equal(reads, first)
+  assert.deepEqual(activeWork([...items, { kind: 'end' }]), { prompt: null, tool: null })
+})

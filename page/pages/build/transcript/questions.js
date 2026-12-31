@@ -120,6 +120,21 @@ function BuildQuestions({ stored, item }) {
 export function BuildPromptCard({ stored, item }) {
   const payload = item.payload ?? {}
   const approval = item.kind === 'approval'
+  const answering = useRef(null)
+  const [pending, setPending] = useState(null)
+  const respond = async choice => {
+    if (answering.current === item) return
+    answering.current = item
+    setPending(item)
+    try {
+      await answerBuildPrompt(stored, item, choice)
+    } finally {
+      if (answering.current === item) {
+        answering.current = null
+        setPending(null)
+      }
+    }
+  }
   const choices = (Array.isArray(payload.choices) && payload.choices.length ? payload.choices : ['once', 'deny']).filter(choice => APPROVAL_LABELS[choice])
 
   return jsxs('div', {
@@ -140,7 +155,7 @@ export function BuildPromptCard({ stored, item }) {
             className: 'cs-row',
             children: [
               ...choices.map(choice =>
-                jsx(Button, { onClick: () => void answerBuildPrompt(stored, item, choice), size: 'sm', variant: choice === 'deny' ? 'ghost' : 'outline', children: APPROVAL_LABELS[choice] }, choice)
+                jsx(Button, { disabled: pending === item, onClick: () => void respond(choice), size: 'sm', variant: choice === 'deny' ? 'ghost' : 'outline', children: APPROVAL_LABELS[choice] }, choice)
               ),
               jsx('span', { className: 'cs-grow' }),
               jsx(Button, { onClick: () => openInFullChat(stored), size: 'sm', variant: 'ghost', children: 'Answer in full chat' })

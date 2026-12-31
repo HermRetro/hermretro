@@ -915,3 +915,41 @@ await (async () => {
     assert.equal(stepInfo('chromatic_present_game', { ...shown, ok: false }).unfinished, null, 'a refused presentation showed nothing')
   })
 })()
+
+test('only confirmed compiler results count, in live events and restored history', async () => {
+  const { reduceChat } = await import('#pages/build/chat/reducer.js')
+  const { historyItems } = await import('#pages/build/chat/history.js')
+  const { deriveTurns, buildHistory, turnBuilt } = await import('#pages/build/transcript/turns.js')
+  const status = items => {
+    const turns = deriveTurns(items)
+    return [buildHistory(turns)[0]?.state, turnBuilt(turns[0])]
+  }
+  const start = { runtime: 'live', busy: true, items: [{ kind: 'user', text: 'game' }], turn: 'this' }
+  const tool = { name: 'chromatic_rom_build', tool_id: 'f' }
+  const active = reduceChat(start, { type: 'tool.start', payload: tool })
+  const end = (chat, payload) => reduceChat(chat, { type: 'message.complete', payload })
+  assert.equal(end(active, { turn_id: 'previous' }), active)
+  assert.deepEqual(status(end(active).items), ['unknown', false])
+  assert.deepEqual(status(end(active, { status: 'cancelled' }).items), ['unknown', false])
+  for (const [result, state] of [['Completed.', 'unknown'], [{ ok: false }, 'failed'], [{ ok: true }, 'built']]) {
+    const finished = reduceChat(active, { type: 'tool.complete', payload: { ...tool, result } })
+    assert.deepEqual(status(end(finished).items), [state, state === 'built'])
+    const history = historyItems([{ role: 'user', content: 'game', user_submission_id: 'mine' },
+      { role: 'tool', tool_call_id: 'f', name: tool.name, content: JSON.stringify(result) }])
+    assert.equal(history[0].submission, 'mine')
+    assert.deepEqual(status(history), [state, state === 'built'])
+  }
+})
+
+test('streaming reuses completed turns and builds until a source row changes', async () => {
+  const { deriveTurns, buildHistory } = await import('#pages/build/transcript/turns.js')
+  const items = [{ kind: 'user', text: 'Game' }, { kind: 'tools', tools: [{ name: 'chromatic_rom_build', state: 'done' }] }, { kind: 'end' }]
+  const before = deriveTurns(items)
+  const original = buildHistory(before)
+  const after = deriveTurns([...items, { kind: 'thought', text: 'next' }], true)
+  assert.equal(before[0], after[0])
+  assert.equal(buildHistory(after)[0], original[0])
+  const changed = deriveTurns([items[0], { kind: 'tools', tools: [{ name: 'chromatic_rom_build', state: 'failed' }] }, items[2]])
+  assert.notEqual(before[0], changed[0])
+  assert.equal(buildHistory(changed)[0].state, 'failed')
+})

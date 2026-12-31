@@ -4,28 +4,42 @@ import { isApproval } from '#pages/build/plan/plan-view.js'
 import { replyAssets } from './reply.js'
 import { assetKind, capturedFrames, BUILD_STEPS, shortTool, stepFilter, stepImages, stepWords } from './step-words.js'
 
+// Weak keys keep the cache scoped to the transcript's lifetime. A settled turn can
+// still receive an answer or a refreshed step, so verify each immutable source row.
+const closedTurns = new WeakMap()
+const closedBuilds = new WeakMap()
+
 /** The flat transcript as turns, keeping mid-turn user corrections with the work they redirected. A turn is keyed
  *  by its place among the turns, which stays its own when thoughts or steps before it come or go. A turn at work
  *  that has nothing to show yet (`busy`, with no turn or after the last one's end) is a turn of its own. */
 export function deriveTurns(items, busy = false) {
   const turns = []
-  let current = null
-
-  for (const item of items) {
-    // A turn nobody typed here (started in the full chat, or an automation) follows the last one's end.
-    if ((item.kind === 'user' && !item.followup) || !current || (current.ended && item.kind !== 'end')) {
-      current = { key: `t${turns.length}`, user: item.kind === 'user' ? item : null, items: item.kind === 'user' ? [] : [item], ended: false }
-      turns.push(current)
+  let start = 0
+  while (start < items.length) {
+    let end = start + 1
+    while (end < items.length) {
+      const item = items[end]
+      if ((item.kind === 'user' && !item.followup) || (items[end - 1].kind === 'end' && item.kind !== 'end')) break
+      end++
+    }
+    const key = `t${turns.length}`
+    const user = items[start].kind === 'user' ? items[start] : null
+    const from = start + (user ? 1 : 0)
+    const last = items[end - 1]
+    const ended = last.kind === 'end'
+    const known = ended && closedTurns.get(last)
+    if (known && known.key === key && known.user === user && known.items.length === end - from &&
+        known.items.every((row, i) => row === items[from + i])) {
+      turns.push(known)
     } else {
-      current.items.push(item)
+      const turn = { key, user, items: items.slice(from, end), ended }
+      turns.push(turn)
+      if (ended) closedTurns.set(last, turn)
     }
-
-    if (item.kind === 'end') {
-      current.ended = true
-    }
+    start = end
   }
 
-  if (busy && (!current || current.ended)) {
+  if (busy && (!turns.length || turns.at(-1).ended)) {
     turns.push({ key: `t${turns.length}`, user: null, items: [], ended: false })
   }
 
@@ -164,7 +178,7 @@ function lastCompile(turn) {
   for (const item of turn.items) {
     if (item.kind === 'tools') {
       for (const tool of item.tools) {
-        if (!COMPILE_STEPS.has(shortTool(tool.name)) || !['done', 'failed', 'unknown'].includes(tool.state)) continue
+        if (!COMPILE_STEPS.has(shortTool(tool.name)) || !['done', 'failed', 'unknown', 'stopped'].includes(tool.state)) continue
         latest = tool
         // A source build needs the broker or a matching snapshot to identify it as the game.
         if (tool.info?.gameBuild ?? !tool.args?.sourcePath) game = tool
@@ -176,7 +190,9 @@ function lastCompile(turn) {
 }
 
 function compileState(compile) {
-  return compile ? (compile.state === 'done' ? 'built' : compile.state) : null
+  if (!compile) return null
+  if (compile.state === 'stopped') return 'unknown'
+  return compile.state === 'done' ? 'built' : compile.state
 }
 
 function canMatchSnapshot(tool) {
@@ -188,10 +204,17 @@ export function buildHistory(turns) {
   const builds = []
 
   turns.forEach((turn, index) => {
+    const cached = turn.ended ? closedBuilds.get(turn) : undefined
+    if (cached === null) return
+    if (cached && cached.index === index && cached.n === builds.length + 1) {
+      builds.push(cached)
+      return
+    }
     const compile = lastCompile(turn)
     const state = compileState(compile)
 
     if (!state) {
+      if (turn.ended) closedBuilds.set(turn, null)
       return
     }
 
@@ -235,6 +258,7 @@ export function buildHistory(turns) {
       resultCall: canMatchSnapshot(compile) ? compile.resultCall ?? null : null,
       thumb
     })
+    if (turn.ended) closedBuilds.set(turn, builds.at(-1))
   })
 
   return builds
@@ -264,7 +288,21 @@ export function playtestFor(turns, builds, latest) {
 /** Whether a turn built the game (cheap: the transcript asks it of every turn): a build step finished, and its
  *  last compile did not fail (a retry that stopped leaves the earlier turn's build the one that plays). */
 export function turnBuilt(turn) {
-  const state = compileState(lastCompile(turn))
+  const compile = lastCompile(turn)
+  const state = compileState(compile)
+  // A presentation can confirm a playable game even if the compiler only
+  // returned a summary. Keep the player with its note, without claiming a build.
+  if (state === 'unknown') {
+    let after = false
+    for (const item of turn.items) {
+      if (item.kind !== 'tools') continue
+      for (const tool of item.tools) {
+        if (tool === compile) after = true
+        else if (after && tool.state === 'done' && tool.info?.delivery) return true
+      }
+    }
+    return false
+  }
 
   return (
     (state === null || state === 'built') &&
