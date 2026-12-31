@@ -2,13 +2,20 @@ from __future__ import annotations
 
 import time
 
+from . import chats, removal
 from .observations import observe
 from ..hermes import host
-from ..hermes.declare import hook
+from ..hermes.declare import hook, on_studio_start
 from ..runs import batches, kinds, sessions
 from ..system import engines
 
 logger = host.logger
+
+
+@on_studio_start
+def resume_deletions() -> None:
+    """Resume even with the flag off, using the chat bindings loaded with this activation."""
+    removal.resume(chats.StudioChats(), chats.announce)
 
 
 @hook("post_tool_call")

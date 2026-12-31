@@ -39,14 +39,34 @@ export function forwardLogs() {
   addEventListener('unhandledrejection', event => send('error', ['unhandled: ', event.reason]))
 }
 
-function memoryStorage(seed = {}, written = () => {}) {
+const MAX_SAVE_BYTES = 128 * 1024
+
+// Older players store a JSON array of octets. Reject malformed RAM before
+// replacing the last good copy or allowing integer conversion to truncate it.
+function legacyRam(text) {
+  if (text.length > MAX_SAVE_BYTES * 4 + 1) throw new RangeError('Cartridge RAM is too large.')
+  const data = JSON.parse(text)
+  if (!Array.isArray(data) || data.length > MAX_SAVE_BYTES ||
+      !data.every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255)) {
+    throw new TypeError('Invalid cartridge RAM.')
+  }
+  return new Uint8Array(data)
+}
+
+function memoryStorage(seed = {}, saves) {
   const items = new Map(Object.entries(seed))
 
-  return {
-    getItem: key => (items.has(String(key)) ? items.get(String(key)) : null),
+  const storage = {
+    getItem: key => {
+      const value = items.get(String(key))
+      return value instanceof Uint8Array ? JSON.stringify(Array.from(value)) : value ?? null
+    },
     setItem: (key, value) => {
-      items.set(String(key), String(value))
-      written(String(key), String(value))
+      const name = String(key)
+      const text = String(value)
+      const ram = saves && name === SAVE_KEY ? legacyRam(text) : null
+      items.set(name, text)
+      if (ram) saves.write(ram)
     },
     removeItem: key => {
       items.delete(String(key))
@@ -57,19 +77,32 @@ function memoryStorage(seed = {}, written = () => {}) {
       return items.size
     }
   }
+
+  if (saves) {
+    // The bundled player can hand over bytes directly. Keep the JSON interface
+    // for existing web builds, and never let a caller mutate an in-flight save.
+    if (saves.seed) items.set(SAVE_KEY, saves.seed)
+    storage.getExtRam = () => {
+      const value = items.get(SAVE_KEY)
+      if (value === undefined) return new Uint8Array()
+      return value instanceof Uint8Array ? value.slice() : legacyRam(value)
+    }
+    storage.setExtRam = bytes => {
+      if (!(bytes instanceof Uint8Array) || bytes.length > MAX_SAVE_BYTES) throw new TypeError('Invalid cartridge RAM.')
+      const snapshot = new Uint8Array(bytes)
+      items.set(SAVE_KEY, snapshot)
+      saves.write(snapshot)
+    }
+  }
+
+  return storage
 }
 
 /** `saves`: a library game's battery save (saves.js `batterySave`), null for any other frame. */
 export function installStorage(params, defaultColor, colorKey, saves) {
   const asked = params.get('color') || ''
   const color = /^[a-z0-9-]{1,40}$/.test(asked) ? asked : defaultColor
-  const seed = { [colorKey]: color }
-
-  if (saves?.seed) {
-    seed[SAVE_KEY] = saves.seed
-  }
-
-  const local = saves ? memoryStorage(seed, (key, value) => key === SAVE_KEY && saves.write(value)) : memoryStorage(seed)
+  const local = memoryStorage({ [colorKey]: color }, saves)
 
   Object.defineProperty(window, 'localStorage', { value: local, configurable: true })
   Object.defineProperty(window, 'sessionStorage', { value: memoryStorage(), configurable: true })

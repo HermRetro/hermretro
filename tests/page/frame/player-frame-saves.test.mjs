@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { resolveObjectURL } from 'node:buffer'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { createContext, runInContext } from 'node:vm'
 import { registerAliases } from '../aliases.mjs'
 
 registerAliases()
@@ -52,6 +54,101 @@ function frame(data, statuses = [], onHold = () => {}) {
 
   return { answer, dom, held, posted, receipts, saves }
 }
+
+// Run the bundled player's own startup and save code with a substitute cartridge.
+async function cartridge(storage, json = JSON) {
+  const source = readFileSync(new URL('../../../player/web/js/script.js', import.meta.url), 'utf8')
+  let loaded
+  const context = createContext({
+    localStorage: storage, JSON: json, Uint8Array, document,
+    DEFAULT_PALETTE_IDX: 0, sgbEnabled: false,
+    emulator: { isPaused: true, setBuiltinPalette() {}, getExtRam: () => loaded },
+    Emulator: { start(_module, _rom, bytes) { loaded = bytes } },
+    webConfig: null, webConfigPromise: { rom: 'game.gb' },
+    binjgbPromise: {}, fetch: async () => ({ arrayBuffer: async () => new ArrayBuffer(0) })
+  })
+  await runInContext(source.slice(source.indexOf('class VM {'), source.indexOf('function makeWasmBuffer')), context)
+  return { ram: loaded, write: () => runInContext('vm.updateExtRam()', context) }
+}
+
+test('the bundled player reads and writes raw RAM in Studio and JSON in a standalone export', async () => {
+  const { answer, posted } = frame({ save: btoa('\x01\xff'), saveRevision: 'r0' })
+  const direct = await cartridge(localStorage, {}) // No JSON methods available to the player.
+  assert.deepEqual([...direct.ram], [1, 255])
+  direct.write()
+  assert.deepEqual(posted, [])
+  direct.ram[0] = 7
+  direct.write()
+  direct.ram[0] = 8
+  assert.deepEqual(posted[0].body, [7, 255])
+  assert.equal(localStorage.getItem('extram'), '[7,255]')
+  await answer()
+  const offline = new Map([['extram', '[2,254]']])
+  const portable = await cartridge({ getItem: key => offline.get(key), setItem: (key, value) => offline.set(key, value) })
+  assert.deepEqual([...portable.ram], [2, 254])
+  portable.ram[1] = 99
+  portable.write()
+  assert.equal(offline.get('extram'), '[2,99]')
+  assert.equal(posted.length, 1)
+})
+
+test('a byte snapshot and receipt survive reuse of the source, retry and a newer write', async () => {
+  const { answer, posted, receipts, saves } = frame({ save: '', saveRevision: 'r0' }, ['offline'])
+  assert.equal(localStorage.getExtRam().length, 0)
+  const bytes = Uint8Array.of(1, 2)
+  localStorage.setExtRam(bytes)
+  bytes.fill(3)
+  localStorage.getExtRam().fill(4)
+  localStorage.setExtRam(bytes)
+  bytes.fill(5)
+  const kept = saves.flush()
+  await answer()
+  assert.equal(receipts[1], receipts[0])
+  assert.deepEqual(posted[1].body, [1, 2])
+  await answer()
+  assert.deepEqual(posted[2].body, [3, 3])
+  localStorage.setItem('extram', '[3,3]')
+  await answer()
+  assert.equal(await kept, true)
+  assert.equal(posted.length, 3)
+  assert.deepEqual([...localStorage.getExtRam()], [3, 3])
+})
+
+test('only different RAM needs a second departing write, even across both storage formats', async () => {
+  for (const changed of [false, true]) {
+    const { answer, dom, posted, receipts } = frame({ save: '', saveRevision: 'r0' })
+    localStorage.setItem('extram', '[1,2]')
+    localStorage.setExtRam(Uint8Array.of(1, changed ? 3 : 2))
+    dom.window.dispatchEvent(new dom.window.Event('pagehide'))
+    assert.equal(posted.length, changed ? 2 : 1)
+    if (changed) {
+      assert.equal(receipts[1].split('&after=')[1], receipts[0])
+      assert.deepEqual(posted[1].body, [1, 3])
+      await answer()
+    }
+    await answer()
+    assert.equal(posted.length, changed ? 2 : 1)
+  }
+})
+
+test('invalid RAM never replaces the saved copy and the full 128 KiB can still be uploaded', async () => {
+  const { answer, posted } = frame({ save: btoa('\x02'), saveRevision: 'r0' })
+  for (const value of ['null', 'bad', '{}', '[256]', '[-1]', '[1.2]', '["3"]', '[null]', '[true]']) {
+    assert.throws(() => localStorage.setItem('extram', value))
+  }
+  const size = 128 * 1024
+  assert.throws(() => localStorage.setItem('extram', JSON.stringify(new Array(size + 1).fill(0))))
+  assert.throws(() => localStorage.setExtRam(new Uint8Array(size + 1)))
+  assert.throws(() => localStorage.setExtRam(new Uint16Array(2)))
+  assert.deepEqual([...localStorage.getExtRam()], [2])
+  assert.equal(posted.length, 0)
+  localStorage.setExtRam(new Uint8Array(size).fill(255))
+  assert.equal(posted[0].body.length, size)
+  assert.equal(posted[0].keepalive, false)
+  await answer()
+  localStorage.setItem('extram', localStorage.getItem('extram'))
+  assert.equal(posted.length, 1)
+})
 
 test('a library game\'s player starts on its battery save and keeps its writes one at a time, each on the revision it replaces', async () => {
   const { answer, posted } = frame({ save: btoa('\x01\x02\xff'), saveRevision: 'r0' })

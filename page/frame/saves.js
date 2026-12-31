@@ -6,7 +6,7 @@ import { FROM_FRAME } from '#shared/player/protocol.js'
 import { post } from './post.js'
 import { saveRecovery } from './save-recovery.js'
 
-// GB Studio's player keeps the cartridge's RAM under this key, as a JSON array of its bytes.
+// GB Studio's player keeps the cartridge's RAM under this key.
 export const SAVE_KEY = 'extram'
 // The most a browser sends after its document is gone.
 const KEEPALIVE_BYTES = 64 * 1024
@@ -15,6 +15,21 @@ const RUNTIME_READY = 'hermretro-player-runtime'
 const RESTART = '.codex-game-view [data-action="restart"]'
 const SAVING = 'battery-save'
 const HIDDEN = 'pagehide'
+
+function decodeRam(save) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(save)
+  const binary = atob(save)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
+function sameRam(a, b) {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
 
 // A timeout can hide a successful write. Retry the exact same bytes and receipt before newer RAM.
 function writeId() {
@@ -59,9 +74,8 @@ export function batterySave({ save, saveRevision }, hold) {
   }
 
   let revision = saveRevision
-  let held = save ? JSON.stringify(Array.from(atob(save), character => character.charCodeAt(0))) : null
+  let held = save ? decodeRam(save) : null
   let wanted = held
-  let wantedBytes = null
   let pending = null
   let refused = false
   let retry = false
@@ -89,8 +103,8 @@ export function batterySave({ save, saveRevision }, hold) {
     recovery ??= saveRecovery({
       read: () => {
         read()
-        if (!wantedBytes) throw new Error('No save available.')
-        return wantedBytes
+        if (!wanted) throw new Error('No save available.')
+        return wanted
       },
       retry: () => void flush('retry-save').finally(() => hold('retry-save', false)),
       confirming: on => {
@@ -120,7 +134,7 @@ export function batterySave({ save, saveRevision }, hold) {
     let retried = false
     try {
       while (true) {
-        pending ??= { id: writeId(), revision, value: wanted, body: wantedBytes }
+        pending ??= { id: writeId(), revision, body: wanted }
         retry = false
         const result = await upload(pending)
         if (closing) return false
@@ -134,9 +148,9 @@ export function batterySave({ save, saveRevision }, hold) {
           return false
         }
         revision = result.revision
-        held = pending.value
+        held = pending.body
         pending = null
-        if (wanted === held) break
+        if (sameRam(wanted, held)) break
         retried = false
       }
       // A previous upload cannot resolve an error reading newer RAM.
@@ -157,7 +171,7 @@ export function batterySave({ save, saveRevision }, hold) {
     if (refused || discarded || unread || confirming || closing) return Promise.resolve(false)
     if (running) {
       retry = true
-    } else if (wantedBytes && (recovery || wanted !== held)) {
+    } else if (wanted && (recovery || !sameRam(wanted, held))) {
       running = run()
     }
 
@@ -182,9 +196,9 @@ export function batterySave({ save, saveRevision }, hold) {
 
     // A departing document may never run another callback. Send the latest RAM now, whether
     // the pending upload was lost, reached disk, or is still on its way.
-    if (leaving && !refused && pending && pending.value !== wanted) {
+    if (leaving && !refused && pending && !sameRam(pending.body, wanted)) {
       closing = true
-      return upload({ id: writeId(), after: pending.id, revision, body: wantedBytes }).then(result => Boolean(result?.revision))
+      return upload({ id: writeId(), after: pending.id, revision, body: wanted }).then(result => Boolean(result?.revision))
     }
     return running ?? drain()
   }
@@ -233,15 +247,10 @@ export function batterySave({ save, saveRevision }, hold) {
   }, true)
 
   return {
-    seed: held,
-    write(value) {
-      if (discarded) return
-      if (!wantedBytes || value !== wanted) {
-        const parsed = JSON.parse(value)
-        if (!parsed.length) return
-        wanted = value
-        wantedBytes = Uint8Array.from(parsed)
-      }
+    get seed() { return held },
+    write(bytes) {
+      if (discarded || !bytes.length) return
+      wanted = bytes
       if (!taking && !unread) void drain()
     },
     flush,

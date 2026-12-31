@@ -135,6 +135,23 @@ class Registration(unittest.TestCase):
             self.assertEqual(answer["code"], "RESTART_REQUIRED")
             load.assert_not_called()
 
+    def test_studio_cleanup_keeps_install_and_benchmark_handlers_lazy_and_revision_checked(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        handlers = dict(self.recorded("hermretro").given["rpc"])
+        stale = dict(self.recorded("hermretro").given["rpc"])
+        for name, module in (("game_jobs", "install.gateway.install_rpcs"), ("benchmark", "benchmark.rpcs")):
+            with self.subTest(name=name), mock.patch.object(sdk, "import_module", wraps=sdk.import_module) as load:
+                with mock.patch.object(sdk.fingerprint, "code_fingerprint", return_value="updated"):
+                    self.assertEqual(stale[name]({})["code"], "RESTART_REQUIRED")
+                load.assert_not_called()
+                for _ in range(2):
+                    answer = handlers[name]({})
+                    if name == "benchmark":
+                        self.assertEqual(answer["code"], "FLAG_OFF")
+                    else:
+                        self.assertTrue(answer["ok"])
+                load.assert_called_once_with(f"{self.plugin.__name__}.backend.{module}")
+
     def test_the_studio_profile_gets_everything(self):
         calls = self.register("hermretro")
         self.assertEqual(len(calls["tool"]), len(DECLARED_TOOLS))

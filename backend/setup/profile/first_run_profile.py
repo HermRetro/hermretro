@@ -10,6 +10,7 @@ from contextlib import ExitStack, suppress
 from pathlib import Path
 
 from ...system import file_identity
+from ...system.profiles import STUDIO_PROFILE
 from ...toolchain import first_run_store as store
 from . import profile_publication as publication, studio_profile, studio_settings
 
@@ -64,7 +65,7 @@ def _bind(record, target):
     store.save(record)
 
 
-def create(home: Path, target: Path, session: str, *, run=None):
+def create(target: Path, session: str, *, run=None):
     parent = target.parent
     initial = store.required(session)
     if initial["profile_path"] != str(parent.resolve() / target.name) or initial["completed"]:
@@ -99,8 +100,9 @@ def create(home: Path, target: Path, session: str, *, run=None):
                 publication.publish(staging, destination, expected, parent, tombstone)
                 _bind(current, destination)
 
+        # Session-based setup always starts a self-contained studio, regardless of who opened setup.
         studio_profile._create(
-            home,
+            STUDIO_PROFILE,
             target,
             studio_profile.commands_in_profile(parent, profiles, run or studio_profile.run_hermes),
             profiles,

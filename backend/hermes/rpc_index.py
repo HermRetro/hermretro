@@ -66,6 +66,4 @@ RPC_FACTORIES = {
 }
 STARTUP_MODULES = {
     "setup": ["setup.rpcs", "setup.first_run_rpcs"],
-    "install": ["install.gateway.install_rpcs"],
-    "benchmark": ["benchmark.rpcs"],
 }

@@ -162,7 +162,12 @@ class VM {
   updateExtRam() {
     if (!emulator) return;
     const extram = emulator.getExtRam();
-    localStorage.setItem("extram", JSON.stringify(Array.from(extram)));
+    // Studio accepts a byte snapshot. Standalone games still use Web Storage.
+    if (typeof localStorage.setExtRam === "function") {
+      localStorage.setExtRam(extram);
+    } else {
+      localStorage.setItem("extram", JSON.stringify(Array.from(extram)));
+    }
   }
 }
 
@@ -173,7 +178,9 @@ const vm = new VM();
   webConfig = await webConfigPromise;
   let response = await fetch(webConfig.rom);
   let romBuffer = await response.arrayBuffer();
-  const extRam = new Uint8Array(JSON.parse(localStorage.getItem("extram")));
+  const extRam = typeof localStorage.getExtRam === "function"
+    ? localStorage.getExtRam()
+    : new Uint8Array(JSON.parse(localStorage.getItem("extram")));
   Emulator.start(await binjgbPromise, romBuffer, extRam);
   emulator.setBuiltinPalette(vm.palIdx);
 })();
@@ -1019,37 +1026,28 @@ class Audio {
       return;
     }
     const nowSec = Audio.ctx.currentTime;
-    const nowPlusLatency = nowSec + AUDIO_LATENCY_SEC;
-    const volume = vm.volume;
-    this.startSec = this.startSec || nowPlusLatency;
-    if (this.startSec >= nowSec) {
-      const bufferSec = AUDIO_FRAMES / this.sampleRate;
-      if (volume === 0) {
-        this.startSec += bufferSec;
-        return;
-      }
-      const buffer = Audio.ctx.createBuffer(2, AUDIO_FRAMES, this.sampleRate);
-      const channel0 = buffer.getChannelData(0);
-      const channel1 = buffer.getChannelData(1);
-      for (let i = 0; i < AUDIO_FRAMES; i++) {
-        channel0[i] = (this.buffer[2 * i] * volume) / 255;
-        channel1[i] = (this.buffer[2 * i + 1] * volume) / 255;
-      }
-      const bufferSource = Audio.ctx.createBufferSource();
-      bufferSource.buffer = buffer;
-      bufferSource.connect(Audio.ctx.destination);
-      bufferSource.start(this.startSec);
-      this.startSec += bufferSec;
-    } else {
-      console.log(
-        "Resetting audio (" +
-          this.startSec.toFixed(2) +
-          " < " +
-          nowSec.toFixed(2) +
-          ")"
-      );
-      this.startSec = nowPlusLatency;
+    // After a stall restart the queue with this block, including its first samples.
+    if (!this.startSec || this.startSec < nowSec) {
+      this.startSec = nowSec + AUDIO_LATENCY_SEC;
     }
+    const volume = vm.volume;
+    const bufferSec = AUDIO_FRAMES / this.sampleRate;
+    if (volume === 0) {
+      this.startSec += bufferSec;
+      return;
+    }
+    const buffer = Audio.ctx.createBuffer(2, AUDIO_FRAMES, this.sampleRate);
+    const channel0 = buffer.getChannelData(0);
+    const channel1 = buffer.getChannelData(1);
+    for (let i = 0; i < AUDIO_FRAMES; i++) {
+      channel0[i] = (this.buffer[2 * i] * volume) / 255;
+      channel1[i] = (this.buffer[2 * i + 1] * volume) / 255;
+    }
+    const bufferSource = Audio.ctx.createBufferSource();
+    bufferSource.buffer = buffer;
+    bufferSource.connect(Audio.ctx.destination);
+    bufferSource.start(this.startSec);
+    this.startSec += bufferSec;
   }
 
   destroy() {

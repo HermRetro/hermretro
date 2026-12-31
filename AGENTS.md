@@ -92,6 +92,7 @@ python tools/dev ui time-reopen  # time returning to that game with the gateway 
 python tools/dev ui stress 100   # switch games and check idle playback after the games scenario
 python tools/dev ui endurance 3600  # measure an hour in the visible sandbox player
 gh workflow run studio.yml --ref <branch>  # installed studio on all three native platforms at the CI Hermes pin
+gh workflow run studio.yml --ref <branch> -f trace=true  # separate cold diagnostics on each native platform
 python tools/dev remote <host>   # the unit tests of this commit on another machine over ssh (macOS from Linux)
 ```
 

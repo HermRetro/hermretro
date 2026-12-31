@@ -1,6 +1,11 @@
 name: Studio qualification
 on:
   workflow_dispatch:
+    inputs:
+      trace:
+        description: Run only the instrumented cold setup and reopen diagnostic
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       finished:
@@ -61,6 +66,7 @@ jobs:
       - name: Setup, build, play and reopen
         env:
           EXPECTED: ${{ steps.finished.outputs.sha || github.sha }}
+          TRACE_COLD: ${{ github.event_name == 'workflow_dispatch' && !inputs.hermes && inputs.trace }}
         run: |
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned Desktop tools from tools/npm/package-lock.json"; exit 1; }
           run_studio() {
@@ -69,6 +75,11 @@ jobs:
             "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$EXPECTED" --studio "$@"
             echo "::endgroup::"
           }
+          # Diagnostics use a fresh runner too. Profiling must never change a release measurement.
+          if [[ "$TRACE_COLD" == true ]]; then
+            run_studio diagnostic --trace-activation
+            exit 0
+          fi
           run_studio cold
           run_studio preflight --preflight
           run_studio initialized --existing-home

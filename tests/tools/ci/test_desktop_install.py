@@ -12,11 +12,21 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "ci"))
 
 import desktop_install_check as desktop
+import studio_check
 
 
 class DesktopInstall(unittest.TestCase):
     def setUp(self):
         isolated_home(self)
+
+    def test_profile_creation_keeps_studio_only_modules_out_of_the_installer(self):
+        with patch.object(studio_check, "sys") as interpreter:
+            interpreter.modules = {"example.backend.setup": object(), "example.backend.setup.first_run": object()}
+            self.assertEqual(studio_check.installer_modules(), 2)
+            for name in ("library", "publish", "hermes.host"):
+                with patch.dict(interpreter.modules, {f"example.backend.{name}": object()}):
+                    with self.assertRaisesRegex(SystemExit, "studio-only"):
+                        studio_check.installer_modules()
 
     def test_preflight_is_explicit_and_uses_the_disposable_home(self):
         with patch.object(subprocess, "run") as run:

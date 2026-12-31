@@ -44,8 +44,8 @@ class FirstRunFixture(StudioFixture):
                 side_effect=self.prepare_profile,
             ) as prepare,
         ):
-            first_run_profile.create(self.home, self.target, start["session"], run=self.run_command)
-            first_run_profile.create(self.home, self.target, start["session"], run=self.run_command)
+            first_run_profile.create(self.target, start["session"], run=self.run_command)
+            first_run_profile.create(self.target, start["session"], run=self.run_command)
             self.assertEqual(prepare.call_count, 1)
             self.finish()  # Build and update repair honor the profile's provider policy too.
         return start
@@ -84,7 +84,7 @@ class FirstRun(FirstRunFixture):
             ),
             mock.patch.object(studio_profile.hermes_api, "seed_profile_config", side_effect=writer),
         ):
-            first_run_profile.create(self.home, self.target, start["session"], run=self.run_command)
+            first_run_profile.create(self.target, start["session"], run=self.run_command)
         return start
 
     def test_grouped_defaults_before_any_repair(self):
@@ -383,10 +383,23 @@ class FirstRun(FirstRunFixture):
             self.run_command(target, *commands)
 
         with mock.patch("backend.broker.toolchain_install.threading.Thread.start") as launch:
-            first_run_profile.create(self.home, self.target, start["session"], run=activate)
+            first_run_profile.create(self.target, start["session"], run=activate)
             self.assertTrue(self.rpc({})["admitted"])
             self.assertEqual(self.rpc({"action": "install", **args})["install"]["run_id"], start["operation"])
             launch.assert_called_once()
+
+    def test_guided_profile_publishes_without_reading_the_installing_profile(self):
+        start = self.rpc({"action": "begin", "guided": True, "snapshot": self.rpc({})["snapshot"]})
+        with (
+            mock.patch.object(host, "profile_home", side_effect=AssertionError("read the installing profile")),
+            mock.patch.object(studio_profile, "run_hermes", self.run_command),
+        ):
+            published = self.rpc({"action": "profile", "session": start["session"]})
+        self.assertEqual(published.get("profile_state"), "owned", published)
+        self.assertEqual(self.commands[0][1], ("plugins", "enable", paths.PLUGIN_ID))
+        marker = first_run_profile.marker_at(self.target)
+        self.assertEqual(marker["from_profile"], "hermretro")
+        self.assertEqual(marker["setup_session"], start["session"])
 
     def test_early_worker_survives_activation_failure_and_profile_publication(self):
         start = self.begin()
@@ -405,10 +418,10 @@ class FirstRun(FirstRunFixture):
             self.assertEqual(self.rpc({"action": "finish_models", **args})["code"], "SETUP_CHANGED")
             self.assertEqual(self.rpc({"action": "verify_build", **args})["code"], "STUDIO_REQUIRED")
             with self.assertRaises(OSError):
-                first_run_profile.create(self.home, self.target, start["session"], run=mock.Mock(side_effect=OSError))
+                first_run_profile.create(self.target, start["session"], run=mock.Mock(side_effect=OSError))
             self.assertTrue(self.rpc({})["admitted"])
             self.assertEqual(self.rpc(install)["install"]["state"], "running")
-            first_run_profile.create(self.home, self.target, start["session"], run=self.run_command)
+            first_run_profile.create(self.target, start["session"], run=self.run_command)
             owned = self.rpc({})
             self.assertFalse(owned["prepare_tools"])
             self.assertTrue(owned["admitted"])

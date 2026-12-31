@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.install import install_check, install_git, install_stage
-from backend.install.gateway import installs
+from backend.install.gateway import hooks, installs
 from backend.game import release
 from backend.setup.reset import parts as reset
 from backend.system import paths
@@ -374,6 +374,6 @@ class ReviewStage(Base):
                 swept.set()
 
         with mock.patch.object(install_stage, "_prune", side_effect=notify_when_swept):
-            install_stage.start_cleanup()
+            hooks.start_install_review_cleanup()
             self.assertTrue(swept.wait(5), "studio startup did not sweep the cache")
         self.assertEqual(self.archives(), [])

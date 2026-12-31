@@ -19,6 +19,61 @@ await (async () => {
   })
 })()
 
+test('a late audio block starts a fresh queue without dropping samples or duplicating the next block', () => {
+  const source = readFileSync(new URL('../../../player/web/js/script.js', import.meta.url), 'utf8')
+  const queued = []
+  const window = new EventTarget()
+  const vm = { volume: 0.5 }
+  const frames = 4096
+  const samples = new Uint8Array(2 * frames)
+  class AudioContext {
+    currentTime = 0
+    sampleRate = 48000
+    state = 'suspended'
+    resume() { this.state = 'running' }
+    suspend() { this.state = 'suspended' }
+    createBuffer(channels, length) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length))
+      return { getChannelData: index => data[index] }
+    }
+    createBufferSource() {
+      return { connect() {}, start(at) { queued.push({ at, buffer: this.buffer }) } }
+    }
+  }
+  const Audio = runInNewContext(source.slice(source.indexOf('class Audio {'), source.indexOf('class Video {')) + '\nAudio', {
+    window, vm, AudioContext, AUDIO_FRAMES: frames, AUDIO_LATENCY_SEC: 0.1, makeWasmBuffer: () => samples
+  })
+  const player = new Audio({ _get_audio_buffer_ptr: () => 0, _get_audio_buffer_capacity: () => samples.length }, 1)
+  const seconds = frames / Audio.ctx.sampleRate
+  player.pushBuffer()
+  assert.equal(queued.length, 0)
+  window.dispatchEvent(new Event('keydown'))
+  player.pushBuffer()
+  assert.equal(queued[0].at, 0.1)
+  Audio.ctx.currentTime = 0.482
+  samples[0] = 255
+  player.pushBuffer()
+  samples[0] = 0
+  samples[1] = 255
+  player.pushBuffer()
+  const restarted = Audio.ctx.currentTime + 0.1
+  assert.deepEqual(queued.map(item => item.at), [0.1, restarted, restarted + seconds])
+  assert.equal(queued[1].buffer.getChannelData(0)[0], 0.5)
+  assert.equal(queued[2].buffer.getChannelData(1)[0], 0.5)
+  player.pause()
+  assert.equal(Audio.ctx.state, 'suspended')
+  player.resume()
+  assert.equal(Audio.ctx.state, 'running')
+  Audio.ctx.currentTime = 2
+  vm.volume = 0
+  player.pushBuffer()
+  assert.equal(queued.length, 3)
+  vm.volume = 0.5
+  player.pushBuffer()
+  assert.equal(queued[3].at, 2.1 + seconds)
+  player.destroy()
+})
+
 test('the standard screen presents the original RGBA pixels without a WebGL context', () => {
   const source = readFileSync(new URL('../../../player/web/js/script.js', import.meta.url), 'utf8')
   const Video = runInNewContext(source.slice(source.indexOf('class Video {'), source.indexOf('class Rewind {')) + '\nVideo', {

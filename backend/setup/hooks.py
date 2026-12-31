@@ -12,19 +12,22 @@ from .tools import APPROVAL_ACTIONS, DEVICE_CLI_TOOL
 def refresh_studio_profile() -> None:
     """New chats read SOUL.md and the profile's config, so what an earlier release pinned there is replaced however the
     plugin was updated. It never stops registration."""
-    for what, refresh in (
-        ("SOUL.md", studio_profile.refresh_soul),
-        ("compaction cap", studio_settings.refresh_compaction_cap),
-        ("disabled toolsets", studio_settings.refresh_disabled_toolsets),
-        ("turn limit", studio_settings.refresh_turn_limit),
-        ("memory settings", studio_settings.refresh_memory),
-    ):
+
+    def attempt(what, refresh):
         try:
-            refresh(host.profile_home())
+            return refresh(host.profile_home())
         except OSError:
             host.logger.warning("hermretro could not update the hermretro profile's %s", what, exc_info=True)
         except Exception:  # no Hermes storage or config to ask (an older Hermes, a test): it stays as it is
             host.logger.debug("hermretro could not find the hermretro profile's %s", what, exc_info=True)
+
+    attempt("SOUL.md", studio_profile.refresh_soul)
+    attempt("disabled toolsets", studio_settings.refresh_disabled_toolsets)
+    if not attempt("settings", studio_settings.defaults_current):
+        # Each migration still rereads its key and checks ownership immediately before a write.
+        attempt("compaction cap", studio_settings.refresh_compaction_cap)
+        attempt("turn limit", studio_settings.refresh_turn_limit)
+        attempt("memory settings", studio_settings.refresh_memory)
 
 
 @hook("pre_tool_call")

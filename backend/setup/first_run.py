@@ -348,9 +348,7 @@ def _handle(route, params, doctor, ensure_broker):
                 first_run_profile.adopt(pinned, profiles, _profile(pinned), store.read(), params)
         return _view(route, target, _profile(target), store.read())
     if action == "profile":
-        from ..hermes import host
-
-        first_run_profile.create(host.profile_home(), studio_profile.studio_dir(), params.get("session"))
+        first_run_profile.create(studio_profile.studio_dir(), params.get("session"))
         return _view(route, target, _profile(target), store.read())
     if action in ("install", "retry_install"):
         record = store.required(params.get("session"))

@@ -358,7 +358,7 @@ def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int, *
     if not exists:
         if not create:
             raise _not_created()
-        return _create(home, target, run, profiles, deleted)
+        return _create(profile_name(home), target, run, profiles, deleted)
 
     ready = is_finished(target)
     if deleted.identity is not None:
@@ -390,7 +390,7 @@ def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int, *
         keep_missing = not os.path.lexists(soul)
         try:
             return _configure(
-                home,
+                profile_name(home),
                 target,
                 run,
                 workspace=(target / WORKSPACE).resolve(),
@@ -418,7 +418,7 @@ def _name_taken() -> StudioProfileError:
 
 
 def _create(
-    home: Path,
+    source_profile: str,
     target: Path,
     run,
     profiles: int,
@@ -445,7 +445,9 @@ def _create(
             if config.is_symlink() or (config.exists() and not config.is_file()):
                 raise ValueError("Expected a private studio configuration.")
 
-        answer = _configure(home, staging, run, workspace=workspace, staged=True, session=session, check=check_staging)
+        answer = _configure(
+            source_profile, staging, run, workspace=workspace, staged=True, session=session, check=check_staging
+        )
         check_staging()
         deleted.record(staging)
         (publish or profile_publication.publish)(staging, target, expected, profiles, deleted)
@@ -453,7 +455,7 @@ def _create(
 
 
 def _configure(
-    home: Path,
+    source_profile: str,
     target: Path,
     run,
     *,
@@ -469,14 +471,16 @@ def _configure(
     check()
     plugin = _link(paths.PLUGIN_ROOT / "skills", target / "plugins" / paths.PLUGIN_ID)
     finished = studio_settings.read_marker(target)
-    # Only an unpublished profile can use the grouped writer.
-    session = session or (finished or {}).get("setup_session")
+    if finished:
+        session = session or finished.get("setup_session")
+        source_profile = STUDIO_PROFILE if session else finished.get("from_profile") or source_profile
     configure("plugins", "enable", paths.PLUGIN_ID)
     # A finished profile keeps its own toolset and workspace choices during repair.
     check()
     config = hermes_api.read_profile_config(target)
     set_toolsets = studio_settings.toolsets_are_the_plugins(config, finished)
     grouped = False
+    # Only an unpublished profile can use the grouped writer.
     if staged:
         defaults = studio_settings.first_defaults(config, workspace)
         # Snapshot before either writer runs. Only missing memory keys belong to setup.
@@ -552,7 +556,7 @@ def _configure(
             "made_by": paths.PLUGIN_ID,
             "incarnation": file_identity.inode(directory_stat),
             "version": paths.PLUGIN_VERSION,
-            "from_profile": STUDIO_PROFILE if session else (finished or {}).get("from_profile") or profile_name(home),
+            "from_profile": source_profile,
             **({"setup_session": session} if session else {}),
             "at": int(time.time()),
             **{name: value for name, value in given.items() if value is not None},

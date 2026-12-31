@@ -44,6 +44,28 @@ class ReleaseGate(unittest.TestCase):
         self.assertIn("ref: ${{ inputs.hermes || env.HERMES_REF }}", workflow)
         self.assertIn("EXPECTED: ${{ steps.finished.outputs.sha || github.sha }}", workflow)
 
+    def test_cold_diagnostics_are_separate_from_the_four_qualification_scenarios(self):
+        workflow = (ROOT / ".github/workflows/studio.yml").read_text()
+        manual, shared = workflow.split("  workflow_call:", 1)
+        self.assertIn("trace:", manual)
+        self.assertIn("default: false", manual)
+        self.assertNotIn("trace:", shared.split("permissions:", 1)[0])
+        self.assertIn(
+            "TRACE_COLD: ${{ github.event_name == 'workflow_dispatch' && !inputs.hermes && inputs.trace }}", workflow
+        )
+        diagnostic, regular = shared.split('if [[ "$TRACE_COLD" == true ]]; then', 1)[1].split("fi\n", 1)
+        self.assertIn("run_studio diagnostic --trace-activation", diagnostic)
+        self.assertIn("exit 0", diagnostic)
+        self.assertEqual(
+            [line.strip() for line in regular.splitlines() if line.strip()],
+            [
+                "run_studio cold",
+                "run_studio preflight --preflight",
+                "run_studio initialized --existing-home",
+                "run_studio warm --existing-home --warm-welcome",
+            ],
+        )
+
     def test_the_night_checks_the_installed_studio_and_reports_it(self):
         workflow = (ROOT / ".github/workflows/nightly.yml").read_text()
         studio = workflow.split("\n  sdk-studio:\n", 1)[1].split("\n\n", 1)[0]

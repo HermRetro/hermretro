@@ -46,6 +46,11 @@ where supported. If a terminal disconnects, the sandbox slot keeps its last comp
 `endurance.json`. Check `startedAt` and `seconds` before using the result. These probes run only on
 request in the development browser.
 
+The probe clicks the canvas to start Web Audio if needed and checks that buffers and the audio clock advance.
+It counts late buffers, saves and gaps of at least 50, 100, 250 and 500 ms. For the eight longest gaps
+above the first threshold, compare animation callback waits with drawing, emulation and save time.
+The eight longest browser tasks are included where supported. These timings contain no game or save data.
+
 On a Linux machine with Vulkan, start the sandbox with `HERMRETRO_STUDIO_GPU=1 python tools/dev studio up`
 to exercise hardware compositing. Use the same prefix for any `studio scenario` that starts the browser.
 The stress and endurance commands report the detected renderer and fail on software fallback. Starting
@@ -697,7 +702,10 @@ The shared `studio.yml` workflow runs the complete installed game on native Linu
 Apple silicon. A release requires three individual successes, and the scheduled night runs it on dev with the
 newest Hermes. Run `gh workflow run studio.yml --ref <branch>` to test the pushed branch with CI's pinned
 Hermes on all three systems. This checks cold, preflight, existing-home and warm setup without publishing
-anything. Verify the run's commit matches the branch you intended. A manual Nightly dispatch with both inputs false runs the newest-Hermes checks without this
+anything. Verify the run's commit matches the branch you intended. To investigate startup on fresh native
+runners, dispatch a separate run with `-f trace=true`. This manual option runs only the cold diagnostic.
+Use the regular four-scenario run to qualify a build. A manual Nightly dispatch with both inputs false
+runs the newest-Hermes checks without this
 matrix or scheduled maintenance.
 `tests/integration/hermes/studio_timings.py` sets warning targets and hard ceilings in seconds for
 first contact, installer admission, profile publication, setup, reopening a saved game and tool discovery.
@@ -712,7 +720,10 @@ pass in a disposable home. Repeat that run with `--warm-welcome` to serve welcom
 process. All four cases run on each native runner and check that a verified studio repair launches no CLI.
 Preflight and welcome have separate timers. The review-to-verification clock includes both.
 For a cold diagnostic, `--trace-activation` (Python 3.12+) measures inclusive CLI and SDK phases using
-Python monitoring in the test processes. A missing phase cannot establish zero cost. Compare like modes
+Python monitoring in the test processes. Discovery, SDK registration, package manager work and first-run
+spans may overlap. Do not add them together. A missing phase cannot establish zero cost. The separate
+reopen breakdown measures launch through imports, the first RPC, listing games, verifying the save and
+ROM identity, and cleanup. The outer timer also covers process exit. Compare like modes
 on the same host and Hermes revision, and keep the uninstrumented command for baseline measurements. Profile publication,
 first installed studio RPC and build/play verification are distinct milestones. On Linux
 set `HERMRETRO_DESKTOP_TMP=/var/tmp` if the memory-backed temporary directory is too small.

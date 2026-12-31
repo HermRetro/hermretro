@@ -15,7 +15,7 @@ profile, with everything about each run, and the game it made, in the batch's ow
 - Gateway event: `plugin.hermretro.benchmark` (`{ batch, place, state }`) as each run starts and ends, `{ batches,
   deleted: true }` once a deletion is accepted, `{ batch, deleted: true }` once a deleted batch is gone and `{ batch,
   deleted: false }` when one is given back.
-- Studio startup calls `rpcs.resume_deletions`, flag or not.
+- Studio startup calls `hooks.resume_deletions`, even with the flag off. Only pending deletions need the chat gateway.
 - The front door exposes reset_places, reset_refusal, batches_paused and StoreError for factory reset.
 - The shared run store and chat policy live in [runs](../runs/README.md). See the [Benchmark RPC reference](../../.agents/skills/hermretro-dev-architecture/references/benchmark.md) for the wire format.
 - Tools, events between features: none.

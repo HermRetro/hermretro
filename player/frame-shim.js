@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 f6394f2da0c4273ff9894cfb808314971f40e52ad3df3189493368443a9fdcee
- * body: sha256 3bacd8b037dfe4de3caac320ec7dd10fe16b1f4e50e1047d088ae3a2f62ef102
+ * sources: sha256 29f65c03aa8e93197cd43a66ad8d63880c4a21bea83584eeb9d468a61f67123b
+ * body: sha256 e88d9b148e2eb719dfd086bcfeaabebf790ca0a9d1c1362bca973b568930844c
  */
 (() => {
   // page/shared/player/protocol.js
@@ -841,6 +841,19 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
   var RESTART = '.codex-game-view [data-action="restart"]';
   var SAVING = "battery-save";
   var HIDDEN = "pagehide";
+  function decodeRam(save) {
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(save);
+    const binary = atob(save);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+  function sameRam(a, b) {
+    if (a === b) return true;
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
   function writeId() {
     return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
   }
@@ -878,9 +891,8 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       return null;
     }
     let revision = saveRevision;
-    let held = save ? JSON.stringify(Array.from(atob(save), (character) => character.charCodeAt(0))) : null;
+    let held = save ? decodeRam(save) : null;
     let wanted = held;
-    let wantedBytes = null;
     let pending = null;
     let refused = false;
     let retry = false;
@@ -904,8 +916,8 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       recovery ??= saveRecovery({
         read: () => {
           read();
-          if (!wantedBytes) throw new Error("No save available.");
-          return wantedBytes;
+          if (!wanted) throw new Error("No save available.");
+          return wanted;
         },
         retry: () => void flush("retry-save").finally(() => hold3("retry-save", false)),
         confirming: (on) => {
@@ -931,7 +943,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       let retried = false;
       try {
         while (true) {
-          pending ??= { id: writeId(), revision, value: wanted, body: wantedBytes };
+          pending ??= { id: writeId(), revision, body: wanted };
           retry = false;
           const result = await upload(pending);
           if (closing) return false;
@@ -945,9 +957,9 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
             return false;
           }
           revision = result.revision;
-          held = pending.value;
+          held = pending.body;
           pending = null;
-          if (wanted === held) break;
+          if (sameRam(wanted, held)) break;
           retried = false;
         }
         if (unread) return false;
@@ -966,7 +978,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       if (refused || discarded || unread || confirming || closing) return Promise.resolve(false);
       if (running) {
         retry = true;
-      } else if (wantedBytes && (recovery || wanted !== held)) {
+      } else if (wanted && (recovery || !sameRam(wanted, held))) {
         running = run();
       }
       return running ?? Promise.resolve(true);
@@ -984,9 +996,9 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       } finally {
         taking = false;
       }
-      if (leaving && !refused && pending && pending.value !== wanted) {
+      if (leaving && !refused && pending && !sameRam(pending.body, wanted)) {
         closing = true;
-        return upload({ id: writeId(), after: pending.id, revision, body: wantedBytes }).then((result) => Boolean(result?.revision));
+        return upload({ id: writeId(), after: pending.id, revision, body: wanted }).then((result) => Boolean(result?.revision));
       }
       return running ?? drain();
     };
@@ -1026,15 +1038,12 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       }
     }, true);
     return {
-      seed: held,
-      write(value) {
-        if (discarded) return;
-        if (!wantedBytes || value !== wanted) {
-          const parsed = JSON.parse(value);
-          if (!parsed.length) return;
-          wanted = value;
-          wantedBytes = Uint8Array.from(parsed);
-        }
+      get seed() {
+        return held;
+      },
+      write(bytes) {
+        if (discarded || !bytes.length) return;
+        wanted = bytes;
         if (!taking && !unread) void drain();
       },
       flush,
@@ -1068,14 +1077,28 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     addEventListener("error", (event) => send("error", [`${event.message} @${event.lineno}`]));
     addEventListener("unhandledrejection", (event) => send("error", ["unhandled: ", event.reason]));
   }
-  function memoryStorage(seed = {}, written = () => {
-  }) {
+  var MAX_SAVE_BYTES = 128 * 1024;
+  function legacyRam(text) {
+    if (text.length > MAX_SAVE_BYTES * 4 + 1) throw new RangeError("Cartridge RAM is too large.");
+    const data2 = JSON.parse(text);
+    if (!Array.isArray(data2) || data2.length > MAX_SAVE_BYTES || !data2.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255)) {
+      throw new TypeError("Invalid cartridge RAM.");
+    }
+    return new Uint8Array(data2);
+  }
+  function memoryStorage(seed = {}, saves2) {
     const items = new Map(Object.entries(seed));
-    return {
-      getItem: (key) => items.has(String(key)) ? items.get(String(key)) : null,
+    const storage = {
+      getItem: (key) => {
+        const value = items.get(String(key));
+        return value instanceof Uint8Array ? JSON.stringify(Array.from(value)) : value ?? null;
+      },
       setItem: (key, value) => {
-        items.set(String(key), String(value));
-        written(String(key), String(value));
+        const name = String(key);
+        const text = String(value);
+        const ram = saves2 && name === SAVE_KEY ? legacyRam(text) : null;
+        items.set(name, text);
+        if (ram) saves2.write(ram);
       },
       removeItem: (key) => {
         items.delete(String(key));
@@ -1086,15 +1109,26 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
         return items.size;
       }
     };
+    if (saves2) {
+      if (saves2.seed) items.set(SAVE_KEY, saves2.seed);
+      storage.getExtRam = () => {
+        const value = items.get(SAVE_KEY);
+        if (value === void 0) return new Uint8Array();
+        return value instanceof Uint8Array ? value.slice() : legacyRam(value);
+      };
+      storage.setExtRam = (bytes) => {
+        if (!(bytes instanceof Uint8Array) || bytes.length > MAX_SAVE_BYTES) throw new TypeError("Invalid cartridge RAM.");
+        const snapshot = new Uint8Array(bytes);
+        items.set(SAVE_KEY, snapshot);
+        saves2.write(snapshot);
+      };
+    }
+    return storage;
   }
   function installStorage(params2, defaultColor, colorKey, saves2) {
     const asked = params2.get("color") || "";
     const color = /^[a-z0-9-]{1,40}$/.test(asked) ? asked : defaultColor;
-    const seed = { [colorKey]: color };
-    if (saves2?.seed) {
-      seed[SAVE_KEY] = saves2.seed;
-    }
-    const local = saves2 ? memoryStorage(seed, (key, value) => key === SAVE_KEY && saves2.write(value)) : memoryStorage(seed);
+    const local = memoryStorage({ [colorKey]: color }, saves2);
     Object.defineProperty(window, "localStorage", { value: local, configurable: true });
     Object.defineProperty(window, "sessionStorage", { value: memoryStorage(), configurable: true });
   }
