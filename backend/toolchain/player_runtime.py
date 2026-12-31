@@ -1,4 +1,4 @@
-"""Pinned player files. Only the explicit demo RPC may run the installed SDK."""
+"""Pinned player files. Setup and the demo player share a verified sample build."""
 
 from __future__ import annotations
 
@@ -71,62 +71,70 @@ def prepare_demo() -> bool:
     with _lock:
         if demo() is not None:
             return True
-        root = paths.setup_root().resolve()
-        sdk = root / "toolchain/.local/gbdk"
-        compiler = sdk / "bin/lcc"
-        receipt = root / "receipts/gbdk.json"
-        try:
-            data = _receipt(receipt)
-            record = json.loads(data) if data is not None else None
-            if data is not None and (
-                not isinstance(record, dict)
-                or record.get("status") != "ready"
-                or record.get("id") != "gbdk"
-                or record.get("version") != "4.5.0"
-                or record.get("destination") != str(sdk)
-                or not isinstance(record.get("primarySha256"), str)
-                or record.get("owner") != "codex-gb-studio-setup"
-            ):
-                return False
-            body, info = read_nofollow(compiler, max_bytes=8 * 1024 * 1024)
-        except FileNotFoundError:
-            return False
-        expected = {record.get("primarySha256")} if record else _LCC_DIGESTS
-        if (
-            compiler.resolve() != compiler
-            or info.st_uid != os.getuid()
-            or info.st_mode & 0o022
-            or hashlib.sha256(body).hexdigest() not in expected
-        ):
-            raise ValueError("GBDK verification failed.")
-        # Keep GBDK's tool paths short even on deep profile paths.
-        with tempfile.TemporaryDirectory(prefix="hello-") as folder:
-            work = Path(folder)
-            (work / "sdk").symlink_to(sdk, target_is_directory=True)
-            (work / "main.c").write_bytes((paths.ENGINE_ROOT / "examples/hello-color/main.c").read_bytes())
-            subprocess.run(
-                [
-                    "./sdk/bin/lcc",
-                    "-Wl-yt0x00",
-                    "-Wl-yo2",
-                    "-Wm-yC",
-                    "-Wm-ynCHROMATICHELLO",
-                    "-o",
-                    "hello-color.gbc",
-                    "main.c",
-                ],
-                cwd=folder,
-                env={"HOME": folder, "TMPDIR": folder, "PATH": os.defpath, "GBDKDIR": "./sdk/"},
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=10,
-                check=True,
-            )
-            cartridge, _ = read_nofollow(work / "hello-color.gbc", max_bytes=32768)
-        if hashlib.sha256(cartridge).hexdigest() != ROM_SHA:
-            raise ValueError("Demo cartridge verification failed.")
-        if paths.setup_root().resolve() != root or _receipt(receipt) != data:
+        cartridge = demo_build()
+        if not cartridge:
             return False
         _cartridge = (paths.setup_root(), cartridge)
         return True
+
+
+def demo_build() -> bytes | None:
+    """Always compile on the current installation, even when the player has a cached ROM."""
+    root = paths.setup_root().resolve()
+    sdk = root / "toolchain/.local/gbdk"
+    compiler = sdk / "bin/lcc"
+    receipt = root / "receipts/gbdk.json"
+    try:
+        data = _receipt(receipt)
+        record = json.loads(data) if data is not None else None
+        if data is not None and (
+            not isinstance(record, dict)
+            or record.get("status") != "ready"
+            or record.get("id") != "gbdk"
+            or record.get("version") != "4.5.0"
+            or record.get("destination") != str(sdk)
+            or not isinstance(record.get("primarySha256"), str)
+            or record.get("owner") != "codex-gb-studio-setup"
+        ):
+            return None
+        body, info = read_nofollow(compiler, max_bytes=8 * 1024 * 1024)
+    except FileNotFoundError:
+        return None
+    expected = {record.get("primarySha256")} if record else _LCC_DIGESTS
+    if (
+        compiler.resolve() != compiler
+        or info.st_uid != os.getuid()
+        or info.st_mode & 0o022
+        or hashlib.sha256(body).hexdigest() not in expected
+    ):
+        raise ValueError("GBDK verification failed.")
+    # Keep GBDK's tool paths short even on deep profile paths.
+    with tempfile.TemporaryDirectory(prefix="hello-") as folder:
+        work = Path(folder)
+        (work / "sdk").symlink_to(sdk, target_is_directory=True)
+        (work / "main.c").write_bytes((paths.ENGINE_ROOT / "examples/hello-color/main.c").read_bytes())
+        subprocess.run(
+            [
+                "./sdk/bin/lcc",
+                "-Wl-yt0x00",
+                "-Wl-yo2",
+                "-Wm-yC",
+                "-Wm-ynCHROMATICHELLO",
+                "-o",
+                "hello-color.gbc",
+                "main.c",
+            ],
+            cwd=folder,
+            env={"HOME": folder, "TMPDIR": folder, "PATH": os.defpath, "GBDKDIR": "./sdk/"},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+            check=True,
+        )
+        cartridge, _ = read_nofollow(work / "hello-color.gbc", max_bytes=32768)
+    if hashlib.sha256(cartridge).hexdigest() != ROM_SHA:
+        raise ValueError("Demo cartridge verification failed.")
+    if paths.setup_root().resolve() != root or _receipt(receipt) != data:
+        return None
+    return cartridge

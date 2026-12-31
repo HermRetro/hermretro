@@ -7,6 +7,6 @@
     "hermretro/.cache/toolchain"
   ],
   "steps": [
-    "wait Setup HermRetro"
+    "wait Start setup"
   ]
 }

@@ -95,6 +95,7 @@ turn's key is its place among the turns (`deriveTurns`). A trace that opens or c
 (`transcript/fold-body.js`); one already there when its turn is drawn does not.
 
 **Drafts.** Build restores the selection and New Game idea once setup identifies the studio.
+During first-run preparation the same New Game composer accepts local edits. Its setup controls show profile progress and then the studio model picker. Sending and attaching a ROM wait for the connected Build page.
 A workspace follows the connection, studio profile, installation and setup session through tool repairs.
 `composer/draft.js` stores up to 20 unsent messages of up to 32,768 UTF-16 code units each in
 `buildDrafts`. Saved drafts include bounded attachment references. Thumbnails, files, longer edits and
@@ -123,7 +124,7 @@ The agent receives the test plan ID alongside a custom question. Answers sharing
 refer to one file by item number. Annotations share the build and frame details when the message is sent,
 so removing the first mark leaves the others in context.
 
-**Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the Settings menu's Build tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft, also editable during first-run setup before a model is selected), `buildStartWith` (`build` or `plan`, how New Game starts, set in the Build tab), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the Settings menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
+**Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the Settings menu's Build tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft), `buildStartWith` (`build` or `plan`, how New Game starts, set in the Build tab), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the Settings menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
 
 **Tests:** `tests/page/pages/build/page-build.test.mjs` (New Game, streamed conversation, selection, redirects and the shelf),
 `tests/page/pages/build/chat/page-build-rom.test.mjs` and `tests/page/pages/build/chat/rom.test.mjs` (ROM selection, transfer, retry, connection changes and history),

@@ -54,16 +54,22 @@ once Hermes runs the new code; a linked checkout is left to the dev loop.
 
 ### First-time setup
 
-The shell reads the passive first-run record before opening any page, behind a quiet "Checking HermRetro…" line (no Setup screen, no background). A studio this page already confirmed for the same connection, profile and route revision opens at once on a return to the page, while the record is read again; any other answer replaces it. The shell draws with the newest good status of that connection and profile (whichever chat was focused) while the focused chat's own status is read; actions still wait for their own checks (`canOpenPlayer`). The welcome screen waits for **Setup HermRetro**. During profile preparation users can draft an idea and choose Guided or Build it locally. Publication triggers immediate route discovery. During installation users can choose a model and reasoning level from the studio catalog or skip this step. Settings reopens the picker and links to Hermes for account management. A settled provider decision in a new studio opens the local New Game draft and the bundled Hello Color demo. The compact progress menu shows installer components and offers pause, resume and retry. Hermes renders the studio image toolset settings. Studio verification enables the full Build page immediately, retaining the draft and cursor, or leaves the demo running until the user returns to Build. See `page/areas/setup/first-run/` for the flow and settings controls.
+The shell reads the passive first-run record behind “Checking HermRetro…”. On return to a confirmed studio
+on the same connection, profile and route revision, the shell opens while the record is read again.
+Any other answer replaces it. Actions still wait for their own checks (`canOpenPlayer`).
 
-The picker and draft can open on an owned studio while the installer status is pending. Progress controls
-wait for its reply.
-The page briefly polls faster between GBDK and compiler completion. It can apply verified readiness directly
-for a matching route, session, snapshot and operation. Ambiguous replies require another read.
+`page/areas/setup/first-run/` keeps new users in the guide through Studio, Provider, Model and Checks.
+**Start setup** approves the install. Profile publication starts route discovery. The installer runs alongside
+provider selection and offers pause, resume and retry. Only a confirmed studio can supply `model.options`.
+Hermes handles sign-in, keys and custom endpoints. Refresh the catalog on return and before completion.
+A pending selection belongs to the current workspace. Saving it as the New Game default requires a live match.
+After install, the studio runs a test build and playtest even if the user is still choosing a model.
+A matching completed record opens New Game once. Keep Build, the composer and Emulator out of first-run setup.
+Image generation stays optional in Settings.
 
 ### Games
 
-- **Cartridge grid**: the HermRetro cartridge (`art/cart-hermretro.png`, 299×340, dark grey, HERMRETRO on its top plate) with the game's title screen filling the label window (`left 13.38%, top 28.82%, width 73.24%, height 56.76%`, `border-radius 1.5cqw`, no border). The shell sets the picture as `--cs-cart` once the `page_art` answer arrives (holding on `Working` until the first answer settles); if it fails, only the label is drawn.
+- **Cartridge grid**: the HermRetro cartridge (`art/cart-hermretro.png`, 299×340, dark grey, HERMRETRO on its top plate) with the game's title screen filling the label window (`left 13.38%, top 28.82%, width 73.24%, height 56.76%`, `border-radius 1.5cqw`, no border). The shell sets the picture as `--cs-cart` once the `page_art` images arrive, without delaying layout; if it fails, only the label is drawn.
 - Under each (rows line up across the shelf): title (the card's); one line of tagline (failed: the build error in red; none: "No description yet"; description and genres in its tooltip); a status line (coloured dot + Ready / Changed / Build failed / Not built, then "built … ago"; size in its tooltip); a row of actions.
 - The main action is Play (→ Emulator page), Rebuild when changed since the last build (build prompt into its chat, not sent), Fix in chat when failed, Build when never built. Edit opens an editable My games cartridge on Build. On an unbuilt remix, Edit is the main action and Build ROM stays in More.
 - The main action and More form a split button, followed by Edit and Share where eligible. Share defaults to Game + Source as a ZIP for playable projects. Keep the labels as the card narrows, hiding icons first.

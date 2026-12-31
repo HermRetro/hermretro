@@ -762,6 +762,22 @@ class StudioProfile(StudioFixture):
         self.assertEqual(options["stdin"], subprocess.DEVNULL)
         self.assertEqual(options["timeout"], 180)
 
+    def test_only_unpublished_studio_commands_defer_unrelated_plugin_downloads(self):
+        key = "HERMES_DISABLE_LAZY_INSTALLS"
+        with (
+            unittest.mock.patch.dict(os.environ, {key: "0"}),
+            unittest.mock.patch.object(sp.subprocess, "run") as run,
+        ):
+            run.return_value.returncode = 0
+            for target, expected in (
+                (self.target.with_name(".hermretro-private"), "1"),
+                (self.target, "0"),
+            ):
+                sp.run_hermes(target, "plugins", "enable", "hermretro")
+                self.assertEqual(run.call_args.kwargs["env"][key], expected)
+                self.assertEqual(run.call_args.args[0][-3:], ["plugins", "enable", "hermretro"])
+                self.assertEqual(os.environ[key], "0")
+
     def test_a_hermes_command_that_cannot_start_or_hangs_is_a_plain_error(self):
         import subprocess
         from unittest import mock

@@ -263,10 +263,10 @@ function buildScenario(label, live, history = HISTORY) {
 }
 
 export const SCENARIOS = {
-  welcome: { label: 'Setup HermRetro', first: 'welcome', status: answered(status(firstRun)), doctor: answered(doctor(false)), storage: {} },
+  welcome: { label: 'Set up HermRetro', first: 'welcome', status: answered(status(firstRun)), doctor: answered(doctor(false)), storage: {} },
   installing: { label: 'Installing and importing', first: 'installing', status: answered(status()), doctor: answered(doctor(false)), install: installed(RUNNING), storage: {} },
-  drafting: { label: 'New Game during setup', first: 'installing', drafting: true, status: answered(status()), doctor: answered(doctor(false)), install: installed(RUNNING), storage: {} },
-  failed: { label: 'Interrupted installation', drafting: true, first: 'installing', status: answered(status()), doctor: answered(doctor(false)), install: installed(FAILED), storage: {} },
+  drafting: { label: 'Choose a provider', first: 'installing', status: answered(status()), doctor: answered(doctor(false)), install: installed(RUNNING), storage: {} },
+  failed: { label: 'Interrupted installation', first: 'installing', status: answered(status()), doctor: answered(doctor(false)), install: installed(FAILED), storage: {} },
   off: { label: 'Plugin off', status: notLoaded, doctor: { isPending: true }, storage: { onboarded: true } },
   studio: {
     label: 'Studio (games)',
@@ -350,17 +350,16 @@ preview.scenario.doctor = chosen.doctor
 preview.scenario.games = chosen.games ?? { isPending: true }
 preview.scenario.install = chosen.install ?? installed({ state: 'idle' })
 preview.scenario.player = chosen.player ?? { isPending: true }
-preview.scenario['setup-demo'] = demoPlayer
 preview.scenario.captures = answered({ captures: [] })
 preview.scenario.models = answered(MODEL_OPTIONS)
 preview.scenario['page-art'] = answered(PAGE_ART)
 let setupState = chosen.first ?? 'ready'
-let decision = chosen.drafting ? 'skipped' : chosen.first ? 'pending' : 'legacy'
+let checked = false
 let install = { ...(chosen.install?.data.install ?? { state: 'idle' }), run_id: 'preview' }
 function setupAnswer({ action = 'status' } = {}) {
   if (action === 'begin') { setupState = 'installing'; install = { ...RUNNING, run_id: 'preview' } }
-  if (action === 'finish_models') decision = 'skipped'
-  if (action === 'retry_install' || (action === 'finish_models' && install.state === 'running')) {
+  if (action === 'check_game') checked = true
+  if (action === 'retry_install' || action === 'begin') {
     install = { ...RUNNING, run_id: 'preview' }
     setTimeout(() => {
       if (install.state === 'running') install = { state: 'done', run_id: 'preview', fraction: 1 }
@@ -370,7 +369,7 @@ function setupAnswer({ action = 'status' } = {}) {
   return { ok: true, state: setupState, profile_state: setupState === 'welcome' ? 'missing' : 'owned',
     studio_route: setupState !== 'welcome', player_runtime: true, private_experiments: true, session: setupState === 'welcome' ? null : 'preview',
     snapshot: 'preview', operation: 'preview', admitted: setupState !== 'welcome', completed: setupState === 'ready',
-    provider_decision: decision, image_decision: 'skipped', manifest: MANIFEST }
+    installation: 'preview', game_checked: checked, provider_decision: setupState === 'ready' ? 'selected' : 'pending', image_decision: 'skipped', manifest: MANIFEST }
 }
 preview.scenario.rpc = { 'model.options': MODEL_OPTIONS, 'plugin.hermretro.games': chosen.games?.data, 'plugin.hermretro.first_run': setupAnswer,
   'plugin.hermretro.install': params => {

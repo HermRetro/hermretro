@@ -1,6 +1,7 @@
 import { host } from '#sdk'
 import { describeRequestError } from '#core/backend.js'
 import { bindingCurrent, readAt, requestAt } from '#core/binding.js'
+import { readWithin } from '#core/deadline.js'
 import { STUDIO_PROFILE } from '#core/ids.js'
 import { verifiedStudio } from '#core/returning.js'
 import { currentRouting, routeProfile, routeRevisions } from '#core/routing.js'
@@ -14,7 +15,8 @@ export function repairable(data) {
 }
 
 export async function restartNeeded(binding) {
-  return Boolean((await requestAt(binding, RPC_STATUS, { sync: false, restart_only: true })).restart_needed)
+  const status = requestAt(binding, RPC_STATUS, { sync: false, restart_only: true })
+  return Boolean((await readWithin(status, DISCOVERY_WINDOW, 'Hermes did not respond.')).restart_needed)
 }
 
 // Reopening a recently verified studio can ask both profiles at once. A descriptor
@@ -42,7 +44,13 @@ function legacy(binding, candidates, status) {
   return { ...binding, activationRoute, data: { state: 'legacy', status } }
 }
 
-export async function readFirstRun(owner, previous) {
+export const DISCOVERY_WINDOW = 35_000
+
+export function readFirstRun(owner, previous, signal) {
+  return readWithin(discover(owner, previous), DISCOVERY_WINDOW, 'Hermes did not respond.', signal)
+}
+
+async function discover(owner, previous) {
   const binding = await readBinding(owner, previous)
   // Older studios can require removed player files or start games using saved public flags.
   const { studio_route, player_runtime, private_experiments } = binding.data
@@ -52,7 +60,6 @@ export async function readFirstRun(owner, previous) {
   return legacy(binding, routes ?? [], status)
 }
 
-export const DISCOVERY_WINDOW = 35_000
 const rosters = new WeakMap()
 
 // Desktop refreshes all profiles for this call. Share a slow read across progress ticks,
@@ -99,7 +106,7 @@ async function readBinding(owner, previous) {
           ambient[key] === studio.data[key] && ambient[key] === previous.data[key])) return studio
   }
   // Hermes can advertise the new profile before it serves the plugin. Keep the installing
-  // connection available for progress and drafting, never for models or verification.
+  // connection available for progress, never for models or verification.
   const starting = ambient?.state === 'installing' && !ambient.completed && ambient.session && ambient.profile_state === 'owned'
   let routes = []
   try {
@@ -116,7 +123,8 @@ async function readBinding(owner, previous) {
     const binding = { owner, revision, route }
     let data
     try {
-      data = await requestAt(binding, RPC_FIRST_RUN, {}, starting ? 2_000 : undefined)
+      const probe = requestAt(binding, RPC_FIRST_RUN, {}, starting ? 2_000 : undefined)
+      data = starting ? await readWithin(probe, 2_000, 'The studio is still starting.') : await probe
     } catch (error) {
       if (describeRequestError(error).notLoaded) continue
       if (starting && !error.answered && !error.code && bindingCurrent(binding)) continue
@@ -151,7 +159,17 @@ export async function studioModels(source, refresh = false) {
       ['installation', 'session', 'snapshot'].some(key => binding.data[key] !== source.data[key])) {
     throw new Error('Reconnect to HermRetro to load models.')
   }
-  const data = await readAt(binding, 'model.options', refresh ? { refresh: true } : {}, 30_000)
+  const models = readAt(binding, 'model.options', refresh ? { refresh: true } : {}, 30_000)
+  const data = await readWithin(models, 30_000, 'Studio models are unavailable.')
   if (!Array.isArray(data?.providers)) throw new Error('Studio models are unavailable.')
-  return data
+  const valid = value => typeof value === 'string' && value.trim().length > 0
+  const providers = []
+  const seen = new Set()
+  for (const row of data.providers) {
+    if (!valid(row?.slug) || row.slug === 'auto' || seen.has(row.slug)) continue
+    const models = Array.isArray(row.models) ? [...new Set(row.models.filter(valid))] : []
+    providers.push({ ...row, name: valid(row.name) ? row.name : row.slug, models })
+    seen.add(row.slug)
+  }
+  return { ...data, providers }
 }

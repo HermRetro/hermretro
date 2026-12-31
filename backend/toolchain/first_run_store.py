@@ -67,7 +67,7 @@ def read() -> dict | None:
             isinstance(record.get(key), str) and Path(record[key]).is_absolute()
             for key in ("profile_path", "deletion_path")
         )
-        and record.get("provider_decision") in ("pending", "legacy", "skipped", "imported", "empty")
+        and record.get("provider_decision") in ("pending", "legacy", "skipped", "imported", "empty", "selected")
         and record.get("image_decision") in (None, "pending", "skipped", "set")
     ):
         raise FirstRunError("STATE_UNAVAILABLE", "The first-run record could not be read.")

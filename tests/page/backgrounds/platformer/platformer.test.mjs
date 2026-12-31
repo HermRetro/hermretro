@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { registerAliases } from '../../aliases.mjs'
+
+registerAliases()
 
 const { World } = await import('../../../../page/backgrounds/platformer/world.js')
-const { NG_H, NG_W, ngFrames } = await import('../../../../page/backgrounds/platformer/girl.js')
+const { NG_H, NG_W, ngFrames } = await import('../../../../page/shared/art/girl.js')
 const { GH } = await import('../../../../page/backgrounds/platformer/physics.js')
 
 

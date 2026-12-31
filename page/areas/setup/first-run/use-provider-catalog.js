@@ -1,7 +1,7 @@
-import { host, useLayoutEffect, useQueryClient, useRef, useState } from '#sdk'
+import { useLayoutEffect, useQueryClient, useRef, useState } from '#sdk'
 import { bindingCurrent } from '#core/binding.js'
-import { ID, providerSettings } from '#core/ids.js'
-import { useModelReturn } from '#areas/models/index.js'
+import { ID } from '#core/ids.js'
+import { connectProvider, takeModelRefresh, useModelReturn } from '#areas/models/index.js'
 import { ambientConnection } from '#core/routing.js'
 import { studioModels } from './route.js'
 
@@ -16,7 +16,8 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
   const ready = binding?.data.studio_route
   const connection = binding?.route?.connectionId ?? ambientConnection()
   const invalidate = () => client.invalidateQueries({ queryKey: [ID, 'models', connection] })
-  const manage = () => host.navigate(providerSettings('accounts', undefined, connection))
+  const connect = view => connectProvider(null, connection, view)()
+  const manage = () => connect('accounts')
 
   const load = async refresh => {
     const read = { again: false }
@@ -25,15 +26,16 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
     setBusy(true)
     setError('')
     try {
+      if (!ready && !refresh) return
       if (beforeLoad && !(await beforeLoad(current))) {
         read.again = false
         return
       }
-      if (!ready && !refresh) return
-      const result = await studioModels(binding, refresh)
+      const returning = takeModelRefresh(connection)
+      const result = await studioModels(binding, refresh || returning)
       if (!current() || !bindingCurrent(binding)) return
       if (!read.again) setCatalog(result)
-      if (refresh) void invalidate()
+      if (refresh || returning) void invalidate()
     } catch (err) {
       if (current() && !read.again) {
         setCatalog(null)
@@ -57,7 +59,7 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
     setCatalog(null)
     if (binding) void load(false)
     return () => { pending.current = null }
-  }, [session, ready, binding?.data.installation, binding?.data.snapshot, binding?.revision])
+  }, [session, ready, binding?.owner, connection, binding?.data.installation, binding?.data.snapshot, binding?.revision])
 
-  return { catalog, busy, error, manage, invalidate, refresh: () => load(true) }
+  return { catalog, busy, error, manage, connect, invalidate, refresh: () => load(true) }
 }
