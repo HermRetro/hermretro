@@ -1,5 +1,16 @@
-import { Button, Codicon, host, useRef } from '#sdk'
+import { atom, Button, Codicon, host, useRef, useValue } from '#sdk'
 import { routingVisit, studioConnection } from '#core/routing.js'
+import { AttachmentChip } from '#pages/build/composer/attachment-chip.js'
+
+export function RomChip({ rom, busy, ready, remove, retry }) {
+  const transfer = useValue(rom.transfer)
+  const name = rom.file.name
+  return <div className="cs-b-chips">
+    <AttachmentChip item={{ name, path: name }} disabled={busy} onRemove={remove}/>
+    {busy ? <progress aria-label="Attaching ROM" max={rom.file.size} value={transfer.bytes}/>
+      : transfer.failed && <button className="cs-v-b" type="button" disabled={!ready} onClick={retry}>Retry</button>}
+  </div>
+}
 
 export function RomPicker({ disabled, select }) {
   const input = useRef(null)
@@ -11,7 +22,7 @@ export function RomPicker({ disabled, select }) {
       host.notify({ kind: 'error', message: 'Choose a nonempty .gb or .gbc file up to 8 MiB.' })
       return
     }
-    select({ file, visit: routingVisit(), connection: studioConnection() })
+    select({ file, transfer: atom({ bytes: 0 }), visit: routingVisit(), connection: studioConnection() })
   }
   return <>
     <input hidden type="file" accept=".gb,.gbc" disabled={disabled} ref={input} onChange={choose}/>

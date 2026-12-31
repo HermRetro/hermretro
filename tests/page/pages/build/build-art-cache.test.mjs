@@ -197,7 +197,7 @@ test('large pixel buffers count against the reusable budget even for tiny compre
 })
 
 test('a shared image decode reports errors, retires listeners and never shows the previous selection', async () => {
-  const { canvasScale, useImage, watchImage } = await import('#pages/build/assets/images.js')
+  const { canvasScale, sizeCanvas, useImage, watchImage } = await import('#pages/build/assets/images.js')
   const view = renderAssets()
   const root = createRoot(document.createElement('div'))
   const create = document.createElement.bind(document)
@@ -235,6 +235,11 @@ test('a shared image decode reports errors, retires listeners and never shows th
     assert.equal(canvasScale(160, 144, 8), 8)
     assert.equal(canvasScale(4096, 4096, 16), 0.5)
     assert.equal(canvasScale(8192, 1, 16), 0.5)
+    const canvas = {}
+    sizeCanvas(canvas, 160, 144, canvasScale(160, 144, 16))
+    assert.ok(canvas.width * canvas.height <= 4194304)
+    Object.freeze(canvas)
+    sizeCanvas(canvas, 160, 144, canvasScale(160, 144, 16))
   } finally {
     await act(() => root.unmount())
     await view.close()
@@ -327,4 +332,59 @@ test('a replacement game or another studio cannot reuse the previous preview at 
   assert.equal(await read('new'), '2')
   scenario.connectionId = 'other-studio'
   assert.equal(await read('new'), '3')
+})
+
+test('Fit respects both stage gutters and zooming out never enlarges a fitted image', async () => {
+  const { fitScale, zoomOut, zoomIn } = await import('#pages/build/viewer/stage.js')
+  const box = { width: 640, height: 460 }
+  const fit = fitScale(box, 2048, 1024)
+  assert.equal(2048 * fit + 120, box.width)
+  assert.ok(zoomOut(fit) < fit)
+  assert.ok(zoomIn(fit) > fit && zoomIn(fit) < 1)
+  const sheet = fitScale(box, 32768, 16)
+  assert.ok(sheet > 0 && sheet * 32768 + 120 <= box.width)
+  assert.ok(zoomOut(sheet) <= sheet)
+  assert.equal(fitScale(box, 160, 144), 2)
+  assert.equal(fitScale({ width: 400, height: 400 }, 320, 144), 280 / 320)
+})
+
+test('a Guided sample stops after the optional cover and sprite, and resumes for a full picker', async () => {
+  const { useAssetCatalog, useSpriteSample } = await import('#pages/build/assets/catalog.js')
+  const { RPC_ASSETS } = await import('#core/rpc.js')
+  const calls = []
+  const rows = Array.from({ length: 10000 }, (_, i) => ({ path: String(i), kind: i ? 'sprite' : 'cover' }))
+  scenario.byMethod[RPC_ASSETS] = params => {
+    calls.push(params)
+    const start = Number(params.after ?? 0)
+    const end = start + (params.limit ?? 400)
+    return { ok: true, root: 'game', assets: rows.slice(start, end), next: String(end), truncated: end < rows.length }
+  }
+  const view = renderAssets()
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const game = { id: 'sample' }
+  const Sample = ({ count }) => jsx('span', { children: useSpriteSample(game, count).map(row => row.path).join() })
+  const Full = () => jsx('b', { children: useAssetCatalog(game).items.length })
+  const render = (cast, full) => act(() => root.render([
+    jsx(Sample, { count: 1 }, 'meter'),
+    cast && jsx(Sample, { count: 4 }, 'cast'),
+    full && jsx(Full, {}, 'picker')
+  ]))
+  try {
+    await render(false, false)
+    assert.deepEqual(calls, [{ game: 'sample', limit: 2 }])
+    assert.equal(container.textContent, '1')
+    await render(true, false)
+    assert.equal(container.lastChild.textContent, '1,2,3,4')
+    assert.deepEqual(calls[1], { game: 'sample', limit: 3, after: '2' })
+    await render(true, true)
+    assert.deepEqual(calls[2], { game: 'sample', after: '5' })
+    assert.equal(container.lastChild.textContent, '10000')
+    assert.equal(calls.length, 27)
+    await render(false, false)
+    assert.equal(container.textContent, '1')
+  } finally {
+    await act(() => root.unmount())
+    await view.close()
+  }
 })

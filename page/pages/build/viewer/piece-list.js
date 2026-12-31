@@ -1,6 +1,5 @@
 import { Codicon, jsx, jsxs, memo, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { useAsset } from '#pages/build/assets/cache.js'
-import { CatalogStatus } from '#pages/build/assets/catalog.js'
 import { AssetImage, SheetFrame } from '#pages/build/assets/images.js'
 import { baseName } from '#core/paths.js'
 import { stateAnimation } from './pieces.js'
@@ -48,7 +47,7 @@ export function PieceThumb({ piece, near }) {
   return jsx('span', { 'aria-hidden': true, className: `cs-v-th${piece.kind === 'background' ? ' wide' : ''}`, children: near ? jsx(AssetImage, { asset: piece }) : null })
 }
 
-function PieceRow({ piece, on, noted, sprite, onPick }) {
+const PieceRow = memo(function PieceRow({ piece, on, noted, sprite, onPick }) {
   const [ref, near] = useInList()
 
   const { asset: loaded } = useAsset(near || on || sprite ? piece.path : null, piece.version)
@@ -56,6 +55,7 @@ function PieceRow({ piece, on, noted, sprite, onPick }) {
   return jsxs('button', {
     'aria-pressed': on,
     className: `cs-v-row${on ? ' on' : ''}`,
+    tabIndex: on ? 0 : -1,
     onClick: () => onPick(piece),
     ref,
     type: 'button',
@@ -66,7 +66,7 @@ function PieceRow({ piece, on, noted, sprite, onPick }) {
       noted ? jsx('em', { 'aria-label': 'Noted' }) : sprite?.states.length > 1 ? jsx('i', { children: sprite.states.length }) : null
     ]
   })
-}
+})
 
 function StateRow({ sprite, state, position }) {
   const animation = stateAnimation(state, sprite.direction)
@@ -91,7 +91,7 @@ function StateRow({ sprite, state, position }) {
   })
 }
 
-export const PieceList = memo(function PieceList({ catalog, sections, selected, notes, sprite, onPick, follow }) {
+export const PieceList = memo(function PieceList({ sections, selected, notes, sprite, onPick, follow }) {
   const list = useRef(null)
   useLayoutEffect(() => {
     const row = list.current?.querySelector('.cs-v-row.on')
@@ -108,7 +108,7 @@ export const PieceList = memo(function PieceList({ catalog, sections, selected, 
     'aria-label': 'Pieces',
     className: 'cs-v-list',
     ref: list,
-    children: [jsx(CatalogStatus, { catalog }, 'status'), ...sections.map(([name, pieces]) => [
+    children: sections.map(([name, pieces]) => [
       jsx('small', { children: name }, `h:${name}`),
       ...pieces.flatMap(piece => {
         const on = piece === selected
@@ -119,6 +119,6 @@ export const PieceList = memo(function PieceList({ catalog, sections, selected, 
           ...(expanded ? sprite.states.map((state, position) => jsx(StateRow, { position, sprite, state }, `${piece.key}:${position}`)) : [])
         ]
       })
-    ])]
+    ])
   })
 })

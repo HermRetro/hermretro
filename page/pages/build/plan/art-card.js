@@ -116,7 +116,7 @@ function SpriteSet({ asset, awake }) {
     setAsked(true)
   }
 
-  const info = useAssetInfo(asked ? asset.path : null, asset.modifiedAt)
+  const { info } = useAssetInfo(asked ? asset.path : null, asset.modifiedAt)
   const { asset: loaded } = useAsset(awake ? piece.path : null, piece.version)
   const image = useImage(loaded)
   const sprite = info?.sprite ?? null

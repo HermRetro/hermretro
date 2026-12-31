@@ -113,6 +113,25 @@ await runScenarios([
         check('Space pauses', () => assert.ok(dialog.querySelector('[aria-label="Play"]')))
         await key('keydown', 'ArrowRight', dialog)
         check('→ steps a frame', () => assert.equal(text('.cs-v-tag'), 'Frame 2 / 2'))
+        const scrubber = dialog.querySelector('[role=slider]')
+        await act(() => scrubber.focus())
+        await key('keydown', 'Home', scrubber)
+        check('the slider is a tab stop and Home seeks rather than changing pieces', () => {
+          assert.equal(scrubber.tabIndex, 0)
+          assert.equal(scrubber.getAttribute('aria-valuenow'), '1')
+          assert.equal(text('.cs-v-name'), 'Frog Walk')
+        })
+        await key('keydown', 'ArrowUp', scrubber)
+        await key('keydown', 'ArrowRight', scrubber)
+        check('arrow seeking stays within the animation and pauses playback', () => {
+          assert.equal(scrubber.getAttribute('aria-valuenow'), '2')
+          assert.ok(dialog.querySelector('[aria-label="Play"]'))
+          assert.equal(text('.cs-v-name'), 'Frog Walk')
+        })
+        await key('keydown', 'ArrowLeft', scrubber)
+        await key('keydown', 'End', scrubber)
+        assert.equal(text('.cs-v-name'), 'Frog Walk')
+        assert.equal(scrubber.getAttribute('aria-valuenow'), '2')
         await click('Idle', dialog.querySelector('.cs-v-list'))
         await click('Left', dialog.querySelector('.cs-v-views'))
         check('a state row and a direction pick the animation', () => {
@@ -135,6 +154,13 @@ await runScenarios([
           assert.deepEqual([...dialog.querySelectorAll('.cs-v-bg')].map(node => node.textContent), ['Pond', 'Cave'])
           assert.deepEqual(pressed('.cs-v-bgs'), ['Pond'])
           assert.ok(!dialog.querySelector('.cs-v-tag'), 'no frame tag or playback bar on a background')
+        })
+        for (let i = 0; i < 8; i++) await key('keydown', '+', dialog)
+        check('the animated background stays at 160×144 pixels even at maximum zoom', () => {
+          const canvas = dialog.querySelector('.cs-v-screen canvas')
+          assert.equal(zoom(), '16×')
+          assert.deepEqual([canvas.width, canvas.height], [160, 144])
+          assert.equal(canvas.style.width, '2560px')
         })
         await click('Cave', dialog.querySelector('.cs-v-bgs'))
         check('another background can be picked', () => assert.deepEqual(pressed('.cs-v-bgs'), ['Cave']))
@@ -191,6 +217,7 @@ await runScenarios([
         check('Home focuses the selected first piece, including its expanded sprite state', () => {
           assert.ok(active() === dialog.querySelector('.cs-v-row.on'))
           assert.match(text('.cs-v-name'), /Frog/)
+          assert.equal(dialog.querySelector('.cs-v-input').value, 'Bigger eyes')
         })
         await key('keydown', 'End', active())
         await settle()
@@ -203,6 +230,7 @@ await runScenarios([
         await key('keydown', 'n', dialog)
         const input = dialog.querySelector('.cs-v-input')
         check('N goes to the change box', () => assert.ok(active() === input))
+        assert.equal(input.value, '', 'an unsent change stays with its picture')
         await typeInto(input, 'More reeds')
         await key('keydown', 'Escape', input)
         check('Escape in the box leaves it, and the popup stays open', () => {
@@ -260,6 +288,90 @@ await runScenarios([
         assert.equal(toadRow.textContent, 'Toad')
       })
       await bare.close()
+    }
+  },
+  {
+    name: 'page-build-viewer-recovery',
+    body: async ({ act, answered, buildScenario, check, click, dom, mount, page, scenario, settle, typeInto }) => {
+      const game = frogPost({ session: { storedId: 'st-retry' } })
+      const sprite = game.projectRoot + '/assets/sprites/stork.png'
+      const pond = game.projectRoot + '/assets/backgrounds/pond.png'
+      const actor = game.projectRoot + '/assets/sprites/actor.png'
+      const image = dom.window.HTMLImageElement.prototype
+      const src = Object.getOwnPropertyDescriptor(image, 'src')
+      Object.defineProperty(image, 'src', {
+        ...src,
+        set(value) {
+          src.set.call(this, value)
+          queueMicrotask(() => value.endsWith('AQ==') ? this.onerror?.() : this.onload?.())
+        }
+      })
+      dom.window.HTMLCanvasElement.prototype.getContext = () => null
+      buildScenario({ selected: game.id })
+      scenario.games = answered({ games: [game] })
+      scenario.byMethod['session.resume'] = () => ({ session_id: 'rt-retry', running: false, messages: [
+        { role: 'user', content: 'Draw a bird.', timestamp: 1000 },
+        { role: 'assistant', content: 'MEDIA:' + sprite, timestamp: 1001 }
+      ] })
+      let lists = 0, details = 0
+      const reads = new Map()
+      scenario.byMethod['plugin.hermretro.assets'] = () => ++lists === 1 ? { ok: false } : {
+        ok: true, assets: [{ path: pond, kind: 'background', name: 'Pond', modifiedAt: 1 }]
+      }
+      scenario.byMethod['plugin.hermretro.asset_info'] = () => ++details === 1 ? { ok: false } : {
+        ok: true, kind: 'sprite', versions: [{ id: '1', current: true }],
+        sprite: { canvasWidth: 16, canvasHeight: 16, animations: [] },
+        scenes: [{ name: 'Lake', background: pond, actors: [{ sprite: actor }] }]
+      }
+      scenario.byMethod['plugin.hermretro.asset'] = ({ path }) => {
+        const n = (reads.get(path) ?? 0) + 1
+        reads.set(path, n)
+        if (path === pond && n === 1) return { ok: false }
+        const data = path === actor && n === 1 ? 'AQ==' : 'AA=='
+        return { ok: true, path, name: path.split('/').at(-1), kind: path === pond ? 'background' : 'sprite', versionId: '1', dataUrl: 'data:image/png;base64,' + data }
+      }
+      const view = await mount(page)
+      await settle()
+      await act(async () => view.node.querySelector('button[aria-label="Look closer at stork.png"]').click())
+      await settle()
+      const viewer = view.node.querySelector('.cs-v')
+      const field = () => viewer.querySelector('.cs-v-input')
+      const status = () => viewer.querySelector('.cs-v-main > [role=status]:not(.cs-v-failure)')
+      check('listing retry is outside the hidden narrow sidebar, separate from unavailable details', () => {
+        assert.match(status().textContent, /Retry/)
+        assert.match(viewer.querySelector('.cs-v-failure').textContent, /Details unavailable/)
+        assert.ok(field().disabled)
+      })
+      await act(() => status().querySelector('button').focus())
+      await click('Retry', status())
+      assert.ok(dom.window.document.activeElement === viewer)
+      await act(() => viewer.querySelector('.cs-v-failure button').focus())
+      await click('Retry', viewer.querySelector('.cs-v-failure'))
+      check('retrying returns the keyboard to the open viewer', () => assert.ok(dom.window.document.activeElement === viewer))
+      await settle()
+      assert.ok(!field().disabled)
+      await typeInto(field(), 'Longer beak')
+      await click('On a background', viewer)
+      await settle()
+      check('a failed backdrop offers retry in the stage', () => assert.match(viewer.querySelector('.cs-v-stage').textContent, /Background unavailable/))
+      await click('Retry', viewer.querySelector('.cs-v-stage'))
+      await settle()
+      assert.ok(viewer.querySelector('.cs-v-screen canvas'))
+      await click('In game', viewer)
+      await settle()
+      check('an undecodable actor never silently disappears from the scene', () => assert.match(viewer.querySelector('.cs-v-stage').textContent, /Scene incomplete/))
+      await click('Retry', viewer.querySelector('.cs-v-stage'))
+      await settle()
+      check('only the failed scene file is retried and the draft remains', () => {
+        assert.ok(viewer.querySelector('.cs-v-stage canvas'))
+        assert.equal(field().value, 'Longer beak')
+        assert.equal(reads.get(actor), 2)
+        assert.equal(reads.get(pond), 3)
+        assert.equal(reads.get(sprite), 1)
+        assert.equal(details, 2)
+        assert.equal(lists, 2)
+      })
+      await view.close()
     }
   },
   {
@@ -360,6 +472,7 @@ await runScenarios([
       await settle()
       check('returning to the changed picture shows its new version', () => {
         assert.equal(shownPath(), first)
+        assert.equal(dialog().querySelector('.cs-v-input').value, '', 'the submitted draft cleared while another piece was open')
         assert.ok(imageRequests.some(request => request.path === first && !request.at && !request.version && request.versionId === '3'))
       })
       check('its row in the list shows the new version too', () => {
@@ -566,6 +679,15 @@ await runScenarios([
       await settle(50)
       check('clicking it opens the popup on that piece', () => assert.equal(popup().querySelector('.cs-v-name').textContent, 'Heron'))
       await typeInto(popup().querySelector('.cs-v-input'), 'Longer neck')
+      await click('Cave', popup().querySelector('.cs-v-list'))
+      await settle()
+      check('a Guided note stays on its own piece', () => assert.equal(popup().querySelector('.cs-v-input').value, ''))
+      await click('Heron', popup().querySelector('.cs-v-list'))
+      await settle()
+      check('an unsaved Guided note survives inspecting another piece', () => {
+        assert.equal(popup().querySelector('.cs-v-input').value, 'Longer neck')
+        assert.equal(rail().Noted, 0)
+      })
       await click('Save note', popup())
       await act(async () => popup().querySelector('.cs-b-x').click())
       await click('Noted', find('.cs-b-pm-rail'))

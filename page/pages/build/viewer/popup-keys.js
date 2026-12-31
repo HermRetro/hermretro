@@ -37,7 +37,7 @@ export function usePopupKeys(actions, inputRef, scope) {
         event.preventDefault()
 
         if (target === inputRef.current) {
-          target.blur()
+          target.closest('.cs-v')?.focus({ preventScroll: true })
         } else {
           latest.current.close()
         }

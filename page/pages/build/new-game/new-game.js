@@ -1,10 +1,9 @@
-import { Codicon, jsx, jsxs, useLayoutEffect, useRef, useState, useValue } from '#sdk'
+import { Codicon, jsx, jsxs, useLayoutEffect, useRef, useValue } from '#sdk'
 import { useFlag } from '#core/feature-flags.js'
 import { ProviderNotice } from '#pages/build/composer/provider-notice.js'
-import { AttachmentChip } from '#pages/build/composer/attachment-chip.js'
 import { sameStudio } from '#pages/build/chat/rom.js'
 import { newGameDraft } from '#areas/models/index.js'
-import { RomPicker } from './rom-picker.jsx'
+import { RomChip, RomPicker } from './rom-picker.jsx'
 
 // The two ways to start, as the backend tells the agent (backend/library/gateway/hooks.py build context): keep the words in step.
 const NEW_GAME_MODES = [
@@ -14,7 +13,7 @@ const NEW_GAME_MODES = [
 
 /** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
  *  the idea; only then is the draft cleared. */
-export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, options, picker = null, updating = false, canAttachRom = false }) {
+export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, options, picker = null, updating = false, canAttachRom = null }) {
   const { value, attachment, starting, edit, clear } = newGameDraft(ctx)
   const draft = useValue(value)
   const idea = draft.idea
@@ -26,14 +25,12 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
   const busy = useValue(starting)
   const box = useRef(null)
   const selected = useValue(attachment)
-  const [uploaded, progress] = useState(0)
-  const [failed, setFailed] = useState(false)
   const allowRom = canAttachRom && mode === 'build'
-  const rom = allowRom && selected && sameStudio(selected) ? selected : null
-  const ready = onStart && modelReady && !busy && !updating && Boolean(idea.trim() || rom)
+  const rom = selected && sameStudio(selected) && mode === 'build' && canAttachRom !== false ? selected : null
+  const ready = onStart && modelReady && !busy && !updating && (!rom || allowRom) && Boolean(idea.trim() || rom)
 
   useLayoutEffect(() => {
-    setFailed(false)
+    // During reconnection the engine is unknown. Keep the draft until it is confirmed.
     if (selected && !rom) attachment.set(null)
   }, [attachment, selected, rom])
 
@@ -71,15 +68,15 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
     }
 
     starting.set(true)
+    const progress = bytes => rom?.transfer.set({ bytes })
     progress(0)
-    setFailed(false)
 
     try {
       if ((await onStart({ idea, name: '', plan: mode === 'plan', rom, onProgress: progress })) === true) {
         clear(draft)
         if (attachment.get() === rom) attachment.set(null)
       } else if (rom) {
-        setFailed(true)
+        rom.transfer.set({ bytes: 0, failed: true })
       }
     } finally {
       starting.set(false)
@@ -102,13 +99,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
       jsxs('div', {
         className: 'cs-b-comp',
         children: [
-          rom && jsxs('div', { className: 'cs-b-chips', children: [
-            jsx(AttachmentChip, {
-              item: { name: rom.file.name, path: rom.file.name }, disabled: busy, onRemove: () => attachment.set(null)
-            }),
-            busy ? jsx('progress', { 'aria-label': 'Attaching ROM', max: rom.file.size, value: uploaded })
-              : failed ? jsx('button', { className: 'cs-v-b', type: 'button', disabled: !ready, onClick: start, children: 'Retry' }) : null
-          ] }),
+          rom && jsx(RomChip, { rom, busy, ready, remove: () => attachment.set(null), retry: start }),
           jsx('textarea', {
             'aria-label': 'Your game idea',
             disabled: busy,

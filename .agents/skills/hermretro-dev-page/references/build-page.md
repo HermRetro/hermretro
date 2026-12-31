@@ -154,7 +154,8 @@ Within each asset folder, paths are sorted by component. `truncated` is true onl
 was left out. In that case the RPC also returns `next`. Send it back as `after` with the same game or root.
 A malformed marker returns `INVALID`. An unknown game returns `NO_GAME`. Build shares each walk across
 mounted views of the same game and revision, retries failed pages in place, and shows a partial count if an
-older studio omits `next`. The page loads image data through `asset`.
+older studio omits `next`. Guided's sprite samples request a positive integer `limit` (capped at 400)
+with room for the optional cover. A larger view can resume the same walk. The page loads image data through `asset`.
 
 ### Page
 
@@ -283,7 +284,8 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   still being set up) stand as cartridges on the level's floor: waiting for an answer first, then the
   newest; each opens its chat, and a last "+N · All games" tile opens the games menu
   (`page/pages/build/new-game/cart-shelf.js`). The shelf hides in a short window; the level only keeps the
-  ground under it flat.
+  ground under it flat. A selected ROM, upload progress and retry state stay together in the in-memory
+  New Game draft across page changes. The file is never serialized into a saved draft.
 - **Assets as they land.** Images a step made or looked at (`image_path`, result images,
   `assetPath`/`outputPath`, each `imported` asset of a several-asset `asset_import`, `vision_analyze`'s
   `image_url`; project-relative paths joined to the
@@ -306,9 +308,10 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   offers the states beside the views. The kind picks the views: a sprite Alone (animated at the game's `animSpeed` in its in-game palette, with
   play/pause, frame steps, a scrubber and ½×/1×/2×) · On a background (the first 160×144 of a project background,
   picked in a strip, offered only when the game has one) · In game, a background Image · In game, a cover Image ·
-  In game (scenes picked by position). Each view starts at Fit (the biggest whole zoom); then steps, wheel zoom,
-  drag to pan, arrows to the previous and next piece.
-  The bar under it saves a note on the piece while a Guided review shows the Art card, from any opener (`Save note`,
+  In game (scenes picked by position). Fit uses the largest whole zoom up to 16×, scaling down when needed.
+  Use the buttons or wheel to zoom, drag to pan and arrows to move between pieces. The background animation
+  keeps one native 160×144 canvas at every zoom. Retry can reload just the missing details or images.
+  The bar keeps a separate draft per piece until the popup closes. It saves a note on the piece while a Guided review shows the Art card, from any opener (`Save note`,
   into the session's notes; empty removes it), or asks for a change elsewhere (`Send`, into the conversation naming
   the image; disabled while the agent works). Either works only on the current version (the `asset_info` entry
   matching the shown `versionId` with `current`, `viewer/pieces.js`). A live image whose numeric `versionId`
@@ -319,7 +322,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   stays open, shows the agent working on that picture, and when the turn ends the new version is fetched and shown
   in the stage, the list and behind a sprite. A piece opened at an earlier version keeps it until a change to it
   ends while the popup is open. Keys: ↑/↓ pieces, ←/→ frames (or pieces), Space, +/−, B, N, Esc (the hints show
-  those that apply).
+  those that apply). With the scrubber focused, the arrows step frames and Home/End select the first/last.
 - **The Art card** (approved mockups N1 + N2, `chromatic-studio-mockups/art-many`, `page/pages/build/plan/art-card.js`).
   Guided mode's art review: a rail of All, Sprites, Backgrounds, Interface, New (changed since the user's last
   message, by the `assets` list's `modifiedAt`) and Noted (a Guided note on it), each with its count, and beside it the

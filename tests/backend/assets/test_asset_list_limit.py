@@ -79,6 +79,30 @@ class AssetListLimit(unittest.TestCase):
             self.assertEqual(third["assets"][0]["name"], "image001")
             self.assertFalse(third["truncated"])
 
+    def test_a_sample_can_resume_at_full_size_without_naming_the_rest_of_the_game(self):
+        add_images(self.root, 8)
+        read = assets_rpcs.rpc_assets(None)
+        with mock.patch.object(assets_rpcs, "_gbsres_name", return_value="") as names:
+            first = read({"game": self.game, "limit": 2})
+        names.assert_called_once()
+        self.assertEqual([item["name"] for item in first["assets"]], ["Cover", "image000"])
+        rest = read({"game": self.game, "after": first["next"]})
+        self.assertEqual([item["name"] for item in rest["assets"]], [f"image{n:03d}" for n in range(1, 8)])
+        self.assertFalse(rest["truncated"])
+        for bad in (True, 0, -1, "3", 0.5):
+            self.assertEqual(read({"game": self.game, "limit": bad})["code"], "INVALID")
+        with mock.patch.object(assets_rpcs, "ASSET_LIST_LIMIT", 3):
+            self.assertEqual(len(read({"game": self.game, "limit": 1000})["assets"]), 3)
+
+    def test_an_image_replaced_during_listing_does_not_hide_the_rest(self):
+        add_images(self.root, 1)
+        missing = self.root / "assets/sprites/missing.png"
+        images = [(missing, missing, "sprite"), *assets_rpcs.project_images(self.root)]
+        with mock.patch.object(assets_rpcs, "project_images", return_value=images):
+            answer = assets_rpcs.rpc_assets(None)({"game": self.game, "limit": 2})
+        self.assertEqual([item["name"] for item in answer["assets"]], ["Cover", "image000"])
+        self.assertFalse(answer["truncated"])
+
     def test_invalid_cursors_do_not_restart_or_change_the_walk(self):
         for value in [
             "",

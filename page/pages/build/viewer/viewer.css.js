@@ -9,7 +9,7 @@ export const VIEWER_CSS = `
 .cs-b-x:hover { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
 .cs-v { animation: cs-b-in .18s ease-out; background: var(--ui-bg-editor); box-shadow: 0 0 0 2px var(--ui-accent), 0 30px 80px color-mix(in srgb, black 50%, transparent); display: flex; flex-direction: column; height: min(700px, 100%); container: cs-v / inline-size; outline: none; overflow: hidden; width: min(1000px, 100%); }
 .cs-v-top { align-items: center; border-bottom: 1px solid var(--ui-stroke-secondary); display: flex; flex: none; gap: 12px; min-width: 0; padding: 12px 16px; }
-.cs-v-crumb { color: var(--ui-accent); flex: none; font: 700 10px/1 ${MONO}; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+.cs-v-crumb { color: var(--ui-accent); flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font: 700 10px/1 ${MONO}; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
 .cs-v-name { font: 400 21px/1 ${DISPLAY}; letter-spacing: .02em; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .cs-v-cols { display: grid; flex: 1; grid-template-columns: 230px minmax(0, 1fr); min-height: 0; }
 .cs-v-list { border-right: 1px solid var(--ui-stroke-secondary); display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 6px 0; }
@@ -44,8 +44,8 @@ export const VIEWER_CSS = `
 .cs-v-stage-in { align-items: center; box-sizing: border-box; display: flex; justify-content: center; min-height: 100%; min-width: 100%; padding: 24px 60px; width: max-content; }
 .cs-v-canvas { flex: none; }
 .cs-v-canvas canvas { height: 100%; width: 100%; }
-.cs-v-list > [role='status'] { margin: 8px 12px; }
-.cs-v-list > [role='status'] button { margin-top: 6px; }
+.cs-v-main > [role='status'], .cs-v-failure { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 12px; }
+.cs-v-stage-in .cs-v-failure { background: var(--ui-bg-editor); }
 .cs-v-canvas canvas, .cs-v-px { display: block; image-rendering: pixelated; }
 .cs-v-arrow { align-items: center; appearance: none; background: color-mix(in srgb, var(--ui-bg-editor) 85%, transparent); border: 0; box-shadow: inset 0 0 0 1px var(--ui-stroke-secondary); color: var(--ui-text-primary); cursor: pointer; display: flex; height: 48px; justify-content: center; position: absolute; top: calc(50% - 24px); width: 36px; z-index: 2; }
 .cs-v-arrow:hover { box-shadow: inset 0 0 0 1px var(--ui-accent); }
@@ -58,6 +58,7 @@ export const VIEWER_CSS = `
 .cs-v-screen { box-shadow: 0 0 0 6px color-mix(in srgb, black 70%, var(--ui-bg-secondary)), 0 0 0 7px var(--ui-stroke-secondary); flex: none; }
 .cs-v-bar { align-items: center; border-top: 1px solid var(--ui-stroke-secondary); display: flex; flex: none; flex-wrap: wrap; gap: 10px; margin: 0; padding: 10px 16px; }
 .cs-v-time { cursor: pointer; flex: 1; min-width: 120px; padding: 8px 0; touch-action: none; }
+.cs-v-time:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
 .cs-v-time > div { background: var(--ui-stroke-secondary); height: 4px; position: relative; }
 .cs-v-time i { background: var(--ui-accent); inset: 0 auto 0 0; position: absolute; }
 .cs-v-time b { background: var(--ui-text-primary); height: 12px; margin-left: -2px; position: absolute; top: -4px; width: 4px; }

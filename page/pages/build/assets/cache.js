@@ -124,6 +124,13 @@ function scheduleAssetPump() {
   }
 }
 
+function queueRetry(entry) {
+  dropCachedAsset(entry.key)
+  entry.result = LOADING_ASSET
+  entry.failedAt = 0
+  assetQueue.add(entry)
+}
+
 export function subscribeAsset(path, version, root, listener, priority = false, identity = null) {
   const visit = assetVisit()
   const key = assetKey(path, version, root, visit, identity)
@@ -134,10 +141,7 @@ export function subscribeAsset(path, version, root, listener, priority = false, 
     entry = { key, path, version, root, visit, priority: 0, listeners: new Set(), result: LOADING_ASSET, failedAt: 0 }
     assetQueue.add(entry)
   } else if (retry) {
-    dropCachedAsset(key)
-    entry.result = LOADING_ASSET
-    entry.failedAt = 0
-    assetQueue.add(entry)
+    queueRetry(entry)
   } else if (assetCache.delete(key)) {
     assetCache.set(key, entry)
     unusedCachedAssets.delete(key)
@@ -165,6 +169,26 @@ export function subscribeAsset(path, version, root, listener, priority = false, 
         if (assetQueue.delete(entry) || entry.result !== LOADING_ASSET) activeAssets.delete(key)
       })
     }
+  }
+}
+
+/** Retry only the visible version. In particular, a broken scene actor need not reload
+ *  the rest of the scene or invalidate the whole game's metadata. */
+export function useAssetRetry(version) {
+  const root = useContext(AssetGame)
+  const identity = useContext(AssetIdentity)
+  const visit = assetVisit()
+
+  return (...paths) => {
+    for (const path of paths) {
+      const key = assetKey(path, version, root, visit, identity)
+      const entry = activeAssets.get(key)
+      if (!entry || entry.result === LOADING_ASSET) continue
+      queueRetry(entry)
+      if (entry.priority) selectedAssets.add(entry)
+      for (const notify of entry.listeners) notify(entry.result)
+    }
+    scheduleAssetPump()
   }
 }
 

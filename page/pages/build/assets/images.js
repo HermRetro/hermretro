@@ -59,18 +59,14 @@ function SpriteImage({ loaded, animate = false }) {
     }
 
     const scale = canvasScale(width, height, 4)
-    const pxWidth = Math.max(1, Math.round(width * scale))
-    const pxHeight = Math.max(1, Math.round(height * scale))
-
-    if (canvas.width !== pxWidth) canvas.width = pxWidth
-    if (canvas.height !== pxHeight) canvas.height = pxHeight
+    sizeCanvas(canvas, width, height, scale)
     context.imageSmoothingEnabled = false
     context.clearRect(0, 0, canvas.width, canvas.height)
 
     if (tiles?.length) {
       drawSpriteFrame(context, paintSheet(image, sprite.palette), tiles, { flip, height, left: 0, scale, top: 0, width })
     } else {
-      context.drawImage(image, 0, 0, sprite.frameWidth ?? width, sprite.frameHeight ?? height, 0, 0, pxWidth, pxHeight)
+      context.drawImage(image, 0, 0, sprite.frameWidth ?? width, sprite.frameHeight ?? height, 0, 0, canvas.width, canvas.height)
       recolor(context, sprite.palette)
     }
   }, [image, tiles, flip, width, height, sprite.palette?.join(',')])
@@ -142,6 +138,14 @@ export function canvasScale(width, height, scale) {
   return Math.min(scale, 4096 / Math.max(width, height), Math.sqrt(4194304 / (width * height)))
 }
 
+// Round down at the budget boundary and keep the buffer when only the frame changed.
+export function sizeCanvas(canvas, width, height, scale) {
+  const pixelsX = Math.max(1, Math.floor(width * scale))
+  const pixelsY = Math.max(1, Math.floor(height * scale))
+  if (canvas.width !== pixelsX) canvas.width = pixelsX
+  if (canvas.height !== pixelsY) canvas.height = pixelsY
+}
+
 export function FrameCanvas({ image, frame, scale }) {
   const ref = useRef(null)
 
@@ -159,14 +163,10 @@ export function FrameCanvas({ image, frame, scale }) {
     }
 
     const ratio = canvasScale(frame.w, frame.h, scale)
-    const pxWidth = Math.max(1, Math.round(frame.w * ratio))
-    const pxHeight = Math.max(1, Math.round(frame.h * ratio))
-
-    if (canvas.width !== pxWidth) canvas.width = pxWidth
-    if (canvas.height !== pxHeight) canvas.height = pxHeight
+    sizeCanvas(canvas, frame.w, frame.h, ratio)
     context.imageSmoothingEnabled = false
     context.clearRect(0, 0, canvas.width, canvas.height)
-    context.drawImage(image, frame.x, frame.y, frame.w, frame.h, 0, 0, pxWidth, pxHeight)
+    context.drawImage(image, frame.x, frame.y, frame.w, frame.h, 0, 0, canvas.width, canvas.height)
   }, [image, frame?.x, frame?.y, frame?.w, frame?.h, scale])
 
   return jsx('canvas', { ref })

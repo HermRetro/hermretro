@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from '#sdk'
-import { AssetGame, AssetIdentity, assetVisit, subscribeAsset, usePutBack } from '#pages/build/assets/cache.js'
+import { AssetGame, AssetIdentity, assetVisit, subscribeAsset, useAssetRetry, usePutBack } from '#pages/build/assets/cache.js'
 import { watchImage } from '#pages/build/assets/images.js'
 import { callStudioOnly } from '#core/backend.js'
 import { RPC_ASSET_INFO } from '#core/rpc.js'
@@ -9,6 +9,8 @@ export function useAssetInfo(path, refresh) {
   const identity = useContext(AssetIdentity)
   const visit = assetVisit()
   const [result, setResult] = useState(null)
+  const [attempt, refreshInfo] = useState(0)
+  const key = JSON.stringify([path, root, visit, identity, refresh, attempt])
 
   useEffect(() => {
     if (!path) {
@@ -20,20 +22,22 @@ export function useAssetInfo(path, refresh) {
     let live = true
 
     callStudioOnly(RPC_ASSET_INFO, { path, root }, 20_000)
-      .then(answer => live && setResult(answer?.ok ? { path, root, visit, identity, refresh, answer } : null))
-      .catch(() => live && setResult(null))
+      .catch(() => null)
+      .then(answer => live && setResult({ key, info: answer?.ok ? answer : null }))
 
     return () => {
       live = false
     }
-  }, [path, root, visit, identity, refresh])
+  }, [key])
 
-  return result && result.visit === visit && result.identity === identity && result.path === path && result.root === root && result.refresh === refresh ? result.answer : null
+  const current = result?.key === key
+  return { info: current ? result.info : null, failed: current && !result.info, retry: () => refreshInfo(value => value + 1) }
 }
 
 export function useImages(paths, version) {
   const root = useContext(AssetGame)
   const identity = useContext(AssetIdentity)
+  const retry = useAssetRetry(version)
   const putBack = usePutBack()
   const [batch, setBatch] = useState(null)
   const key = JSON.stringify([assetVisit(), identity, root, version, putBack, paths])
@@ -41,12 +45,13 @@ export function useImages(paths, version) {
   useEffect(() => {
     const unsubscribe = paths.map(path => {
       let stopImage
-      const stopAsset = subscribeAsset(path, version, root, ({ asset }) => {
+      const record = image => setBatch(current => ({
+        key, images: { ...(current?.key === key ? current.images : {}), [path]: image }
+      }))
+      const stopAsset = subscribeAsset(path, version, root, ({ state, asset }) => {
         stopImage?.()
-        stopImage = watchImage(asset, image => {
-          if (!image) return
-          setBatch(current => ({ key, images: { ...(current?.key === key ? current.images : {}), [path]: image } }))
-        })
+        if (state !== 'ok') record(state === 'none' ? false : null)
+        else stopImage = watchImage(asset, record)
       }, true, identity)
       return () => {
         stopImage?.()
@@ -58,5 +63,7 @@ export function useImages(paths, version) {
     }
   }, [key])
 
-  return batch?.key === key ? batch.images : {}
+  const images = batch?.key === key ? batch.images : {}
+  const missing = paths.filter(path => images[path] === false)
+  return { images, retry: missing.length ? () => retry(...missing) : null }
 }

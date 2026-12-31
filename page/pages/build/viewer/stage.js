@@ -1,24 +1,24 @@
 import { Codicon, createContext, jsx, jsxs, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { AGENT } from '#core/ids.js'
-import { canvasScale, FrameCanvas } from '#pages/build/assets/images.js'
+import { canvasScale, FrameCanvas, sizeCanvas } from '#pages/build/assets/images.js'
 import { drawSpriteFrame, paintSheet } from '#pages/build/assets/sprite.js'
 import { watchSize } from '#shared/ui/watch-size.js'
 
 export const OpenAsset = createContext(() => {})
 
-const ZOOM_STEPS = [1, 2, 3, 4, 6, 8, 12, 16]
+const ZOOM_STEPS = [1 / 64, 1 / 32, 1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 2, 3, 4, 6, 8, 12, 16]
 
 export const zoomIn = scale => ZOOM_STEPS.find(step => step > scale) ?? 16
 
-export const zoomOut = scale => [...ZOOM_STEPS].reverse().find(step => step < scale) ?? 1
+export const zoomOut = scale => ZOOM_STEPS.findLast(step => step < scale) ?? scale
 
-export function useBoxSize(ref) {
+export function useBoxSize(ref, visible) {
   const [size, setSize] = useState({ width: 0, height: 0 })
 
   useLayoutEffect(() => {
     const element = ref.current
 
-    if (!element) {
+    if (!visible || !element) {
       return undefined
     }
 
@@ -27,7 +27,7 @@ export function useBoxSize(ref) {
     measure()
 
     return watchSize(measure, element)
-  }, [])
+  }, [ref, visible])
 
   return size
 }
@@ -37,9 +37,12 @@ export function fitScale(box, width, height, pad = 48) {
     return 1
   }
 
-  const fit = Math.min((box.width - pad) / width, (box.height - pad) / height)
+  // The stage reserves 60px on either side for navigation and 24px top and bottom.
+  const availableWidth = Math.max(1, box.width - Math.max(120, pad))
+  const availableHeight = Math.max(1, box.height - pad)
+  const fit = Math.min(availableWidth / width, availableHeight / height)
 
-  return fit >= 1 ? Math.min(16, Math.floor(fit)) : Math.max(0.1, fit)
+  return fit >= 1 ? Math.min(16, Math.floor(fit)) : fit
 }
 
 export function ImageStage({ image, scale }) {
@@ -67,11 +70,7 @@ export function SpriteFrameCanvas({ image, sprite, tiles, flip, scale, colors, u
     }
 
     const ratio = canvasScale(width, height, scale)
-    const pxWidth = Math.max(1, Math.round(width * ratio))
-    const pxHeight = Math.max(1, Math.round(height * ratio))
-
-    if (canvas.width !== pxWidth) canvas.width = pxWidth
-    if (canvas.height !== pxHeight) canvas.height = pxHeight
+    sizeCanvas(canvas, width, height, ratio)
     context.imageSmoothingEnabled = false
     context.clearRect(0, 0, canvas.width, canvas.height)
 
@@ -93,9 +92,9 @@ function ZoomControl({ scale, setZoom }) {
   return jsxs('div', {
     className: 'cs-v-float br cs-v-seg',
     children: [
-      jsx('button', { 'aria-label': 'Zoom out', className: 'cs-v-b', onClick: () => setZoom(zoomOut(scale)), type: 'button', children: '−' }),
-      jsx('button', { className: 'cs-v-b wide', onClick: () => setZoom('fit'), title: 'Fit', type: 'button', children: `${Math.round(scale * 10) / 10}×` }),
-      jsx('button', { 'aria-label': 'Zoom in', className: 'cs-v-b', onClick: () => setZoom(zoomIn(scale)), type: 'button', children: '+' })
+      jsx('button', { 'aria-label': 'Zoom out', disabled: zoomOut(scale) === scale, className: 'cs-v-b', onClick: () => setZoom(zoomOut(scale)), type: 'button', children: '−' }),
+      jsx('button', { className: 'cs-v-b wide', onClick: () => setZoom('fit'), title: 'Fit', 'aria-label': 'Fit', type: 'button', children: scale < 1 ? `${Number((scale * 100).toPrecision(2))}%` : `${scale}×` }),
+      jsx('button', { 'aria-label': 'Zoom in', disabled: zoomIn(scale) === scale, className: 'cs-v-b', onClick: () => setZoom(zoomIn(scale)), type: 'button', children: '+' })
     ]
   })
 }
@@ -111,8 +110,10 @@ export function StageViewport({ children, dark, frameTag, onStep, scale, setZoom
     }
 
     const onWheel = event => {
+      if (!event.deltaY) return
       event.preventDefault()
-      setZoom(event.deltaY < 0 ? zoomIn(scale) : zoomOut(scale))
+      const next = event.deltaY < 0 ? zoomIn(scale) : zoomOut(scale)
+      if (next !== scale) setZoom(next)
     }
 
     element.addEventListener('wheel', onWheel, { passive: false })
@@ -128,7 +129,7 @@ export function StageViewport({ children, dark, frameTag, onStep, scale, setZoom
         onPointerDown: event => {
           const element = stageRef.current
 
-          if (event.button !== 0 || !element || (element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight)) {
+          if (event.target.closest?.('button') || event.button !== 0 || !element || (element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight)) {
             return
           }
 
@@ -143,6 +144,8 @@ export function StageViewport({ children, dark, frameTag, onStep, scale, setZoom
             element.scrollTop = pan.current.top - (event.clientY - pan.current.y)
           }
         },
+        onLostPointerCapture: () => { pan.current = null },
+        onPointerCancel: () => { pan.current = null },
         onPointerUp: () => {
           pan.current = null
         },

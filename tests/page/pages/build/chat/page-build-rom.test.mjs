@@ -41,7 +41,12 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
     if (session === 2) throw new Error('Submission declined.')
     return { ok: true }
   }
-  const view = await mount(page)
+  let view = await mount(page)
+  const remount = async () => {
+    await view.close()
+    view = await mount(page)
+    await settle()
+  }
   await settle()
   const element = query => view.node.querySelector('.cs-b-new ' + query)
   const picker = () => element('input[accept=".gb,.gbc"]')
@@ -102,11 +107,24 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
     assert.equal(actions.at(-1).action, 'start')
     assert.ok(send().disabled)
   })
+  await remount()
+  check('returning during upload cleanup keeps acknowledged bytes and blocks a second start', () => {
+    assert.equal(element('progress').value, chunk)
+    assert.ok(send().disabled)
+    assert.equal(session, 1)
+  })
   await act(async () => discards[0].resolve({ ok: true }))
   check('the discarded transfer cancels the pending chat and keeps both drafts', () => {
     assert.deepEqual(actions.at(-1), { action: 'cancel', stored: 'stored-1' })
     assert.equal(element('textarea').value, 'What does its header say?')
     assert.ok(chip() && !send().disabled)
+  })
+  await remount()
+  check('Retry stays with the file after leaving and returning to New Game', () => {
+    assert.ok(!element('progress'))
+    assert.match(chip().textContent, /Private name.GBC/)
+    assert.equal(element('textarea').value, 'What does its header say?')
+    assert.doesNotMatch(JSON.stringify(scenario.storage), /Private name/)
   })
   const retry = element('.cs-b-chips .cs-v-b')
   assert.equal(retry.textContent, 'Retry')
