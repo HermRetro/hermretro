@@ -41,6 +41,7 @@ export function pageShell(overrides = {}) {
     games: answered({ games: [], device: { hardwareEnabled: false } }),
     gameList: [],
     libraryError: null,
+    libraryVisit: { scope: 'studio' },
     gamesChanged: noop,
     play: noop,
     player: {

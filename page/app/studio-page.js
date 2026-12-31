@@ -238,7 +238,10 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   })
   const retainingPage = retainingBuild || (!running && emulator.playerVisible)
 
+  const libraryScope = JSON.stringify([continuity.metadataScope, buildCtx.workspace])
+  const libraryVisit = useMemo(() => ({ scope: libraryScope }), [libraryScope])
   const shell = {
+    libraryVisit,
     ambientStudio: Boolean(isAmbientStudio),
     draftFocus,
     preparing: preparing ? flow.data : null,

@@ -1,5 +1,5 @@
 import { ShareButton } from './share/share-button.jsx'
-import { Codicon, jsx, jsxs, Tip, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
+import { Codicon, Fragment, jsx, jsxs, Tip, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { chatless, openGameChat } from '#core/chat-insert.js'
 import { buildPrompt, CartridgeButton, fixPrompt, gameMeta, useVisibleGameImage } from '#areas/games/index.js'
 import { useFlag } from '#core/feature-flags.js'
@@ -9,7 +9,7 @@ import { revealOrCopy } from '#shared/ui/links.js'
 import { installBlocked } from './device/flash.js'
 import { flashLabel, writing } from './device/use-device-ops.js'
 import { jobLabel, running } from './install/use-jobs.js'
-import { fromDiscover, updateLabel } from './install/use-updates.js'
+import { fromDiscover, missingRom, updateLabel } from './install/use-updates.js'
 
 export const COVER_PROMPT =
   'Make this game\u2019s card: draw a 160x144 pixel-art cover in the game\u2019s own palette and write its tagline, description and genres, with chromatic_game_info.'
@@ -22,7 +22,21 @@ const GAME_STATUS = {
   romChanged: ['bad', 'ROM changed']
 }
 
-function primaryAction(ctx, game, onPlay) {
+function hasBuild(game) {
+  return !missingRom(game) && !['failed', 'unbuilt', 'romChanged'].includes(game.state)
+}
+
+function primaryAction(ctx, game, onPlay, changes, canUpdate) {
+  // Make a missing download recoverable from the card. Always show its existing review first.
+  const install = game.install
+  if (missingRom(game) && canUpdate && (install.local || install.origin?.startsWith('https://github.com/'))) {
+    return { icon: 'refresh', label: 'Reinstall', tone: 'outline', title: 'Missing ROM', run: () => changes.preview(game) }
+  }
+
+  if (missingRom(game) && ['ready', 'unchecked'].includes(game.state)) {
+    return { icon: 'play', label: 'Play', disabled: true, title: 'Missing ROM' }
+  }
+
   if (game.state === 'romChanged') {
     return { icon: 'play', label: 'Play', tone: 'outline', disabled: true, title: 'ROM changed since it was installed', run: () => null }
   }
@@ -115,8 +129,8 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
   const more = useRef(null)
   const wrap = useRef(null)
   const title = game.displayTitle || game.title
-  const action = primaryAction(ctx, game, onPlay)
-  const built = !['failed', 'unbuilt', 'romChanged'].includes(game.state)
+  const action = primaryAction(ctx, game, onPlay, changes, canUpdate)
+  const built = hasBuild(game)
   const card = game.card ?? null
   const cover = image?.cover ?? game.cover
   const complete = card?.complete && (game.imageVersion ? cover : true)
@@ -138,9 +152,15 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
       }
     }
     const onKey = event => {
+      if (event.defaultPrevented || (event.target !== window && !wrap.current?.contains(event.target))) return
       if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
         setOpen(false)
         more.current?.focus()
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault()
+        items().at(event.key === 'Home' ? 0 : -1)?.focus()
       } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         const list = items()
         const at = list.indexOf(document.activeElement)
@@ -152,11 +172,12 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
 
     items()[0]?.focus?.()
     window.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
+    // Desktop consumes Escape as it bubbles. Handle it first only inside this open menu.
+    window.addEventListener('keydown', onKey, true)
 
     return () => {
       window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
     }
   }, [open, busy])
 
@@ -191,7 +212,7 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
     return revealOrCopy(ctx, game.projectRoot, 'The game is on the computer running Hermes. Its folder path is copied.')
   }
 
-  const rows = [
+  const rows = open && !busy && [
     ...changeRows(ctx, game, changes, item, canUpdate),
     game.state === 'changed' && game.webExport ? item('play', 'Play last build', () => onPlay(game.id)) : null,
     built ? item('desktop-download', 'Install on Chromatic', () => onInstall(game), { disabled: Boolean(blocked), why: blocked ?? undefined }) : null,
@@ -240,12 +261,13 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
       }),
       edit && !action.opensProject && jsxs('button', {
         className: 'secondary',
+        'data-shelf-action': 'edit',
         disabled: busy || pending,
         onClick: () => openGameChat(ctx, game),
         type: 'button',
         children: [jsx(Codicon, { name: 'edit', size: 14 }), 'Edit']
       }),
-      jsx(ShareButton, { ctx, game, busy: busy || pending, shelf: true })
+      jsx(ShareButton, { ctx, game, busy: busy || pending, shelf: true, onShare: changes.share })
     ]
   })
 }
@@ -286,6 +308,8 @@ function ChangeTag({ game, job, deviceOp, canUpdate }) {
     return tag('bad', flashed)
   }
 
+  if (missingRom(game)) return tag('bad', 'Missing ROM')
+
   if (canUpdate && game.install?.update?.available) {
     return tag('good', updateLabel(game.install.update))
   }
@@ -300,14 +324,12 @@ export function GameCard({ ctx, game, job = null, changes = null, deviceOp = nul
   const card = game.card ?? null
   const summary = card?.tagline || card?.description
   const busy = running(job) || writing(deviceOp)
-  const hasBuild = !['unbuilt', 'failed', 'romChanged'].includes(game.state)
-  const playable = hasBuild && !busy
-  const [tone, status] = GAME_STATUS[game.state] ?? (game.state === 'unchecked' ? [] : GAME_STATUS.unbuilt)
+  const playable = hasBuild(game) && !busy
+  const [tone, status] = missingRom(game) || game.state === 'unchecked' ? [] : GAME_STATUS[game.state] ?? GAME_STATUS.unbuilt
   const meta = status ? gameMeta(game, { kind: false }) : []
   const built = meta[meta.length - 1]
 
-  return jsxs('article', {
-    className: 'cs-gcard',
+  return jsxs(Fragment, {
     children: [
       jsx(CartridgeButton, {
         disabled: !playable,
@@ -315,7 +337,7 @@ export function GameCard({ ctx, game, job = null, changes = null, deviceOp = nul
         imageRef,
         pending,
         label: playable ? `Play ${title}` : title,
-        note: hasBuild ? 'Title screen after first play' : 'No build yet',
+        note: missingRom(game) ? null : hasBuild(game) ? 'Title screen after first play' : 'No build yet',
         onClick: () => onPlay(game.id),
         play: playable,
         title

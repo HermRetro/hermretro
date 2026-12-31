@@ -19,9 +19,11 @@ await runScenarios([
         const warnings = mode === 'source' ? [{ code: 'ROM_OMITTED', message: 'ROM omitted.' }] : []
         return { ok: !blocking.length, review: blocking.length ? null : 'pinned', blocking, rom: null, manifest: [], warnings, name: 'comet' }
       }
-      await mount(page)
+      const studio = await mount(page)
       await settle()
       const doc = dom.window.document
+      const search = doc.querySelector('[aria-label="Search games"]')
+      await typeInto(search, 'Comet Drift')
       await click('Share', doc.querySelector('.cs-gcard'))
       await settle()
       const panel = doc.querySelector('.cs-share')
@@ -38,6 +40,17 @@ await runScenarios([
         assert.match(panel.textContent, /Review export/)
         assert.equal(reviews.length, 2)
       })
+      const before = scenario.games
+      scenario.games = answered({ games: [{ ...game, title: 'New Name', displayTitle: 'New Name', card: null }] })
+      await studio.rerender()
+      check('a refreshed title leaving filtered results keeps the share draft and review', () => {
+        assert.ok(!doc.querySelector('[data-shelf-id]'))
+        assert.ok(panel.isConnected)
+        assert.equal(panel.querySelector('[aria-label="File name"]').value, 'comet-copy')
+        assert.equal(reviews.length, 2)
+      })
+      scenario.games = before
+      await studio.rerender()
       await click('Game only', panel)
       await settle()
       check('an explicit choice stays selected and shows the build problem', () => {
