@@ -12,7 +12,10 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def inspect(root):
     from hermes_cli.plugin_validate import validate_plugin_dir
+    from pm import ensure
 
+    # Desktop validation uses Hermes's pinned Node, even when Node is already on PATH.
+    ensure("node", explicit=True)
     for package in (root / "skills", root):
         report = validate_plugin_dir(package, require_sdk=True)
         if report.failures or report.warnings:
@@ -40,6 +43,7 @@ def main():
                 PATH=os.environ["PATH"],
                 HOME=str(work),
                 HERMES_HOME=str(work / ".hermes"),
+                HERMES_RUNTIME_DIR=str(work / "tools"),
                 TMPDIR=str(work),
                 HERMES_DISABLE_LAZY_INSTALLS="1",
             ),
