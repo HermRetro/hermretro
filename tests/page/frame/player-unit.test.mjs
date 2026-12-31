@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 
+import { mountAudioControl } from '../../../engine/src/web-annotations/audio.js'
 import { installPlaybackHold } from '../../../page/frame/playback.js'
 import { withoutToken } from '../../../page/frame/post.js'
 
@@ -19,32 +20,58 @@ await (async () => {
   })
 })()
 
-test('a late audio block starts a fresh queue without dropping samples or duplicating the next block', () => {
+function audioFixture() {
   const source = readFileSync(new URL('../../../player/web/js/script.js', import.meta.url), 'utf8')
   const queued = []
   const window = new EventTarget()
   const vm = { volume: 0.5 }
-  const frames = 4096
-  const samples = new Uint8Array(2 * frames)
+  const output = {
+    gain: { setValueAtTime() {} },
+    destinations: new Set(),
+    connect(node) { this.destinations.add(node) },
+    disconnect(node) { this.destinations.delete(node) }
+  }
   class AudioContext {
     currentTime = 0
     sampleRate = 48000
     state = 'suspended'
+    destination = {}
     resume() { this.state = 'running' }
     suspend() { this.state = 'suspended' }
+    createGain() { return output }
+    createMediaStreamDestination() { return { stream: { getTracks: () => [] }, disconnect() {} } }
+    createConstantSource() { return { offset: {}, connect() {}, start() {}, stop() {}, disconnect() {} } }
     createBuffer(channels, length) {
       const data = Array.from({ length: channels }, () => new Float32Array(length))
       return { getChannelData: index => data[index] }
     }
     createBufferSource() {
-      return { connect() {}, start(at) { queued.push({ at, buffer: this.buffer }) } }
+      return {
+        connect(node) { this.target = node },
+        start(at) { this.at = at; queued.push(this) },
+        stop() { this.stopped = true },
+        disconnect() { this.target = null }
+      }
     }
   }
-  const Audio = runInNewContext(source.slice(source.indexOf('class Audio {'), source.indexOf('class Video {')) + '\nAudio', {
-    window, vm, AudioContext, AUDIO_FRAMES: frames, AUDIO_LATENCY_SEC: 0.1, makeWasmBuffer: () => samples
+  const constants = source.slice(source.indexOf('const AUDIO_FRAMES'), source.indexOf('const $ = document'))
+  const runtime = source.slice(source.indexOf('function makeWasmBuffer'), source.indexOf('class Video {'))
+  const { Audio, Emulator, frames, event } = runInNewContext(constants + runtime +
+    '\n({ Audio, Emulator, frames: AUDIO_FRAMES, event: EVENT_AUDIO_BUFFER_FULL | EVENT_UNTIL_TICKS })', { window, vm, AudioContext })
+  const module = {
+    HEAP8: new Int8Array(2 * frames),
+    _get_audio_buffer_ptr: () => 0, _get_audio_buffer_capacity: () => 2 * frames,
+    _emulator_run_until_f64: () => event, _emulator_was_ext_ram_updated: () => false
+  }
+  const player = new Audio(module, 1)
+  const emulator = Object.assign(Object.create(Emulator.prototype), {
+    audio: player, e: 1, module, rewind: { isRewinding: false }
   })
-  const player = new Audio({ _get_audio_buffer_ptr: () => 0, _get_audio_buffer_capacity: () => samples.length }, 1)
-  const seconds = frames / Audio.ctx.sampleRate
+  return { player, emulator, Audio, vm, window, output, queued, samples: player.buffer, seconds: frames / Audio.ctx.sampleRate }
+}
+
+test('a late audio block starts a fresh queue without dropping samples or duplicating the next block', () => {
+  const { player, Audio, vm, window, queued, samples, seconds } = audioFixture()
   player.pushBuffer()
   assert.equal(queued.length, 0)
   window.dispatchEvent(new Event('keydown'))
@@ -72,6 +99,47 @@ test('a late audio block starts a fresh queue without dropping samples or duplic
   player.pushBuffer()
   assert.equal(queued[3].at, 2.1 + seconds)
   player.destroy()
+})
+
+test('Studio queues the first block after a stall through the mounted playback and recording controls', t => {
+  const { emulator, player, Audio, vm, window, output, queued, samples, seconds } = audioFixture()
+  const controls = mountAudioControl(player, Audio.ctx, () => vm.volume)
+  t.after(() => { controls.dispose(); player.destroy() })
+  window.dispatchEvent(new Event('keydown'))
+  const capture = controls.capture()
+  assert.ok([...output.destinations].some(node => node.stream === capture.stream))
+  const push = () => emulator.runUntil(1)
+  push()
+  Audio.ctx.currentTime = 0.374
+  samples[0] = 255
+  push()
+  samples[0] = 0
+  samples[1] = 255
+  push()
+  const restart = Audio.ctx.currentTime + 0.1
+  assert.deepEqual(queued.map(node => node.at), [0.1, restart, restart + seconds])
+  assert.ok(queued.every(node => node.target === output))
+  assert.equal(queued[1].buffer.getChannelData(0)[0], 0.5)
+  assert.equal(queued[2].buffer.getChannelData(1)[0], 0.5)
+
+  controls.setMuted(true)
+  assert.ok(queued.every(node => node.stopped && !node.target))
+  push()
+  controls.setMuted(false)
+  player.pause()
+  assert.equal(Audio.ctx.state, 'running')
+  Audio.ctx.currentTime = 2
+  push()
+  player.resume()
+  emulator.rewind.isRewinding = true
+  push()
+  assert.equal(queued.length, 3)
+  emulator.rewind.isRewinding = false
+  push()
+  assert.equal(queued[3].at, 2.1)
+  player.pause()
+  capture.release()
+  assert.equal(Audio.ctx.state, 'suspended')
 })
 
 test('the standard screen presents the original RGBA pixels without a WebGL context', () => {

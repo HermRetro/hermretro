@@ -6,28 +6,49 @@ import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { endurance } from '../../../../tools/dev/studio/endurance.mjs'
 
-function fixture({ interrupted = false, observer = true, audio = true } = {}) {
+function fixture({ interrupted = false, observer = true, audio = true, dropLate = false } = {}) {
   let now = 0
   let disconnected = false
   let disposed = false
   let clicks = 0
   const clock = Object.assign(new EventTarget(), { state: 'suspended', currentTime: 0 })
+  let started = 0
+  const sources = []
+  function start() { started++ }
+  clock.createBufferSource = () => {
+    const source = { buffer: { duration: 0.1 }, start }
+    sources.push(source)
+    return source
+  }
   const document = new EventTarget()
   const ram = { updateExtRam() { now += 3 } }
   const channel = {
     started: false, startSec: 0,
-    pushBuffer() { this.startSec = clock.currentTime + 0.1 }
+    pushBuffer() {
+      if (dropLate && started === 2) return
+      clock.createBufferSource().start(clock.currentTime)
+      this.startSec = clock.currentTime + 0.1
+    }
   }
-  const video = { renderer: { ctx: {} }, renderTexture() { now += 2 } }
+  const video = { renderer: { ctx: {} }, renderTexture() { now += 2 }, uploadTexture() { now += 1 } }
+  const module = { _emulator_run_until_f64() { now += 2 } }
+  const rewind = { pushBuffer() { now += 1 } }
   const player = Object.assign(Object.create({
     requestAnimationFrame() {},
     runUntil(ticks) {
       this.ticks = ticks
-      if (audio) this.audio.pushBuffer()
-      now += 4
+      this.module._emulator_run_until_f64()
+      this.rewind.pushBuffer()
+      this.video.uploadTexture()
+      if (audio) {
+        if (this.audio.startSec < clock.currentTime) this.audio.startSec = 0
+        this.audio.pushBuffer()
+      }
     }
-  }), { audio: channel, video, ticks: 0 })
-  const methods = [ram.updateExtRam, video.renderTexture, channel.pushBuffer]
+  }), { audio: channel, video, ticks: 0, module, rewind })
+  const methods = () => [ram.updateExtRam, video.renderTexture, video.uploadTexture, channel.pushBuffer,
+    clock.createBufferSource, rewind.pushBuffer, module._emulator_run_until_f64]
+  const original = methods()
   const frame = {
     evaluate: (fn, arg) => runInNewContext('(' + fn.toString() + ')(arg)', {
       arg, emulator: player, vm: ram, Audio: { ctx: clock }, document, CPU_TICKS_PER_SECOND: 1000,
@@ -85,7 +106,8 @@ function fixture({ interrupted = false, observer = true, audio = true } = {}) {
     assert.equal(getEventListeners(document, 'hermretro-playback-change').length, 0)
     assert.ok(!Object.hasOwn(player, 'runUntil'))
     assert.ok(!Object.hasOwn(player, 'requestAnimationFrame'))
-    assert.deepEqual([ram.updateExtRam, video.renderTexture, channel.pushBuffer], methods)
+    assert.deepEqual(methods(), original)
+    assert.ok(sources.every(source => source.start === start))
   }
   return { page, restored }
 }
@@ -100,14 +122,25 @@ test('a callback gap is distinct from draw, emulation and save work', async () =
   assert.equal(result.longestCallbackGapMs, 500)
   assert.equal(result.maxDrawMs, 2)
   assert.equal(result.maxRunMs, 4)
-  assert.deepEqual(result.audio, { buffers: 11, late: 1, maxLateMs: 400, clockSeconds: 1 })
+  assert.deepEqual(result.audio, { buffers: 11, scheduled: 11, late: 1, maxLateMs: 400, clockSeconds: 1 })
   assert.deepEqual(result.saves, { writes: 11, maxMs: 3 })
   assert.deepEqual(result.gapsAtLeastMs, { 50: 9, 100: 1, 250: 1, 500: 1 })
   assert.equal(result.worstGaps.length, 8)
-  assert.deepEqual(result.worstGaps[0], { atMs: 34, durationMs: 500, callbackGapMs: 500, drawMs: 2, runMs: 4, saveMs: 3 })
+  assert.deepEqual(result.worstGaps[0], {
+    atMs: 34, durationMs: 500, callbackGapMs: 500, drawMs: 2, runMs: 4, saveMs: 3,
+    phases: { emulation: 2, rewind: 1, upload: 1, audio: 0 }
+  })
+  assert.deepEqual(result.phases.emulation, { calls: 11, totalMs: 22, maxMs: 2 })
+  assert.deepEqual(result.phases.audio, { calls: 11, totalMs: 0, maxMs: 0 })
   assert.equal(result.longTasks.count, 10)
   assert.equal(result.longTasks.worst.length, 8)
   assert.deepEqual(result.longTasks.worst[0], { atMs: 9, durationMs: 109 })
+})
+
+test('a call without a scheduled source fails even when the audio clock advances', async () => {
+  const { page, restored } = fixture({ dropLate: true })
+  await assert.rejects(endurance(page, 1), /Web Audio scheduled 2 of 11/)
+  restored()
 })
 
 test('without long-task support the result marks that metric unavailable', async () => {

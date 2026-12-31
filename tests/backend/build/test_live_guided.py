@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 from backend.build.gateway import plan_audio, stage_tools
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present
 from tests.backend.build.test_game_clips import ROUTES, frame_buffer
 from tests.backend.build.test_plan_previews import LINES, PICKS, ROWS, art, image
 from tests.backend.build.test_plan_stages import CHAT, PlanFixture, png
@@ -53,7 +53,7 @@ class LiveGuided(PlanFixture, unittest.TestCase):
         write_web_manifest(self.root / "build/web")
         record_build(self.root)
         self.registry.upsert(str(self.root), web_export=time.time())
-        presented = self.call(library_tools.present_game_handler, {"unfinished": "Try both routes."})
+        presented = self.call(present.present_game_handler, {"unfinished": "Try both routes."})
         self.assertTrue(presented["ok"], presented)
         self.assertIn("chromatic_plan_ask", presented["nextStep"])
         self.assertIn("sample", self.blocked("chromatic_scene_create"))

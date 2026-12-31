@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from backend.build import plan_stages
 from backend.build.gateway import plan_previews, stage_tools
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present
 from tests.backend.build.test_plan_stages import BRIEF, CHAT, PlanFixture
 from tests.support import record_build
 
@@ -58,8 +58,8 @@ class DesignTopics(PlanFixture, unittest.TestCase):
         self.assertTrue(self.approve("compare", pick=1)["ok"])
         self.assertEqual(self.plan()["openTopics"], chosen)
         record_build(self.root)
-        self.assertEqual(self.call(library_tools.present_game_handler, {})["code"], "REVIEW_REQUIRED")
-        self.assertTrue(self.call(library_tools.present_game_handler, {"unfinished": "Try the turns."})["ok"])
+        self.assertEqual(self.call(present.present_game_handler, {})["code"], "REVIEW_REQUIRED")
+        self.assertTrue(self.call(present.present_game_handler, {"unfinished": "Try the turns."})["ok"])
         self.assertTrue(self.ask("How should flight feel?", topics=["flight FEEL"])["ok"])
         self.assertTrue(self.plan()["trySample"])
         self.assertEqual(self.plan()["subjects"], ["Flight feel"])
@@ -77,7 +77,7 @@ class DesignTopics(PlanFixture, unittest.TestCase):
         self.assertTrue(self.answer(None)["ok"])
         self.assertFalse(self.plan()["openTopics"])
         self.assertIsNone(self.blocked("chromatic_build_report"))
-        self.assertTrue(self.call(library_tools.present_game_handler, {})["ok"])
+        self.assertTrue(self.call(present.present_game_handler, {})["ok"])
         self.assertTrue(self.plan()["delivered"])
         self.assertIsNone(self.blocked("patch"))
         self.assertTrue(self.revisit("brief")["ok"])

@@ -128,14 +128,21 @@ export function useFirstRun(ctx) {
         ready(data)
       } else later(0)
     }
-    // Only the first read on remount can reuse a route. Periodic checks,
-    // gateway reconnects and explicit retries rediscover the roster.
+    // Only the first read on remount can reuse a route. A scoped progress
+    // lookup lasts only until reconnect, explicit retry or a different visit.
     let reopening = !snapshot && !lastOperation.current ? confirmed : null
-    let refreshStudio
+    let refreshStudio, polling, rescan
+    const wakeDiscovery = () => {
+      if (timer !== undefined) later(0)
+      else rescan = true // A poll is in flight. Let it finish before deciding whether to scan again.
+    }
     async function tick() {
+      timer = undefined
+      rescan = false
       readyScheduled = false
       const previous = reopening
-      reopening = null
+      const known = polling
+      reopening = polling = null
       let verifying = false, deferring = false, creating = false, published = false, earlyError
       try {
         // A probe may have committed before its reply was lost. Ask the same gateway what it saved.
@@ -144,7 +151,7 @@ export function useFirstRun(ctx) {
         let binding = uncertainVerification
           ? { ...uncertainVerification, data: await readWithin(requestAt(uncertainVerification, RPC_FIRST_RUN), DISCOVERY_WINDOW, 'Hermes did not respond.', reads.signal) }
           : fresh && fresh.owner === owner && fresh.revision === revision && bindingCurrent(fresh)
-            ? fresh : await readFirstRun(owner, previous, reads.signal)
+            ? fresh : await readFirstRun(owner, { previous, known, signal: reads.signal })
         if (!mounted) return
         const before = binding.data
         if (!uncertainVerification && (before.state === 'recover' ||
@@ -163,7 +170,7 @@ export function useFirstRun(ctx) {
             return
           }
           // Only the window that just accepted Start setup may request a foreground handoff.
-          if (binding === fresh && guided(created)) refreshStudio = newStudioRefresh(created, live, reads.signal)
+          if (binding === fresh && guided(created)) refreshStudio = newStudioRefresh(created, live, reads.signal, wakeDiscovery)
           binding = { ...binding, data: created }
           published = true
         }
@@ -272,8 +279,10 @@ export function useFirstRun(ctx) {
         if (published) { later(0); return }
         if (retry) { later(4000); return }
         if (discovering && binding.studioMissing && progress.run_id === data.operation && !progress.cancel_requested_at) {
+          if (rescan) { later(0); return }
           refreshStudio?.()
         }
+        if (data.studio_route && guided(data)) polling = binding
         if (progress.state === 'done' && data.studio_route && !applying) {
           if (guided(data)) {
             if (data.game_checked) { later(4000); return }

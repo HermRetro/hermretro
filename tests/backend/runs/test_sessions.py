@@ -18,7 +18,7 @@ from backend.benchmark import hooks
 from backend.library import games
 from backend.build.gateway import report_tools
 from backend.publish.gateway import publish_tools
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present
 from backend.setup import hooks as setup_hooks
 from backend.toolchain import provision
 from backend.setup import tools as setup_tools
@@ -342,10 +342,10 @@ class TheTools(SessionCase):
         self.registry.upsert(str(project), build=recorded_build(project))
         kwargs = {"conversation_id": "bench-chat", "session_id": "bench-chat"}
         with mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None)):
-            held = json.loads(library_tools.present_game_handler({}, **kwargs))
+            held = json.loads(present.present_game_handler({}, **kwargs))
             self.assertEqual(held["code"], "PLAYTEST_FIRST")
             passing_plan(project)
-            answer = json.loads(library_tools.present_game_handler({}, **kwargs))
+            answer = json.loads(present.present_game_handler({}, **kwargs))
         self.assertEqual((answer["ok"], answer.get("recorded"), "url" in answer), (True, True, False))
         self.assertEqual(self.registry.presentations(), [])
         self.assertEqual([game["title"] for game in self.registry.library()], ["Frog Post"])

@@ -46,9 +46,12 @@ where supported. If a terminal disconnects, the sandbox slot keeps its last comp
 `endurance.json`. Check `startedAt` and `seconds` before using the result. These probes run only on
 request in the development browser.
 
-The probe clicks the canvas to start Web Audio if needed and checks that buffers and the audio clock advance.
-It counts late buffers, saves and gaps of at least 50, 100, 250 and 500 ms. For the eight longest gaps
-above the first threshold, compare animation callback waits with drawing, emulation and save time.
+Leave game audio enabled. The probe waits for the mounted controls and clicks the canvas to start Web
+Audio if needed. It checks the audio clock and verifies that each buffer schedules a source. Lateness
+is measured against the end of the previous scheduled buffer, even if the player resets its queue.
+It counts saves and gaps of at least 50, 100, 250 and 500 ms. For the eight longest gaps of at least
+50 ms it reports callback intervals, drawing, saves and emulator work. Emulation, rewind, texture
+uploads and audio are measured inside the emulator run. Wall times include scheduling delays.
 The eight longest browser tasks are included where supported. These timings contain no game or save data.
 
 On a Linux machine with Vulkan, start the sandbox with `HERMRETRO_STUDIO_GPU=1 python tools/dev studio up`
@@ -723,7 +726,10 @@ For a cold diagnostic, `--trace-activation` (Python 3.12+) measures inclusive CL
 Python monitoring in the test processes. Discovery, SDK registration, package manager work and first-run
 spans may overlap. Do not add them together. A missing phase cannot establish zero cost. The separate
 reopen breakdown measures launch through imports, the first RPC, listing games, verifying the save and
-ROM identity, and cleanup. The outer timer also covers process exit. Compare like modes
+ROM identity, and cleanup. The outer timer also covers process exit. The first installed studio RPC
+checks that presentation, history, export and contribution implementations are still deferred.
+Use the module count together with the first call times of the game tools to check the cost of first use.
+Compare like modes
 on the same host and Hermes revision, and keep the uninstrumented command for baseline measurements. Profile publication,
 first installed studio RPC and build/play verification are distinct milestones. On Linux
 set `HERMRETRO_DESKTOP_TMP=/var/tmp` if the memory-backed temporary directory is too small.

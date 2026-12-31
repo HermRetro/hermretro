@@ -69,20 +69,37 @@ class PageActivation:
         self.lock = threading.Lock()
         self.handlers = {}
 
-    def rpc(self, name):
+    def _resolve(self, handlers, name, load):
+        """Only the first use of a handler needs to check for an in-place update."""
         with self.lock:
-            if name not in self.handlers:
+            if name in handlers:
+                return handlers[name]
+            if fingerprint.activation_fingerprint() != self.revision:
+                return None
+            try:
+                handler = load()
+            except Exception:
+                # An update can replace or remove the module while it is loading.
                 if fingerprint.activation_fingerprint() != self.revision:
-                    return _restart_status if name == "status" else _reloaded
-                module, symbol = RPC_FACTORIES[name]
-                factory = getattr(import_module(f"{self.package}.{module}"), symbol)
-                if getattr(factory, "_hermretro_rpc", None) != name:
-                    raise RuntimeError(f"Invalid HermRetro RPC declaration for {name}")
-                handler = factory(self.ctx)
-                if fingerprint.activation_fingerprint() != self.revision:
-                    return _restart_status if name == "status" else _reloaded
-                self.handlers[name] = handler
-            return self.handlers[name]
+                    return None
+                raise
+            if fingerprint.activation_fingerprint() != self.revision:
+                return None
+            handlers[name] = handler
+            return handler
+
+    def rpc(self, name):
+        def load():
+            module, symbol = RPC_FACTORIES[name]
+            factory = getattr(import_module(f"{self.package}.{module}"), symbol)
+            if getattr(factory, "_hermretro_rpc", None) != name:
+                raise RuntimeError(f"Invalid HermRetro RPC declaration for {name}")
+            return factory(self.ctx)
+
+        handler = self._resolve(self.handlers, name, load)
+        if handler is None:
+            return _restart_status if name == "status" else _reloaded
+        return handler
 
 
 def _restart_status(params, **kwargs):
@@ -107,10 +124,15 @@ class Activation(PageActivation):
         # Bind the serving directory and update fingerprint now. Other page handlers
         # use the same revision-checked lazy lookup as the installer.
         self.handlers.update((name, factory(ctx)) for name, factory in declared.rpcs)
-        self.tools = {item.name: item.handler_for(ctx) for item in declared.tools}
+        self.tools = {item.name: item.handler_for(ctx) for item in declared.tools if item.load is None}
         self.hooks = {name: declared.hook(name, ctx) for name in declared.hook_names()}
         self.approvals = dispatch.Approvals()
         self.actions = {item.name: item.approval_actions for item in declared.tools if item.approval_actions}
+
+    def tool(self, item):
+        if item.load is None:
+            return self.tools[item.name]
+        return self._resolve(self.tools, item.name, item.load)
 
     def guarded(self, name, args):
         from . import host
@@ -139,8 +161,11 @@ def _tool(active, item):
         refusal = scope.authorize(name, args, call.session_id, call.conversation_id)
         if refusal:
             return json.dumps({"error": refusal["message"], "code": "ENGINE_MISMATCH", "dispatched": False})
+        handler = activation.tool(item)
+        if handler is None:
+            return dispatch.changed()
         with image_access.delivering(call.session_id):
-            return activation.tools[name](
+            return handler(
                 args,
                 session_id=call.session_id,
                 conversation_id=call.conversation_id,

@@ -1,18 +1,14 @@
 from __future__ import annotations
 
-from pathlib import Path
 
 from .. import game, player
 from ..hermes import host
 from ..hermes.declare import rpc
 from . import previews, review, snapshots
+from . import snapshots_dir as _snapshots_dir
 from .build_refs import confirm_build_calls
 
 logger = host.logger
-
-
-def _snapshots_dir() -> Path:
-    return host.data_dir() / "snapshots"
 
 
 @rpc("builds")

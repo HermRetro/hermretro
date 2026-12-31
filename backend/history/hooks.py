@@ -5,8 +5,7 @@ from pathlib import Path
 from .. import game
 from ..hermes import host
 from ..hermes.declare import hook
-from . import previews, snapshots
-from .rpcs import _snapshots_dir
+from . import previews, snapshots, snapshots_dir
 
 logger = host.logger
 
@@ -59,7 +58,7 @@ def snapshot_after_build(
             if bound and bound["id"] == library_id and (stored := bound["session"].get("storedId")):
                 build_call = (stored, tool_call_id)
         taken = snapshots.take(
-            _snapshots_dir(),
+            snapshots_dir(),
             library_id,
             root,
             "build",
@@ -75,6 +74,6 @@ def snapshot_after_build(
 
     if taken.get("id") and build_ref and (sha := game.project.built_rom_sha256(structured)):
         try:
-            previews.remember(_snapshots_dir() / library_id, Path(root), taken["id"], build_ref, sha)
+            previews.remember(snapshots_dir() / library_id, Path(root), taken["id"], build_ref, sha)
         except Exception:
             logger.warning("hermretro: could not keep the build preview", exc_info=True)

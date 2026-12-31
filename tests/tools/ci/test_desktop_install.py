@@ -28,6 +28,20 @@ class DesktopInstall(unittest.TestCase):
                     with self.assertRaisesRegex(SystemExit, "studio-only"):
                         studio_check.installer_modules()
 
+    def test_studio_startup_defers_implementations_in_its_own_namespace(self):
+        with patch.object(studio_check, "module") as module, patch.object(studio_check, "sys") as interpreter:
+            module.return_value.__name__ = "example.backend.system.paths"
+            interpreter.modules = {
+                "example.backend.system.paths": object(),
+                "example.backend.library.gateway.tools": object(),
+                "other.backend.player.server": object(),
+            }
+            self.assertEqual(studio_check.startup_modules(), 2)
+            for name in ("player.server", "history.rpcs", "publish.gateway.export_game", "contributions.service"):
+                with self.subTest(name=name), patch.dict(interpreter.modules, {f"example.backend.{name}": object()}):
+                    with self.assertRaisesRegex(SystemExit, "before first use"):
+                        studio_check.startup_modules()
+
     def test_preflight_is_explicit_and_uses_the_disposable_home(self):
         with patch.object(subprocess, "run") as run:
             self.assertEqual(desktop.main(["--studio", "--preflight", "--warm-welcome"]), 0)

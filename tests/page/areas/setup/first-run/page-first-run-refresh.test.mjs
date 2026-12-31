@@ -160,6 +160,169 @@ await runScenarios([
       })
     }
   },
+  ...['status', 'roster', 'missing'].map(reason => ({
+    name: 'page-first-run-retry-' + reason,
+    body: async harness => {
+      const { act, check, scenario, until } = harness
+      const studio = setup(harness)
+      const { calls, clock, status, roster } = studio
+      const pending = Promise.withResolvers()
+      if (reason === 'status') studio.status = pending.promise
+      else studio.roster = reason === 'missing' ? { ...roster, agents: [] } : pending.promise
+      await studio.start()
+      if (reason === 'status') await clock.fire(2000)
+      if (reason === 'roster') await act(async () => pending.reject(new Error('Disconnected')))
+      studio.status = status
+      studio.roster = roster
+      await clock.fire(1000)
+      check('a transient ' + reason + ' failure is throttled', () => {
+        assert.equal(calls.status, 1)
+        assert.deepEqual(calls.holds, [])
+      })
+      const held = Promise.withResolvers()
+      studio.hold = held.promise
+      const now = Date.now
+      try {
+        Date.now = () => now() + 5000
+        await clock.fire(1000)
+      } finally {
+        Date.now = now
+      }
+      assert.equal(calls.holds.length, 1)
+      scenario.routes = [route]
+      await act(async () => held.resolve())
+      await until('a released hold wakes discovery immediately', () => calls.models.length)
+      check('recovery after ' + reason + ' uses a live route before the next progress timer', () => {
+        assert.equal(calls.status, 2)
+        assert.equal(calls.releases, 1)
+        assert.deepEqual(calls.models, [route])
+      })
+    }
+  })),
+  ...[false, true].map(found => ({
+    name: 'page-first-run-release-during-scan-' + found,
+    body: async harness => {
+      const { act, check, scenario, until } = harness
+      const studio = setup(harness)
+      const held = Promise.withResolvers()
+      studio.hold = held.promise
+      await studio.start()
+      const pending = Promise.withResolvers()
+      scenario.routes = pending.promise
+      await studio.clock.fire(1000)
+      const scans = () => scenario.calls.filter(([method]) => method === 'profileRoutes').length
+      const before = scans()
+      scenario.routes = [route]
+      await act(async () => held.resolve())
+      assert.equal(scans(), before)
+      await act(async () => pending.resolve(found ? [route] : []))
+      await until('the active scan or one follow-up opens the picker', () => studio.calls.models.length)
+      check('a release during discovery never duplicates an active or successful scan', () => {
+        assert.equal(scans(), before + (found ? 0 : 1))
+        assert.equal(studio.calls.releases, 1)
+        assert.deepEqual(studio.calls.models, [route])
+      })
+    }
+  })),
+  {
+    name: 'page-first-run-rejected-open',
+    body: async harness => {
+      const { act, check } = harness
+      const studio = setup(harness)
+      const held = Promise.withResolvers()
+      studio.hold = held.promise
+      await studio.start()
+      await act(async () => held.reject(new Error('Lost reply')))
+      const now = Date.now
+      try {
+        Date.now = () => now() + 5000
+        await studio.clock.fire(1000)
+      } finally {
+        Date.now = now
+      }
+      check('an uncertain foreground open is never repeated', () => {
+        assert.equal(studio.calls.holds.length, 1)
+        assert.equal(studio.calls.status, 1)
+        assert.equal(studio.calls.releases, 0)
+      })
+    }
+  },
+  {
+    name: 'page-first-run-scoped-poll',
+    body: async harness => {
+      const { host, check, scenario, act, until } = harness
+      const studio = setup(harness)
+      scenario.routes = [route]
+      const full = host.profileRoutes
+      const scopes = []
+      // Bundlers and SDK wrappers can hide the optional parameter.
+      host.profileRoutes = async (...args) => {
+        const [connection] = args
+        scopes.push(connection)
+        return connection ? [{ ...route }] : full()
+      }
+      await studio.start()
+      await until('studio models', () => studio.calls.models.length)
+      const probes = () => scenario.calls.filter(([kind, , method]) => kind === 'requestProfile' && method === first).length
+      await studio.clock.fire(1000)
+      check('progress reads use the confirmed connection and still require a live studio reply', () => {
+        assert.deepEqual(scopes, [undefined, 'local'])
+        assert.equal(probes(), 2)
+        assert.equal(studio.calls.models.length, 1)
+      })
+      studio.data.operation = 'replacement'
+      await studio.clock.fire(1000)
+      check('a new operation rediscovers the roster', () => assert.deepEqual(scopes, [undefined, 'local', undefined]))
+      await act(async () => { scenario.gateway = 'offline' })
+      await act(async () => { scenario.gateway = 'open' })
+      await until('a fresh read after reconnect', () => scopes.length > 3)
+      check('a gateway reconnect rediscovers the roster', () => assert.equal(scopes[3], undefined))
+    }
+  },
+  ...['missing', 'ambiguous', 'remote', 'rejected', 'timeout', 'stale'].map(reason => ({
+    name: 'page-first-run-scoped-fallback-' + reason,
+    body: async harness => {
+      const { host, check, scenario, until } = harness
+      const studio = setup(harness)
+      scenario.routes = [route]
+      const full = host.profileRoutes
+      const scopes = []
+      host.profileRoutes = async connection => {
+        scopes.push(connection)
+        if (!connection) return full()
+        if (reason === 'timeout') return new Promise(() => {})
+        if (reason === 'rejected') throw new Error('No scoped roster')
+        if (reason === 'missing') return []
+        if (reason === 'ambiguous') return [route, route]
+        if (reason === 'remote') return [{ ...route, connectionId: 'elsewhere' }]
+        return [route]
+      }
+      await studio.start()
+      await until('studio models', () => studio.calls.models.length)
+      const newer = { ...route, profile: 'new entry' }
+      scenario.routes = [newer]
+      const request = scenario.requestProfileHook
+      const targets = []
+      scenario.requestProfileHook = (target, method, args) => {
+        if (method === first) targets.push(target)
+        const answer = request(target, method, args)
+        return method === first && target === route ? { ...answer, snapshot: 'stale' } : answer
+      }
+      await studio.clock.fire(1000)
+      if (reason === 'timeout') await studio.clock.fire(1000)
+      check('scoped roster ' + reason + ' falls back to a fresh roster and checks the replacement', () => {
+        assert.deepEqual(scopes, [undefined, 'local', undefined])
+        assert.deepEqual(targets, reason === 'stale' ? [route, newer] : [newer])
+        assert.equal(studio.calls.holds.length, 0)
+      })
+      if (reason === 'timeout' || reason === 'rejected') {
+        await studio.clock.fire(1000)
+        check('a ' + reason + ' scoped lookup does not delay future progress', () => {
+          assert.deepEqual(scopes, [undefined, 'local', undefined, undefined])
+        })
+      }
+    }
+  })),
   ...['observer', 'remote', 'old-host', 'hidden', 'ambiguous', 'alias', 'other-owner', 'reachable'].map(reason => ({
     name: 'page-first-run-no-refresh-' + reason,
     body: async harness => {

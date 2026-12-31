@@ -10,7 +10,10 @@ async function measure(seconds) {
   const samples = []
   const worstGaps = []
   const gapsAtLeastMs = { 50: 0, 100: 0, 250: 0, 500: 0 }
-  const sound = { buffers: 0, late: 0, maxLateMs: 0 }
+  const sound = { buffers: 0, scheduled: 0, late: 0, maxLateMs: 0 }
+  let scheduledUntil = audio.startSec
+  const phases = {}
+  const frameMs = {}
   const saves = { writes: 0, maxMs: 0 }
   const round = n => Math.round(n * 100) / 100
   let displayed = 0
@@ -44,9 +47,11 @@ async function measure(seconds) {
       }
       retain(worstGaps, {
         atMs: round(previous - start), durationMs: round(duration), callbackGapMs: round(callbackGap),
-        drawMs: round(drawMs), runMs: round(runMs), saveMs: round(saveMs)
+        drawMs: round(drawMs), runMs: round(runMs), saveMs: round(saveMs),
+        phases: Object.fromEntries(Object.entries(frameMs).map(([k, ms]) => [k, round(ms)]))
       })
     }
+    for (const key in frameMs) frameMs[key] = 0
     previous = now
     callbackGap = drawMs = runMs = saveMs = 0
   }
@@ -79,6 +84,23 @@ async function measure(seconds) {
       if (target[key] !== wrapper) return
       if (own) target[key] = method
       else delete target[key]
+    })
+  }
+
+  // Time synchronous work within runUntil. Each gap retains only its totals,
+  // even if the emulator produced several frames in a catch-up callback.
+  function timePhase(target, key, name) {
+    const stats = phases[name] = { calls: 0, totalMs: 0, maxMs: 0 }
+    frameMs[name] = 0
+    wrap(target, key, fn => function (...args) {
+      const at = performance.now()
+      const result = fn.apply(this, args)
+      const elapsed = performance.now() - at
+      stats.calls++
+      stats.totalMs += elapsed
+      stats.maxMs = Math.max(stats.maxMs, elapsed)
+      frameMs[name] += elapsed
+      return result
     })
   }
 
@@ -125,13 +147,41 @@ async function measure(seconds) {
       saves.maxMs = Math.max(saves.maxMs, round(elapsed))
       return result
     })
+    timePhase(player.module, '_emulator_run_until_f64', 'emulation')
+    timePhase(player.rewind, 'pushBuffer', 'rewind')
+    timePhase(video, 'uploadTexture', 'upload')
+    timePhase(audio, 'pushBuffer', 'audio')
+    // Measure the Web Audio schedule independently of the player's queue reset.
+    // Only count a successful start inside this player's synchronous pushBuffer.
+    let pushing = false
+    wrap(context, 'createBufferSource', create => function () {
+      const source = create.call(this)
+      if (pushing) {
+        wrap(source, 'start', start => function (when, ...args) {
+          const result = start.call(this, when, ...args)
+          scheduledUntil = when + this.buffer.duration
+          sound.scheduled++
+          return result
+        })
+      }
+      return source
+    })
     wrap(audio, 'pushBuffer', push => function () {
       sound.buffers++
-      if (this.startSec && this.startSec < context.currentTime) {
+      const now = context.currentTime
+      if (scheduledUntil && scheduledUntil < now) {
         sound.late++
-        sound.maxLateMs = Math.max(sound.maxLateMs, round(1000 * (context.currentTime - this.startSec)))
+        sound.maxLateMs = Math.max(sound.maxLateMs, round(1000 * (now - scheduledUntil)))
       }
-      return push.call(this)
+      const depth = restore.length
+      pushing = true
+      try {
+        return push.call(this)
+      } finally {
+        pushing = false
+        // Do not retain source nodes beyond this push, even if scheduling fails.
+        while (restore.length > depth) restore.pop()()
+      }
     })
     snapshot()
     if (seconds > 60) {
@@ -150,6 +200,13 @@ async function measure(seconds) {
     }
     sound.clockSeconds = round(context.currentTime - initialAudio)
     if (!sound.buffers || !sound.clockSeconds) throw new Error('The player audio clock or buffers stopped.')
+    if (sound.buffers !== sound.scheduled) {
+      throw new Error(`Web Audio scheduled ${sound.scheduled} of ${sound.buffers} buffers. Check for mute or dropped audio.`)
+    }
+    for (const stats of Object.values(phases)) {
+      stats.totalMs = round(stats.totalMs)
+      stats.maxMs = round(stats.maxMs)
+    }
     const last = samples.at(-1)
     return {
       renderer: video.renderer?.gl ? 'WebGL' : video.renderer?.ctx ? 'Canvas2D' : 'unknown',
@@ -157,7 +214,7 @@ async function measure(seconds) {
       speedPercent: Math.round(1000 * last.simulatedSeconds / last.seconds) / 10,
       longestGapMs: Math.round(longestGap), samples,
       longestCallbackGapMs: round(longestCallbackGap), maxDrawMs: round(maxDraw), maxRunMs: round(maxRun),
-      gapsAtLeastMs, worstGaps, audio: sound, saves, longTasks: observer ? longTasks : null
+      gapsAtLeastMs, worstGaps, phases, audio: sound, saves, longTasks: observer ? longTasks : null
     }
   } finally {
     clearInterval(timer)
@@ -165,7 +222,7 @@ async function measure(seconds) {
     context.removeEventListener('statechange', checkPlayback)
     document.removeEventListener('visibilitychange', checkPlayback)
     document.removeEventListener('hermretro-playback-change', checkPlayback)
-    for (const undo of restore) undo()
+    for (const undo of restore.reverse()) undo()
   }
 }
 
@@ -188,7 +245,8 @@ export async function endurance(page, seconds) {
     })
     // Click inside the player. A key press can go to the parent when the frame has no focus.
     if (!started) await frame.locator('#mainCanvas').click({ timeout: 3000 })
-    await frame.waitForFunction(() => emulator.audio.started && Audio.ctx.state === 'running', null, { timeout: 3000 })
+    await frame.waitForFunction(() => emulator.audio.started && Audio.ctx.state === 'running' &&
+      Object.hasOwn(emulator.audio, 'pushBuffer'), null, { timeout: 3000 })
     const result = await frame.evaluate(measure, seconds)
     if (errors.length) throw new Error(errors.join('\n'))
     return result

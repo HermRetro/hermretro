@@ -12,7 +12,7 @@ from backend import game
 from backend.hermes import host as hermes_host
 from backend.game import play
 from backend.build import pipeline
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present
 from backend.player import rpcs as player_rpcs, server as player_server
 from tests.backend.player.http_client import fetch
 from tests.support import complete_card, isolated_home, make_library_game, make_rom, record_build
@@ -60,9 +60,9 @@ class CGamePlay(unittest.TestCase):
 
     def present(self):
         with mock.patch.object(
-            library_tools.player_server, "get_server", **{"return_value.play_url.return_value": "http://player/"}
+            present.player_server, "get_server", **{"return_value.play_url.return_value": "http://player/"}
         ):
-            answer = library_tools.present_game_handler({}, conversation_id=self.chat, session_id=self.chat)
+            answer = present.present_game_handler({}, conversation_id=self.chat, session_id=self.chat)
         return json.loads(answer)
 
     def play(self):

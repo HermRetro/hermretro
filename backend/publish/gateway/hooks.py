@@ -8,7 +8,7 @@ from ...hermes import host
 from ...hermes.declare import on_studio_start
 from ...game import release
 from . import reviews
-from .publish_tools import APPROVAL_ACTIONS
+from .tools import APPROVAL_ACTIONS
 
 PUBLISH_TOOL = "chromatic_game_publish"
 

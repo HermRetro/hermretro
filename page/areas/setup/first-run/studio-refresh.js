@@ -18,9 +18,9 @@ function localStudio(roster) {
   return { connectionId, mode: 'local', profile, targetProfile }
 }
 
-export function newStudioRefresh(created, live, signal) {
+export function newStudioRefresh(created, live, signal, wake) {
   if (![host.status, host.agents, host.retainProfile, host.profileRoutes, host.requestProfile].every(fn => typeof fn === 'function')) return
-  let next = 0
+  let next = 0, requested = false
   const current = () => {
     const binding = live.current
     return !signal.aborted && document.visibilityState !== 'hidden' && binding?.studioMissing &&
@@ -32,23 +32,25 @@ export function newStudioRefresh(created, live, signal) {
     const status = await readWithin(host.status(), 2000, 'Studio status unavailable', signal)
     if (!current()) return
     const served = status?.gateway_shared_with
-    if (!status?.gateway_running || !Array.isArray(served) || !served.includes(live.current.owner.profile) || !served.includes(STUDIO_PROFILE)) {
-      next = Date.now() + 4000
-      return
-    }
+    if (!status?.gateway_running || !Array.isArray(served) ||
+        !served.includes(live.current.owner.profile) || !served.includes(STUDIO_PROFILE)) return
     const roster = await readWithin(host.agents(), 2000, 'Studio roster unavailable', signal)
     const route = localStudio(roster)
     if (!route || !current()) return
-    // Release even if the hold arrives after navigation. The next ordinary poll still has to
-    // discover the descriptor and verify the live installation, session, operation and snapshot.
+    // Never retry a foreground open, even if Hermes loses the reply. Release a late
+    // hold after navigation too. Only normal discovery can verify the new route.
+    requested = true
     const release = await host.retainProfile(route, { spawnPriority: 'foreground' })
     release()
+    if (current()) wake()
   }
   return () => {
     if (Date.now() < next || !current()) return
-    // At most one outstanding read and one foreground request. On any failure leave discovery
-    // to the normal polls, which also continue while the SDK is busy.
+    // Only the ongoing discovery window drives retries. A slow or unavailable
+    // status or roster must not block the next opportunity or ordinary progress.
     next = Infinity
-    void refresh().catch(() => {})
+    void refresh().catch(() => {}).finally(() => {
+      if (!requested) next = Date.now() + 4000
+    })
   }
 }

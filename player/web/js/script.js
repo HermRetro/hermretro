@@ -378,6 +378,11 @@ class Emulator {
         this.frameDirty = true;
       }
       if (event & EVENT_AUDIO_BUFFER_FULL && !this.isRewinding) {
+        // Studio replaces pushBuffer for playback and recording. Start a new
+        // queue before handing it this block so a stale deadline can't drop it.
+        if (this.audio.startSec && this.audio.startSec < Audio.ctx.currentTime) {
+          this.audio.startSec = 0;
+        }
         this.audio.pushBuffer();
       }
       if (event & EVENT_UNTIL_TICKS) {

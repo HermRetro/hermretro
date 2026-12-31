@@ -66,6 +66,17 @@ def installer_modules():
     return len(loaded)
 
 
+def startup_modules():
+    """Check only the installed plugin. Other Hermes plugins may have a backend too."""
+    prefix = module("paths").__name__.removesuffix("system.paths")
+    loaded = {name.removeprefix(prefix) for name in sys.modules.copy() if name.startswith(prefix)}
+    deferred = {"player.server", "history.rpcs", "publish.gateway.export_game", "contributions.service"}
+    early = sorted(loaded & deferred)
+    if early:
+        raise SystemExit(f"FIX: studio loaded feature implementations before first use: {', '.join(early)}")
+    return len(loaded)
+
+
 def setup():
     welcome = json.loads(Path("welcome.json").read_text())
     mode = "Cold"
@@ -157,6 +168,7 @@ def play():
             golden_path.exercise_game(suite, studio, root)
         if not suite.checks or not all(item["passed"] for item in suite.checks) or suite.checks[-1]["id"] != "GP10":
             raise SystemExit(f"installed game failed: {[item for item in suite.checks if not item['passed']]}")
+        print("Studio first tool calls (ms) " + json.dumps(studio.first_calls), flush=True)
         print(f"Installed studio built, played and rebuilt in {time.monotonic() - started:.1f}s", flush=True)
     finally:
         studio.close()
@@ -190,6 +202,7 @@ def lifecycle(action, session):
     with trace(action) if TRACE else nullcontext():
         status = rpc("first_run")
     ready = time.monotonic()
+    print(f"Studio {action} first RPC loaded {startup_modules()} backend modules", flush=True)
     if status["session"] != session or not status["studio_route"]:
         raise SystemExit("lost the new studio's session or loaded the wrong plugin")
     try:
@@ -226,6 +239,7 @@ def lifecycle(action, session):
                 raise SystemExit("active studio was not recognized")
             measure("verified repair", time.monotonic() - started)
             play()
+        listing = time.monotonic()
         saved = rpc("games")["games"]
         listed = time.monotonic()
         if len(saved) != 1:
@@ -255,7 +269,8 @@ def lifecycle(action, session):
         phases = {
             "process and imports": entered - float(os.environ["HERMRETRO_TEST_OPENED"]),
             "first studio RPC": ready - entered,
-            "games": listed - ready,
+            "startup checks": listing - ready,
+            "games": listed - listing,
             "saved identity and ROM": verified - listed,
             "cleanup": time.monotonic() - verified,
         }

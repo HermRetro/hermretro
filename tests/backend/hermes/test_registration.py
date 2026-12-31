@@ -152,6 +152,53 @@ class Registration(unittest.TestCase):
                         self.assertTrue(answer["ok"])
                 load.assert_called_once_with(f"{self.plugin.__name__}.backend.{module}")
 
+    def test_deferred_tools_keep_approvals_and_resolve_once_per_activation(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        scope = plugin_module(self.plugin, "backend.hermes.scope")
+        host = plugin_module(self.plugin, "backend.hermes.host")
+        tools = dict(self.recorded("hermretro").given["tool"])
+        another = dict(self.recorded("hermretro").given["tool"])
+        with (
+            mock.patch.object(
+                sdk.fingerprint, "activation_fingerprint", wraps=sdk.fingerprint.activation_fingerprint
+            ) as revision,
+            mock.patch.object(scope, "authorize", return_value=None),
+            mock.patch.object(host, "is_child", return_value=True),
+        ):
+            for action in ("push", "export"):
+                refused = json.loads(tools["chromatic_game_publish"]({"action": action}))
+                self.assertFalse(refused["dispatched"])
+            revision.assert_not_called()
+            for name, params in (
+                ("chromatic_game_publish", {"action": "check"}),
+                ("chromatic_game_contribute", {"action": "status"}),
+                ("chromatic_present_game", {}),
+            ):
+                with self.subTest(name=name):
+                    revision.reset_mock()
+                    for _ in range(2):
+                        self.assertEqual(json.loads(tools[name](params))["code"], "PARENT_ONLY")
+                    self.assertEqual(revision.call_count, 2)
+                    self.assertEqual(json.loads(another[name](params))["code"], "PARENT_ONLY")
+                    self.assertEqual(revision.call_count, 4)
+
+    def test_deferred_tool_refuses_an_update_before_or_during_its_first_import(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        scope = plugin_module(self.plugin, "backend.hermes.scope")
+        implementations = plugin_module(self.plugin, "backend.publish.gateway.publish_tools")
+        with (
+            mock.patch.object(sdk.fingerprint, "activation_fingerprint", return_value="original") as revision,
+            mock.patch.object(scope, "authorize", return_value=None),
+            mock.patch.object(implementations, "publish_handler") as publish,
+        ):
+            invoke = dict(self.recorded("hermretro").given["tool"])["chromatic_game_publish"]
+            for values in (["replaced"], ["original", "replaced"]):
+                revision.side_effect = values
+                refused = json.loads(invoke({"action": "check"}))
+                self.assertEqual(refused["code"], "TOOL_CHANGED")
+                self.assertFalse(refused["dispatched"])
+            publish.assert_not_called()
+
     def test_the_studio_profile_gets_everything(self):
         calls = self.register("hermretro")
         self.assertEqual(len(calls["tool"]), len(DECLARED_TOOLS))
