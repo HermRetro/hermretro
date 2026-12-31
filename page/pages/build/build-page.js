@@ -53,21 +53,6 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
 
   useEffect(() => setPopup(null), [shownStored, game?.id])
 
-  const lastBuild = builds.at(-1)
-  const completedBuild = lastBuild?.buildRef ?? lastBuild?.key
-  const refreshed = useRef(null)
-  // Some turns compile without presenting a player. Refresh the shelf once for that
-  // result so the header and Builds use the ROM actually on disk, including after Undo.
-  useEffect(() => {
-    if (!shownStored || !completedBuild || shownChat?.busy || shownChat?.opening) return
-    const previous = refreshed.current
-    refreshed.current = { stored: shownStored, completedBuild }
-    if (!shownChat?.lastCompleteAt || (previous?.stored === shownStored && previous.completedBuild === completedBuild)) return
-    if (lastBuild.state !== 'built' || game?.state !== 'ready' || !lastBuild.romSha256 || lastBuild.romSha256 !== game.rom?.sha256) {
-      onLibraryChanged()
-    }
-  }, [shownStored, completedBuild, shownChat?.busy, shownChat?.opening, shownChat?.lastCompleteAt])
-
   const switcher = jsx(BuildSwitcher, {
     entries,
     library,

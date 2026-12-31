@@ -1,4 +1,4 @@
-import { host, useCallback, useContext, useEffect, useValue } from '#sdk'
+import { host, useCallback, useContext, useEffect, useRef, useValue } from '#sdk'
 import { callStudioOnly } from '#core/backend.js'
 import { RPC_PLAYER } from '#core/rpc.js'
 import { BUILD_PRESENTED, BUILD_PREVIEW, notePresented, StudioPlayerTarget } from '#areas/player/index.js'
@@ -7,7 +7,7 @@ import { buildRuntime } from '#pages/build/chat/store.js'
 import { canPlayInBuild } from './play-card.js'
 import { bindPlaytest } from './use-playtest.js'
 
-export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visible, onLibraryChanged) {
+export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visible, onLibraryChanged, build) {
   const gameId = game?.id
   const { key: target, canUseBackend } = useContext(StudioPlayerTarget)
   const mounted = useValue(mountedGame)
@@ -72,6 +72,7 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
     onLibraryChanged()
   }, [state, gameId, preview, previews, since, selectedAt, chat?.opening, chat?.runtime, sessionId, visible, onLibraryChanged])
 
+  const refreshed = useRef(null)
   useEffect(() => {
     // A preview can refresh Play during a turn. Only a click takes the live player.
     if (!gameId || (chat?.busy && !event?.preview) || chat?.opening) {
@@ -84,12 +85,18 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
     const afterSelection = Number.isFinite(event?.t)
       ? typeof selectedAt === 'number' && event.t > selectedAt
       : !fromHistory && selectedAt !== undefined
-    if (current.since === since && unseen && (newConversation || afterSelection)) {
-      state.set({ ...current, seen: presentations })
-      // The shelf can still describe the project before its first build or before a revision.
-      onLibraryChanged()
-    }
-  }, [state, gameId, presentations, event, fromHistory, since, selectedAt, chat?.busy, chat?.opening, onLibraryChanged])
+    const presented = current.since === since && unseen && (newConversation || afterSelection)
+    if (presented) state.set({ ...current, seen: presentations })
+
+    // A restore or another compile can finish without presenting the game. Share
+    // the presentation refresh so a single turn reads the finished ROM only once.
+    const ref = !chat?.busy && chat?.lastCompleteAt && build?.buildRef
+    const finished = ref && ref !== refreshed.current
+    if (finished) refreshed.current = ref
+    const stale = game?.state !== 'ready' || !build?.romSha256 || build.romSha256 !== game.rom?.sha256
+    if (presented || (finished && stale)) onLibraryChanged()
+  }, [state, gameId, presentations, event, fromHistory, since, selectedAt, chat?.busy, chat?.opening,
+    chat?.lastCompleteAt, build?.buildRef, onLibraryChanged])
 
   const playerReady = selectedAt !== undefined
   const available = visible && !chat?.opening && !chat?.missing && !chat?.failure
