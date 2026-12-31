@@ -9,6 +9,7 @@ import { activeVisit, routeRevisions } from '#core/routing.js'
 import { RPC_FIRST_RUN, RPC_INSTALL } from '#core/rpc.js'
 import { DISCOVERY_WINDOW, readFirstRun } from './route.js'
 import { newStudioRefresh } from './studio-refresh.js'
+import { newStudioProbe } from './studio-probe.js'
 
 const terminal = new Set(['failed', 'cancelled', 'interrupted'])
 function installProgress({ install }) {
@@ -128,14 +129,16 @@ export function useFirstRun(ctx) {
         ready(data)
       } else later(0)
     }
-    // Only the first read on remount can reuse a route. A scoped progress
+    // Only the first read on remount can reuse a confirmed route. A scoped progress
     // lookup lasts only until reconnect, explicit retry or a different visit.
     let reopening = !snapshot && !lastOperation.current ? confirmed : null
+    let reopen = !snapshot && !lastOperation.current && !reopening
     let refreshStudio, polling, rescan
     const wakeDiscovery = () => {
       if (timer !== undefined) later(0)
       else rescan = true // A poll is in flight. Let it finish before deciding whether to scan again.
     }
+    const startup = newStudioProbe(reads.signal, wakeDiscovery)
     async function tick() {
       timer = undefined
       rescan = false
@@ -151,9 +154,10 @@ export function useFirstRun(ctx) {
         let binding = uncertainVerification
           ? { ...uncertainVerification, data: await readWithin(requestAt(uncertainVerification, RPC_FIRST_RUN), DISCOVERY_WINDOW, 'Hermes did not respond.', reads.signal) }
           : fresh && fresh.owner === owner && fresh.revision === revision && bindingCurrent(fresh)
-            ? fresh : await readFirstRun(owner, { previous, known, signal: reads.signal })
+            ? fresh : await readFirstRun(owner, { previous, known, startup, reopen, signal: reads.signal })
         if (!mounted) return
         const before = binding.data
+        reopen = reopen && before.state === 'connect' && !before.studio_route
         if (!uncertainVerification && (before.state === 'recover' ||
             (before.state === 'installing' && before.profile_state === 'missing'))) {
           confirmed = null
@@ -276,10 +280,9 @@ export function useFirstRun(ctx) {
           return
         }
         // Ask for the new route immediately, even when the installer is paused.
-        if (published) { later(0); return }
+        if (published || (rescan && !data.studio_route)) { later(0); return }
         if (retry) { later(4000); return }
         if (discovering && binding.studioMissing && progress.run_id === data.operation && !progress.cancel_requested_at) {
-          if (rescan) { later(0); return }
           refreshStudio?.()
         }
         if (data.studio_route && guided(data)) polling = binding

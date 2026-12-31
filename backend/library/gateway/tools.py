@@ -8,7 +8,7 @@ from ...hermes import host
 from ...hermes.declare import Tool
 from ...build import pipeline
 from .. import games as library
-from . import component_tools, project_script
+from . import component_tools
 from ...game import game_card, layout, licence
 from ...hermes.tool_args import tool_error, tool_project
 
@@ -16,6 +16,32 @@ logger = host.logger  # one logger for the Hermes side of the backend
 
 # Shared helpers (the data folder, the profile, the library, the broker client) stay in backend.hermes.host and are
 # looked up there at call time, so one patch of host.<name> reaches every module.
+
+
+SCRIPT_NAME = "chromatic_project_script"
+SCRIPT_TOOL = {
+    "name": SCRIPT_NAME,
+    "description": (
+        "Run an offline Python helper from scratch/ or art/ in this game's copy. "
+        "Use project-relative paths. New and changed source and artwork files return to the game. "
+        "Deletions, managed files and changes from failed scripts are discarded."
+    ),
+    "parameters": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["script"],
+        "properties": {
+            "script": {"type": "string", "description": "Project-relative .py file under scratch/ or art/."},
+            "args": {"type": "array", "items": {"type": "string"}, "maxItems": 32},
+        },
+    },
+}
+
+
+def _load_script():
+    from .project_script import handle
+
+    return handle
 
 
 PRESENT_TOOL = {
@@ -230,7 +256,7 @@ def game_info_handler(args: dict, **kwargs) -> str:
 
 TOOLS = (
     *component_tools.TOOLS,
-    Tool(project_script.SCHEMA, project_script.handle),
+    Tool(SCRIPT_TOOL, load=_load_script),
     Tool(PRESENT_TOOL, load=_load_present, step_words=("Handing you the game", "Handed you the game")),
     Tool(GAME_INFO_TOOL, game_info_handler, step_words=("Writing the game card", "Wrote the game card")),
 )

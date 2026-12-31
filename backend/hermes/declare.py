@@ -63,6 +63,15 @@ class Tool:
         return self.make(ctx) if self.make is not None else self.handler
 
 
+def described_here(tools):
+    """The studio's own unconditional descriptions, which can complete a long tool_describe."""
+    return {
+        tool.name: {key: tool.schema[key] for key in ("description", "parameters")}
+        for tool in tools
+        if tool.check_fn is None and tool.name.startswith("chromatic_")
+    }
+
+
 def chain(callbacks: list[Callable]) -> Callable:
     """Each callback gets the keyword arguments it accepts, as Hermes does for separate callbacks."""
     prepared: list[tuple[Callable, frozenset[str] | None]] = []

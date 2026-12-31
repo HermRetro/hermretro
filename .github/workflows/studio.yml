@@ -6,6 +6,10 @@ on:
         description: Run only the instrumented cold setup and reopen diagnostic
         type: boolean
         default: false
+      paired:
+        description: Run all four scenarios and then the diagnostic on the same runner
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       finished:
@@ -67,6 +71,7 @@ jobs:
         env:
           EXPECTED: ${{ steps.finished.outputs.sha || github.sha }}
           TRACE_COLD: ${{ github.event_name == 'workflow_dispatch' && !inputs.hermes && inputs.trace }}
+          PAIRED: ${{ github.event_name == 'workflow_dispatch' && !inputs.hermes && inputs.paired }}
         run: |
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned Desktop tools from tools/npm/package-lock.json"; exit 1; }
           run_studio() {
@@ -75,8 +80,9 @@ jobs:
             "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$EXPECTED" --studio "$@"
             echo "::endgroup::"
           }
-          # Diagnostics use a fresh runner too. Profiling must never change a release measurement.
+          # Finish every uninstrumented measurement before adding a diagnostic to this runner.
           if [[ "$TRACE_COLD" == true ]]; then
+            [[ "$PAIRED" != true ]] || { echo "FIX: choose either trace or paired"; exit 1; }
             run_studio diagnostic --trace-activation
             exit 0
           fi
@@ -84,3 +90,6 @@ jobs:
           run_studio preflight --preflight
           run_studio initialized --existing-home
           run_studio warm --existing-home --warm-welcome
+          if [[ "$PAIRED" == true ]]; then
+            run_studio diagnostic --trace-activation
+          fi

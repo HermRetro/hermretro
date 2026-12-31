@@ -6,6 +6,7 @@ tests compare the wire schemas, exercise typed events and run the real approval 
 
 import importlib
 import sys
+from functools import partial
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
@@ -103,7 +104,7 @@ class OfflineHost:
                     for key in ("llm_request", "tool_execution", "tool_request")
                     if target is getattr(self.sdk.middleware, key)
                 )
-                self.ctx.register_middleware(name, fn)
+                self.ctx.register_middleware(name, partial(fn, self.context))
             return fn
 
         return bind

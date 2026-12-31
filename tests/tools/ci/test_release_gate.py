@@ -44,16 +44,20 @@ class ReleaseGate(unittest.TestCase):
         self.assertIn("ref: ${{ inputs.hermes || env.HERMES_REF }}", workflow)
         self.assertIn("EXPECTED: ${{ steps.finished.outputs.sha || github.sha }}", workflow)
 
-    def test_cold_diagnostics_are_separate_from_the_four_qualification_scenarios(self):
+    def test_qualification_precedes_optional_diagnostic_and_reusable_runs_never_trace(self):
         workflow = (ROOT / ".github/workflows/studio.yml").read_text()
         manual, shared = workflow.split("  workflow_call:", 1)
-        self.assertIn("trace:", manual)
-        self.assertIn("default: false", manual)
-        self.assertNotIn("trace:", shared.split("permissions:", 1)[0])
-        self.assertIn(
-            "TRACE_COLD: ${{ github.event_name == 'workflow_dispatch' && !inputs.hermes && inputs.trace }}", workflow
-        )
+        for option, flag in (("trace", "TRACE_COLD"), ("paired", "PAIRED")):
+            self.assertRegex(
+                manual, rf"      {option}:\n        description: .+\n        type: boolean\n        default: false"
+            )
+            self.assertNotIn(f"{option}:", shared.split("permissions:", 1)[0])
+            self.assertIn(
+                f"{flag}: ${{{{ github.event_name == 'workflow_dispatch' && !inputs.hermes && inputs.{option} }}}}",
+                workflow,
+            )
         diagnostic, regular = shared.split('if [[ "$TRACE_COLD" == true ]]; then', 1)[1].split("fi\n", 1)
+        self.assertIn('[[ "$PAIRED" != true ]]', diagnostic)
         self.assertIn("run_studio diagnostic --trace-activation", diagnostic)
         self.assertIn("exit 0", diagnostic)
         self.assertEqual(
@@ -63,6 +67,9 @@ class ReleaseGate(unittest.TestCase):
                 "run_studio preflight --preflight",
                 "run_studio initialized --existing-home",
                 "run_studio warm --existing-home --warm-welcome",
+                'if [[ "$PAIRED" == true ]]; then',
+                "run_studio diagnostic --trace-activation",
+                "fi",
             ],
         )
 

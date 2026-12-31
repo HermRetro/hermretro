@@ -707,7 +707,10 @@ newest Hermes. Run `gh workflow run studio.yml --ref <branch>` to test the pushe
 Hermes on all three systems. This checks cold, preflight, existing-home and warm setup without publishing
 anything. Verify the run's commit matches the branch you intended. To investigate startup on fresh native
 runners, dispatch a separate run with `-f trace=true`. This manual option runs only the cold diagnostic.
-Use the regular four-scenario run to qualify a build. A manual Nightly dispatch with both inputs false
+Alternatively, `-f paired=true` runs all four regular scenarios first and then a diagnostic in a fifth
+disposable home on each runner. Its Hermes runtime and machine caches may already be warm. Use either
+manual option alone. Reusable workflow calls always run the four uninstrumented scenarios.
+Use the regular four scenarios to qualify a build. A manual Nightly dispatch with both inputs false
 runs the newest-Hermes checks without this
 matrix or scheduled maintenance.
 `tests/integration/hermes/studio_timings.py` sets warning targets and hard ceilings in seconds for
@@ -723,8 +726,15 @@ pass in a disposable home. Repeat that run with `--warm-welcome` to serve welcom
 process. All four cases run on each native runner and check that a verified studio repair launches no CLI.
 Preflight and welcome have separate timers. The review-to-verification clock includes both.
 For a cold diagnostic, `--trace-activation` (Python 3.12+) measures inclusive CLI and SDK phases using
-Python monitoring in the test processes. Discovery, SDK registration, package manager work and first-run
-spans may overlap. Do not add them together. A missing phase cannot establish zero cost. The separate
+Python monitoring in the test processes. The package manager timings distinguish preparing the command,
+time from CLI start to the first exchange and time exchanging requests with the worker. The exchange
+may include worker startup. Discovery covers all plugins. HermRetro entry times cover executing
+the installed entry files, and the enclosing import and registration time includes Hermes work for
+that package. Verification reports the doctor and the sample build. The playtest including launch and
+cleanup is the remaining sample-check time after the nested build. These spans overlap. Do not add
+them together. A missing phase cannot establish zero cost.
+The diagnostic also repeats the reopen without tracing in another interpreter using the same home,
+game, chat and ROM. The second process may benefit from filesystem caching. The separate
 reopen breakdown measures launch through imports, the first RPC, listing games, verifying the save and
 ROM identity, and cleanup. The outer timer also covers process exit. The first installed studio RPC
 checks that presentation, history, export and contribution implementations are still deferred.

@@ -126,6 +126,7 @@ class Activation(PageActivation):
         self.handlers.update((name, factory(ctx)) for name, factory in declared.rpcs)
         self.tools = {item.name: item.handler_for(ctx) for item in declared.tools if item.load is None}
         self.hooks = {name: declared.hook(name, ctx) for name in declared.hook_names()}
+        self.middleware = {}
         self.approvals = dispatch.Approvals()
         self.actions = {item.name: item.approval_actions for item in declared.tools if item.approval_actions}
 
@@ -133,6 +134,10 @@ class Activation(PageActivation):
         if item.load is None:
             return self.tools[item.name]
         return self._resolve(self.tools, item.name, item.load)
+
+    def catalog(self):
+        # Model and tool middleware share one policy module for this activation.
+        return self._resolve(self.middleware, "catalog", lambda: import_module(f"{self.package}.hermes.catalog"))
 
     def guarded(self, name, args):
         from . import host
@@ -211,30 +216,7 @@ def _hook(active, name):
     return receive
 
 
-def _request(ctx, event):
-    from . import catalog
-
-    answer = catalog.request(
-        event.request, session_id=event.session_id, api_call_count=event.api_call_count, turn_id=event.turn_id
-    )
-    return middleware.ReplaceRequest(answer["request"])
-
-
-def _before_tool(schemas):
-    from . import catalog
-
-    def narrow(ctx, event):
-        if event.tool_name != "tool_describe":
-            return None
-        args = catalog.describe_request(event.args, event.session_id, event.conversation_id, schemas)
-        return middleware.ReplaceArgs(args) if args != event.args else None
-
-    return narrow
-
-
-def _discovery(event, next_call, schemas):
-    from . import catalog
-
+def _discovery(catalog, event, next_call, schemas):
     forwarded = None
 
     def downstream(_args):
@@ -299,14 +281,33 @@ def bind(plugin, package, features, *, studio_package=False):
 
 
 def _bind_agent(plugin, active, declared, studio_package):
-    from . import catalog, contracts, prompt
+    from . import contracts, prompt
 
-    schemas = catalog.described_here(declared.tools)
+    schemas = declare.described_here(declared.tools)
     targets = {hook.name: hook for hook in _HOOKS}
     for name in declared.hook_names():
         plugin.on(targets[name])(_hook(active, name))
-    plugin.middleware(middleware.llm_request)(_request)
-    plugin.middleware(middleware.tool_request)(_before_tool(schemas))
+
+    @plugin.middleware(middleware.llm_request)
+    def request(ctx, event):
+        catalog = active(ctx).catalog()
+        if catalog is None:
+            return middleware.BlockRequest("Restart Hermes to load the updated plugin.")
+        answer = catalog.request(
+            event.request, session_id=event.session_id, api_call_count=event.api_call_count, turn_id=event.turn_id
+        )
+        return middleware.ReplaceRequest(answer["request"])
+
+    @plugin.middleware(middleware.tool_request)
+    def narrow(ctx, event):
+        if event.tool_name != "tool_describe":
+            return None
+        catalog = active(ctx).catalog()
+        if catalog is None:
+            # This stage can only edit arguments. Execution refuses a changed package.
+            return None
+        args = catalog.describe_request(event.args, event.session_id, event.conversation_id, schemas)
+        return middleware.ReplaceArgs(args) if args != event.args else None
 
     @plugin.middleware(middleware.tool_execution)
     def execute(ctx, event, next_call):
@@ -314,7 +315,10 @@ def _bind_agent(plugin, active, declared, studio_package):
         if activation.guarded(event.tool_name, event.args):
             with activation.approvals.executing(event) as allowed:
                 return next_call() if allowed else middleware.Return(dispatch.changed())
-        return _discovery(event, next_call, schemas)
+        catalog = activation.catalog()
+        if catalog is None:
+            return middleware.Return(dispatch.changed())
+        return _discovery(catalog, event, next_call, schemas)
 
     for item in declared.tools:
         plugin.tool(_tool(active, item), toolset=contracts.TOOLSET, emoji=item.emoji, available=item.check_fn)

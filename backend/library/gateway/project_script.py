@@ -17,25 +17,8 @@ from ...system import engines, script_runner
 from ..components.catalog import ART_FILES
 from .. import access, workspace, source_files
 from . import file_guard
+from .tools import SCRIPT_NAME
 
-NAME = "chromatic_project_script"
-SCHEMA = {
-    "name": NAME,
-    "description": (
-        "Run an offline Python helper from scratch/ or art/ in this game's copy. "
-        "Use project-relative paths. New and changed source and artwork files return to the game. "
-        "Deletions, managed files and changes from failed scripts are discarded."
-    ),
-    "parameters": {
-        "type": "object",
-        "additionalProperties": False,
-        "required": ["script"],
-        "properties": {
-            "script": {"type": "string", "description": "Project-relative .py file under scratch/ or art/."},
-            "args": {"type": "array", "items": {"type": "string"}, "maxItems": 32},
-        },
-    },
-}
 MAX_TOTAL = 64 << 20
 MAX_FILES = 2048
 ART_SCRIPT = Path("assets/art/make.py")
@@ -150,7 +133,7 @@ def _check(scope, registry, profile, ids, *, artwork=False):
     current = access.resolve(registry, profile, ids)
     if not scope.root or current != scope:
         raise ValueError("Select the current game first.")
-    if message := current.refusal(NAME):
+    if message := current.refusal(SCRIPT_NAME):
         raise ValueError(message)
     if artwork:
         version = engines.of(current.engine).runtime_version

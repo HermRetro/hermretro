@@ -70,7 +70,16 @@ def startup_modules():
     """Check only the installed plugin. Other Hermes plugins may have a backend too."""
     prefix = module("paths").__name__.removesuffix("system.paths")
     loaded = {name.removeprefix(prefix) for name in sys.modules.copy() if name.startswith(prefix)}
-    deferred = {"player.server", "history.rpcs", "publish.gateway.export_game", "contributions.service"}
+    deferred = {
+        "player.server",
+        "history.rpcs",
+        "publish.gateway.export_game",
+        "contributions.service",
+        "hermes.catalog",
+        "library.gateway.project_script",
+        "build.gateway.playtest_tools",
+        "build.gateway.report_tools",
+    }
     early = sorted(loaded & deferred)
     if early:
         raise SystemExit(f"FIX: studio loaded feature implementations before first use: {', '.join(early)}")
@@ -134,15 +143,27 @@ def setup():
         f"From consent to running installer {admitted - start:.2f}s, profile published at {published - start:.2f}s",
         flush=True,
     )
-    env = {**os.environ, "HERMES_HOME": str(PROFILE)}
-    env["HERMRETRO_TEST_CONSENT"] = str(start)
-    for action in ("play", "reopen"):
+    exercise_studio(start, session)
+
+
+def exercise_studio(start, session):
+    env = {**os.environ, "HERMES_HOME": str(PROFILE), "HERMRETRO_TEST_CONSENT": str(start)}
+    subprocess.run([sys.executable, "-I", __file__, "play", session], env=env, check=True)
+
+    def reopen(environment):
         opened = time.monotonic()
-        if action == "reopen":
-            env["HERMRETRO_TEST_OPENED"] = str(opened)
-        subprocess.run([sys.executable, "-I", __file__, action, session], env=env, check=True)
-        if action == "reopen":
-            measure("reopen saved game", time.monotonic() - opened)
+        subprocess.run(
+            [sys.executable, "-I", __file__, "reopen", session],
+            env={**environment, "HERMRETRO_TEST_OPENED": str(opened)},
+            check=True,
+        )
+        measure("reopen saved game", time.monotonic() - opened)
+
+    reopen(env)
+    if TRACE:
+        # Same home and save, fresh interpreter. A repeat can benefit from warm filesystem caches.
+        print("Studio diagnostic repeat without tracing", flush=True)
+        reopen({key: value for key, value in env.items() if key != "HERMRETRO_TEST_TRACE"})
 
 
 def play():
@@ -212,7 +233,8 @@ def lifecycle(action, session):
             finish_install(status)
             identity = {"session": session, "operation": status["operation"], "snapshot": status["snapshot"]}
             start = time.monotonic()
-            checked = rpc("first_run", {**identity, "action": "check_game"})
+            with trace("verification") if TRACE else nullcontext():
+                checked = rpc("first_run", {**identity, "action": "check_game"})
             if checked["completed"] or not checked["game_checked"]:
                 raise SystemExit("the test game did not pass before model confirmation")
             print(f"Studio tools, sample build and playtest took {time.monotonic() - start:.3f}s", flush=True)

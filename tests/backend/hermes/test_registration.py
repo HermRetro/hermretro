@@ -8,6 +8,7 @@ import os
 import re
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from .sdk_recorder import load_plugin as load_plugin
@@ -169,17 +170,20 @@ class Registration(unittest.TestCase):
                 refused = json.loads(tools["chromatic_game_publish"]({"action": action}))
                 self.assertFalse(refused["dispatched"])
             revision.assert_not_called()
-            for name, params in (
-                ("chromatic_game_publish", {"action": "check"}),
-                ("chromatic_game_contribute", {"action": "status"}),
-                ("chromatic_present_game", {}),
+            for name, params, code in (
+                ("chromatic_game_publish", {"action": "check"}, "PARENT_ONLY"),
+                ("chromatic_game_contribute", {"action": "status"}, "PARENT_ONLY"),
+                ("chromatic_present_game", {}, "PARENT_ONLY"),
+                ("chromatic_playtest", {}, "PARENT_ONLY"),
+                ("chromatic_build_report", {}, "PARENT_ONLY"),
+                ("chromatic_project_script", {"script": "scratch/test.py"}, "SCRIPT_REFUSED"),
             ):
                 with self.subTest(name=name):
                     revision.reset_mock()
                     for _ in range(2):
-                        self.assertEqual(json.loads(tools[name](params))["code"], "PARENT_ONLY")
+                        self.assertEqual(json.loads(tools[name](params))["code"], code)
                     self.assertEqual(revision.call_count, 2)
-                    self.assertEqual(json.loads(another[name](params))["code"], "PARENT_ONLY")
+                    self.assertEqual(json.loads(another[name](params))["code"], code)
                     self.assertEqual(revision.call_count, 4)
 
     def test_deferred_tool_refuses_an_update_before_or_during_its_first_import(self):
@@ -198,6 +202,40 @@ class Registration(unittest.TestCase):
                 self.assertEqual(refused["code"], "TOOL_CHANGED")
                 self.assertFalse(refused["dispatched"])
             publish.assert_not_called()
+
+    def test_model_and_discovery_share_one_checked_catalog_per_activation(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        model = SimpleNamespace(request={}, session_id="s", turn_id="t", api_call_count=0)
+        tool = SimpleNamespace(
+            tool_name="tool_describe", args={}, session_id="s", conversation_id="c", original_args={}
+        )
+        downstream = mock.Mock(return_value=SimpleNamespace(value="scoped"))
+        with mock.patch.object(sdk, "import_module", wraps=sdk.import_module) as load:
+            first = dict(self.recorded("hermretro").given["middleware"])
+            second = dict(self.recorded("hermretro").given["middleware"])
+            load.assert_not_called()
+            first["tool_request"](tool)
+            first["llm_request"](model)
+            first["tool_execution"](tool, downstream)
+            load.assert_called_once_with(self.plugin.__name__ + ".backend.hermes.catalog")
+            second["llm_request"](model)
+            self.assertEqual(load.call_count, 2)
+
+    def test_replaced_catalog_cannot_forward_an_unfiltered_model_or_tool_call(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        with mock.patch.object(sdk.fingerprint, "activation_fingerprint", return_value="old") as revision:
+            middleware = dict(self.recorded("hermretro").given["middleware"])
+            tool = SimpleNamespace(tool_name="tool_describe", args={})
+            revision.side_effect = ["old", "new", "new", "new"]
+            with (
+                mock.patch.object(sdk.middleware, "BlockRequest") as block,
+                mock.patch.object(sdk.middleware, "Return") as refuse,
+            ):
+                self.assertIs(middleware["llm_request"](SimpleNamespace()), block.return_value)
+                block.assert_called_once()
+                self.assertIsNone(middleware["tool_request"](tool))
+                self.assertIs(middleware["tool_execution"](tool, self.fail), refuse.return_value)
+                refuse.assert_called_once_with(sdk.dispatch.changed())
 
     def test_the_studio_profile_gets_everything(self):
         calls = self.register("hermretro")

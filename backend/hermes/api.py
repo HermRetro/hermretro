@@ -35,6 +35,7 @@ USED = (
     ("hermes_sdk.middleware", "tool_execution"),
     ("hermes_sdk.middleware", "tool_request"),
     ("hermes_sdk.middleware", "llm_request"),
+    ("hermes_sdk.middleware", "BlockRequest"),
 )
 
 

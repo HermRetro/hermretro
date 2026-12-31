@@ -20,23 +20,42 @@ PHASES = {
     ("venv_sync.py", "check_runtime"): "runtime check",
     ("plugins_cmd.py", "_resolve_plugin_key_and_source"): "discovery",
     ("plugins_cmd.py", "_set_plugin_enabled"): "selection change",
-    ("client.py", "sync_venv"): "Hermes environment sync",
-    ("client.py", "_exchange"): "package manager exchange",
     ("update_inside.py", "rpc_handler"): "RPC lookup including imports",
     ("plugins.py", "_ensure_plugins_discovered"): "plugin discovery",
     ("plugins.py", "_winning_manifests"): "manifest discovery",
     ("plugins_loader.py", "_load_plugin"): "plugin loading",
     ("plugins.py", "_refresh_secret_sources_after_discovery"): "post-discovery refresh",
-    ("first_run.py", "first_run"): "first run handler",
-    ("fingerprint.py", "activation_fingerprint"): "activation fingerprint",
     ("default_plugins.py", "wait_out_other_pass"): "default plugin wait",
     ("plugins_admission.py", "admit_plugin_set_change"): "dependency admission and commit",
     ("plugins_activation.py", "report_activation"): "activation report",
-    ("sdk.py", "bind"): "SDK binding",
-    ("declare.py", "collect"): "feature collection",
-    ("sdk.py", "_params"): "tool models",
-    ("sdk.py", "activate"): "SDK setup",
 }
+PM_PHASES = {
+    "sync_venv": "Hermes environment sync",
+    "_request": "package manager request",
+    "_worker_command": "package manager command preparation",
+    "_exchange": "package manager exchange",
+}
+
+
+def installed_phases(work):
+    """Match the actual entries, including the profile's lexical link to the studio package."""
+    root = work / ".hermes/plugins/hermretro"
+    studio = work / ".hermes/profiles/hermretro/plugins/hermretro"
+    backend = root / "backend"
+    return {
+        (str(root / "__init__.py"), "<module>"): "HermRetro installer entry",
+        (str(root / "skills/__init__.py"), "<module>"): "HermRetro studio entry",
+        (str(studio / "__init__.py"), "<module>"): "HermRetro studio entry",
+        (str(backend / "setup/first_run.py"), "first_run"): "first run handler",
+        (str(backend / "system/fingerprint.py"), "activation_fingerprint"): "activation fingerprint",
+        (str(backend / "hermes/sdk.py"), "bind"): "SDK binding",
+        (str(backend / "hermes/declare.py"), "collect"): "feature collection",
+        (str(backend / "hermes/sdk.py"), "_params"): "tool models",
+        (str(backend / "hermes/sdk.py"), "activate"): "SDK setup",
+        (str(backend / "setup/first_run_rpcs.py"), "doctor"): "doctor",
+        (str(backend / "toolchain/game_check.py"), "check_game"): "sample build and playtest",
+        (str(backend / "toolchain/player_runtime.py"), "demo_build"): "sample build",
+    }
 
 
 @contextmanager
@@ -47,13 +66,26 @@ def trace(label):
     totals = {}
     tracked = set()
     starts = {}
+    installed = installed_phases(Path.cwd())
+    registrations = {}
     started = time.monotonic()
 
     def enter(code, offset):
         key = os.path.basename(code.co_filename), code.co_name
         if key == ("plugins_cmd.py", "cmd_enable"):
             totals["CLI to enable dispatch"] = time.monotonic() - started
-        phase = PHASES.get(key)
+        phase = installed.get((code.co_filename, code.co_name)) or PHASES.get(key)
+        if key == ("plugins_loader.py", "_import_and_register"):
+            # Match the enclosing import by the entry it actually executes, even on a worker thread.
+            registrations.setdefault(get_ident(), []).append(False)
+            phase = "all plugin imports and registration"
+        elif phase in ("HermRetro installer entry", "HermRetro studio entry"):
+            if stack := registrations.get(get_ident()):
+                stack[-1] = True
+        elif code.co_filename.endswith("/pm/client.py"):
+            phase = PM_PHASES.get(code.co_name)
+            if code.co_name == "_exchange" and label == "enable":
+                totals.setdefault("CLI to first package manager exchange", time.monotonic() - started)
         if not phase:
             return monitor.DISABLE
         tracked.add(code)
@@ -67,7 +99,11 @@ def trace(label):
         if not stack:
             return
         phase, at = stack.pop()
-        totals[phase] = totals.get(phase, 0.0) + time.monotonic() - at
+        duration = time.monotonic() - at
+        totals[phase] = totals.get(phase, 0.0) + duration
+        if phase == "all plugin imports and registration" and registrations[get_ident()].pop():
+            key = "HermRetro import and registration"
+            totals[key] = totals.get(key, 0.0) + duration
 
     monitor.use_tool_id(tool, "studio timings")
     try:
@@ -83,6 +119,12 @@ def trace(label):
         monitor.register_callback(tool, events.PY_RETURN, None)
         monitor.free_tool_id(tool)
         totals["elapsed"] = time.monotonic() - started
+        # check_game builds first, then launches and cleans up the isolated emulator.
+        # Report its remainder only when both nested spans were observed.
+        if label == "verification" and "sample build and playtest" in totals and "sample build" in totals:
+            totals["playtest including launch and cleanup"] = (
+                totals["sample build and playtest"] - totals["sample build"]
+            )
         print(f"Studio trace {label} (inclusive ms) " + json.dumps({k: round(v * 1000, 1) for k, v in totals.items()}))
 
 

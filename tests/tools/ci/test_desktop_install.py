@@ -37,10 +37,43 @@ class DesktopInstall(unittest.TestCase):
                 "other.backend.player.server": object(),
             }
             self.assertEqual(studio_check.startup_modules(), 2)
-            for name in ("player.server", "history.rpcs", "publish.gateway.export_game", "contributions.service"):
+            for name in (
+                "player.server",
+                "history.rpcs",
+                "publish.gateway.export_game",
+                "contributions.service",
+                "hermes.catalog",
+                "library.gateway.project_script",
+                "build.gateway.playtest_tools",
+                "build.gateway.report_tools",
+            ):
                 with self.subTest(name=name), patch.dict(interpreter.modules, {f"example.backend.{name}": object()}):
                     with self.assertRaisesRegex(SystemExit, "before first use"):
                         studio_check.startup_modules()
+
+    def test_diagnostic_reopens_the_same_game_again_in_a_fresh_uninstrumented_process(self):
+        for trace in (False, True):
+            with (
+                self.subTest(trace=trace),
+                patch.dict(os.environ, {"HERMRETRO_TEST_TRACE": "1"} if trace else {}, clear=True),
+                patch.object(studio_check, "TRACE", trace),
+                patch.object(studio_check, "measure") as measure,
+                patch.object(subprocess, "run") as run,
+                patch("builtins.print"),
+            ):
+                studio_check.exercise_studio(25, "fresh")
+                play, *reopens = run.call_args_list
+                self.assertEqual(play.args[0][-2:], ["play", "fresh"])
+                self.assertEqual(len(reopens), 2 if trace else 1)
+                self.assertEqual(measure.call_count, len(reopens))
+                for i, launch in enumerate(reopens):
+                    env = launch.kwargs["env"]
+                    self.assertEqual(launch.args[0][-2:], ["reopen", "fresh"])
+                    self.assertTrue(launch.kwargs["check"])
+                    self.assertEqual(env["HERMES_HOME"], play.kwargs["env"]["HERMES_HOME"])
+                    self.assertIn("HERMRETRO_TEST_OPENED", env)
+                    self.assertEqual("HERMRETRO_TEST_TRACE" in env, trace and i == 0)
+                    self.assertEqual(measure.call_args_list[i].args[0], "reopen saved game")
 
     def test_preflight_is_explicit_and_uses_the_disposable_home(self):
         with patch.object(subprocess, "run") as run:

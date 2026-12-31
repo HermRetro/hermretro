@@ -19,6 +19,12 @@ without changing the operation. If publication wins the race, read the record ag
 Restores and older gateways keep the publication-first order.
 A setup read has a 35-second deadline. When a studio is still missing after a scan and the
 download has finished, the page offers a connection check and profile repair while discovery continues. Models and verification require a confirmed studio route.
+During initial discovery, one exact Studio route can take up to 12 seconds to answer. Installer
+progress resumes after 500 ms. A late reply wakes discovery and must still match the current route,
+visit, installation, session, operation and snapshot. Desktop can return `4001 profile_mismatch`
+while an admitted local Studio is listed but not yet served. Keep showing progress in that case.
+On cold reopen, a completed, owned installation can use a connection-scoped roster and a live
+matching Studio reply. Missing, ambiguous or stale routes fall back to full discovery.
 `install` and `retry_install` name both the session and operation. Inspect progress
 and cancel a known run through `install`. Its `status` action accepts `progress_only: true` to omit
 the manifest, root and free space. A supplied verification operation must match the recorded install.

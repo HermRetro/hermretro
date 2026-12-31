@@ -6,6 +6,7 @@ import { STUDIO_PROFILE } from '#core/ids.js'
 import { verifiedStudio } from '#core/returning.js'
 import { currentRouting, routeProfile, routeRevisions } from '#core/routing.js'
 import { RPC_FIRST_RUN, RPC_STATUS } from '#core/rpc.js'
+import { hasIdentity, sameRoute, sameStudio } from './studio-probe.js'
 
 export const RESTART_TO_LOAD = 'Restart Hermes to load the updated plugin.'
 
@@ -87,31 +88,30 @@ async function startupRoutes(owner) {
   }
 }
 
-const sameRoute = (a, b) => a.connectionId === b.connectionId && a.profile === b.profile &&
-  a.targetProfile === b.targetProfile && a.mode === b.mode
-
-// A scoped roster skips Desktop's refresh of all profiles. Use it only for another
-// progress read on the same studio. It still has to answer the live first_run probe.
+// A scoped roster skips Desktop's refresh of all profiles. A completed installation
+// can use one exact descriptor on reopen. Progress reads must also match the last
+// attempt. The descriptor alone never authorizes a handoff.
 async function scopedRoute(local, ambient, known, signal) {
-  const route = known?.route
-  if (!route?.connectionId || route.connectionId !== (local.owner.connectionId ?? 'local') ||
-      !route.profile || route.targetProfile !== STUDIO_PROFILE || known.owner !== local.owner ||
-      known.revision !== local.revision || !bindingCurrent(known) || !known.data.studio_route ||
-      typeof host.profileRoutes !== 'function' || !signal || signal.aborted || fullOnly.has(signal)) return null
-  if (['installation', 'session', 'operation', 'snapshot'].some(key => !ambient[key] || ambient[key] !== known.data[key])) return null
+  if (typeof host.profileRoutes !== 'function' || !signal || signal.aborted || fullOnly.has(signal)) return null
+  const connection = local.owner.connectionId ?? 'local'
+  if (known && (known.owner !== local.owner || known.revision !== local.revision ||
+      !bindingCurrent(known) || !sameStudio(ambient, known.data) ||
+      known.route?.connectionId !== connection)) return null
   try {
-    const read = host.profileRoutes(route.connectionId)
+    const read = host.profileRoutes(connection)
     const routes = await readWithin(read, 1000, 'Studio roster unavailable', signal)
-    if (signal.aborted || !bindingCurrent(known)) return null
-    const matches = routes.filter(item => item?.connectionId === route.connectionId && routeProfile(item) === STUDIO_PROFILE)
-    return matches.length === 1 && sameRoute(matches[0], route) ? matches[0] : null
+    if (signal.aborted || !bindingCurrent(known ?? local)) return null
+    const matches = routes.filter(item => item?.connectionId === connection && routeProfile(item) === STUDIO_PROFILE)
+    const route = matches[0]
+    if (matches.length !== 1 || !route.profile || route.targetProfile !== STUDIO_PROFILE) return null
+    return !known || sameRoute(route, known.route) ? route : null
   } catch {
     fullOnly.add(signal)
     return null
   }
 }
 
-async function readBinding(owner, { previous, known, signal }) {
+async function readBinding(owner, { previous, known, signal, startup, reopen }) {
   const revision = routeRevisions.get()
   const local = { owner, revision, route: null }
   const probe = returningProbe(local, previous)
@@ -121,43 +121,54 @@ async function readBinding(owner, { previous, known, signal }) {
     // Publication and initial admission use the consenting installation without a roster scan.
     if (ambient.studio_route || ['welcome', 'conflict', 'recover'].includes(ambient.state) ||
         (ambient.state === 'installing' && ambient.profile_state === 'missing')) {
+      startup?.reset()
       return { ...local, data: ambient }
     }
   } catch (error) {
     if (!describeRequestError(error).notLoaded) throw error
   }
-  if (probe && ambient?.state === 'connect' && ambient.completed && ambient.profile_state === 'owned') {
+  const completed = ambient?.state === 'connect' && ambient.completed && ambient.profile_state === 'owned'
+  if (probe && completed) {
     const studio = await probe
     if (studio && bindingCurrent(studio) && currentRouting().selection?.route === studio.route &&
-        ['installation', 'session', 'operation', 'snapshot'].every(key =>
-          ambient[key] === studio.data[key] && ambient[key] === previous.data[key])) return studio
+        sameStudio(ambient, studio.data) && sameStudio(ambient, previous.data)) return studio
   }
   // Hermes can advertise the new profile before it serves the plugin. Keep the installing
   // connection available for progress, never for models or verification.
   const starting = ambient?.state === 'installing' && !ambient.completed && ambient.session && ambient.profile_state === 'owned'
+  const cold = reopen && completed && !probe && hasIdentity(ambient)
+  const initial = startup && starting && !known && hasIdentity(ambient)
+  if (!initial) startup?.reset()
+  const hint = known ?? startup?.hint
+  const scoped = (cold || (starting && hint)) && await scopedRoute(local, ambient, cold ? null : hint, signal)
   let stale = false
-  async function candidate(route) {
+  async function candidate(route, allowSlow = false) {
     const binding = { owner, revision, route }
     let data
     try {
-      const probe = requestAt(binding, RPC_FIRST_RUN, {}, starting ? 2_000 : undefined)
-      data = starting ? await readWithin(probe, 2_000, 'The studio is still starting.') : await probe
+      if (allowSlow) {
+        data = await startup.read(binding, ambient)
+        if (!data || signal.aborted || !bindingCurrent(binding)) return null
+      } else if (starting) {
+        data = await readWithin(requestAt(binding, RPC_FIRST_RUN, {}, 2000), 2000, 'The studio is still starting.', signal)
+      } else data = await requestAt(binding, RPC_FIRST_RUN)
     } catch (error) {
       if (describeRequestError(error).notLoaded) return null
-      if (starting && !error.answered && !error.code && bindingCurrent(binding)) return null
+      if ((starting || (cold && route === scoped)) && !error.answered && !error.code && bindingCurrent(binding)) return null
       throw error
     }
     if (ambient && data.installation !== ambient.installation) return null
+    if (cold && data.studio_route && !sameStudio(ambient, data)) return null
     if (starting && ['session', 'operation', 'snapshot'].some(key => data[key] !== ambient[key])) return null
     // A studio answering off its own route still serves the folder it registered with, before a restore was adopted.
     if (data.studio_route || !ambient) return { ...binding, data, stale: !data.studio_route && routeProfile(route) === STUDIO_PROFILE }
     stale ||= data.session === ambient.session
     return null
   }
-  const scoped = starting && known && await scopedRoute(local, ambient, known, signal)
   if (scoped && !signal?.aborted) {
-    const result = await candidate(scoped)
-    if (result) return result
+    const result = await candidate(scoped, initial)
+    if (result && (!cold || verifiedStudio(result))) return result
+    if (startup?.hint) return { ...local, data: ambient }
   }
   if (signal?.aborted || !bindingCurrent(local)) throw new Error('The studio connection changed.')
   let routes = []
@@ -169,10 +180,12 @@ async function readBinding(owner, { previous, known, signal }) {
   }
   const candidates = (routes ?? []).filter(route => !route?.connectionId || route.connectionId === (owner.connectionId ?? 'local'))
     .sort((a, b) => Number(routeProfile(b) === STUDIO_PROFILE) - Number(routeProfile(a) === STUDIO_PROFILE))
+  const unique = initial && candidates.filter(route => routeProfile(route) === STUDIO_PROFILE).length === 1
+  if (!unique && Array.isArray(routes)) startup?.reset()
   for (const route of candidates) {
     if (ambient && routeProfile(route) !== STUDIO_PROFILE) continue
     if (scoped && sameRoute(route, scoped)) continue
-    const result = await candidate(route)
+    const result = await candidate(route, unique && !!route?.connectionId && !!route.profile && route.targetProfile === STUDIO_PROFILE)
     if (result) return result
   }
   if (ambient) {
