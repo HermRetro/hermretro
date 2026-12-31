@@ -10,6 +10,10 @@ from .gbtiles import tiles
 _REVERSE = bytes(int(f"{value:08b}"[::-1], 2) for value in range(256))
 
 
+class TileBudgetError(ValueError):
+    """The packed background needs more tile IDs than the two VRAM banks have free."""
+
+
 def label(message, *, font=None, ink=3, paper=0):
     """One centered 8×8 cell per character. No clipping or guessed glyphs."""
     if not isinstance(message, str) or not message or len(message) > 32:
@@ -98,7 +102,7 @@ def pack(pixels, *, first=0, palette=0):
     unique = index.unique
     if len(unique) > 2 * capacity:
         excess = len(unique) - 2 * capacity
-        raise ValueError(
+        raise TileBudgetError(
             f"{len(unique)} distinct tiles after flips, {2 * capacity} available from ID {first}. "
             f"Reuse {excess} more tiles or split the map."
         )

@@ -5,7 +5,7 @@ from itertools import chain
 from dataclasses import dataclass, replace
 
 from .gbart import blank
-from .gbatlas import Atlas, pack
+from .gbatlas import Atlas, TileBudgetError, pack
 from .gbexport import png
 from .gbtiles import palette
 
@@ -91,21 +91,61 @@ def _cells(pixels, count):
             yield x, y, cell
 
 
-def _extra_colors(cells, colors, slots):
+def _repack(required, limit):
+    """Retry mixed cells largest first. Only replace the greedy result with an exact fit."""
+    # Each slot can cover at most 11 distinct sets of two, three or four colors.
+    if len(required) > 11 * limit or len(set().union(*required)) > 4 * limit:
+        return None
+    budget = 4096
+
+    def place(pending, groups):
+        nonlocal budget
+        if not pending:
+            return groups
+        if not budget:
+            return None
+        budget -= 1
+        # All unused slots are equivalent. Try merging before opening one new slot.
+        for i in range(min(len(groups) + 1, limit)):
+            merged = groups[i] | pending[0] if i < len(groups) else pending[0]
+            if len(merged) > 4:
+                continue
+            rest = [inks for inks in pending[1:] if not inks <= merged]
+            result = place(rest, groups[:i] + [merged] + groups[i + 1:])
+            if result is not None:
+                return result
+        return None
+
+    return place(sorted(required, key=len, reverse=True), [])
+
+
+def _extra_palettes(cells, colors, slots):
     """Give frequent mixed cells priority. Keep supplied slots and indices intact."""
     existing = [set(colors[i:i + 4]) for i in range(0, len(colors), 4)]
+    free = slots - len(existing)
     needed = Counter(frozenset(colors[ink] for ink in cell) for _, _, cell in cells)
+    required = [
+        inks for inks, _ in needed.most_common()
+        if len(inks) <= 4 and not any(inks <= group for group in existing)
+    ]
     extra = []
-    for inks, _ in needed.most_common():
-        if len(inks) > 4 or any(inks <= group for group in existing):
-            continue
+    missed = False
+    for inks in required:
         # Reuse the tightest fit before spending another hardware slot.
         fits = [group for group in extra if len(group | inks) <= 4]
         if fits:
             min(fits, key=lambda group: len(inks - group)).update(inks)
-        elif len(existing) + len(extra) < slots:
+        elif len(extra) < free:
             extra.append(set(inks))
-    return list(chain.from_iterable(sorted(group) + [colors[0]] * (4 - len(group)) for group in extra))
+        else:
+            missed = True
+    # Reassigning spare slots can worsen a previous approximation in overfull cells.
+    retry = _repack(required, free) if missed and all(len(inks) <= 4 for inks in needed) else None
+    return extra, retry
+
+
+def _with_extra(colors, groups):
+    return colors + list(chain.from_iterable(sorted(group) + [colors[0]] * (4 - len(group)) for group in groups))
 
 
 def fit(pixels, palettes, *, first=0, slots=None):
@@ -120,10 +160,21 @@ def fit(pixels, palettes, *, first=0, slots=None):
         palette(bank)  # Validate the four RGB8 colors before comparing them at hardware precision.
         colors.extend(tuple(v >> 3 for v in rgb) for rgb in bank)
     cells = list(_cells(pixels, len(colors)))
-    if slots is not None:
-        if type(slots) is not int or not len(palettes) <= slots <= 8:
-            raise ValueError(f"Give a total budget of {len(palettes)}–8 background palette slots.")
-        colors.extend(_extra_colors(cells, colors, slots))
+    if slots is not None and (type(slots) is not int or not len(palettes) <= slots <= 8):
+        raise ValueError(f"Give a total budget of {len(palettes)}–8 background palette slots.")
+    if slots is not None and slots > len(palettes):
+        extra, retry = _extra_palettes(cells, colors, slots)
+        if retry:
+            try:
+                return _paint(cells, _with_extra(colors, retry), w, h, first)
+            except TileBudgetError:
+                # Exact colors can cost more tiles. Keep the original preview if it fits.
+                pass
+        colors = _with_extra(colors, extra)
+    return _paint(cells, colors, w, h, first)
+
+
+def _paint(cells, colors, w, h, first):
     choices = list(_choices(colors))
     local, preview = blank(w, h), blank(w, h)
     assigned, conflicts, overfull = [], {}, []

@@ -249,3 +249,117 @@ for op in (lambda: fit(pic,banks,slots=1),lambda: fit(pic,banks,slots=9),lambda:
     raise AssertionError(op)
 """)
         self.assertTrue(result.get("ok"), result)
+
+    def test_spare_palettes_reconsider_earlier_merges_before_reporting_conflicts(self):
+        self.call("add", names=["kit:art"])
+        result = self.script("""
+from itertools import permutations
+from art.gbpalette import fit
+
+colors = [(i*8,0,0) for i in range(8)]
+banks = [colors[:4], colors[4:]]
+def picture(cells):
+    return [[cell[i % len(cell)] for cell in cells for i in range(8)] for _ in range(8)]
+
+# The first two pairs fit together but must split to leave room for subsequent cells.
+mixed = [(0,4), (0,5), (4,1,6), (5,2,7)]
+pairs = [(0,4), (1,5), (1,6), (1,7), (2,4)]
+for cells in (mixed, pairs):
+    for order in permutations(cells):
+        pic = picture(order)
+        paint = fit(pic, banks, slots=4)
+        assert not paint.conflicts, order
+        assert len(paint.colors) == 16
+        assert all(paint.colors[ink] == (pic[y][x],0,0)
+                   for y,row in enumerate(paint.pixels) for x,ink in enumerate(row))
+
+# Keep the first arrangement when it already works, even if larger sets could go first.
+stable = fit(picture([(0,4), (1,5,6,7)]), banks, slots=4)
+assert [rgb[0] for rgb in stable.colors[8:]] == [0,4,0,0,1,5,6,7]
+assert list(stable.atlas.attributes) == [2,3]
+
+# With too few slots, preserve the original best effort and keep export opt-in.
+lossy = fit(picture(pairs), banks, slots=3)
+assert [rgb[0] for rgb in lossy.colors[8:]] == [0,1,4,5]
+assert sorted(lossy.conflicts) == [(2,0), (3,0), (4,0)]
+try:
+    lossy.header("map")
+except ValueError as exc:
+    assert "3 palette conflicts" in str(exc)
+else:
+    raise AssertionError("lossy export without approval")
+""")
+        self.assertTrue(result.get("ok"), result)
+
+    def test_palette_retry_preserves_lossy_previews_when_exact_export_is_impossible(self):
+        self.call("add", names=["kit:art"])
+        result = self.script("""
+from art.gbatlas import TileBudgetError
+from art.gbpalette import fit
+
+def scene(cells, first=0):
+    colors = [(i*8,0,0) for i in range(8)]
+    pic = [[cell[i % len(cell)] for cell in cells for i in range(8)] for _ in range(8)]
+    return fit(pic, [colors[:4], colors[4:]], slots=4, first=first)
+
+# Rearranging slots to solve cell 3 would worsen the five-color cell from 8 to 24 changed pixels.
+overfull = scene([(0,4), (0,5), (4,1,6), (5,2,7), (0,1,2,3,5)])
+assert overfull.conflicts == {(3,0):64, (4,0):8}
+assert overfull.overfull == ((4,0),)
+assert [overfull.colors[i][0] for i in overfull.pixels[0][-8:]] == [0,1,2,3,3,0,1,2]
+
+# The exact arrangement costs five distinct tiles. The original preview needs only four.
+cells = [(0,4), (1,5), (1,6), (1,7), (2,4), (1,3)]
+exact = scene(cells, first=253)
+assert not exact.conflicts and exact.atlas.counts == (3,2)
+limited = scene(cells, first=254)
+assert limited.atlas.counts == (2,2) and limited.conflicts == {(4,0):32}
+for paint in (overfull, limited):
+    try:
+        paint.header("map")
+    except ValueError as exc:
+        assert "palette conflicts" in str(exc)
+    else:
+        raise AssertionError("lossy export without approval")
+    assert "draw_map" in paint.header("map", approximate=True)
+try:
+    scene(cells, first=255)
+except TileBudgetError as exc:
+    assert "4 distinct tiles after flips, 2 available" in str(exc)
+else:
+    raise AssertionError("tile limit ignored")
+""")
+        self.assertTrue(result.get("ok"), result)
+
+    def test_malformed_export_options_cannot_silently_change_colors_or_tile_layout(self):
+        self.call("add", names=["kit:art"])
+        result = self.script("""
+from art.gbart import blank
+from art.gbexport import png
+from art.gbpaint import background
+from art.gbtiles import tilemap, tiles
+from pathlib import Path
+
+pic = blank(16,16)
+path = Path("art/preview.png")
+png(path, pic, [(12,34,56)])
+original = path.read_bytes()
+palettes = [[(0,0,0)]*4, [(255,0,0)]*4]
+assert background(pic, palettes, [1]*4)[2] == bytes([1]*4)
+for operation, message in [
+    (lambda: background(pic, palettes, 4), "sequence of palette slots"),
+    (lambda: png(path, pic, [3]), "RGB"),
+    (lambda: png(path, pic, [(1,2,256)]), "RGB"),
+    (lambda: png(path, pic, [(1,2,3)], scale=True), "scale"),
+    (lambda: tiles(pic, tall="False"), "tall"),
+    (lambda: tilemap(pic, first=True), "First"),
+]:
+    try:
+        operation()
+    except ValueError as exc:
+        assert message in str(exc), exc
+    else:
+        raise AssertionError(message)
+assert path.read_bytes() == original
+""")
+        self.assertTrue(result.get("ok"), result)

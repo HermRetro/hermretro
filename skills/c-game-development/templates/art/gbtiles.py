@@ -30,12 +30,14 @@ def _blocks(pixels, height):
 
 def tiles(pixels, *, tall=False):
     """Row-major 2bpp bytes. tall=True keeps each 8×16 object's pair together."""
+    if type(tall) is not bool:
+        raise ValueError("Choose tall=True for 8×16 objects or omit it for 8×8.")
     return b"".join(_blocks(pixels, 16 if tall else 8))
 
 
 def tilemap(pixels, first=0):
     """Return (deduplicated tile bytes, row-major map IDs) for one VRAM bank."""
-    if not isinstance(first, int) or not 0 <= first <= 255:
+    if type(first) is not int or not 0 <= first <= 255:
         raise ValueError("First tile ID must be 0–255.")
     unique = {}
     ids = bytearray()
