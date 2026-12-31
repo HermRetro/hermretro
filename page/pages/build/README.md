@@ -54,7 +54,7 @@ project cover and publishing checks untouched.
 not sent) and `emulator.presented` (refreshes the presented game in its conversation). The Games cover action separately opens the game
 with `shell.go('build', game.id)`.
 
-**Slots:** declares `build.gameActions` for the selected game's header. Games contributes Share there. Its Fix in Chat uses the active conversation sender and normal reply queue without editing the composer.
+**Slots:** declares `build.gameActions` for the selected game's header. Games contributes Share there. Fix in Chat appends the selected game's findings to its unsent draft. The user chooses when to send it.
 Its Publish tab follows the same Discover setting as Share on Games.
 
 **Exposes** (`index.js`): `isBuildSession(runtimeId)` and `buildShowing()`, for the Emulator page's tab beside the chat.

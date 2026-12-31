@@ -44,7 +44,10 @@ export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, 
       }
 
       if (inject.text) {
-        setText(current => (current.trim() ? `${current.trimEnd()}\n${inject.text}` : inject.text))
+        setText(current => {
+          if (current === inject.text || current.endsWith(`\n${inject.text}`)) return current
+          return current.trim() ? `${current.trimEnd()}\n${inject.text}` : inject.text
+        })
       }
 
       // A failed battery save leaves the player open. Keep each handoff in

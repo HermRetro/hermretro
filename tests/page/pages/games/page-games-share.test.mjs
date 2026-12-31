@@ -161,6 +161,10 @@ await runScenarios([
         assert.doesNotMatch(panel().textContent,/Manual|Automatic/)
       })
       await click('Review files (99)', panel())
+      assert.match(panel().textContent, /src\/level39\.c/)
+      assert.doesNotMatch(panel().textContent, /src\/level40\.c/)
+      await click('Show more files', panel())
+      await click('Show more files', panel())
       check('the file list opens without expanding the warnings', () => {
         assert.match(panel().textContent, /src\/level98\.c/)
         assert.doesNotMatch(panel().textContent, /Binary asset/)
@@ -189,6 +193,10 @@ await runScenarios([
       await click('Check again',panel())
       await settle()
       await click('Review files (99)', panel())
+      assert.match(panel().textContent, /src\/level39\.c/)
+      assert.doesNotMatch(panel().textContent, /src\/level40\.c/)
+      await click('Show more files', panel())
+      await click('Show more files', panel())
       check('a signed-out user can inspect files before selecting an account', () => {
         assert.match(panel().textContent, /src\/level98\.c/)
         assert.match(panel().textContent, /Sign in/)
@@ -307,6 +315,10 @@ await runScenarios([
       await settle()
       await click('Game only', panel())
       await settle()
+      assert.doesNotMatch(panel().querySelector('details[open]').textContent, /src\/level98\.c/)
+      await click('Show more files', panel().querySelector('details[open]'))
+      assert.equal(doc.activeElement.textContent, 'src/level41.c')
+      await click('Show more files', panel().querySelector('details[open]'))
       check('before sign-in the public history notice precedes the expanded list of removed files', () => {
         const text = panel().textContent
         assert.match(text, /Sign in/)
@@ -319,6 +331,9 @@ await runScenarios([
       await typeInto(panel().querySelector('[aria-label="Release notes"]'), 'Share the ROM')
       await click('Review upload', panel())
       await settle()
+      await click('Show more files', panel().querySelector('details[open]'))
+      assert.equal(doc.activeElement.textContent, 'src/level41.c')
+      await click('Show more files', panel().querySelector('details[open]'))
       check('a Game only update shows removed source and public history before publishing', () => {
         assert.doesNotMatch(panel().textContent, /Ready with warnings/)
         assert.match(panel().textContent, /Upload v0.0.2/)
@@ -356,8 +371,17 @@ await runScenarios([
       await click('Share', doc.querySelector('.cs-b-head'))
       const panel = doc.querySelector('.cs-share')
       await settle()
+      const progress = data => act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, ...data } }))
+      await progress({ step: 'packing', percent: 47 })
+      await progress({ step: 'packing', percent: 2 })
+      await progress({ step: 'checking' })
+      check('late polls never move packing backwards', () => {
+        assert.equal(panel.querySelector('progress').value, 47)
+        assert.match(panel.textContent, /47%/)
+      })
       await click('Cancel', panel)
-      await act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, step: 'saving' } }))
+      assert.match(panel.textContent, /Cancelling/)
+      await progress({ step: 'saving' })
       check('a reopened export keeps its format and two local stages', () => {
         assert.match(panel.textContent, /ZIP.*Files checked.*Saving…/)
         assert.doesNotMatch(panel.textContent, /GitHub|repository|Cancel/)
@@ -426,7 +450,7 @@ await runScenarios([
         assert.doesNotMatch(panel.textContent, /gh auth login|Sign in/)
       })
       unavailable = false
-      await click('Review upload', panel)
+      await click('Check again', panel)
       await settle()
       check('sign-in is offered without the terminal command and nothing starts by itself', () => {
         assert.match(panel.textContent, /Sign in/)
@@ -446,7 +470,7 @@ await runScenarios([
         assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in|gh auth login|Sign in/)
       })
       unavailable = false
-      await click('Review upload', panel)
+      await click('Check again', panel)
       await settle()
       check('recovery reviews the selected contents without starting an upload', () => {
         assert.match(panel.textContent, /@ada/)

@@ -52,7 +52,15 @@ account switch. Avoid switching during a request. A mismatch stops further work 
   Review pins options, destination, account, repository ID and head, last publication, warnings and file hashes.
   Reviews expire in 15 minutes and are consumed once. Studio startup and new reviews prune expired
   receipts in the library's private `share-reviews/` folder. Games reset clears that folder.
-  A job retry with the same request ID returns the job.
+  A job retry with the same request ID returns the job. A concurrent Share job for the same game is refused
+  before consuming its review. ZIP and folder writes stream into staging, check each SHA-256 and accept cancellation
+  while packing. Destination and name validation precede packaging. Scans check for cancellation every 256
+  lines or binary strings without materializing a list of every line. Progress events are limited to four per second. A name conflict may suggest `availableName`.
+  Local mode `web` packages only `index.html` from the checked ROM and the bundled player with the verified runtime
+  and licences. The offline player uses the keyboard mapping, colour correction and background from a direct player
+  receipt only when the source revision and ROM digest match. Otherwise it uses the bundled defaults.
+  The review pins the resulting file including the runtime. For more than
+  20 files the agent preview groups every path by folder and reports total bytes. The studio keeps the full manifest.
   Cancellation stops at repository creation, publication or local promotion. Chat asks for approval per call.
 - A confirmed push creates a missing personal repository with the reviewed visibility and the card's tagline as its
   description, verifies its ID and emptiness, or updates only the recorded repository on its default branch, found by

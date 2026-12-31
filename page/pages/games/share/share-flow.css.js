@@ -20,6 +20,8 @@ export const SHARE_FLOW_CSS = `
 .cs-share-intro > :first-child { color: var(--ui-accent); margin-top: 2px; }
 .cs-share-intro h3, .cs-share-note h3 { font-size: 19px; }
 .cs-share-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 18px; margin: 14px 0; }
+.cs-share-grid.cs-share-export { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.cs-share-grid.cs-share-export .cs-share-options button { flex: auto; }
 .cs-share-grid.single { grid-template-columns: minmax(0,1fr); }
 .cs-share-grid .cs-share-row { display: grid; grid-template-columns: minmax(0,1fr); border: 0; gap: 6px; padding: 0; align-content: start; }
 .cs-share-grid .cs-share-row > span { font: 700 16px/1.15 ${DISPLAY}; text-transform: uppercase; }
@@ -51,11 +53,23 @@ export const SHARE_FLOW_CSS = `
 .cs-share-finding b { font-size: 14px; color: var(--ui-text-primary); }
 .cs-share-finding code { font-size: 11px; }
 .cs-share-finding + .cs-share-finding, .cs-share-report details + details { border-top: 1px solid var(--ui-stroke-secondary); }
+.cs-share .cs-share-more {
+  display: block; margin: 6px 0; min-height: 32px; padding: 6px 10px; cursor: pointer;
+  background: transparent; color: var(--ui-accent); border: 1px solid var(--ui-stroke-secondary);
+  font: 700 11px/1.3 ${MONO}; text-transform: uppercase; letter-spacing: .06em;
+}
+.cs-share [tabindex="-1"]:focus-visible, .cs-share :is(button,summary):focus-visible {
+  outline: 2px solid var(--ui-accent); outline-offset: -2px; scroll-margin-block: 52px;
+}
+.cs-share .cs-share-review button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.cs-share .cs-share-path input { min-width: 0; }
 @media (max-width: 550px) {
   .cs-share .cs-share-header .cs-share-options { gap: 14px; }
   .cs-share .cs-share-header .cs-share-options button { font-size: 14px; gap: 4px; }
-  .cs-share-grid { grid-template-columns: minmax(0,1fr); }
-  .cs-share .cs-share-actions { gap: 6px; }
+  .cs-share-grid, .cs-share-grid.cs-share-export { grid-template-columns: minmax(0,1fr); }
+  .cs-share .cs-share-actions { gap: 6px; flex-wrap: wrap; }
+  .cs-share .cs-share-options button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .cs-share .cs-share-header .cs-share-options { flex-wrap: wrap; justify-content: center; }
   .cs-share .cs-share-actions button { font-size: 10px; }
   .cs-share .cs-share-actions .cs-share-primary { min-width: 0; font-size: 14px; }
   .cs-share .cs-share-actions button .codicon { display: none; }

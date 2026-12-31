@@ -139,7 +139,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
   const addGame = jsxs(Button, { onClick: event => open({ opener: event.currentTarget }), size: 'sm', variant: 'outline', children: [jsx(Codicon, { name: 'cloud-download', size: 14 }), 'Add game'] }, 'add')
   const newGame = jsxs(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: [jsx(Codicon, { name: 'add', size: 14 }), 'New game'] }, 'new')
   const dialogs = [
-    shared ? jsx(ShareDialog, { ctx, game: shared, opener: sharing.opener, resume: sharing.resume, close: () => share(null) }, 'share') : null,
+    shared ? jsx(ShareDialog, { ctx, game: shared, target: sharing.target, opener: sharing.opener, resume: sharing.resume, close: () => share(null) }, 'share') : null,
     dialog ? jsx(DownloadDialog, { ctx, initial: dialog, games: list ?? [], jobs, onPlay, onReview: setReviewing, close: () => { open(null); setReviewing(null) } }, 'download') : null,
     jsx(FlashDialog, { surface: 'shelf' }, 'flash'),
     setup.dialog,

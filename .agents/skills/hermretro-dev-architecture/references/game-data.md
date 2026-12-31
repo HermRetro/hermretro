@@ -15,6 +15,10 @@ a model turn or changes the installed game. Merged entries stay in History. A re
 
 ## Studio sharing (`game_share`)
 
+Local export reviews advertise `webSupported` for `mode: "web"`, with `entryPoint: "index.html"` for a
+playable build. ZIP and folder exports can suggest `availableName` on conflict. Jobs report `percent` while
+`packing` and accept cancellation until `saving`. A second live transfer for the same game returns `GAME_BUSY`.
+
 The studio reviews GitHub uploads with `visibility` set to public, private or current. The reply includes
 `repo.visibility`, `added`, `cardRevision` and `genres`. A Publish review includes the listing and
 `publishedCommit`. Discover status with `includeLive` also reads the current catalogue entry.
