@@ -2,6 +2,13 @@ import { isObject } from "../shared/values.js";
 
 export const generatedUnit = /^(?:art|music|game|plugin)(?:_\w+)?\.[ch]$/;
 
+// A bare game's own generator may also write C here. Reserve the converter's
+// names even on case-insensitive volumes and keep unknown metadata fail-closed.
+export function customBakedUnit(path) {
+  const match = /^src\/baked\/([\w.-]+\.[ch])$/.exec(path);
+  return Boolean(match && !generatedUnit.test(match[1].toLowerCase()));
+}
+
 // A takeover can only name generated units. It never covers the converter,
 // imported assets, the plugin lock, another directory or future files.
 export function nativeUnits(index) {

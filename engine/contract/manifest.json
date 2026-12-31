@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1313,
  "symlink_count": 0,
- "total_bytes": 41548545,
+ "total_bytes": 41551336,
  "suffix_counts": {
   ".js": 481,
   ".py": 288,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "44d6da7e21b5643323a149abdab8c3eb8273f0edd4711742dc6e657bbd417c08",
+ "aggregate_sha256": "4cceed965a19685c675529e5b82334d981575215f4932c13ea59c0b8323e21b1",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2063933,
+   "size": 2064732,
    "mode": "0o600",
-   "sha256": "880f4ec4cf0295c274c94fe6d1cca034c3a05f098b9638d5cbe862070ac8f2a6"
+   "sha256": "4d76e88d645ea29d66f3caffdad72eca3cca2b62f17d3037197a1685ab51f6e3"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -1690,9 +1690,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/game.py",
    "type": "file",
-   "size": 15837,
+   "size": 16009,
    "mode": "0o644",
-   "sha256": "803391a0c857a02865e609bda68e77947dd72a34267f047f0c67e56159e5d6fd"
+   "sha256": "23f1e1a833433bdba71b087f42eb812aca5d68c8748b6783cfa61d3f07503cd5"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/__init__.py",
@@ -2334,9 +2334,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/testing/inputs.py",
    "type": "file",
-   "size": 4307,
+   "size": 4436,
    "mode": "0o644",
-   "sha256": "2cf0396ca53c961887060d174e4d167a513734a0d752005d953a0c689c5690ab"
+   "sha256": "fba748e4226eb1ce44f62e161040e56e5328e86188c99352af60a3a4d5c995fb"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/milestones.py",
@@ -3841,7 +3841,7 @@
    "type": "file",
    "size": 103301,
    "mode": "0o644",
-   "sha256": "6433fdf2efa20b75a5667fdb74e7124f91b7f60a8b2f0a03de8c6dffd3feaa8d"
+   "sha256": "a60bbc9f45f58aba1ede9f389a55821d21bbcee060d0ed50f85ac32aca01d423"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -4567,9 +4567,9 @@
   {
    "path": "src/build/c-art.js",
    "type": "file",
-   "size": 6158,
+   "size": 6822,
    "mode": "0o644",
-   "sha256": "abf65ea0b30da37ef74ac3fcee87871c594a44fe0353e81a1b4040c7e612b9bc"
+   "sha256": "aabc2046b2295b0d1cb4c835c7b3c9ea7274c3dec347f4161fad2516bd6a434c"
   },
   {
    "path": "src/build/c-banks.js",
@@ -4651,9 +4651,9 @@
   {
    "path": "src/build/c-impact.js",
    "type": "file",
-   "size": 1719,
+   "size": 1792,
    "mode": "0o644",
-   "sha256": "fe79ccd13c05715c1e443e5e9fc4a764408d89fd3f0c2081f88120f635e71bee"
+   "sha256": "b4df41e9b0d1c6e9c20bf837dfe720bbdefd4cb367e9670e17e94981464a997d"
   },
   {
    "path": "src/build/c-memory.js",
@@ -4665,9 +4665,9 @@
   {
    "path": "src/build/c-native.js",
    "type": "file",
-   "size": 3501,
+   "size": 3571,
    "mode": "0o644",
-   "sha256": "0770577af536953852d7d4d3b72510ae555326f77dc3f99bdfbad790e6440b80"
+   "sha256": "cd633f4775d6b9b46068a15a84e7d2a9d64b47a9428d03d66eabef0a9d67bb47"
   },
   {
    "path": "src/build/c-placed.js",
@@ -4700,9 +4700,9 @@
   {
    "path": "src/build/c-units.js",
    "type": "file",
-   "size": 778,
+   "size": 1112,
    "mode": "0o644",
-   "sha256": "c534f79ad5a76162a5bd7e3534a0c0a84f4d3d33400b7701d4b560737d452a27"
+   "sha256": "538d4c4247aec19e30f784a75ef53cbd887ccbcb6d81fa233bd9d40142e271a9"
   },
   {
    "path": "src/build/c-wram.js",
@@ -5974,9 +5974,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 26552,
+   "size": 26595,
    "mode": "0o644",
-   "sha256": "bc6ae8ab292e6e13759116d730e99a3a294df9e866459a778b275cb4582c64c1"
+   "sha256": "be87222df2a4cc0e5984a36d0737a0a40ec6dc637400a32d6137e2cef9e560a6"
   },
   {
    "path": "src/tool-domains/game-goals.js",
@@ -6058,9 +6058,9 @@
   {
    "path": "src/tool-domains/play-feedback.js",
    "type": "file",
-   "size": 5389,
+   "size": 5896,
    "mode": "0o644",
-   "sha256": "845cf6649e5431f3b98e5e0b2ebaab597b7027ab37b96f0a790998f6e48d4893"
+   "sha256": "7eb51d5222f5c9c7fe89075fcf5a36fd59bbddc2f9e4e2f504f3d82f2eb4f139"
   },
   {
    "path": "src/tool-domains/playtest.js",

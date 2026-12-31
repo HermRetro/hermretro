@@ -136,6 +136,8 @@ g.build()""")["checks"]
             ('g.route("slots",("-:20",{"coins":0}),("down:4 -:4a:4",{"coins":0}))', "slots step 2 input 2 ('-:4a:4')"),
             ('g.test("path","left+right:1").expect(coins=0)', "opposite directions"),
             ('g.check("move","a+a:8",coins=0)', "distinct buttons"),
+            ('g.check("win","a:6 start:0 -:0",coins=0)', "win step 1 input 2 ('start:0'): omit zero-frame inputs"),
+            ('g.check("win","a:01",coins=0)', "separate buttons:frames"),
             ('g.check("move","a:8",coins=0,sync=1)', "sync=True"),
             ('g.test("step","-:1",sync=True,screen=[1]).expect(coins=1)', "screen indices from 0"),
             ('g.route("long",*[("a:3600",{"coins":0})]*5,sync=True)', "18000 frames"),

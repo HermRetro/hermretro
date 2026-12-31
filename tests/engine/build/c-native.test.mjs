@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { nativeAdvice, nativeAudit } from "../../../engine/src/build/c-native.js";
+import { sourceSystem } from "../../../engine/src/build/c-impact.js";
 
 const probe = (text) => nativeAdvice("src/main.c", text);
 
@@ -89,6 +90,19 @@ test("native checks inspect staged source only and undo generated plugin line of
   const rogue = nativeAudit([{ name: unit }]);
   rogue.stage(unit, Buffer.from('#line 1 "../../outside.c"\nint32_t x = 160 * 256;'));
   assert.equal(rogue.report()[0].resourcePath, unit);
+});
+
+test("custom baked headers keep their own paths and native change hints", () => {
+  const unit = "src/baked/cable.h";
+  const source = "assets/art/switch.h";
+  const audit = nativeAudit([{ name: unit }, { name: source }]);
+  audit.stage(unit, Buffer.from('#line 1 "' + source + '"\nint32_t x = 160 * 256;'));
+  assert.deepEqual(
+    audit.report().map((w) => [w.resourcePath, w.line]),
+    [[unit, 2]],
+  );
+  assert.equal(sourceSystem(unit), "native");
+  assert.equal(sourceSystem("src/baked/game_runtime.h"), "contract");
 });
 
 test("separate low and high tile loops are suspect but interleaved or raw data is legal", () => {

@@ -8,7 +8,7 @@ import re
 
 from ..compiler.contract import BUTTONS
 
-INPUT = re.compile(r"(-|[a-z]+(?:\+[a-z]+)*):([1-9]\d{0,3}|\$\w+)", re.ASCII)
+INPUT = re.compile(r"(-|[a-z]+(?:\+[a-z]+)*):(0|[1-9]\d{0,3}|\$\w+)", re.ASCII)
 MAX_STEP = 3600
 
 
@@ -22,6 +22,8 @@ def frames(label, text, parameters=None, *, empty=False):
         if not match:
             raise ValueError(f"{location}: separate buttons:frames with spaces, e.g. 'a:3 -:6 right+b:10'")
         held, duration = match.groups()
+        if duration == "0":
+            raise ValueError(f"{location}: omit zero-frame inputs or hold for at least one frame")
         if duration.startswith("$"):
             if not parameters or duration[1:] not in parameters:
                 raise ValueError(f"{location}: undeclared timing parameter")

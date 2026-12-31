@@ -1,12 +1,12 @@
 import { editableRuntime } from "../shared/runtime.js";
-import { spriteFrame, stepProbes, bootGame, tryInput } from "./play-feedback.js";
+import { spriteFrame, stepProbes, bootGame, framePng, tryInput } from "./play-feedback.js";
 import { checkLayout } from "./screen-layout.js";
 import { verifyGame } from "./game-verification.js";
 import { savedSteps } from "./saved-routes.js";
 import { playStep, stepReport } from "./emulator-route.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
-import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js";
+import { renderContactSheetPng } from "../graphics/contact-sheet.js";
 import { emptyInput, identifier, pathSchema } from "./schemas.js";
 import { registerTrials } from "./trials.js";
 import { registerInputTest } from "./input-test.js";
@@ -104,6 +104,13 @@ export function registerEmulatorTools(server, context) {
             ),
           tryInput,
           includeImages: z.boolean().optional().describe("V3 only. Include the current frame with the boot result."),
+          scale: z
+            .number()
+            .int()
+            .min(1)
+            .max(4)
+            .optional()
+            .describe("V3 only. With includeImages:true, scale the boot frame 1–4×."),
           initialFrames: initialFrameCount
             .optional()
             .describe(
@@ -321,9 +328,6 @@ export function registerEmulatorTools(server, context) {
   }
   function frameColors(observation, colorCorrection) {
     return colorCorrection === "chromatic" && observation.cgb === true ? "chromatic" : "none";
-  }
-  function framePng(sample, colors, scale) {
-    return displayPng(Buffer.from(sample.pngBase64, "base64"), { colorCorrection: colors, magnification: scale ?? 1 });
   }
   function observationImages(observation, imageLayout, scale, colors, signal) {
     try {

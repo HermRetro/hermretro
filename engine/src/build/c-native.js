@@ -1,8 +1,10 @@
 import { coordinateChecks } from "./c-coordinates.js";
 import { registerChecks, splitPlaneChecks } from "./c-hardware.js";
+import { customBakedUnit } from "./c-units.js";
 
 const C_FILE = /\.(?:h|c)$/;
 const SOURCE = /^#line 1 "(assets\/(?:plugins|art)\/[^"]+\.[ch])"$/;
+const WRAPPER = /^src\/baked\/(?:plugin_\w+|game_helper_\d+|art|game_callbacks)\.[ch]$/;
 
 // Strip comments and quoted literals without changing line numbers. Keep
 // each regular expression local to a single bounded source line.
@@ -66,8 +68,7 @@ function candidate(name, units) {
   if (name.startsWith("assets/art/")) return name.endsWith(".py") && !name.startsWith("assets/art/hermretro/");
   if (!name.startsWith("src/") || !C_FILE.test(name)) return false;
   if (units && name.endsWith(".c") && !units.has(name)) return false;
-  if (!name.startsWith("src/baked/")) return true;
-  return /^src\/baked\/(?:plugin_\w+|game_helper_\d+|art|game_callbacks)\.[ch]$/.test(name);
+  return !name.startsWith("src/baked/") || customBakedUnit(name) || WRAPPER.test(name);
 }
 
 // Inspect the bytes already being staged, including cached units. Translate
@@ -81,7 +82,7 @@ export function nativeAudit(listed, selected) {
       if (bytes.length > 1024 * 1024 || !candidate(name, units)) return;
       let text = bytes.toString("utf8");
       let source = name;
-      if (name.startsWith("src/baked/")) {
+      if (WRAPPER.test(name)) {
         const lines = text.split(/\r?\n/, 32);
         const i = lines.findIndex((line) => SOURCE.test(line));
         if (i >= 0) {

@@ -4,6 +4,7 @@ import { modretro } from "../shared/offered.js";
 import { cChecks } from "../debug/c-checks.js";
 import { frameHooks } from "../debug/c-symbols.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
+import { displayPng } from "../graphics/contact-sheet.js";
 import { emulatorButton } from "./emulator-schemas.js";
 import { identifier } from "./schemas.js";
 
@@ -52,15 +53,20 @@ export async function runGame(emulator, selectedProject, { romPath, debugMode, t
   return { ...running, inputCheck };
 }
 
+export function framePng({ pngBase64 }, colorCorrection, magnification) {
+  return displayPng(Buffer.from(pngBase64, "base64"), { colorCorrection, magnification });
+}
+
 /** Read the optional boot image under the same session lock. An image failure
  * after a successful boot must never invite a second restart. */
-export async function bootGame(context, { includeImages, ...input }, extra) {
+export async function bootGame(context, { includeImages, scale, ...input }, extra) {
   const { emulator, selectedProject } = context;
   const images = [];
   const result = await context.safely(() => {
     checkProbeWindow(input.tryInput, extra._meta?.["hermretro/runtime"]);
     if (includeImages !== undefined && (extra._meta?.["hermretro/runtime"] !== 3 || input.testStart))
       throw new Error("Use includeImages with a V3 ROM boot.");
+    if (scale !== undefined && !includeImages) throw new Error("Use scale with includeImages:true on a V3 ROM boot.");
     if (input.testStart)
       return emulator.perform(
         (signal) => context.runProjectArtifact((project) => runSceneTest(project, emulator, input, signal)),
@@ -75,8 +81,12 @@ export async function bootGame(context, { includeImages, ...input }, extra) {
       try {
         const { samples } = await emulator.service.observe();
         const sample = samples.at(-1);
-        images.push({ type: "image", data: sample.pngBase64, mimeType: "image/png" });
-        return { ...boot, imageDelivery: { status: "available", frame: sample.frame } };
+        const data = scale > 1 ? framePng(sample, "none", scale).toString("base64") : sample.pngBase64;
+        images.push({ type: "image", data, mimeType: "image/png" });
+        return {
+          ...boot,
+          imageDelivery: { status: "available", frame: sample.frame, ...(scale !== undefined && { scale }) },
+        };
       } catch {
         return { ...boot, imageDelivery: { status: "unavailable", recovery: "Use emulator_observe." } };
       }

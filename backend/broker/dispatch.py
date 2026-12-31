@@ -324,6 +324,7 @@ class CallDispatcher:
                 "c_check",
                 "emulator_run",
                 "emulator_step",
+                "emulator_observe",
                 "emulator_inspect",
                 "emulator_status",
             ):

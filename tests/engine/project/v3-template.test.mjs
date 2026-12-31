@@ -109,7 +109,7 @@ test("V3 inspection stays compact and tolerates stale or invalid optional hints"
 test("only unmanaged V3 art can omit the conversion index", async (t) => {
   const { root, write } = await cStudio(t, "Hill", { ...meta, "hermretro/foundation": "bare" });
   const index = "src/baked/index.json";
-  const custom = ["assets/art/make.py", "assets/art/dawn.png", "src/art.h"];
+  const custom = ["assets/art/make.py", "assets/art/dawn.png", "src/art.h", "src/baked/dawn.h", "src/baked/dawn.c"];
   const v3 = { runtimeVersion: 3, converterVersion: 3 };
   const check = (paths, settings = v3) =>
     checkArtwork(root, paths.map((path) => ({ path, sha256: "staged" })), settings);
@@ -121,7 +121,16 @@ test("only unmanaged V3 art can omit the conversion index", async (t) => {
   for (const empty of ["", "{}", "[ ]\n"]) {
     await write(index, empty);
     await check([...custom, index]);
-    for (const managed of ["assets/plugins.lock.json", "assets/art/hermretro/game.py", "src/baked/art.c"]) {
+    for (const managed of [
+      "assets/plugins.lock.json",
+      "assets/art/hermretro/game.py",
+      "src/baked/art.c",
+      "src/baked/Game_runtime.h",
+      "src/baked/music_song.h",
+      "src/baked/plugin_x.c",
+      "src/baked/unknown.json",
+      "src/baked/nested/art.h",
+    ]) {
       await assert.rejects(check([...custom, managed]), stale);
       await assert.rejects(check([...custom, managed, index]), stale);
     }
@@ -156,8 +165,16 @@ test("native ownership cannot excuse missing units, modified inputs or false pat
   await write(location, JSON.stringify({ ...data, nativeUnits: { "art.c": data.outputs["art.c"] } }));
   const edited = { ...files, "src/baked/art.c": "modified" };
   await check(edited);
-  for (const input of ["assets/plugins.lock.json", "assets/art/make.py", "src/baked/art.h"]) {
-    await assert.rejects(check({ ...edited, [input]: "modified" }), /changed/);
+  for (const input of ["assets/art/make.py", "assets/art/logic/level.c"]) {
+    await assert.rejects(check({ ...edited, [input]: "modified" }), {
+      code: "STALE_ARTWORK",
+      resourcePath: input,
+      message: /chromatic_rom_build \{"convert":true\}/,
+    });
+  }
+  await assert.rejects(check({ ...edited, "assets/plugins.lock.json": "modified" }), /Restore the plugin lock/);
+  for (const input of ["src/baked/art.h", "src/baked/dawn.h"]) {
+    await assert.rejects(check({ ...edited, [input]: "modified" }), /Preserve edits/);
   }
   delete edited["src/baked/art.c"];
   await assert.rejects(check(edited), /missing native file/);

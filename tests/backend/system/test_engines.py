@@ -68,6 +68,7 @@ class Withheld(unittest.TestCase):
             "emulator_inspect.rect",
             "emulator_step.feedback",
             "emulator_run.includeImages",
+            "emulator_run.scale",
         }
         self.assertEqual(refused(engines.HERMRETRO), shared)
         self.assertEqual(refused(engines.HERMRETRO_V2), shared)

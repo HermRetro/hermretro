@@ -181,6 +181,25 @@ class NewGameKind(BrokerCase):
                     self.assertEqual(worker.creation_meta if tool == "project_create" else worker.meta, meta, tool)
                 self.assertEqual(self.binding(chat)[1]["engine"], engine)
 
+    def test_observe_gets_the_bound_runtime_for_single_frame_scaling(self):
+        for engine, version in ((engines.HERMRETRO_V3, 3), (engines.HERMRETRO_V2, 2), (engines.SCRATCH, None)):
+            with self.subTest(engine):
+                chat = self.start(False, engine=engine)
+                self.assertTrue(self.create(chat, CREATORS["gbdk"][0])["ok"])
+                request = {
+                    "conversation": chat,
+                    "tool": "emulator_observe",
+                    "arguments": {"scale": 6 if version == 3 else 4},
+                    "_meta": {"hermretro/runtime": 2 if version == 3 else 3},
+                }
+                result = self.broker.call({**request, "origin": {"studio": True}})
+                self.assertTrue(result["ok"], result)
+                worker = self.engines[-1]
+                self.assertEqual(worker.calls[-1], ("emulator_observe", request["arguments"]))
+                self.assertEqual(worker.meta.get("hermretro/runtime"), version)
+                self.broker.call(request)
+                self.assertIsNone(worker.meta, "the page's call")
+
     def test_converted_build_requires_the_same_v3_chat_and_directory(self):
         chat = self.start(False, engine=engines.HERMRETRO_V3)
         self.assertTrue(self.create(chat, CREATORS["gbdk"][0])["ok"])

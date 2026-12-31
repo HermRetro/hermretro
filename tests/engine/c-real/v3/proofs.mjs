@@ -327,6 +327,43 @@ test("V3 plays a 65-input live route and refuses oversized requests before the f
   assert.deepEqual(result.samples.map((sample) => sample.inputIndex), [63, 64]);
 });
 
+test("V3 scales a single boot frame and refuses conflicting options before a restart", { skip }, async (t) => {
+  const { call, attempt, build } = await compose(t, lamp + '\ng.check("light","a:4 -:10",lit=1)\ng.build()');
+  const romPath = build.rom.path;
+  const boot = { romPath, restart: true, includeImages: true, scale: 4 };
+  const result = await attempt("emulator_run", boot);
+  assert.notEqual(result.isError, true, result.content[0]?.text);
+  const images = result.content.filter((item) => item.type === "image");
+  assert.equal(images.length, 1);
+  const png = PNG.sync.read(Buffer.from(images[0].data, "base64"));
+  assert.deepEqual([png.width, png.height], [640, 576]);
+  const { frame } = await call("emulator_status");
+  assert.deepEqual(result.structuredContent.imageDelivery, { status: "available", frame, scale: 4 });
+  const observed = await attempt("emulator_observe", { scale: 4 });
+  assert.deepEqual(images, observed.content.filter((item) => item.type === "image"));
+
+  await call("emulator_step", { buttons: ["a"], frames: 4, includeImages: false });
+  const before = await call("emulator_status");
+  for (const [args, metadata] of [
+    [{ ...boot, scale: 0 }],
+    [{ ...boot, scale: 1.5 }],
+    [{ ...boot, scale: 5 }],
+    [{ romPath, restart: true, scale: 1 }],
+    [{ ...boot, includeImages: false }],
+    [{ testStart: { sceneId: "start", x: 0, y: 0 }, includeImages: true, scale: 2 }],
+    [{ romPath, scale: 2 }, { ...meta, "hermretro/verify": "light" }],
+    [boot, {}],
+    [boot, { ...meta, "hermretro/runtime": 2 }],
+  ]) {
+    const denied = await attempt("emulator_run", args, metadata);
+    assert.equal(denied.isError, true, JSON.stringify(args));
+    assert.deepEqual(await call("emulator_status"), before);
+  }
+  const reused = await attempt("emulator_run", { romPath, includeImages: true, scale: 1 });
+  assert.equal(reused.structuredContent.imageDelivery.frame, before.frame);
+  assert.deepEqual(await call("emulator_status"), before);
+});
+
 test("V3 neutral waits, sequence samples and route feedback preserve the actual ROM input", { skip }, async (t) => {
   const { call, attempt, build } = await compose(t, lamp + '\ng.check("light","a:4 -:10",lit=1)\ng.build()');
   const boot = await attempt("emulator_run", {

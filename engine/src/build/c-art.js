@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { isObject } from "../shared/values.js";
-import { generatedUnit, nativeUnits } from "./c-units.js";
+import { customBakedUnit, generatedUnit, nativeUnits } from "./c-units.js";
 import { readRegularBytes } from "./build-paths.js";
 import { C_SOURCE_LIMITS } from "./c-sources.js";
 import { V3_COLOR_MODES } from "./c-game-settings.js";
@@ -10,6 +10,7 @@ import { V3_COLOR_MODES } from "./c-game-settings.js";
 const INDEX = "src/baked/index.json";
 const ART = "assets/art/";
 const BAKED = "src/baked/";
+const LOCK = "assets/plugins.lock.json";
 const PREVIEW = "assets/preview.png";
 
 // A conversion can replace a check without changing a single byte of the ROM.
@@ -25,16 +26,21 @@ export async function currentCheck(root, name) {
   }
 }
 
-function stale(file, managed = true) {
+function stale(
+  file,
+  hint = "Run chromatic_project_script on assets/art/make.py before building. Keep hand edits outside src/baked/.",
+) {
+  throw new GameStudioProjectError("STALE_ARTWORK", file + " changed. " + hint, file);
+}
+
+function invalidIndex(managed) {
+  if (managed) stale(INDEX);
   throw new GameStudioProjectError(
     "STALE_ARTWORK",
-    managed
-      ? file +
-          " changed. Run chromatic_project_script on assets/art/make.py before building. Keep hand edits outside src/baked/."
-      : "Found src/baked/index.json without a V3 converter, lock or generated units. For runtime games restore the conversion. " +
-          "For bare C, inspect the index with a scratch/ helper. If it is custom metadata, preserve a copy under art/, " +
-          "update the generator to write there and empty only the old index.",
-    file,
+    "Found src/baked/index.json without a V3 converter, lock or generated units. For runtime games restore the conversion. " +
+      "For bare C, inspect the index with a scratch/ helper. If it is custom metadata, preserve a copy under art/, " +
+      "update the generator to write there and empty only the old index.",
+    INDEX,
   );
 }
 
@@ -42,9 +48,9 @@ function stale(file, managed = true) {
 // The converter package, plugin lock or any generated unit requires a valid index.
 function requiresIndex(name) {
   return (
-    name === "assets/plugins.lock.json" ||
+    name === LOCK ||
     name.startsWith(ART + "hermretro/") ||
-    (name.startsWith(BAKED) && name !== INDEX)
+    (name.startsWith(BAKED) && name !== INDEX && !customBakedUnit(name))
   );
 }
 
@@ -70,14 +76,11 @@ export async function checkArtwork(staging, files, settings = {}) {
     index = JSON.parse(text);
     if (!managed && (Array.isArray(index) || isObject(index)) && !Object.keys(index).length) return;
   } catch {
-    stale(INDEX, managed);
+    invalidIndex(managed);
   }
-  if (!managed) stale(INDEX, false);
+  if (!managed) invalidIndex(false);
   if (!isObject(index) || !isObject(index.inputs) || !isObject(index.outputs)) stale(INDEX);
-  if (
-    legacy &&
-    (index.version !== undefined || index.nativeUnits !== undefined || hashes.has("assets/plugins.lock.json"))
-  ) {
+  if (legacy && (index.version !== undefined || index.nativeUnits !== undefined || hashes.has(LOCK))) {
     throw new GameStudioProjectError(
       "INVALID_C_SETTINGS",
       "converterVersion 2 is only for a copy using its original V2 artwork converter.",
@@ -106,14 +109,27 @@ export async function checkArtwork(staging, files, settings = {}) {
   }
   if (typeof index.preview !== "string") stale(INDEX);
   expected.set(PREVIEW, index.preview);
+  function mismatch(name) {
+    if (composed && name === LOCK) stale(name, "Restore the plugin lock from the last conversion.");
+    if (composed && name.startsWith(BAKED) && hashes.has(name)) {
+      stale(name, "Preserve edits outside src/baked/ and restore the generated files before converting.");
+    }
+    if (composed && name.startsWith(ART) && hashes.has(ART + "make.py")) {
+      stale(
+        name,
+        'Use chromatic_rom_build {"convert":true} or run chromatic_project_script on assets/art/make.py first.',
+      );
+    }
+    stale(name);
+  }
   for (const [name, hash] of expected) {
-    if (typeof hash !== "string" || hashes.get(name) !== hash) stale(name);
+    if (typeof hash !== "string" || hashes.get(name) !== hash) mismatch(name);
   }
   for (const name of hashes.keys()) {
-    if (name !== INDEX && (input(name) || name.startsWith(BAKED)) && !expected.has(name)) stale(name);
+    if (name !== INDEX && (input(name) || name.startsWith(BAKED)) && !expected.has(name)) mismatch(name);
   }
   if (composed) {
-    if (index.version !== 3 || !expected.has("assets/plugins.lock.json") || !isObject(index.profile)) stale(INDEX);
+    if (index.version !== 3 || !expected.has(LOCK) || !isObject(index.profile)) stale(INDEX);
     const { target } = index.profile;
     if (typeof target !== "string" || !Object.hasOwn(V3_COLOR_MODES, target)) stale(INDEX);
     if (

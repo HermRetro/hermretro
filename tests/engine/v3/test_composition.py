@@ -77,6 +77,16 @@ class Composition(PortableGame):
         self.assertEqual(first["outputs"], second["outputs"])
         self.assertEqual(first["inputs"]["assets/plugins.lock.json"], second["inputs"]["assets/plugins.lock.json"])
 
+    def test_cartridge_options_and_game_state_can_have_the_same_name(self):
+        self.convert("Game(target=0)", fails="g.state(target=0)")
+        self.convert("Game(sprite_height=12)", fails="sprite_height=8 or 16")
+        info = self.convert("""g=Game(target="compatible")
+g.state(target=0)
+g.check("opening","-:8",target=0)
+g.build()""")
+        self.assertEqual(info["profile"]["target"], "compatible")
+        self.assertIn("target", info["game"]["fields"])
+
     def test_detects_native_name_collisions_before_compilation(self):
         for expr, name in [
             ("Game(held=0)", "held"),
