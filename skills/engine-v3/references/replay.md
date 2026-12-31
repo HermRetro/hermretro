@@ -11,7 +11,7 @@ See `routeChecks.fixedPassed` and `results`. Request `detail:"full"` for inputs.
 * `{"view":"oam","offset":0,"limit":8}` pages before `visibleOnly`. Use `offset:next` for sprites or symbols.
 * `{"view":"screen","includeScanlineSummary":true}` gives tiles, RGB counts and sprite limits. Add `"rect":[8,16,16,8]` for indexed pixels and colors. Scripts cannot open screenshots.
 
-## After edits
+## After an edit
 
 `chromatic_project_inspect {"summary":true}` returns `lastConversion` ([bindings](controls.md), state, actors, plugins) and `lastVerification` (ROM, sources, routes). Rebuild stale results. All checks rerun. Pair `g.covers("edge","motion","world")` with `routeChecks.regression` for affected checks.
 
