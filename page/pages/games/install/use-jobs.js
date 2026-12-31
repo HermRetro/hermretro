@@ -1,6 +1,6 @@
 // Each job is started with a request id the page keeps first (ctx.storage), so a lost answer, a reload or a reconnect
 // finds the same job with game_jobs.
-import { atom, host, randomUuid, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
+import { atom, host, randomUuid, useEffect, useLayoutEffect, useQuery, useQueryClient, useValue } from '#sdk'
 import { createRegistration, emit } from '#core/events.js'
 import { callStudioOnly, describeRequestError, studioError } from '#core/backend.js'
 import { ID } from '#core/ids.js'
@@ -174,7 +174,10 @@ function savedJobs(ctx) {
 }
 
 function started(ctx) {
-  if (OURS.get() === null) OURS.set(savedJobs(ctx))
+  if (OURS.get() === null) {
+    const saved = savedJobs(ctx)
+    if (saved) OURS.set(saved)
+  }
   return OURS.get() ?? {}
 }
 
@@ -202,8 +205,12 @@ export function forget(ctx, requestId) {
 }
 
 export function useStarted(ctx) {
-  started(ctx)
-  return useValue(OURS) ?? {}
+  const ours = useValue(OURS)
+  // When storage recovers, publish the queue before paint, outside the render of any reader.
+  useLayoutEffect(() => {
+    if (ours === null) started(ctx)
+  })
+  return ours ?? {}
 }
 
 function swapTarget(method, params) {

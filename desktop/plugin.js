@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 5016449ba647498650d34964b17af8733eb8d20ab2f68e437350d27eeb4f30a3
- * body: sha256 96f69b5058c743365c5bf11b1314d52a7bffc9c76a35c09516268e0cb5d08483
+ * sources: sha256 926e2dfd6078be550a112adc1cd868aa802b84f35a8d7c9891b81efe0537323d
+ * body: sha256 a1f6391f5ad1eb0312b4de70a8db7cc860630fe37e299b451fae11471060a3ce
  */
 import{atom as xe,Button as j,Codicon as P,CopyButton as vu,Dialog as St,DialogContent as Et,DialogFooter as Qt,DialogHeader as bt,DialogTitle as yt,host as F,Input as wu,ListRow as Ey,MessageTextContent as vl,
 PALETTE_AREA as Cy,randomUuid as Qn,ROUTES_AREA as Mp,SandboxedFrame as Ny,ScrollArea as kL,SegmentedControl as Ry,SIDEBAR_NAV_AREA as Ky,Tip as Dt,ToolsetConfigPanel as By,useQuery as Fe,useQueryClient as We,
@@ -501,7 +501,7 @@ ot save update progress."}}if(l&&l!==ge())return{kind:"partial",error:"The activ
 offer??c?.offer,E=R.length>0,_=w.external??oh(K,S.sha??c?.sha,c?c.expected:s);return b({result:"updated",restart:E,gateways:R,processes:x,at:Date.now(),..._}),{kind:"updated",restart:E}}async function nc({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await r()}catch(f){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(f?.message??f)})`}}if(u.length)return{kind:"busy",chats:u};let d=await m0({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Be,process:d.process}:{kind:"failed",error:d.error}}var lh="0.28.2:5016449ba647498650d34964b17af8733eb8d20ab2f68e437350d27eeb4f30a3";async function h0(e,t,n){let r=ge(),o=await fi(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Be,process:d.process}:{kind:"failed",error:d.error}}var lh="0.28.2:926e2dfd6078be550a112adc1cd868aa802b84f35a8d7c9891b81efe0537323d";async function h0(e,t,n){let r=ge(),o=await fi(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 Be?await fi({profile:Be},r):null;if(n&&e.profile!==Be&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([ed(o),s&&ed(s),a&&ec(o)]);if(r!==ge())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,Be]),a){if(!u)return{restartFor:"manager"};if(sh(t,u)){let h=f0(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let f=t.gateways??(t.restart?[t.gateway??e.profile]:[]),m={...t.processes};for(let[h,g]of d){let b=h?.plugin;if(!h?.
@@ -1532,20 +1532,21 @@ error",message:t.kind==="publish"?`Upload failed: ${o}`:o})}t.state==="succeeded
 Sg(e,t.result.settled||t.result))}function Sg(e,{result:t,url:n,repo:r,version:o,path:s}){if(t==="dropped")return{kind:"warning",message:`Upload interrupted: ${r} v${o}`};if(n)return{kind:"success",message:`\
 Uploaded ${r} v${o}`,action:{label:"Open on GitHub",onClick:()=>{e.os.openExternal(n)}}};let a=()=>{an(e,s,"Export path copied.")};return{kind:"success",message:`Exported ${s.split(/[\\/]/).pop()}`,action:{
 label:"Show in folder",onClick:a}}}function zx({id:e,gameIdentity:t}){D(()=>(Zd.set(e,t),()=>{Zd.delete(e)}),[e,t])}function kg(e){try{return e.storage.get(Ag,{})??{}}catch{return null}}function yr(e){
-return Fr.get()===null&&Fr.set(kg(e)),Fr.get()??{}}function Ux(e,t){Fr.get()!==null&&(ke(e,Ag,t),Fr.set(t))}function Hx(e){let t=Lx.release(rr.get(),e);t!==rr.get()&&(rr.set(t),Xd.set(t))}function Bi(e,t){
-let{[t]:n,...r}=yr(e);Kc(t,!1),Ux(e,r),Hx(t)}function vr(e){return yr(e),fe(Fr)??{}}function $x(e,t){if(e===xl)return t.updateId;if(e===Xi||e===Zi)return t.id;if(e===rn&&t.conflict?.choice==="overwrit\
-e")return t.conflict.holder;if(e===rn)return t.holder}function Kc(e,t){let n=Ri.get(e);Ri.delete(e)&&oi(n,e,t)}function Wx(e,t){let n=yr(e)[t];if(Bc(n?.method))return xg(e,t,"Connection lost. Check th\
-e destination before retrying.","CONNECTION_LOST");Kc(t,!0),Bi(e,t)}function xg(e,t,n,r){let o=yr(e)[t];if(Bc(o?.method)){let s={id:t,game:o.params.id,kind:o.params.kind||o.params.action,state:"failed",
-step:null,error:{error:n,code:r}};return Ha(e,s),{job:s}}return Bi(e,t),{error:n}}async function Pn(e,t,n,r,o){let s=Qn(),a=$x(t,n);if(a){let u=Fn(),d=await Vl(a,s);if(d)return{error:d};if(!_e(u))return oi(
-a,s,!1),{error:"The connection changed. Try again."};Ri.set(s,a)}let l={...yr(e),[s]:{method:t,params:n,...r&&{progress:r}}};if(o){if(!l[o.id]||rr.get()[o.id]!==o)return Kc(s,!1),{};delete l[o.id]}if(Fr.
-get()===null||!ke(e,Ag,l))return Kc(s,!1),{error:"Could not save the request. Try again."};ef.add(s),Fr.set(l),o&&Hx(o.id);let c;try{c=await we(t,{...n,requestId:s})}catch(u){return u instanceof qr||Ge(
-u).notLoaded?xg(e,s,Xe(u,Bc(t)?"share the game":"install games")):{requestId:s}}finally{cP(e,s)}return c?.ok===!0&&c.job?(Ha(e,c.job),{job:c.job}):xg(e,s,c?.error||"The change could not start.",c?.code)}
-function cP(e,t){ef.delete(t);let n=yr(e)[t];n&&Ux(e,{...yr(e),[t]:{...n,sentAt:Date.now()}})}function uP(e,t,n){return!ef.has(t)&&(yr(e)[t]?.sentAt??0)<n}function Wo(e,t,n){let r=We(),o=Tx(),s=fe(t===
-"share"?rr:Xd),a=fe(Ki),l=vr(e),u=Object.keys(l??{}).some(f=>!s[f])||Object.values(s).some(st)||(n??[]).some(f=>st(s[f.job?.id]??f.job)),d=Fe({queryKey:[ee,"gameJobs",ge().id,e.workspace],enabled:o,queryFn:async()=>{
-let f=Date.now();return{...await we(Op,{}),askedAt:f}},refetchOnMount:"always",refetchInterval:o&&u?2e3:!1,refetchOnWindowFocus:!1,retry:!1});return D(()=>{if(!o||d.data?.ok!==!0||!Array.isArray(d.data.
-jobs))return;let f=new Set(d.data.jobs.map(y=>y.id)),m=d.data.askedAt??0,h=y=>!f.has(y)&&uP(e,y,m),g=[];for(let y of d.data.jobs)!st(y)&&!(y.state==="needsChoice"&&yr(e)[y.id])?g.push(y):Ha(e,y);for(let y of g.
-reverse())Ha(e,y);for(let y of Object.keys(yr(e)))h(y)&&Wx(e,y);let b=Object.values(rr.get()).filter(y=>st(y)&&h(y.id));if(b.length){let y={...rr.get()};for(let v of b)delete y[v.id];rr.set(y),Xd.set(
-y),Ki.set(Ki.get()+1)}},[d.data,o]),D(()=>{o&&a&&Gx.get(r)!==a&&(Gx.set(r,a),r.invalidateQueries({queryKey:[ee,"games"]}),r.invalidateQueries({queryKey:[ee,"gameBuildStatus"]}))},[a,r,o]),s}function qx(e,t){let n=Wo(e,"share",[t]),r=vr(e),[o,s]=C(()=>Object.keys(r||{}).find(A=>{let k=r[A];return k.params.id===t.id&&(!k.progress?.identity||k.progress.identity===t.gameIdentity)&&[Jn,Cn].includes(
+if(Fr.get()===null){let t=kg(e);t&&Fr.set(t)}return Fr.get()??{}}function Ux(e,t){Fr.get()!==null&&(ke(e,Ag,t),Fr.set(t))}function Hx(e){let t=Lx.release(rr.get(),e);t!==rr.get()&&(rr.set(t),Xd.set(t))}
+function Bi(e,t){let{[t]:n,...r}=yr(e);Kc(t,!1),Ux(e,r),Hx(t)}function vr(e){let t=fe(Fr);return ue(()=>{t===null&&yr(e)}),t??{}}function $x(e,t){if(e===xl)return t.updateId;if(e===Xi||e===Zi)return t.
+id;if(e===rn&&t.conflict?.choice==="overwrite")return t.conflict.holder;if(e===rn)return t.holder}function Kc(e,t){let n=Ri.get(e);Ri.delete(e)&&oi(n,e,t)}function Wx(e,t){let n=yr(e)[t];if(Bc(n?.method))
+return xg(e,t,"Connection lost. Check the destination before retrying.","CONNECTION_LOST");Kc(t,!0),Bi(e,t)}function xg(e,t,n,r){let o=yr(e)[t];if(Bc(o?.method)){let s={id:t,game:o.params.id,kind:o.params.
+kind||o.params.action,state:"failed",step:null,error:{error:n,code:r}};return Ha(e,s),{job:s}}return Bi(e,t),{error:n}}async function Pn(e,t,n,r,o){let s=Qn(),a=$x(t,n);if(a){let u=Fn(),d=await Vl(a,s);
+if(d)return{error:d};if(!_e(u))return oi(a,s,!1),{error:"The connection changed. Try again."};Ri.set(s,a)}let l={...yr(e),[s]:{method:t,params:n,...r&&{progress:r}}};if(o){if(!l[o.id]||rr.get()[o.id]!==
+o)return Kc(s,!1),{};delete l[o.id]}if(Fr.get()===null||!ke(e,Ag,l))return Kc(s,!1),{error:"Could not save the request. Try again."};ef.add(s),Fr.set(l),o&&Hx(o.id);let c;try{c=await we(t,{...n,requestId:s})}catch(u){
+return u instanceof qr||Ge(u).notLoaded?xg(e,s,Xe(u,Bc(t)?"share the game":"install games")):{requestId:s}}finally{cP(e,s)}return c?.ok===!0&&c.job?(Ha(e,c.job),{job:c.job}):xg(e,s,c?.error||"The chan\
+ge could not start.",c?.code)}function cP(e,t){ef.delete(t);let n=yr(e)[t];n&&Ux(e,{...yr(e),[t]:{...n,sentAt:Date.now()}})}function uP(e,t,n){return!ef.has(t)&&(yr(e)[t]?.sentAt??0)<n}function Wo(e,t,n){
+let r=We(),o=Tx(),s=fe(t==="share"?rr:Xd),a=fe(Ki),l=vr(e),u=Object.keys(l??{}).some(f=>!s[f])||Object.values(s).some(st)||(n??[]).some(f=>st(s[f.job?.id]??f.job)),d=Fe({queryKey:[ee,"gameJobs",ge().id,
+e.workspace],enabled:o,queryFn:async()=>{let f=Date.now();return{...await we(Op,{}),askedAt:f}},refetchOnMount:"always",refetchInterval:o&&u?2e3:!1,refetchOnWindowFocus:!1,retry:!1});return D(()=>{if(!o||
+d.data?.ok!==!0||!Array.isArray(d.data.jobs))return;let f=new Set(d.data.jobs.map(y=>y.id)),m=d.data.askedAt??0,h=y=>!f.has(y)&&uP(e,y,m),g=[];for(let y of d.data.jobs)!st(y)&&!(y.state==="needsChoice"&&
+yr(e)[y.id])?g.push(y):Ha(e,y);for(let y of g.reverse())Ha(e,y);for(let y of Object.keys(yr(e)))h(y)&&Wx(e,y);let b=Object.values(rr.get()).filter(y=>st(y)&&h(y.id));if(b.length){let y={...rr.get()};for(let v of b)
+delete y[v.id];rr.set(y),Xd.set(y),Ki.set(Ki.get()+1)}},[d.data,o]),D(()=>{o&&a&&Gx.get(r)!==a&&(Gx.set(r,a),r.invalidateQueries({queryKey:[ee,"games"]}),r.invalidateQueries({queryKey:[ee,"gameBuildSt\
+atus"]}))},[a,r,o]),s}function qx(e,t){let n=Wo(e,"share",[t]),r=vr(e),[o,s]=C(()=>Object.keys(r||{}).find(A=>{let k=r[A];return k.params.id===t.id&&(!k.progress?.identity||k.progress.identity===t.gameIdentity)&&[Jn,Cn].includes(
 k.method)})),a=I(null),l=n[o]??(a.current?.id===o?a.current:null);D(()=>{a.current=l?.state==="succeeded"?l:null},[l]),zx(t);let c=r?.[o],[u,d]=C(()=>c?.progress),[f,m]=C(!1),h=I(!1),g=I(null),b=I(null);
 D(()=>(g.current=o,m(!1),()=>{g.current=null}),[o]);let y=c?.method===Cn||["installCli","installGit"].includes(l?.kind),v=!!(o&&(!l||st(l)));async function w(A,k,S,N,R){if(!(h.current||o)){h.current=!0,
 N(A),S&&t.gameIdentity&&(S={...S,identity:t.gameIdentity}),d(S);try{let E=await Pn(e,A==="confirm"?Jn:Cn,{action:A,id:t.id,...k},S);E.error?R(E.error):s(E.job?.id||E.requestId)}catch(K){R(Xe(K,"start \

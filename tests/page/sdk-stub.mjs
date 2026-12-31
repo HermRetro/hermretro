@@ -229,10 +229,10 @@ export const DialogContent = ({ className, children, onOpenAutoFocus }) => {
   useEffect(() => onOpenAutoFocus?.({ currentTarget: content.current, preventDefault() {} }), [])
   return jsx('div', { className, children, ref: content })
 }
-export const DialogHeader = props => jsx('div', props)
-export const DialogTitle = props => jsx('h2', props)
+export const DialogHeader = props => jsx('div', { ...props })
+export const DialogTitle = props => jsx('h2', { ...props })
 export const DialogFooter = props => jsx('div', { className: props.className, children: props.children })
-export const Input = ({ key: _key, ...props }) => jsx('input', props)
+export const Input = props => jsx('input', { ...props })
 export const SegmentedControl = props =>
   jsx('div', {
     'aria-label': props['aria-label'],

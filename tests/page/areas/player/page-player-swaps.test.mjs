@@ -278,7 +278,16 @@ await runScenarios([{ name: 'active player', liveQueries: ['player'], body: acti
       assert.deepEqual(scenario.storage.gameJobs, existing)
     })
     ctx.storage.get = get
-    await back()
+    const errors = []
+    const report = console.error
+    try {
+      console.error = (...args) => errors.push(args.join(' '))
+      await render()
+      await back()
+    } finally {
+      console.error = report
+    }
+    check('recovering the saved queue never updates another component during render', () => assert.deepEqual(errors, []))
     check('retry records the new change alongside the interrupted transfer', () => {
       assert.ok(scenario.storage.gameJobs[job.id])
       assert.deepEqual(scenario.storage.gameJobs.background, existing.background)
