@@ -134,7 +134,7 @@ def _report_schema(schema, limits):
     return result
 
 
-def _legacy_schema(name, schema):
+def _legacy_schema(name, schema, engine):
     """Keep older chats on their own limits when the shared server also supports V3."""
     if name not in {
         "chromatic_emulator_inspect",
@@ -165,7 +165,9 @@ def _legacy_schema(name, schema):
                 views.remove(view)
     else:
         if "route" in fields:
-            fields["route"]["maxItems"] = 8
+            fields["route"]["maxItems"] = engine.route_steps
+        if "routeSteps" in fields:
+            fields["routeSteps"]["maximum"] = engine.route_steps
         if "scale" in fields:
             fields["scale"].update(
                 maximum=4, description="Scale images with square pixels (contact sheets default to 2×)."
@@ -186,8 +188,9 @@ def _schema(name, schema, policy):
         return _present_game(schema, policy)
     if name == "chromatic_build_report":
         schema = _report_schema(schema, engines.of(policy.engine).report)
-    if not engines.of(policy.engine).game_plugins:
-        schema = _legacy_schema(name, schema)
+    engine = engines.of(policy.engine)
+    if not engine.game_plugins:
+        schema = _legacy_schema(name, schema, engine)
     if name == "chromatic_plan_review" and not engines.of(policy.engine).open_design:
         schema = deepcopy(schema)
         fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
@@ -408,6 +411,15 @@ def describe_request(args, session_id, conversation_id, schemas):
     return args if asked is None else asked
 
 
+def _images(name, raw, policy):
+    # The SDK serializes the envelope. Hermes budgets text and image attachments
+    # separately only when the executor receives the original dictionary.
+    engine = engines.of(policy.engine)
+    if (engine.native_chat or engine.game_plugins) and name.startswith("chromatic_") and policy.visible(name):
+        return results.restore_images(name, raw)
+    return raw
+
+
 def discovery(
     tool_name, args, next_call, session_id=None, conversation_id=None, *, original_args=None, schemas=None, **_kwargs
 ):
@@ -424,16 +436,13 @@ def discovery(
     if tool_name == "tool_call":
         raw = next_call(args)
         policy = _policy(session_id, conversation_id)
+        if isinstance(raw, str) and raw.startswith('{"_multimodal"') and (target := scope.wrapped(args)):
+            return _images(target[0], raw, policy)
         return deferred.validation(raw, policy, _schema) if _scoped(policy) else raw
     if not guide and tool_name not in ("tool_search", "tool_describe", "skills_list"):
         value = next_call(args)
-        if (
-            tool_name.startswith("chromatic_")
-            and isinstance(value, str)
-            and value.startswith('{"_multimodal"')
-            and engines.of(_policy(session_id, conversation_id).engine).native_chat
-        ):
-            return results.restore_images(tool_name, value)
+        if tool_name.startswith("chromatic_") and isinstance(value, str) and value.startswith('{"_multimodal"'):
+            return _images(tool_name, value, _policy(session_id, conversation_id))
         return value
     policy = _policy(session_id, conversation_id)
     if guide:

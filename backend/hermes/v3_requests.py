@@ -8,11 +8,12 @@ import re
 from ..system import engines
 from . import project_files, scope
 
+_PATH_FIELDS = {"chromatic_graphics_analyze": "assetPath", "chromatic_project_script": "script"}
 TOOLS = frozenset(
     {
+        *_PATH_FIELDS,
         "chromatic_build_report",
         "chromatic_project_inspect",
-        "chromatic_graphics_analyze",
         "chromatic_emulator_run",
         "chromatic_emulator_step",
         "chromatic_emulator_inspect",
@@ -71,6 +72,7 @@ def _inputs(step):
         isinstance(values, list)
         and 1 <= len(values) <= 64
         and all(isinstance(item, str) and 0 < len(item) <= 4096 and len(item.split()) == 1 for item in values)
+        and sum(map(len, values)) + len(values) - 1 <= 4096
     ):
         return {**step, "inputs": " ".join(values)}
     return step
@@ -158,8 +160,9 @@ def _canonical(name, args):
         return args
     if name == "chromatic_project_inspect" and not args:
         return {"summary": True}
-    if name == "chromatic_graphics_analyze" and "path" in args and "assetPath" not in args:
-        return {**{k: v for k, v in args.items() if k != "path"}, "assetPath": args["path"]}
+    path_field = _PATH_FIELDS.get(name)
+    if path_field and "path" in args and path_field not in args:
+        return {**{k: v for k, v in args.items() if k != "path"}, path_field: args["path"]}
     if name == "chromatic_emulator_audio" and args == {"view": "channels"}:
         return {}
     if name == "chromatic_emulator_status" and args == {"action": "status"}:
@@ -183,7 +186,7 @@ def request(name, args, session_id, conversation_id):
         name, options = target
     else:
         options = args
-    if name not in TOOLS or not isinstance(options, dict):
+    if not isinstance(name, str) or name not in TOOLS or not isinstance(options, dict):
         return args
     effective = _canonical(name, options)
     boot = name == "chromatic_emulator_run" and not options

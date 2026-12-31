@@ -12,6 +12,14 @@ from .lane import Denied
 _OPTIONS = {"routePath", "routeSteps", "includeImages", "imageLayout", "scale", "colorCorrection", "detail"}
 
 
+def _unique_fields(pairs):
+    """Never discard an earlier action or assertion during JSON decoding."""
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise Denied("ROUTE_FILE", "Duplicate JSON field. Keep each input, condition and expected variable once.")
+    return fields
+
+
 def step_arguments(root: str | None, access: library.Access | None, arguments: dict) -> dict:
     if "routePath" not in arguments:
         if "routeSteps" in arguments:
@@ -19,11 +27,11 @@ def step_arguments(root: str | None, access: library.Access | None, arguments: d
         return arguments
     if not access or not access.root or not root or Path(root) != access.root or not access.engine:
         raise Denied("ROUTE_FILE", "Select this chat's game before using routePath.")
-    extra = {"sampleCount", "debug", "feedback"} if engines.of(access.engine).game_plugins else set()
+    engine = engines.of(access.engine)
+    extra = {"sampleCount", "debug", "feedback"} if engine.game_plugins else set()
     if arguments.keys() - _OPTIONS - extra:
-        raise Denied(
-            "ROUTE_FILE", "Use routePath with only routeSteps, image options or detail. Put checks in the file."
-        )
+        options = ", ".join(sorted((_OPTIONS | extra) - {"routePath"}))
+        raise Denied("ROUTE_FILE", f"With routePath use only {options}. Put checks in the file.")
     options = dict(arguments)
     path = options.pop("routePath")
     try:
@@ -31,13 +39,19 @@ def step_arguments(root: str | None, access: library.Access | None, arguments: d
     except (OSError, ValueError):
         raise Denied("ROUTE_FILE", "Use an ordinary JSON file under this game's scratch/, up to 64 KiB.") from None
     try:
-        steps = json.loads(raw.decode("utf-8"))
+        steps = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_fields)
         # Reject non-finite numbers and unpaired surrogates before serializing to the worker.
         json.dumps(steps, allow_nan=False, ensure_ascii=False).encode()
     except (ValueError, RecursionError):
         raise Denied("ROUTE_FILE", "Save the route array as valid UTF-8 JSON.") from None
-    if not isinstance(steps, list) or not 1 <= len(steps) <= 8 or not all(isinstance(s, dict) for s in steps):
-        raise Denied("ROUTE_FILE", 'Expected 1–8 route steps, e.g. [{"inputs":"start:2 -:8"}].')
+    if (
+        not isinstance(steps, list)
+        or not 1 <= len(steps) <= engine.route_steps
+        or not all(isinstance(s, dict) for s in steps)
+    ):
+        raise Denied(
+            "ROUTE_FILE", f"Expected 1–{engine.route_steps} route steps, e.g. [{{\"inputs\":\"start:2 -:8\"}}]."
+        )
     count = options.pop("routeSteps", len(steps))
     if type(count) is not int or not 1 <= count <= len(steps):
         raise Denied("ROUTE_FILE", f"Use routeSteps from 1 to {len(steps)} or omit for the whole route.")

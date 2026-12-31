@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-HEADER_READS = "Read or search one header with gbdk:gb.h, gbdk:cgb.h, gbdk:hardware.h or gbdk:metasprites.h."
+HEADER_READS = "SDK reads and searches take one file. Use gbdk:gb.h, gbdk:cgb.h, gbdk:hardware.h or gbdk:metasprites.h."
 REPORT_FIELDS = "Include title and summary. Each change needs kind (added, changed or removed) and text."
 
 SCRIPT_LIMITS = (
-    "20s CPU, 30s wall, no subprocesses. Linux 512 MiB. Staged folders: art, scratch, assets, src, docs, plugins. "
-    "No gbdk.json or build/. Save progress in scratch/ and exit successfully between batches."
+    'Use {"script":"scratch/draw.py"}. 20s CPU, 30s wall, no subprocesses. Linux 512 MiB. '
+    "Staged files under art/, scratch/, assets/, src/ and docs/. No gbdk.json or build/. "
+    "Save progress in scratch/ and exit successfully between batches."
 )
 
 # Keep the same schema, including required fields, alternatives and validation constraints.

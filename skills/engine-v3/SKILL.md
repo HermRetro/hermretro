@@ -14,7 +14,7 @@ metadata:
 Build and test one interaction first. Read only the page you need.
 
 * Resume with `chromatic_project_inspect {"summary":true}`. [Check uses](references/resources.md) before bulk edits.
-* Start `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. Keep `hr_run()` for [C hooks](references/native.md). For your own loop choose `"foundation":"bare"` and follow [src/main.c](references/bare.md).
+* Create once per chat with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. Keep `hr_run()` for [C hooks](references/native.md). For your own loop choose `"foundation":"bare"` at creation and follow [src/main.c](references/bare.md).
 
 ## Runtime
 

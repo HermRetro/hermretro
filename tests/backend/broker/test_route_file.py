@@ -101,3 +101,25 @@ class RouteFile(unittest.TestCase):
         with self.assertRaises(Denied):
             self.expand(**options, watch={"variableNames": ["hp"]})
         self.assertFalse(engines.permits(engines.HERMRETRO_V2, "emulator_step", {"feedback": True}))
+
+    def test_route_files_keep_all_sixteen_v3_steps_and_explicit_prefixes(self):
+        steps = [{"inputs": f"right:{i + 1}"} for i in range(16)]
+        self.path.write_text(json.dumps(steps))
+        with self.assertRaisesRegex(Denied, "1–8"):
+            self.expand()
+        self.access = Access(engines.HERMRETRO_V3, self.root)
+        self.assertEqual(self.expand(), {"route": steps})
+        self.assertEqual(self.expand(routeSteps=15), {"route": steps[:15]})
+        self.path.write_text(json.dumps(steps + steps[:1]))
+        with self.assertRaisesRegex(Denied, "1–16"):
+            self.expand(routeSteps=16)
+
+    def test_duplicate_actions_and_expectations_cannot_silently_replace_earlier_fields(self):
+        self.access = Access(engines.HERMRETRO_V3, self.root)
+        for raw in (
+            '[{"inputs":"a:1","inputs":"b:1"}]',
+            '[{"inputs":"a:1","expect":{"variables":{"hp":1,"hp":2}}}]',
+        ):
+            self.path.write_text(raw)
+            with self.assertRaisesRegex(Denied, "Duplicate JSON field"):
+                self.expand()

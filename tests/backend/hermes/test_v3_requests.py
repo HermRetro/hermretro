@@ -49,6 +49,13 @@ class Requests(unittest.TestCase):
         self.check("graphics_analyze", args, args)
         self.check("graphics_analyze", {}, {})
 
+    def test_script_path_keeps_the_exact_target_and_conflicts_for_validation(self):
+        for target in ("scratch/fix.py", "/games/one/art/draw.py", "../outside.py", None):
+            self.check("project_script", {"path": target}, {"script": target})
+            args = {"path": target, "script": "scratch/run.py"}
+            self.check("project_script", args, args)
+        self.check("project_script", {}, {})
+
     def test_raw_byte_ranges_use_one_count_without_truncating_or_changing_banks(self):
         vram = {"view": "vram", "region": "vram", "offset": 0}
         self.check("emulator_inspect", {**vram, "limit": 20}, {**vram, "length": 20})
@@ -198,6 +205,7 @@ class Requests(unittest.TestCase):
             {"inputs": ["", "a:1"]},
             {"inputs": ["a:1", {"buttons": [], "frames": 1}]},
             {"inputs": ["a:1"] * 65},
+            {"inputs": ["x" * 2048, "y" * 2048]},
             {"route": [{**step, "until": {"variable": "x"}}]},
             {"route": [{**step, "watch": {"scene": True}}]},
             {"route": [step, step]},

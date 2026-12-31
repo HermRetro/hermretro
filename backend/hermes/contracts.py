@@ -114,7 +114,7 @@ def hermes_schema(tool: dict) -> dict:
             routeSteps={
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 8,
+                "maximum": parameters["properties"]["route"]["maxItems"],
                 "description": "Play only the first N steps of routePath.",
             },
         )

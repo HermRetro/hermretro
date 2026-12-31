@@ -4,7 +4,7 @@ Read `src/main.c`. Test one action against idle with `chromatic_rom_build {"quic
 
 ## ROM checks
 
-Use `write_file` for new `play-routes.json`. Read before patching by route name. Scripts cannot see root files. Builds check 1–16 integer globals per step from boot. Read `verification`.
+Create `play-routes.json` with `write_file`. Read before patching by route name. Scripts cannot see root files. Check 1–16 non-static integer globals per step from boot. Read `verification`.
 
 ```json
 {
@@ -16,7 +16,7 @@ Use `write_file` for new `play-routes.json`. Read before patching by route name.
 
 Up to eight steps and two zero-based screens per route. [Pixel checks and search](bare-routes.md) · [Inspect and replay](replay.md)
 
-Batch after `chromatic_emulator_run`.
+Boot with `chromatic_emulator_run` and `romPath`. Step with `frames`, `inputs` or an asserted `route`.
 
 `chromatic_emulator_step {"route":[{"inputs":"a:4 -:8","expect":{"variables":{"knots":1}}},{"inputs":"a:4 -:8","expect":{"variables":{"knots":2}}}],"feedback":true,"debug":{"variableNames":["knots"]}}`
 

@@ -26,7 +26,7 @@ def composed_schema(name, advertised, policy):
         tip = (
             "Write new files directly. Before replacing an existing file, read it fully this turn. Prefer patch for edits."
             if name == "write_file"
-            else "Game-relative paths work for updates and adds. Use absolute paths for moves or deletes. Anchor on unique lines."
+            else "Use game-relative paths for updates and adds, absolute paths for moves or deletes. Give each @@ hunk a unique neighboring line, e.g. a route name."
         )
         return {**advertised, "description": tip + " " + advertised.get("description", "")}
     if name in ("read_file", "search_files"):
@@ -77,7 +77,7 @@ def composed_schema(name, advertised, policy):
             result["description"] = "Use {} for converted rooms, fields, checks and C sources."
         elif name == "chromatic_emulator_run" and "verify" in fields:
             result["description"] = (
-                "Boot or reuse romPath. {} uses the only standard game build. includeImages returns its frame. tryInput probes a copy. "
+                "Use {} for the only standard game build. With options provide romPath. includeImages returns its frame. tryInput probes a copy. "
                 "Use recording:{} for a fresh recording. Omit outputPath. Use verify with romPath alone for a named check."
             )
             if "recording" in fields:
@@ -91,9 +91,11 @@ def composed_schema(name, advertised, policy):
             if "debugMode" in fields:
                 fields["debugMode"].update(enum=["rom"], description="Omit for C.")
         elif name == "chromatic_emulator_step" and "inputs" in fields:
+            if "sampleCount" in fields:
+                fields["sampleCount"]["minimum"] = 1
             result["description"] = (
-                "Use frames, inputs or route with expect.variables. Optional feedback for screen and audio. "
-                "Watch 16 globals or debug 32 final values, e.g. actors[2].state. Find names via inspect view:symbols. "
+                "Use frames, inputs or route with expect.variables. Omit frames with inputs. Optional feedback for screen and audio. "
+                "Watch 16 globals or debug 32 final values, e.g. actors[2].state. Use non-static names from inspect view:symbols. "
                 "Skip images with includeImages:false. Scale 1–4, up to 6 for one frame."
             )
             for key, text in {
@@ -125,7 +127,7 @@ def composed_schema(name, advertised, policy):
                     "1–40 OAM entries, symbols or top screen colors. More symbols via offset:next."
                 )
                 fields["offset"]["description"] = (
-                    "Symbols page start (next) or region byte offset. Without bank, a CPU address in that region also works."
+                    "Symbols page start, OAM starting slot 0–39 (before visibleOnly), or region byte offset. Without bank, a CPU address in that region also works."
                 )
             if "length" in fields:
                 fields["length"]["description"] = "Raw bytes 1–2048. With a symbol, 1–256."
@@ -139,7 +141,7 @@ def composed_schema(name, advertised, policy):
             width = fields["controls"].get("additionalProperties", {}).get("maxLength", 160)
             result["description"] = (
                 result.get("description", "")
-                + f" Description ≤400 characters, action ≤{width}, original cover art/cover.png outside assets/ ≤32 colors."
+                + f" Description ≤400 characters, action ≤{width}. Draw art/cover.png outside assets/, 160×144 opaque, 3–32 colors."
             )
             if "description" in fields:
                 fields["description"]["description"] = "Short game description, at most 400 characters."
@@ -313,7 +315,8 @@ def schema(name, advertised, policy):
             properties.pop(key, None)
     elif name == "chromatic_emulator_run":
         properties.pop("testStart", None)
-        parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
+        if not engines.of(policy.engine).game_plugins:
+            parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
         result["description"] = "Boot or reuse a ROM. Optional tryInput checks a global against neutral on a copy."
     else:
         _c_checks(name, result, properties, engines.of(policy.engine).game_checks)

@@ -263,7 +263,13 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
     try:
         if scope.child:
             raise ValueError("Only the parent game chat can run a helper.")
-        runtime = engines.of(scope.engine).game_checks
+        engine = engines.of(scope.engine)
+        runtime = engine.game_checks
+        v3 = engine.game_plugins
+        # Accept a game path echoed by file tools. Keep traversal and links visible
+        # to the same checks as a relative script and run only the staged copy.
+        if v3 and scope.root and script.is_absolute() and script.is_relative_to(scope.root):
+            script = script.relative_to(scope.root)
         artwork = runtime and script == ART_SCRIPT
         _check(scope, registry, profile, ids, artwork=artwork)
         if (
@@ -281,7 +287,7 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
             before = _stage(scope, work)
             if script not in before:
                 # A misspelled path never authorizes running a different helper.
-                if engines.of(scope.engine).game_plugins and re.fullmatch(r"[A-Za-z0-9_-]+\.py", script.name):
+                if v3 and re.fullmatch(r"[A-Za-z0-9_-]+\.py", script.name):
                     alternate = script.with_name(script.name.replace("-", "_"))
                     if alternate in before:
                         raise ScriptError(
@@ -293,13 +299,12 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
                 )
             # A sibling art.py shadows the installed art/ namespace, even when the root comes first.
             prefer_art = (
-                engines.of(scope.engine).authoring_helpers
+                engine.authoring_helpers
                 and scope.components
                 and script.with_name("art.py") in before
                 and any(Path(name) in before for name in ART_FILES)
             )
             try:
-                v3 = engines.of(scope.engine).game_plugins
                 if error_detail is None and v3:
                     error_detail = "helper"
                 game_modules = v3 and not artwork and Path("assets/art/hermretro/__init__.py") in before
@@ -307,7 +312,7 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
                     work, str(script), params, prefer_art, runtime, error_detail, game_modules
                 )
             except subprocess.TimeoutExpired as error:
-                if not engines.of(scope.engine).authoring_helpers:
+                if not engine.authoring_helpers:
                     raise
                 raise ScriptError(
                     "Script exceeded 30s wall time. No changes kept.",

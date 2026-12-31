@@ -193,7 +193,12 @@ class EngineScope(unittest.TestCase):
                 }
                 steps, scale, frames = (16, 6, 240) if engine == engines.HERMRETRO_V3 else (8, 4, 60)
                 self.assertEqual(fields["emulator_step"]["route"]["maxItems"], steps)
+                self.assertEqual(fields["emulator_step"]["routeSteps"]["maximum"], steps)
                 self.assertEqual(fields["emulator_step"]["sampleCount"]["maximum"], 8)
+                run = tools["emulator_run"]
+                params = catalog._schema(run["name"], run, catalog.Access(engine))["parameters"]
+                self.assertEqual("romPath" in params.get("required", []), engine != engines.HERMRETRO_V3)
+                self.assertEqual(fields["emulator_step"]["sampleCount"]["minimum"], int(engine == engines.HERMRETRO_V3))
                 for name in ("emulator_step", "emulator_observe"):
                     self.assertEqual(fields[name]["scale"]["maximum"], scale)
                 for name, option in (("rom_build", "quickCheck"), ("emulator_run", "tryInput")):

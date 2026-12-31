@@ -5,11 +5,52 @@ import json
 import shutil
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 from backend.library.gateway import project_script
-from backend.system import paths
+from backend.system import paths, script_runner
 
 from .plugin_fixture import ComponentCase
+
+
+class ScriptPaths(ComponentCase):
+    def test_absolute_game_paths_run_only_the_staged_copy(self):
+        def inspect(work, script, params, *_):
+            self.assertEqual(script, relative)
+            self.assertEqual(params, ["sample"])
+            self.assertEqual((work / script).read_text(), "print('hello')")
+            self.assertNotEqual(work, self.one)
+            return 0, "hello"
+
+        for relative in ("scratch/cleanup.py", "art/nested/draw.py", "assets/art/make.py"):
+            with self.subTest(script=relative), patch.object(script_runner, "run", side_effect=inspect) as run:
+                target = self.one / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("print('hello')")
+                args = {"script": str(target), "args": ["sample"]}
+                result = json.loads(project_script.handle(args, session_id="one"))
+                self.assertTrue(result.get("ok"), result)
+                run.assert_called_once()
+
+    def test_absolute_paths_still_require_the_bound_game_and_an_editable_helper(self):
+        helper = self.one / "scratch/task.py"
+        helper.parent.mkdir()
+        helper.write_text("print('one')")
+        other = self.two / "scratch/task.py"
+        other.parent.mkdir()
+        other.write_text("print('two')")
+        nested = self.one / "src/task.py"
+        nested.write_text("print('source')")
+        with patch.object(script_runner, "run") as run:
+            for path in (other, helper.parent / "../scratch/task.py", nested, self.one):
+                with self.subTest(path=path):
+                    result = json.loads(project_script.handle({"script": str(path)}, session_id="one"))
+                    self.assertEqual(result["code"], "SCRIPT_REFUSED", result)
+            linked = helper.parent / "linked.py"
+            linked.symlink_to(helper)
+            result = json.loads(project_script.handle({"script": str(linked)}, session_id="one"))
+            self.assertEqual(result["code"], "SCRIPT_REFUSED", result)
+            run.assert_not_called()
 
 
 class ScriptDiagnostics(ComponentCase):

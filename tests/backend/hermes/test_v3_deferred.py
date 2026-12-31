@@ -3,7 +3,7 @@
 import json
 import unittest
 from copy import deepcopy
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from backend.hermes import catalog, deferred, guides, scope, v3_requests
 from backend.library import Access
@@ -16,6 +16,28 @@ class DeferredTools(unittest.TestCase):
         isolated_home(self)
         self.policy = Access(engines.HERMRETRO_V3)
         self.current = self.enterContext(patch.object(scope, "current", return_value=self.policy))
+
+    def test_large_build_and_step_results_keep_their_frames_out_of_the_text_budget(self):
+        for name, count in (("chromatic_rom_build", 19), ("chromatic_emulator_step", 1)):
+            text = json.dumps({"buildRef": "original", "structuredContent": {"frame": 12}})
+            image = {"type": "image_url", "image_url": {"url": "data:image/png;base64," + "A" * (120000 // count)}}
+            envelope = {
+                "_multimodal": True,
+                "content": [{"type": "text", "text": text}, *[image] * count],
+                "text_summary": text,
+                "meta": {"tool": name, "images": count},
+            }
+            raw = json.dumps(envelope)
+            call = {"name": name, "arguments": {}}
+            for tool, args in ((name, {}), ("tool_call", {"calls": [call]})):
+                self.assertEqual(catalog.discovery(tool, args, Mock(return_value=raw)), envelope)
+                self.assertIs(catalog.discovery(tool, args, Mock(return_value=envelope)), envelope)
+            for calls in ([call, call], [{"name": "read_file"}], [{"name": "chromatic_session_status"}]):
+                self.assertIs(catalog.discovery("tool_call", {"calls": calls}, Mock(return_value=raw)), raw)
+            for bad in (raw[:-1], raw.replace("data:image/png", "file"), raw.replace("original", "different", 1)):
+                self.assertIs(catalog.discovery(name, {}, Mock(return_value=bad)), bad)
+            with patch.object(scope, "current", return_value=Access(engines.HERMRETRO_V2)):
+                self.assertIs(catalog.discovery(name, {}, Mock(return_value=raw)), raw)
 
     def test_catalog_advertises_real_limits_without_mutating_the_host_schema(self):
         for name, field, limit in (
@@ -147,6 +169,44 @@ class DeferredTools(unittest.TestCase):
             self.assertEqual(guides.request(args, self.policy), args)
         with patch.object(guides, "allowed", return_value=False):
             self.assertEqual(guides.request(original, self.policy), original)
+
+    def test_unknown_emulator_fields_keep_the_refusal_and_give_one_scoped_retry(self):
+        for action, bad, hint in (
+            ("run", "debug, frames, scale", "initialFrames"),
+            ("step", "name, startFrame", "expect.variables"),
+            ("status", "actions, checkOnly", "{}"),
+            ("observe", "length", "current frame"),
+            ("inspect", "heartbeat", "view:symbols"),
+        ):
+            name = "chromatic_emulator_" + action
+            error = f"{bad}: not a parameter of {name}. The tool was NOT invoked. Valid parameters: testStart, romPath."
+            raw = json.dumps({"error": error, "error_type": "invalid_arguments"})
+            dispatch = Mock(return_value=raw)
+            result = catalog.discovery("tool_call", {}, dispatch)
+            dispatch.assert_called_once_with({})
+            self.assertEqual(json.loads(result)["error_type"], "invalid_arguments")
+            for part in (name, bad, "did not run", hint):
+                self.assertIn(part, result)
+            self.assertNotIn("testStart", result)
+            self.assertEqual(deferred.validation(result, self.policy, catalog._schema), result)
+            nested = json.dumps({"error": raw})
+            block = {"type": "function_call_output", "output": nested}
+            outgoing = catalog.request({"input": [block]})["request"]["input"][0]
+            self.assertEqual(json.loads(outgoing["output"])["error"], result)
+            self.assertEqual(block["output"], nested)
+            self.assertIs(deferred.validation(raw, Access(engines.MODRETRO), catalog._schema), raw)
+            for other in (raw.replace("invalid_arguments", "error"), json.dumps({"error": error}), raw[:-1]):
+                self.assertIs(deferred.validation(other, self.policy, catalog._schema), other)
+
+    def test_missing_paths_get_the_exact_field_without_inventing_a_target(self):
+        for name, field in (("chromatic_graphics_analyze", "assetPath"), ("chromatic_project_script", "script")):
+            refusal = f"tool_call to '{name}' is missing required argument(s): {field}. The tool was NOT invoked."
+            schema = {"required": [field], "properties": {field: {"type": "string"}}}
+            raw = json.dumps({"error": refusal + " Parameters schema: " + json.dumps(schema)})
+            message = json.loads(catalog.discovery("tool_call", {}, Mock(return_value=raw)))["error"]
+            self.assertIn(field, message)
+            self.assertIn("did not run", message)
+            self.assertNotIn("Parameters schema", message)
 
     def test_missing_report_fields_return_one_short_error_even_if_hermes_validated_first(self):
         message = "tool_call to 'chromatic_build_report' is missing required argument(s): title, summary."

@@ -32,6 +32,10 @@ class ProjectFiles(unittest.TestCase):
                 self.assertIn("art/cover.png", refusal["message"])
         self.assertFalse((self.root / "cover.png").exists())
         self.assertEqual(scope.authorize(target, {"cover": "../cover.png"}, "chat", None)["message"], engines.REFUSAL)
+        for value in (False, None, " ", 1, ["art/cover.png"], {"path": "art/cover.png"}):
+            with self.subTest(value=value):
+                self.assertIn("PNG path", scope.authorize(target, {"cover": value}, "chat", None)["message"])
+        self.assertIsNone(scope.authorize(target, {}, "chat", None))
 
     def test_file_schemas_distinguish_new_files_and_patch_paths(self):
         for name, tip in [

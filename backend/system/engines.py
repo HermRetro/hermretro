@@ -56,6 +56,7 @@ class Engine:
     native_chat: bool = False
     authoring_helpers: bool = False
     runtime_version: int | None = None
+    route_steps: int = 8
     open_design: bool = False
     report: ReportLimits = ReportLimits()
 
@@ -351,6 +352,7 @@ ENGINES[HERMRETRO_V3] = replace(
     guide="engine-v3",
     lacks=_v3_lacks,
     runtime_version=3,
+    route_steps=16,
     report=DETAILED_REPORT,
     other_format=("MADE_IN_C", 'HermRetro V3 uses C with GBDK. Use chromatic_project_create, template "c".'),
 )

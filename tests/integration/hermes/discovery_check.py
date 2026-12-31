@@ -254,6 +254,7 @@ class Discovery(unittest.TestCase):
         self.assertNotIn("skill_dir", entry)
         self.assertIn("# HermRetro V3", entry["content"])
         self.v3_lookups(session)
+        self.image_delivery(session)
         self.project_files(session, home / "hermretro/games" / session)
         self.agent_requests(session)
         print(f"ok: {phase} V3, V2 and returning V3 discovery", flush=True)
@@ -354,6 +355,8 @@ class Discovery(unittest.TestCase):
 
         self.assertEqual(deliver(json.dumps(envelope)), envelope)
         self.assertEqual(deliver(text), text)
+        wrapped = {"calls": [{"name": name, "arguments": args}]}
+        self.assertEqual(self.execute("tool_call", wrapped, session, lambda _: json.dumps(envelope)), envelope)
 
     def bind_fixture(self, session, template):
         # Record the same project creation the broker would report, without starting a worker.

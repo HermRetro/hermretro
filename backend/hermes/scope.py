@@ -109,7 +109,10 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
                 continue
             if not library.workspace.allowed(access.root, engine, str(path), directory=key == "recordingPath"):
                 return False
-    if tool == "game_info" and (cover := args.get("cover")):
+    if tool == "game_info" and "cover" in args:
+        cover = args["cover"]
+        if not isinstance(cover, str) or not cover.strip():
+            return False
         source = cover.removeprefix("file://")
         if not access.root or source.startswith("~") or not local_image(str(access.root / source)):
             return False
@@ -144,9 +147,11 @@ def _retry(access, name, args):
         return reason
     if name == "chromatic_emulator_run" and "verify" in args and engines.of(access.engine).game_plugins:
         return "For normal play omit verify. To verify, send only romPath and verify set to a passing check name."
-    if name == "chromatic_game_info" and access.root and engines.of(access.engine).game_plugins:
-        cover = args.get("cover")
-        if isinstance(cover, str) and access.root / cover.removeprefix("file://") == access.root / "cover.png":
+    if name == "chromatic_game_info" and "cover" in args and access.root and engines.of(access.engine).game_plugins:
+        cover = args["cover"]
+        if not isinstance(cover, str) or not cover.strip():
+            return "Pass cover as a PNG path such as art/cover.png."
+        if access.root / cover.removeprefix("file://") == access.root / "cover.png":
             return "The studio manages cover.png. Save a distinct PNG under art/ and pass its path, e.g. art/cover.png."
     if name == "tool_describe":
         names = args.get("names")

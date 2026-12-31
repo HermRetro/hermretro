@@ -10,6 +10,22 @@ from . import tool_hints
 _TOOL = re.compile(r"tool_call to '(chromatic_\w+)' ")
 _PARAMETERS = "Parameters schema: "
 _FIELD = re.compile(r"failed argument validation at arguments\.(\w+) \((\w+)\): ")
+_UNKNOWN = re.compile(
+    r"([a-zA-Z_]\w*(?:, [a-zA-Z_]\w*)*): not a parameter of (chromatic_emulator_\w+)\. "
+    r"The tool was NOT invoked\. Valid parameters: [\w, ]+\."
+)
+_EMULATOR_RETRY = {
+    "chromatic_emulator_status": "Use {} for the current ROM, frame and recording.",
+    "chromatic_emulator_run": "Boot with romPath and optional initialFrames. Send debug, feedback and scale to chromatic_emulator_step separately.",
+    "chromatic_emulator_inspect": "Use view:screen for pixels, view:symbols for globals or view:memory with symbol or region, offset and length.",
+    "chromatic_emulator_step": "Use frames, inputs or route. Put expect.variables in a route step. Check the current frame with chromatic_emulator_status {}.",
+    "chromatic_emulator_observe": "Use {} for the current frame. Send timed input to chromatic_emulator_step.",
+}
+_MISSING = {
+    "chromatic_build_report": (["title", "summary"], tool_hints.REPORT_FIELDS),
+    "chromatic_graphics_analyze": (["assetPath"], "Set assetPath to the game image to inspect."),
+    "chromatic_project_script": (["script"], 'Pass the saved helper, e.g. {"script":"scratch/draw.py"}.'),
+}
 SEARCH_LIMIT = 7
 DESCRIBE_LIMIT = 10
 _BATCHES = {
@@ -68,6 +84,12 @@ def _compact(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def _reply(outer, body):
+    if body is not outer:
+        outer["error"] = _compact(body)
+    return _compact(outer)
+
+
 def _reason(name, reason, body, own):
     # jsonschema can quote the worker's extra values and fields in both the detail and path.
     if "failed argument validation" in reason:
@@ -85,13 +107,24 @@ def _reason(name, reason, body, own):
 
 def validation(raw, policy, schema):
     """Sequential calls include the schema in the error. Parallel calls carry a JSON error inside it."""
-    if not isinstance(raw, str) or "tool_call to 'chromatic_" not in raw:
+    if not isinstance(raw, str) or (
+        "tool_call to 'chromatic_" not in raw and "not a parameter of chromatic_emulator_" not in raw
+    ):
         return raw
     try:
         outer = json.loads(raw)
         nested = isinstance(outer["error"], str) and outer["error"].startswith("{")
         body = json.loads(outer["error"]) if nested else outer
         error = body["error"]
+        v3 = engines.of(policy.engine).game_plugins
+        if v3 and body.get("error_type") == "invalid_arguments" and (unknown := _UNKNOWN.fullmatch(error)):
+            fields, name = unknown.groups()
+            if not policy.visible(name):
+                return _compact({"error": engines.REFUSAL})
+            if name not in _EMULATOR_RETRY or len(fields) > 128:
+                return raw
+            body["error"] = f"{name} did not run. Unsupported fields: {fields}. " + _EMULATOR_RETRY[name]
+            return _reply(outer, body)
         match = _TOOL.match(error)
         if not match:
             return raw
@@ -106,16 +139,14 @@ def validation(raw, policy, schema):
         if not policy.visible(name):
             return _compact({"error": engines.REFUSAL})
         if (
-            name == "chromatic_build_report"
-            and engines.of(policy.engine).game_plugins
+            v3
+            and name in _MISSING
             and "is missing required argument(s)" in reason
-            and shared.get("required") == ["title", "summary"]
+            and shared.get("required") == _MISSING[name][0]
         ):
             body.pop("parameters", None)
-            body["error"] = "chromatic_build_report did not run. " + tool_hints.REPORT_FIELDS
-            if nested:
-                outer["error"] = _compact(body)
-            return _compact(outer)
+            body["error"] = f"{name} did not run. " + _MISSING[name][1]
+            return _reply(outer, body)
         own = schema(name, {"parameters": shared}, policy)["parameters"]
         if own == shared:
             return raw
@@ -124,9 +155,7 @@ def validation(raw, policy, schema):
             body["error"] = reason + " " + marker + _compact(own) + rest[end:]
         else:
             body.update(error=reason, parameters=own)
-        if nested:
-            outer["error"] = _compact(body)
-        return _compact(outer)
+        return _reply(outer, body)
     except (TypeError, KeyError, AttributeError, RecursionError, ValueError):
         return raw
 

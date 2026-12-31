@@ -5,7 +5,8 @@ Read `routeChecks.fixedPassed` for passes, `results` for the rest. Request `deta
 ## Inspect without advancing
 
 * Include `debug` on the move to read up to 32 final globals. To read them now use `chromatic_emulator_step {"frames":0,"debug":{"variableNames":["score","lives"]},"includeImages":false}`.
-* Find names with `chromatic_emulator_inspect {"view":"symbols","symbol":"score"}`. Omit the filter for all. Pass `next` as `offset`. For raw bytes use `{"view":"memory","symbol":"score","length":2}`.
+* Find non-static globals with `chromatic_emulator_inspect {"view":"symbols","symbol":"score"}`. Omit the filter for all. Read bytes with `{"view":"memory","symbol":"score","length":2}`.
+* Sprites use `{"view":"oam","offset":0,"limit":8}`. Slots precede `visibleOnly` filtering. Page sprites or symbols with `offset:next`.
 * Without vision use `chromatic_emulator_inspect {"view":"screen","includeScanlineSummary":true}` for tile coverage, RGB counts and sprite limits together. Add `"rect":[8,16,16,8]` for exact indexed pixels and their color key. Scripts cannot open emulator screenshots.
 
 ## After an edit
