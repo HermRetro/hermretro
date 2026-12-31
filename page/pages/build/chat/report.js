@@ -58,13 +58,13 @@ export function normalizeReport(value) {
       .filter(change => change.text)
       .slice(0, 8),
     questions: (Array.isArray(value.questions) ? value.questions : []).slice(0, 6).map(item => ({
-      check: line(item?.check, 160),
+      check: line(item?.check, 320),
       question: line(item?.question, 140),
       works: line(item?.works, 32),
       issues: lines(item?.issues, 2, 32)
     })).filter(item => item.check && item.question && item.works && item.issues.length),
     tested: lines(value.tested, 8, 320),
-    untested: lines(value.untested, 6, 160),
+    untested: lines(value.untested, 6, 320),
     checks,
     difficulty: line(value.difficulty, 240),
     notes: lines(value.notes, 3, 200),

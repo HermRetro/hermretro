@@ -4,6 +4,26 @@ from .fixture import PortableGame
 
 
 class Proofs(PortableGame):
+    def test_check_and_route_attach_proof_to_the_latest_fixed_step_and_keep_chaining(self):
+        result = self.convert("""g=Game(gy=1)
+g.check("start","-:4",gy=1).check("win","up:6",gy=0).prove("up",field="gy").route(
+    "two",("-:4",dict(gy=1)),("up:4",dict(gy=0))
+).prove("up",region=(0,0,8,8),minimum=3)
+g.build()""")
+        checks = result["checks"]
+        self.assertNotIn("proof", checks["start"]["steps"][0])
+        self.assertEqual(checks["win"]["steps"][0]["proof"], {"without": "up", "field": "gy"})
+        self.assertNotIn("proof", checks["two"]["steps"][0])
+        self.assertEqual(checks["two"]["steps"][1]["proof"], {"without": "up", "region": [0, 0, 8, 8], "minimum": 3})
+        for before, message in (
+            ("", "after g.check"),
+            ('g.check("one","up:4",gy=0).goal("two",["a:4"],{"gy":0})', "after g.check"),
+            ('g.check("one","a:4",gy=0)', "does not press"),
+            ('g.check("one","up:4",gy=0).prove("up")', "one comparison"),
+        ):
+            with self.subTest(before=before):
+                self.convert(f'g=Game(gy=1)\n{before}\ng.prove("up")\ng.build()', fails=message)
+
     def test_restart_can_compare_sixteen_fields_after_merging_the_baseline(self):
         script = """g=Game(page=0)
 first={f"field{i}":0 for i in range(8)}

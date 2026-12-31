@@ -52,6 +52,7 @@ class GameQuality(unittest.TestCase):
                     engine=engines.HERMRETRO_V3,
                 )
                 notice = created["notice"]
+                self.assertIn("README.md and play-routes.json are absent", notice)
                 self.assertNotIn("studio.Game", notice)
                 for tip in (
                     "hr_run()",
@@ -64,7 +65,6 @@ class GameQuality(unittest.TestCase):
                     self.assertEqual(tip in notice, foundation == "runtime", notice)
                 for tip in (
                     "src/main.c",
-                    "play-routes.json",
                     '["-:60",{"ready":1}]',
                     "lo0,hi0",
                     "bit 7 left",

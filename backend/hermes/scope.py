@@ -171,6 +171,13 @@ def _retry(access, name, args):
         return "No game folder is bound. Check chromatic_session_status before using file tools."
     value = args.get("path")
     path = Path(value) if isinstance(value, str) else None
+    if name == "read_file" and path and engines.of(access.engine).game_plugins:
+        target = root / path
+        if target in (
+            root / "README.md",
+            root / "play-routes.json",
+        ) and target.name in library.workspace.missing_optional(root, access.engine):
+            return f"No readable {target.name} here. Use write_file to create it if needed or chromatic_project_inspect for sources."
     if path is None or not path.is_relative_to(root) or ".." in path.parts:
         if path and name == "read_file" and (hint := reference_hint(path, access)):
             return hint

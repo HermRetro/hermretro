@@ -93,13 +93,13 @@ export async function inspectCSymbols(emulator, selectedProject, input, runtime)
   if (
     view !== "memory" ||
     region !== undefined ||
-    offset !== undefined ||
-    bank !== undefined ||
+    (offset !== undefined && (runtime !== 3 || offset !== 0)) ||
+    (bank !== undefined && (runtime !== 3 || bank !== 0)) ||
     (length === undefined && runtime !== 3)
   ) {
     throw new Error("A read by symbol is the memory view with symbol and length, and no region, offset or bank.");
   }
-  return readCSymbol(emulator, await selectedProject(), symbol, length);
+  return readCSymbol(emulator, await selectedProject(), symbol, length, bank);
 }
 
 export async function listCSymbols(project, digest, { symbol = "", offset = 0, limit = 16 }) {
@@ -306,10 +306,12 @@ function checkWorkRamBank(symbol, address, bank) {
 
 /** A C variable of the selected game, `length` bytes read by name from the build the emulator runs, and its value
  * when it is 1 or 2 bytes. */
-export async function readCSymbol(emulator, project, symbol, requestedLength) {
+export async function readCSymbol(emulator, project, symbol, requestedLength, bank) {
   const { location, length } = await symbolRead(project, emulator.romDigest, symbol, requestedLength);
   const cartridge = location.region === "sram";
   const switched = location.region === "wram" && location.offset + length > WORK_RAM_BANK_OFFSET;
+  if (bank !== undefined && (bank !== 0 || location.region !== "wram" || switched))
+    throw refused("INVALID_INPUT", "Only fixed work RAM can be read with bank 0. Omit bank to read by symbol.");
   const { cartridgeRam, workRamBank, ...read } = await emulator.inspect({
     view: "memory",
     region: location.region,

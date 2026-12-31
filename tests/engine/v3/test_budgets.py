@@ -79,12 +79,24 @@ g.build()
         self.assertIn("48 initial pieces", profile["warnings"][0])
         self.assertIn("16 crane0", profile["warnings"][0])
 
-    def test_a_single_oversized_asset_reports_a_specific_remedy(self):
-        self.convert(
-            """g=Game()
-for i in range(129):
-    g.sprite("ship"+str(i),["321.....",f"{i:08b}"]+["1......."]*6)
+    def test_sprite_tile_budget_tracks_the_target_and_reports_a_specific_remedy(self):
+        recipe = """g=Game(target={target!r},sprite_height=16)
+assert g.describe("api:game")["limits"]["sprite_tiles"]=={capacity}
+for i in range({count}):
+    g.sprite("ship"+str(i),["321.....",f"{{i:08b}}"]+["1......."]*14)
 g.build()
-""",
-            fails="g.art.swap",
-        )
+"""
+        for target, capacity in [("gbc", 256), ("compatible", 128), ("dmg", 128)]:
+            with self.subTest(target=target):
+                code = recipe.format(target=target, capacity=capacity, count=capacity // 2)
+                result = self.convert(code)
+                self.assertEqual(result["profile"]["estimates"]["sprite_tiles"], capacity)
+                self.assertEqual(result["manual"]["api:game"]["limits"]["sprite_tiles"], capacity)
+                self.assertEqual(len(result["spritePoses"]), capacity // 2)
+                loader = (self.game / "src/baked/art_tiles.c").read_text()
+                self.assertIn("set_sprite_data(0, 128, hr_sprite_tiles);", loader)
+                self.assertEqual("hr_sprite_tiles + 2048" in loader, target == "gbc")
+                self.convert(
+                    recipe.format(target=target, capacity=capacity, count=capacity // 2 + 1),
+                    fails="g.art.swap",
+                )

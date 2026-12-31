@@ -179,6 +179,26 @@ class EngineScope(unittest.TestCase):
                     self.assertIn(f"{limit} ", step["description"])
                 self.assertIn("expect.variables", step["description"])
 
+    def test_v3_live_probes_and_frame_limits_leave_older_engines_unchanged(self):
+        tools = {
+            tool["name"]: contracts.hermes_schema(tool)
+            for tool in contracts.agent_tools()
+            if tool["name"] in ("emulator_run", "emulator_step", "emulator_observe", "rom_build")
+        }
+        for engine in (engines.HERMRETRO_V3, engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+            with self.subTest(engine=engine):
+                fields = {
+                    name: catalog._schema(tool["name"], tool, catalog.Access(engine))["parameters"]["properties"]
+                    for name, tool in tools.items()
+                }
+                steps, scale, frames = (16, 6, 240) if engine == engines.HERMRETRO_V3 else (8, 4, 60)
+                self.assertEqual(fields["emulator_step"]["route"]["maxItems"], steps)
+                self.assertEqual(fields["emulator_step"]["sampleCount"]["maximum"], 8)
+                for name in ("emulator_step", "emulator_observe"):
+                    self.assertEqual(fields[name]["scale"]["maximum"], scale)
+                for name, option in (("rom_build", "quickCheck"), ("emulator_run", "tryInput")):
+                    self.assertEqual(fields[name][option]["properties"]["within"]["maximum"], frames)
+
     def test_only_editable_runtimes_can_choose_a_foundation(self):
         tool = next(contracts.hermes_schema(t) for t in contracts.agent_tools() if t["name"] == "project_create")
         for engine in (*engines.ENGINES, None):

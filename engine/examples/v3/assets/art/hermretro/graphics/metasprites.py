@@ -2,8 +2,14 @@
 
 from dataclasses import dataclass, replace
 
-from ..compiler.contract import ident, number
+from ..compiler.contract import LIMITS, ident, number
 from .pixels import block, pixels, planar
+
+MAX_WIDTH = 8 * LIMITS["scanline"]
+MAX_HEIGHT = 64
+# The signed background tile area starts at 0x8800 in each VRAM bank.
+BANK_TILES = LIMITS["sprite_tiles"]
+BANK_FLAG = 8
 
 
 @dataclass(frozen=True)
@@ -30,8 +36,8 @@ def recolored(layers, bank):
 def read(art, name, size, pieces):
     if not isinstance(size, (tuple, list)) or len(size) != 2:
         raise ValueError(f"{name}: give a (width,height) canvas")
-    width = number(size[0], 1, 64, "sprite width")
-    height = number(size[1], 1, 64, "sprite height")
+    width = number(size[0], 1, MAX_WIDTH, "sprite width")
+    height = number(size[1], 1, MAX_HEIGHT, "sprite height")
     if not isinstance(pieces, (tuple, list)) or not 1 <= len(pieces) <= 40:
         raise ValueError(f"{name}: give 1 to 40 sprite layers, front first")
     layers = []
@@ -77,7 +83,13 @@ def parts(art, item):
                 art.patterns.append(original)
                 pattern, flip = original, 0
             tile = art.patterns.index(pattern) * (art.height // 8)
-            yield (left + item.x, top + item.y, tile, item.bank | item.flags | flip)
+            flags = item.bank | item.flags | flip
+            # Store the hardware address for all renderers, including weather.
+            # The plan checks total capacity against the game's target before emission.
+            if tile >= BANK_TILES:
+                tile -= BANK_TILES
+                flags |= BANK_FLAG
+            yield (left + item.x, top + item.y, tile, flags)
 
 
 def composite(width, height, layers, palettes=None):
@@ -93,8 +105,8 @@ def composite(width, height, layers, palettes=None):
 def pack(art, name, width, height, layers):
     if ident(name) in art.poses:
         raise ValueError(f"Sprite {name} already exists. Choose another pose name.")
-    if width > 64 or height > 64:
-        raise ValueError(f"{name}: use background tiles for pieces larger than 64 pixels")
+    if width > MAX_WIDTH or height > MAX_HEIGHT:
+        raise ValueError(f"{name}: use background tiles for pieces larger than {MAX_WIDTH} by {MAX_HEIGHT} pixels")
     packed = [part for item in layers for part in parts(art, item)]
     if len(packed) > 40:
         raise ValueError(f"{name} uses {len(packed)} sprite pieces. Split its body into background tiles.")

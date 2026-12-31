@@ -1,5 +1,5 @@
 import { editableRuntime } from "../shared/runtime.js";
-import { tryInput } from "./play-feedback.js";
+import { checkProbeWindow, tryInput } from "./play-feedback.js";
 import { retireGoals } from "./game-goals.js";
 import { checkRoutes } from "./saved-routes.js";
 import { projectWarnings } from "../project/project-summary.js";
@@ -107,6 +107,7 @@ export function registerBuildTools(server, context) {
     });
   }
   async function buildSelectedRom({ detail = "compact", quickCheck, ...input }, output, routes) {
+    checkProbeWindow(quickCheck, input.runtimeVersion);
     if (
       input.pocket !== undefined &&
       (input.runtimeVersion !== 3 ||

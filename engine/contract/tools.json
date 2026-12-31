@@ -1754,7 +1754,7 @@
               "within": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 60
+                "maximum": 240
               },
               "expected": {
                 "type": "integer",
@@ -1985,7 +1985,7 @@
               "within": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 60
+                "maximum": 240
               },
               "expected": {
                 "type": "integer",
@@ -2377,7 +2377,7 @@
             ]
           },
           "feedback": {
-            "description": "V3 live route only. Report screen changes and audio activity at each step.",
+            "description": "V3 live inputs. Report screen changes and audio activity for the step or each route leg.",
             "type": "boolean",
             "const": true
           },
@@ -2662,7 +2662,7 @@
           "route": {
             "description": "Instead of other inputs, debug, until or watch. Sample each step. GB Studio source mode: stop each step early on its until condition, then verify its ending scene and up to 8 variables. A miss stops the route. 64 inputs and 3600 frames total.",
             "minItems": 1,
-            "maxItems": 8,
+            "maxItems": 16,
             "type": "array",
             "items": {
               "type": "object",
@@ -2933,10 +2933,10 @@
             ]
           },
           "scale": {
-            "description": "Scale images with square pixels (contact sheets default to 2×).",
+            "description": "Scale images 1–4×. V3 supports up to 6× for one individual frame.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 4
+            "maximum": 6
           },
           "colorCorrection": {
             "type": "string",
@@ -2986,10 +2986,10 @@
             ]
           },
           "scale": {
-            "description": "Scale images with square pixels (contact sheets default to 2×).",
+            "description": "Scale images 1–4×. V3 supports up to 6× for one individual frame.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 4
+            "maximum": 6
           },
           "colorCorrection": {
             "type": "string",

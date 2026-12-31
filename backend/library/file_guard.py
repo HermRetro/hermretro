@@ -42,3 +42,17 @@ def targets(args: dict) -> list[tuple[str, bool]]:
     if isinstance(args.get("patch"), str):
         found += patch_targets(args["patch"])
     return found
+
+
+def project_patch(args, access):
+    """Accept a redundant path only for a patch naming that one writable file.
+
+    Keep the V4A text intact. In particular, a single path must never override a
+    move, delete or multi-file operation. The library guards still parse the text.
+    """
+    if args.keys() != {"path", "patch"} or not isinstance(args["patch"], str):
+        return args
+    path = args["path"]
+    if isinstance(path, str) and patch_targets(args["patch"]) == [(path, False)] and access.writable(path):
+        return {"patch": args["patch"]}
+    return args

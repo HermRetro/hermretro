@@ -5,6 +5,16 @@ from .contract import API, LIMITS, PHASES, dependency, number, satisfies
 from .package import load
 
 
+def limits_for(game):
+    """Report the same VRAM budgets to the game manual and the compiler."""
+    limits = LIMITS.copy()
+    if game.target == "gbc":
+        limits["sprite_tiles"] *= 2
+        if game.world.scenery:
+            limits["tiles"] *= 2
+    return limits
+
+
 class Plan:
     def __init__(self, requested, *, target="gbc", limits=None):
         self.packages = {}

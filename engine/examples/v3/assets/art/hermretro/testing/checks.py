@@ -97,6 +97,14 @@ class Checks(Studies):
     def check(self, name, inputs, *, screen=False, sync=False, **fields):
         return self.route(name, (inputs, fields), screen=screen, sync=sync)
 
+    def prove(self, without, *, field=None, region=None, minimum=1, audio=False):
+        """Attach the same button-removal test as Scenario.prove to the latest fixed route."""
+        scenario = next(reversed(self.checks.values()), None)
+        if not isinstance(scenario, Scenario):
+            raise ValueError("Use .prove after g.check or g.route with a fixed input sequence")
+        scenario.prove(without, field=field, region=region, minimum=minimum, audio=audio)
+        return self
+
     def route(self, name, *steps, screen=False, sync=False):
         if not 1 <= len(steps) <= 8 or any(
             not isinstance(step, (tuple, list)) or len(step) != 2 for step in steps

@@ -8,6 +8,7 @@ from .bindings import BindingError
 from .components.catalog import ART_FILES as COMPONENT_ART_FILES
 from .components.discovery import brief_hint, opening_hint
 from .components.recipes import mechanic_hint
+from .file_guard import project_patch
 from .games import Registry, reset_places
 from .shelf import public_session
 
@@ -20,6 +21,7 @@ __all__ = [
     "brief_hint",
     "mechanic_hint",
     "opening_hint",
+    "project_patch",
     "project_scripts",
     "workspace",
     "engine_access",

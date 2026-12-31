@@ -76,7 +76,7 @@ MAX_TAGS = 12
 MAX_TAG_CHARS = 24
 MAX_CONTROLS = 12
 MAX_BUTTON_CHARS = 20
-MAX_CONTROL_CHARS = 60
+MAX_CONTROL_CHARS = 120
 TEXT_FIELDS = ("title", "tagline", "description", "about")
 PLACEHOLDER = re.compile(r"\b(todo|tbd|tbc|lorem ipsum|placeholder|fill (this|me) in|coming soon)\b", re.I)
 

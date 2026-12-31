@@ -4,9 +4,9 @@ from __future__ import annotations
 from ... import runs
 from ...hermes import host, workflow
 from ...system import engines
-from .. import access, bindings, write_guard
+from .. import access, bindings, file_guard, write_guard
 from ...build import modes, plan_stages
-from . import file_guard, studio_commands
+from . import studio_commands
 
 
 def guard_game_record(tool_name=None, args=None, conversation_id=None, session_id=None, **_kwargs):

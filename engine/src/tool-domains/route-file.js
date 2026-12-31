@@ -2,7 +2,12 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
-import { gameCheckLimit, MAX_EMULATOR_FRAMES, MAX_V3_STEP_FIELDS } from "../emulator/emulator-limits.js";
+import {
+  gameCheckLimit,
+  MAX_EMULATOR_FRAMES,
+  MAX_EMULATOR_STEP_SAMPLES,
+  MAX_V3_STEP_FIELDS,
+} from "../emulator/emulator-limits.js";
 import { emulatorSchemas } from "./emulator-schemas.js";
 import { fileGoal, fileVariables, fixedGoal, goalFrames } from "./game-goals.js";
 import { checkScreens, screenSteps } from "./check-screens.js";
@@ -14,7 +19,7 @@ export const ROUTE_FILE = "play-routes.json";
 export const MAX_FILE_FRAMES = 4 * MAX_EMULATOR_FRAMES;
 const routeRequest = z
   .object({
-    steps: emulatorSchemas.emulatorStep.shape.route.unwrap(),
+    steps: emulatorSchemas.emulatorStep.shape.route.unwrap().max(MAX_EMULATOR_STEP_SAMPLES),
     inspect: z.array(identifier).max(8).optional(),
     screens: screenSteps.optional(),
   })

@@ -3,7 +3,18 @@
 import unittest
 from collections import Counter
 
-from engine.scripts.emulator_worker import frame_profile, quality
+from engine.scripts.emulator_worker import frame_profile, input_test, quality
+from engine.scripts.emulator_worker.protocol import RequestValidationError
+
+
+class InputWindow(unittest.TestCase):
+    def test_single_probe_extension_does_not_multiply_sweep_cost(self):
+        options = {"button": "a", "probe": {"address": 0xC000, "length": 1, "signed": False}, "expected": 1, "hold": 4}
+        for offsets, within in ((1, 240), (64, 60)):
+            input_test.validate({**options, "offsets": offsets, "within": within})
+        for offsets, within in ((1, 241), (2, 61), (1, 3)):
+            with self.assertRaises(RequestValidationError):
+                input_test.validate({**options, "offsets": offsets, "within": within})
 
 
 class SpritePressure(unittest.TestCase):

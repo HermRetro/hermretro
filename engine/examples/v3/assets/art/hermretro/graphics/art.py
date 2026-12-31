@@ -139,7 +139,9 @@ class Art:
         """Name OAM pieces only when a bitmap identifies one pose unambiguously."""
         owners = {}
         for name, parts in self.poses.items():
-            for _, _, tile, _ in parts:
+            for _, _, tile, flags in parts:
+                if flags & metasprites.BANK_FLAG:
+                    tile += metasprites.BANK_TILES
                 data = self.patterns[tile // (self.height // 8)]
                 owners.setdefault(data, set()).add(name)
         return {data.hex(): next(iter(names)) for data, names in owners.items() if len(names) == 1}
@@ -160,7 +162,6 @@ class Art:
         plan.charge("art", "sprite_palettes", len(self.obj))
         patterns = len(self.tiles) * 16 + sum(map(len, self.patterns))
         plan.charge("art", "rom", patterns + (len(self.bg) + len(self.obj)) * 8)
-        # With signed tile indices 128..255 share memory with sprite tiles 128..255.
         definitions = []
         header = [
             "void hr_art(void) BANKED;",
@@ -183,7 +184,15 @@ class Art:
             if tiles:
                 data = b"".join(tiles)
                 definitions.append(array(f"hr_{routine}_tiles", data))
-                loads.append(f"set_{routine}_data(0, {len(data) // 16 % 256}, hr_{routine}_tiles);")
+                count = len(data) // 16
+                first = min(count, metasprites.BANK_TILES) if routine == "sprite" else count
+                loads.append(f"set_{routine}_data(0, {first % 256}, hr_{routine}_tiles);")
+                if count > first:
+                    loads += [
+                        "VBK_REG = VBK_ATTRIBUTES;",
+                        f"set_sprite_data(0, {count - first}, hr_sprite_tiles + {first * 16});",
+                        "VBK_REG = VBK_TILES;",
+                    ]
         emit_poses(self, out, header, definitions, plan)
         if "lighting" in plan.packages:
             loads.append("light_dirty = 1;")

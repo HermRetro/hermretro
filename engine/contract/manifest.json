@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1313,
  "symlink_count": 0,
- "total_bytes": 41532888,
+ "total_bytes": 41540808,
  "suffix_counts": {
   ".js": 481,
   ".py": 288,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "f26bfa7f79139fad1d4aaee5b4c70abbd088a34defe503e78e4d829977df2799",
+ "aggregate_sha256": "bc64be44f89981a3983fbc8b1b9e0a46b30649a089a17d46fa5f41b75c7c83c0",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2059761,
-   "mode": "0o644",
-   "sha256": "e8b38bdea88d80fc6eced8ae20918dd9647b16f578c7eaf1dd3210cddecc90f2"
+   "size": 2061632,
+   "mode": "0o600",
+   "sha256": "b94cfbe6519cf7ae65bd9f72e797829b2e87be533c70ade419a542d8a42d8e4b"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -1592,9 +1592,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/plan.py",
    "type": "file",
-   "size": 4586,
+   "size": 4860,
    "mode": "0o644",
-   "sha256": "03fe7c4ee15343e172bfd0393f2d07fe53c6b637d9d35691b46ee0c9adb816a1"
+   "sha256": "73311acba0c2f673af8ed84dbfbd84dd1de82bca5e203f4e95ced89ba676b413"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/plugin_sources.py",
@@ -1620,9 +1620,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
    "type": "file",
-   "size": 16765,
+   "size": 16816,
    "mode": "0o644",
-   "sha256": "f87cf15fc169438f3910c54ec908d40e20d0825a85bef71bfb6bbe78c1d4134a"
+   "sha256": "f42080f4caa77f8ab9cd897810d77e92bc2c19f37675599937dcb4808a2dbd61"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
@@ -1690,9 +1690,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/game.py",
    "type": "file",
-   "size": 15904,
+   "size": 15837,
    "mode": "0o644",
-   "sha256": "51937ac0a486f43db0a4133a8fc88f77522f82adeb66b66f83b71715fe70f43c"
+   "sha256": "803391a0c857a02865e609bda68e77947dd72a34267f047f0c67e56159e5d6fd"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/__init__.py",
@@ -1711,16 +1711,16 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/art.py",
    "type": "file",
-   "size": 8804,
+   "size": 9232,
    "mode": "0o644",
-   "sha256": "56cd47216b70f0d751735f2220976903d2da110770f1b0710b490916c27178e1"
+   "sha256": "1a00abe6c7e56677a52b6844f6d9dbfca49cf092c2201b064c509f0afa54c0da"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/aseprite.py",
    "type": "file",
-   "size": 7235,
+   "size": 7320,
    "mode": "0o644",
-   "sha256": "08b5825219a455d94113aebb2ca8bbdfcb2e8d91b84a274afe763feb4971ac19"
+   "sha256": "121490e130df794bd87035f16972c3ca6268bd8d0307f67772dd34a0f74029a0"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/background.py",
@@ -1781,9 +1781,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/metasprites.py",
    "type": "file",
-   "size": 4188,
+   "size": 4721,
    "mode": "0o644",
-   "sha256": "1e888de58994853ae05f5a24a991428a95f0ad34e74965aa3808957ac2e15ca8"
+   "sha256": "2166750b2eb1f8a324c9458487c3ddffb3d69ccfa65147d50acd939cbf9dc6e5"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/particles.py",
@@ -1802,9 +1802,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/poses.py",
    "type": "file",
-   "size": 4772,
+   "size": 4775,
    "mode": "0o644",
-   "sha256": "ed166bd1eac4c3d2a45f698900a4bf7e368ca695d9c7f4f1042d3c3f23e2ee5a"
+   "sha256": "c495005e4a6bebfca36c440c9175f75c6c719baa006711b1432451676d99d21b"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/printer.py",
@@ -1872,9 +1872,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/sheets.py",
    "type": "file",
-   "size": 3422,
+   "size": 3484,
    "mode": "0o644",
-   "sha256": "50a889f4413dbe87d78fa584650713b77cbe194ad61cbe35e3f22b20566d16a5"
+   "sha256": "081d22550ee6979a40f681c613172fd6827c923030a31ee121f260acbf8c1920"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/supergb.py",
@@ -2327,9 +2327,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/testing/checks.py",
    "type": "file",
-   "size": 5740,
+   "size": 6233,
    "mode": "0o644",
-   "sha256": "f067df530a53dbf7e9cc8ffb75e19314b15deb083f716198a6c79f782534ca4c"
+   "sha256": "3077fe8378eaffbfbd1bcdbb15a76cad14587c4247c66d41d9a69f2e231d38e4"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/inputs.py",
@@ -3839,9 +3839,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 103226,
+   "size": 103301,
    "mode": "0o644",
-   "sha256": "6ccfdbc1c20161494a11d3247b8162ec44263e04cb5ad61e60b50e30ea89b7b8"
+   "sha256": "6433fdf2efa20b75a5667fdb74e7124f91b7f60a8b2f0a03de8c6dffd3feaa8d"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -3895,9 +3895,9 @@
   {
    "path": "examples/v3/src/pose_groups.h",
    "type": "file",
-   "size": 2144,
+   "size": 2148,
    "mode": "0o644",
-   "sha256": "72efb1c5330d4cadc64e37dc769d7813e0e09736d9a40c4526e299b2f6ecdf89"
+   "sha256": "9506f5ba76bb90516802f05d4180686766aed74ace63854d8ac0983b9d0a62e1"
   },
   {
    "path": "examples/v3/src/transfers.c",
@@ -4098,9 +4098,9 @@
   {
    "path": "scripts/emulator_worker/input_test.py",
    "type": "file",
-   "size": 5809,
+   "size": 5941,
    "mode": "0o644",
-   "sha256": "95e330e24ae733ed19daa0ec7386115598b63dd2b8ba7c75fa5a15d4bdb6bdb2"
+   "sha256": "c8e0df055172b48b30d7c8ff389a2efd43ff8237e2e113b9ae33b0caa354fc96"
   },
   {
    "path": "scripts/emulator_worker/inspect_hw.py",
@@ -4805,16 +4805,16 @@
   {
    "path": "src/debug/c-symbols.js",
    "type": "file",
-   "size": 13286,
+   "size": 13567,
    "mode": "0o644",
-   "sha256": "bad45b0eb79d15f03fc28152206ed1db2391a50e30ec85125e17f53facd7b7e0"
+   "sha256": "0e33f97304745c834c993d79b429d410ace0f192fef3eecfc20c860b8448cf84"
   },
   {
    "path": "src/debug/c-variable.js",
    "type": "file",
-   "size": 2586,
+   "size": 2745,
    "mode": "0o644",
-   "sha256": "0b0701e8808deb252f9b8d6c8b591153946f12721131d353ed266300e502947e"
+   "sha256": "bd2d286b889ef16e78d2440a73cff35b486272b2b549c8050f690f0cf3f29788"
   },
   {
    "path": "src/debug/debug-symbols.js",
@@ -4847,9 +4847,9 @@
   {
    "path": "src/debug/screen.js",
    "type": "file",
-   "size": 3259,
+   "size": 3738,
    "mode": "0o644",
-   "sha256": "287fb8bb56979ee8986acd8e3f6cd8db58931d16a07c2537bcf0cac8a2d3739a"
+   "sha256": "6ade23eb7d5cd5c43d04b6520afce637a9749b8c0bf08bcd3ff019179b1165b6"
   },
   {
    "path": "src/debug/source-debug-artifacts.js",
@@ -5295,9 +5295,9 @@
   {
    "path": "src/emulator/emulator-validation.js",
    "type": "file",
-   "size": 16835,
+   "size": 16935,
    "mode": "0o644",
-   "sha256": "c9ab31d4e033e1677bd06fd2661d2d05cd7b4ba97ca6d8bc4e8435ae171494a7"
+   "sha256": "7cd4ee79d52310e923bc9a3aac432aafb3d41c037e4fc41c8136bb0c1c4e97ad"
   },
   {
    "path": "src/emulator/emulator-worker.js",
@@ -5911,9 +5911,9 @@
   {
    "path": "src/tool-domains/build.js",
    "type": "file",
-   "size": 16396,
+   "size": 16470,
    "mode": "0o644",
-   "sha256": "d2e46355a0f29244e018959e33fea530fb53097003ee0f3b1959e15c0d251d74"
+   "sha256": "4f947e62563f0c0648a144feb78ae4304d8e6f78055a5177e7fedc519b3da08a"
   },
   {
    "path": "src/tool-domains/check-failure.js",
@@ -5953,16 +5953,16 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 11458,
+   "size": 13004,
    "mode": "0o644",
-   "sha256": "fa0eea77e1663b5f68a54ecf1b79529c10d41c600be6ae54dcbfcc5251591150"
+   "sha256": "2d3dde189fe9ec128b02768c7db456277c3e8f351c196c73c0b3c88e23796c2a"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",
    "type": "file",
-   "size": 12246,
+   "size": 13076,
    "mode": "0o644",
-   "sha256": "cc15e36093f20f72dde54e5ec2182a8f0dfb98e5a92056dbb681b15728079cf2"
+   "sha256": "434780f79b71fe4ccee776668d56ffafc76e34026fc17447cdd1cfbf3860c9e2"
   },
   {
    "path": "src/tool-domains/emulator-smoke.js",
@@ -5974,9 +5974,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 27445,
+   "size": 27646,
    "mode": "0o644",
-   "sha256": "24174b1fda3be2517c1d895861196aaac928fc79ff2f79b1e58a7d29ed4e1e80"
+   "sha256": "7c94ac70d2d1b8e06d0c0f214cd5b2bf01760dedd5a2b0d5532f6b3b8dc905c7"
   },
   {
    "path": "src/tool-domains/game-goals.js",
@@ -6058,9 +6058,9 @@
   {
    "path": "src/tool-domains/play-feedback.js",
    "type": "file",
-   "size": 5150,
+   "size": 5389,
    "mode": "0o644",
-   "sha256": "1201a0ea865bbdeda0ca6d168322c6a357acabea831a7b398edc3a0b95689988"
+   "sha256": "845cf6649e5431f3b98e5e0b2ebaab597b7027ab37b96f0a790998f6e48d4893"
   },
   {
    "path": "src/tool-domains/playtest.js",
@@ -6093,9 +6093,9 @@
   {
    "path": "src/tool-domains/route-file.js",
    "type": "file",
-   "size": 6025,
+   "size": 6092,
    "mode": "0o644",
-   "sha256": "d738847d41744fe48f07ae0779c5b0d438615105e4a7ff1cb0f542e4b502e600"
+   "sha256": "ea1c9aaa2ce480db48fb125a764869c6ed8cf98fb1cc7d2a7f54261f70b06308"
   },
   {
    "path": "src/tool-domains/saved-routes.js",

@@ -9,7 +9,7 @@ ACTOR_POSE_BYTES = 4096
 
 def relative_pieces(parts):
     """GBDK metasprites store signed deltas from the last piece, in drawing order."""
-    # All origins fit the 64px pose canvas. No delta can be -128,
+    # All origins fit the 80x64 pose canvas. No delta can be -128,
     # which GBDK reserves for the end of the list.
     x = y = 0
     for left, top, tile, flags in parts:
@@ -52,8 +52,8 @@ void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {
 
     renderers = sorted({"actors", "combat", "particles", "projectiles"} & plan.packages.keys())
     if any(single) and renderers:
-        # Each renderer reads a table in its own bank. Attribute 255 is
-        # outside the compiler's palette/flip bits and selects multipart art.
+        # Attribute 255 selects the complete group record. A single piece
+        # with every bit set may take the same path and still draw correctly.
         header.append("#define HR_MIXED_POSES 1")
         entries = [
             f"{{{parts[0][2]}, {parts[0][3]}}}" if direct else "{0, 255}"

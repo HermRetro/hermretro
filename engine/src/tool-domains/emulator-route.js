@@ -6,6 +6,7 @@ import {
   MAX_EMULATOR_FRAMES,
   MAX_EMULATOR_STEP_INPUTS,
   MAX_EMULATOR_STEP_SAMPLES,
+  MAX_EMULATOR_WATCH_EVENTS,
 } from "../emulator/emulator-limits.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
 
@@ -19,10 +20,11 @@ function expectedVariables(expect, symbols) {
   return names;
 }
 
-function combinedBudget(route, monitor) {
-  const inputs = route.flatMap(({ inputs }) =>
-    inputs.map((input, index) => ({ ...input, sample: index === inputs.length - 1 })),
-  );
+function combinedBudget(route, monitor, thinSamples) {
+  // V3 live routes thin their pictures after execution. Other modes need an image per endpoint.
+  if (!thinSamples && route.length > MAX_EMULATOR_STEP_SAMPLES)
+    throw new EmulatorError(`One route returns at most ${MAX_EMULATOR_STEP_SAMPLES} samples. Nothing advanced.`);
+  const inputs = route.flatMap(({ inputs }) => inputs);
   if (monitor) {
     const frames = inputs.reduce((sum, item) => sum + item.frames, 0);
     if (inputs.length > MAX_EMULATOR_STEP_INPUTS || frames > MAX_EMULATOR_FRAMES)
@@ -33,9 +35,9 @@ function combinedBudget(route, monitor) {
   stepInputs({ inputs });
 }
 
-async function prepare(emulator, route, debug) {
+async function prepare(emulator, route, debug, watch) {
   const symbols =
-    debug || route.some(({ until, expect }) => until || expect) ? await emulator.stepSymbols() : undefined;
+    debug || watch || route.some(({ until, expect }) => until || expect) ? await emulator.stepSymbols() : undefined;
   if (debug) {
     if (Object.keys(debug).length !== 1 || !debug.variableNames?.length)
       throw new EmulatorError("Use debug.variableNames for final C values.");
@@ -49,8 +51,24 @@ async function prepare(emulator, route, debug) {
     const names = expect ? expectedVariables(expect, symbols) : [];
     const addresses = new Set(names.map((name) => symbols.variable(name).address));
     if (addresses.size !== names.length) throw new EmulatorError("Name each expected variable only once.");
-    return { sceneId, names, plan: until ? compileStepWatch({ until: [until] }, symbols) : undefined };
+    const plan = until || watch ? compileStepWatch({ until: until ? [until] : [], watch }, symbols) : undefined;
+    return { sceneId, names, plan };
   });
+}
+
+function feedbackReport(observation, previous) {
+  return {
+    changed: observation.samples.at(-1).sha256 !== previous,
+    signalFrames: observation.audioProof?.signalFrames ?? null,
+    measuredFrames: observation.audioProof?.frames ?? 0,
+  };
+}
+
+function appendEvents(report, { events = [], eventsTruncated }) {
+  report.events ??= [];
+  const remaining = MAX_EMULATOR_WATCH_EVENTS - report.events.length;
+  report.events.push(...events.slice(0, remaining));
+  if (eventsTruncated || events.length > remaining) report.eventsTruncated = true;
 }
 
 function mismatch(expect, state, sceneId, names) {
@@ -70,7 +88,7 @@ export async function playRoute(
   route,
   signal,
   probes,
-  { perStep = false, audioSteps, feedback, debug } = {},
+  { perStep = false, audioSteps, feedback, debug, watch, thinSamples = false } = {},
 ) {
   // V2 files share a total frame budget at load time. Preflight every step
   // and resolve all selectors before committing even the first live input.
@@ -82,8 +100,9 @@ export async function playRoute(
         throw new EmulatorError(`Step ${index}: ${cause.message}. Nothing advanced.`, { cause });
       }
     }
-  } else combinedBudget(route, probes?.monitor);
-  const plans = await prepare(emulator, route, debug);
+  } else combinedBudget(route, probes?.monitor, thinSamples);
+  const plans = await prepare(emulator, route, debug, watch);
+  const watched = {};
   let previous = feedback ? (await emulator.service.observe()).samples.at(-1).sha256 : undefined;
   const steps = [];
   const samples = [];
@@ -139,18 +158,17 @@ export async function playRoute(
     const step = { index, startFrame, frame, ...(span && { toActionIndex: span.toActionIndex }) };
     if (audioSteps?.has(index)) step.audioProof = last.audioProof;
     if (feedback) {
-      const current = last.samples.at(-1).sha256;
-      step.changed = current !== previous;
-      previous = current;
-      step.signalFrames = last.audioProof?.signalFrames ?? null;
-      step.measuredFrames = last.audioProof?.frames ?? 0;
+      Object.assign(step, feedbackReport(last, previous));
+      previous = last.samples.at(-1).sha256;
     }
     steps.push(step);
     const sample = last.samples.at(-1);
     samples.push({ ...sample, inputIndex: offset + sample.inputIndex });
     offset += inputs.length;
-    if (plan) {
-      step.stopped = plan.describe(last.watch).stopped;
+    const report = plan?.describe(last.watch);
+    if (watch) appendEvents(watched, report);
+    if (until) {
+      step.stopped = report.stopped;
       if (!step.stopped) step.unmet = until;
     }
     if (step.unmet || expect) {
@@ -165,17 +183,17 @@ export async function playRoute(
       }
       if (step.unmet || step.problem) {
         step.problem ??= "Condition not reached within the frame budget.";
-        return combined(last, steps, samples, span, state);
+        return combined(last, steps, samples, span, watched, state);
       }
     }
   }
-  const result = combined(last, steps, samples, span);
+  const result = combined(last, steps, samples, span, watched);
   // A saved route may have been shortened before dispatch. Report only executed assertions.
   if (route.some((step) => step.expect)) result.watchResult.route.asserted = true;
   return result;
 }
 
-function combined(last, steps, samples, span, liveState) {
+function combined(last, steps, samples, span, watched, liveState) {
   const startFrame = steps[0].startFrame;
   const advancedFrames = last.frame - startFrame;
   const execution = {
@@ -197,7 +215,7 @@ function combined(last, steps, samples, span, liveState) {
       execution,
       ...(span && { recordingSpan: span }),
     },
-    watchResult: { route },
+    watchResult: { route, ...watched },
     liveState,
   };
 }
@@ -216,13 +234,24 @@ export function stepReport(result, detail) {
 
 // A route's assertions and recording span always cover all played steps. Only
 // thin the returned pictures, including the last one even on an early miss.
-async function liveRoute(emulator, route, signal, probes, { debug, sampleCount, feedback }) {
+async function liveRoute(
+  emulator,
+  route,
+  signal,
+  probes,
+  { debug, watch, sampleCount = MAX_EMULATOR_STEP_SAMPLES, feedback },
+) {
   if (
     sampleCount !== undefined &&
     (!Number.isInteger(sampleCount) || sampleCount < 1 || sampleCount > MAX_EMULATOR_STEP_SAMPLES)
   )
     throw new EmulatorError("Choose 1–8 samples from the route endpoints.");
-  const result = await playRoute(emulator, route.map(expandInputs), signal, probes, { debug, feedback });
+  const result = await playRoute(emulator, route.map(expandInputs), signal, probes, {
+    debug,
+    watch,
+    feedback,
+    thinSamples: true,
+  });
   const { samples } = result.observation;
   if (sampleCount < samples.length) {
     result.observation.samples = Array.from(
@@ -240,10 +269,9 @@ export async function playStep(emulator, { debug, until, watch, route, ...option
       budget?.v3 &&
       !budget.perStep &&
       !until &&
-      !watch &&
       Object.keys(options).every((k) => k === "sampleCount" || k === "feedback")
     )
-      return liveRoute(emulator, route, signal, probes, { debug, ...options });
+      return liveRoute(emulator, route, signal, probes, { debug, watch, ...options });
     if (probes?.monitor && (watch || debug))
       throw new EmulatorError(
         "Remove watch and debug from route calls. Use expect.variables inside each step, or use inputs with debug.",
@@ -253,7 +281,14 @@ export async function playStep(emulator, { debug, until, watch, route, ...option
     return playRoute(emulator, route.map(expandInputs), signal, probes, budget);
   }
   let sequenceSamples;
+  let feedback;
   if (budget?.v3) {
+    if (debug && !until && !watch && options.frames === 0 && Object.keys(options).length === 1) {
+      await prepare(emulator, [], debug);
+      return { observation: await emulator.service.observe(), liveState: await emulator.stepLiveState(debug) };
+    }
+    feedback = options.feedback;
+    delete options.feedback;
     if (options.inputs !== undefined) {
       sequenceSamples = options.sampleCount;
       delete options.sampleCount;
@@ -262,14 +297,16 @@ export async function playStep(emulator, { debug, until, watch, route, ...option
     }
   }
   const watched = until === undefined && watch === undefined ? undefined : await emulator.stepWatch({ until, watch });
+  const previous = feedback ? (await emulator.service.observe()).samples.at(-1).sha256 : undefined;
   const { watch: answer, ...observation } = await emulator.service.playStep(
     expandInputs(options),
     signal,
     watched?.plan,
-    probes,
+    feedback ? { ...probes, audioProof: true } : probes,
     sequenceSamples,
   );
-  const watchResult = watched?.describe(answer);
+  let watchResult = watched?.describe(answer);
+  if (feedback) watchResult = { ...watchResult, ...feedbackReport(observation, previous) };
   if (until && !watchResult.stopped) {
     watchResult.unmet = until;
     const variableNames = until.map((item) => item.variable).filter(Boolean);

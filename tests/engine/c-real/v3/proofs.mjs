@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import test from "node:test";
+import { PNG } from "pngjs";
 import { cStudio } from "../../c-game-fixture.mjs";
 import { compose, meta, paths, skip } from "./fixture.mjs";
 
@@ -24,6 +25,9 @@ g.test("last","-:6 a:6").expect(lamp15=301).prove("a")
 g.build()`,
   );
   assert.equal(build.routeChecks.results[0].comparisons[0].without, "a");
+  const quickCheck = { variable: "lamp15", button: "a", expected: 301, within: 120 };
+  assert.equal((await attempt("rom_build", {quickCheck}, { ...meta, "hermretro/runtime": 2 })).isError, true);
+  assert.equal((await call("rom_build", {quickCheck})).routeChecks.quickCheck.status, "passed");
   await call("emulator_run", { romPath: build.rom.path, restart: true, recording: false });
   const read = { view: "memory", symbol: "lamp15" };
   const initial = await call("emulator_inspect", read);
@@ -290,7 +294,15 @@ test("V3 neutral waits, sequence samples and route feedback preserve the actual 
     restart: true,
     recording: false,
     includeImages: true,
+    tryInput: { button: "a", variable: "lit", expected: 1, hold: 4, within: 240 },
   });
+  assert.equal(boot.structuredContent.inputCheck.passed, true);
+  assert.equal(boot.structuredContent.inputCheck.within, 240);
+  for (const [runtime, within] of [[2, 61], [3, 241]]) {
+    const tryInput = { button: "a", variable: "lit", within };
+    const attemptBoot = await attempt("emulator_run", { romPath: build.rom.path, tryInput }, { ...meta, "hermretro/runtime": runtime });
+    assert.equal(attemptBoot.isError, true);
+  }
   assert.equal(boot.content.filter((item) => item.type === "image").length, 1);
   const before = await call("emulator_status");
   assert.deepEqual(boot.structuredContent.imageDelivery, { status: "available", frame: before.frame });
@@ -302,18 +314,29 @@ test("V3 neutral waits, sequence samples and route feedback preserve the actual 
   const debug = { variableNames: ["lit"] };
   for (const bad of [
     { route, debug: { variableNames: ["no_such_field"] } },
-    { route, watch: debug },
+    { route, watch: { variableNames: ["no_such_field"] } },
     { route, buttons: [] },
     { route, sampleCount: 0 },
     { frames: 10, inputs: "a:4" },
     { inputs: [{ buttons: ["a"], frames: 3, sample: true }], sampleCount: 2 },
-    { feedback: true, frames: 4 },
+    { feedback: true, frames: 0, debug },
+    { frames: 3, sampleCount: 2, scale: 5 },
+    { frames: 4, scale: 6, imageLayout: "contact-sheet" },
+    { scale: 5, route },
+    { scale: 5, inputs: [{ buttons: [], frames: 2, sample: true }, { buttons: ["a"], frames: 4 }] },
+    { frames: 0, buttons: ["a"], debug },
+    { inputs: [{ buttons: [], frames: 2, sample: true }, { buttons: ["b"], frames: 4 }], sampleCount: 1 },
   ])
     assert.equal((await attempt("emulator_step", bad)).isError, true, JSON.stringify(bad));
-  const strip = await call("emulator_inspect", { view: "screen", rect: [0, 0, 160, 24] });
+  const strip = await call("emulator_inspect", { view: "screen", rect: [0, 0, 160, 24], includeScanlineSummary: true });
   assert.equal(strip.rows.length, 24);
+  assert.equal(strip.scanlineSummary.hardwareLimit, 10);
+  const read = await call("emulator_step", { frames: 0, debug, includeImages: false });
+  assert.equal(read.advancedFrames, 0);
+  assert.equal(read.debug.variables[0].value, 0);
   assert.equal((await call("emulator_status")).frame, before.frame);
-  const result = await call("emulator_step", { route, feedback: true, debug, sampleCount: 2, includeImages: false });
+  const result = await call("emulator_step", { route, feedback: true, debug, watch: debug, sampleCount: 2, includeImages: false });
+  assert.deepEqual(result.events.map(({ value }) => value), [1, 0]);
   assert.equal(result.imageDelivery.sampleCount, 2);
   assert.equal(result.debug.variables[0].value, 0);
   assert.equal(result.route.status, "completed");
@@ -351,4 +374,28 @@ test("V3 neutral waits, sequence samples and route feedback preserve the actual 
   assert.equal(miss.debug.variables[0].value, 0);
   assert.equal(miss.imageDelivery.sampleCount, 1);
   assert.equal(miss.frame, wait.frame + 2);
+  const tap = await call("emulator_step", {
+    inputs: [{ buttons: ["a"], frames: 8, sample: true }],
+    sampleCount: 1,
+    feedback: true,
+    watch: debug,
+    includeImages: false,
+  });
+  assert.equal(tap.imageDelivery.sampleCount, 1);
+  assert.equal(tap.changed, true);
+  assert.ok(tap.signalFrames > 0);
+  assert.equal(tap.measuredFrames, 8);
+  assert.equal(tap.events[0].value, 1);
+  for (const [name, args, scale] of [
+    ["emulator_observe", {}, 6],
+    ["emulator_step", { inputs: [{ buttons: [], frames: 2, sample: true }] }, 5],
+  ]) {
+    for (const [runtime, invalid] of [[2, 5], [3, 7]]) {
+      assert.equal((await attempt(name, { ...args, scale: invalid }, { ...meta, "hermretro/runtime": runtime })).isError, true);
+    }
+    const zoom = await attempt(name, { ...args, scale });
+    const png = PNG.sync.read(Buffer.from(zoom.content.find((item) => item.type === "image").data, "base64"));
+    assert.deepEqual([png.width, png.height], [160 * scale, 144 * scale]);
+  }
+  assert.equal((await call("emulator_status")).frame, tap.frame + 2);
 });

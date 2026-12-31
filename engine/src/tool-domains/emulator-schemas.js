@@ -1,6 +1,8 @@
 import { findSchema } from "./trial-plan.js";
 import { screenLayout } from "./screen-layout.js";
 import { z } from "zod";
+import { MAX_CONTACT_SHEET_MAGNIFICATION } from "../graphics/contact-sheet.js";
+import { EmulatorError } from "../emulator/emulator-errors.js";
 import { pathSchema, identifier, imageLayoutSchema, liveStateSelectors, colorCorrectionOption } from "./schemas.js";
 import {
   MAX_EMULATOR_INSPECTION_BYTES,
@@ -41,7 +43,7 @@ export const recordingOptionsSchema = z
   .strict();
 
 export const emulatorButton = z.enum(["a", "b", "up", "down", "left", "right", "start", "select"]);
-/** A step's frame count; the engine refuses 0 with a pointer to emulator_observe instead of a bare range error. */
+/** V3 can read debug state at frame count 0. Other steps point to emulator_observe at that count. */
 const frameCount = z.number().int().min(0).max(MAX_EMULATOR_FRAMES);
 export const emulatorColorCorrection = colorCorrectionOption.describe(
   "Default none. chromatic approximates the device screen for color sessions only. Hashes always use native frames.",
@@ -104,6 +106,22 @@ const stepWatch = z
   })
   .strict()
   .refine((watch) => watch.scene || watch.variableNames, "Watch the scene, variables or both.");
+// A single V3 frame at 6× costs less than eight frames at 4×.
+// Validate before any live input. Searches and saved routes choose their own samples.
+export function checkScale(scale, imageLayout, runtime, { sampleCount, inputs, route, savedRoute, find, trialPath }) {
+  if (scale === undefined || scale <= 4) return;
+  if (
+    runtime !== 3 ||
+    imageLayout === "contact-sheet" ||
+    savedRoute ||
+    find ||
+    trialPath ||
+    (sampleCount ?? route?.length ?? 1) > 1 ||
+    (Array.isArray(inputs) && inputs.slice(0, -1).some((input) => input.sample))
+  )
+    throw new EmulatorError("Use scale 1–4, or 5–6 for one individual V3 frame. Nothing advanced.");
+}
+
 const emulatorImageOptions = {
   includeImages: z.boolean().optional(),
   imageLayout: imageLayoutSchema.optional(),
@@ -111,9 +129,9 @@ const emulatorImageOptions = {
     .number()
     .int()
     .min(1)
-    .max(4)
+    .max(MAX_CONTACT_SHEET_MAGNIFICATION)
     .optional()
-    .describe("Scale images with square pixels (contact sheets default to 2×)."),
+    .describe("Scale images 1–4×. V3 supports up to 6× for one individual frame."),
   colorCorrection: emulatorColorCorrection.optional(),
   detail: z
     .enum(["compact", "full"])
@@ -168,7 +186,7 @@ export const emulatorSchemas = {
       feedback: z
         .literal(true)
         .optional()
-        .describe("V3 live route only. Report screen changes and audio activity at each step."),
+        .describe("V3 live inputs. Report screen changes and audio activity for the step or each route leg."),
       find: findSchema
         .optional()
         .describe(
@@ -205,7 +223,7 @@ export const emulatorSchemas = {
             .strict(),
         )
         .min(1)
-        .max(MAX_EMULATOR_STEP_SAMPLES)
+        .max(16)
         .optional()
         .describe(
           "Instead of other inputs, debug, until or watch. Sample each step. GB Studio source mode: stop each step early on its until condition, then verify its ending scene and up to 8 variables. A miss stops the route. 64 inputs and 3600 frames total.",

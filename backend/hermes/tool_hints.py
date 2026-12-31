@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 HEADER_READS = "Read or search one header with gbdk:gb.h, gbdk:cgb.h, gbdk:hardware.h or gbdk:metasprites.h."
+REPORT_FIELDS = "Include title and summary. Each change needs kind (added, changed or removed) and text."
 
 SCRIPT_LIMITS = (
     "20s CPU, 30s wall, no subprocesses. Linux 512 MiB. Staged folders: art, scratch, assets, src, docs, plugins. "

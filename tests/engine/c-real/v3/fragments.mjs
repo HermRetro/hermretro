@@ -55,8 +55,8 @@ Image.new("RGB",(160,144),"#ad5511").save("assets/harbor.png")`,
 Image.new("L",(160,16),127).save("assets/ticket.png")`,
   ],
   prefabs: [`g.player(at=(8,20))`],
+  proofs: [""],
   racing: ["", "g.player(at=(8,24))"],
-  replay: [""],
   rpg: ["", "g.inventory.wallet(initial=0)", ""],
   saves: [`g.state(keys=0,gold=1)
 g.player(at=(8,24))

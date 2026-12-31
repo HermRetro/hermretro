@@ -1,0 +1,184 @@
+"""Resolve conventional names only within this chat's active V3 project."""
+
+import json
+import os
+import unittest
+from dataclasses import replace
+from unittest.mock import Mock, patch
+
+from backend.hermes import catalog, file_feedback, host, project_files, scope
+from backend.library import Access
+from backend.system import engines
+from tests.support import isolated_home, make_c_game
+
+
+class ProjectFiles(unittest.TestCase):
+    def setUp(self):
+        self.home = isolated_home(self)
+        self.root = make_c_game(self.home.base, "Beacon")
+        registry = host.registry()
+        row = registry.upsert(str(self.root), engine=engines.HERMRETRO_V3)
+        registry.bind(row["id"], "chat", host.profile_identity())
+        self.access = scope.current("chat")
+
+    def test_file_schemas_distinguish_new_files_and_patch_paths(self):
+        for name, tip in [
+            ("write_file", "Write new files directly"),
+            ("patch", "absolute paths in V4A"),
+            ("read_file", "Game-relative paths"),
+            ("search_files", "Game-relative paths"),
+        ]:
+            schema = {"description": "native", "parameters": {"properties": {"path": {"type": "string"}}}}
+            self.assertIn(tip, json.dumps(catalog._schema(name, schema, self.access)))
+            self.assertNotIn(tip, json.dumps(schema))
+
+    def test_short_writes_and_single_file_patches_keep_the_native_request_and_its_result(self):
+        for name, fields in [
+            ("patch", {"old_string": "void main", "new_string": "int main"}),
+            ("write_file", {"content": "new text"}),
+        ]:
+            for path in ("./src/main.c", "scratch/map.py", "assets/art/icons.py", "play-routes.json", "README.md"):
+                with self.subTest(name=name, path=path):
+                    original = {"path": path, **fields}
+                    target = str(self.root / path)
+                    effective = project_files.request(name, original, self.access)
+                    self.assertEqual(effective, {"path": target, **fields})
+                    self.assertEqual(original["path"], path)
+                    self.assertIsNone(scope.authorize(name, effective, "chat", None))
+                    result = {"files_modified": [target], "verified": True}
+                    run = Mock(return_value=json.dumps(result))
+                    raw = catalog.discovery(name, effective, run, "chat", original_args=original)
+                    self.assertEqual(json.loads(raw), {"resolvedPath": target, **result})
+                    run.assert_called_once_with(effective)
+                    rejected = '{"error":"Read the file before overwriting it"}'
+                    run = Mock(return_value=rejected)
+                    self.assertEqual(catalog.discovery(name, effective, run, "chat", original_args=original), rejected)
+                    run.assert_called_once_with(effective)
+
+    def test_resolved_script_keeps_exact_spelling_in_compact_feedback(self):
+        path = "scratch/make_map.py"
+        target = self.root / path
+        target.parent.mkdir(exist_ok=True)
+        target.write_text("pass")
+        original = {"path": path, "content": "pass"}
+        effective = project_files.request("write_file", original, self.access)
+        result = {"verified": True, "files_modified": [str(target)]}
+        raw = catalog.discovery("write_file", effective, lambda _: json.dumps(result), "chat", original_args=original)
+        self.assertEqual(json.loads(raw)["script"], path)
+        call = {"name": "write_file", "arguments": original}
+        messages = [
+            {"role": "assistant", "tool_calls": [{"id": "w", "function": call}]},
+            {"role": "tool", "tool_call_id": "w", "content": raw},
+        ]
+        response = file_feedback.compact(messages, studio=True, composed=True)
+        short = json.loads(response[1]["content"])
+        self.assertEqual(short["script"], path)
+        self.assertTrue(short["modified"])
+        self.assertIn("chromatic_project_script", short["notice"])
+        self.assertEqual(messages[1]["content"], raw)
+
+    def test_dot_is_a_narrow_read_and_missing_optional_files_stay_missing(self):
+        for name, relative in [("read_file", "gbdk.json"), ("search_files", "src")]:
+            self.assertEqual(
+                project_files.request(name, {"path": "."}, self.access), {"path": str(self.root / relative)}
+            )
+        for name in ("play-routes.json", "README.md"):
+            args = {"path": name}
+            self.assertIs(project_files.request("read_file", args, self.access), args)
+            (self.root / name).touch()
+            self.assertEqual(project_files.request("read_file", args, self.access), {"path": str(self.root / name)})
+        directory = {"path": "art"}
+        self.assertIs(project_files.request("read_file", directory, self.access), directory)
+
+    def test_a_build_reports_only_truly_absent_files_and_preserves_plan_diagnostics(self):
+        response = {
+            "ok": True,
+            "engine": self.access.engine,
+            "result": {"structuredContent": {"projectRoot": str(self.root), "success": True}},
+        }
+
+        def report():
+            with patch.object(host.build.pipeline, "after_build", return_value={"pending": 2}):
+                result = host._build_extra(response, {}, "", "chat")
+            self.assertEqual(result["testPlan"], {"pending": 2})
+            return result.get("absentOptionalFiles")
+
+        self.assertEqual(report(), ["README.md", "play-routes.json"])
+        for target in ("play-routes.json", str(self.root / "play-routes.json")):
+            blocked = scope.authorize("read_file", {"path": target}, "chat", None)
+            self.assertIn("write_file", blocked["message"])
+            self.assertEqual(blocked["action"], "block")
+        (self.root / "README.md").symlink_to("nonexistent")
+        self.assertEqual(report(), ["play-routes.json"])
+        (self.root / "play-routes.json").touch()
+        self.assertIsNone(report())
+        (self.root / "play-routes.json").rename(self.root / "old.json")
+        response["engine"] = engines.HERMRETRO_V2
+        self.assertIsNone(report())
+
+    def test_only_name_recognition_changes_and_dangerous_or_ambiguous_paths_stay_blocked(self):
+        other = make_c_game(self.home.base, "Other")
+        src = self.root / "src"
+        (src / "alias").symlink_to(other)
+        os.link(other / "src/main.c", src / "hard.c")
+        (src / "nested").mkdir()
+        (src / "nested/gbdk.json").touch()
+        for tool in ("patch", "write_file", "read_file"):
+            for path in (
+                "src/hard.c",
+                "src/alias/src/main.c",
+                "src/nested/main.c",
+                "src/.env",
+                "src/../src/main.c",
+                "gbdk:gb.h",
+                "image.py",
+                "src/main.c/",
+                "src/\0x",
+                "src/\\name",
+                "build/game.gb",
+                "game.json",
+            ):
+                with self.subTest(tool=tool, path=path):
+                    args = {"path": path}
+                    self.assertIs(project_files.request(tool, args, self.access), args)
+        for tool in ("write_file", "patch"):
+            args = {"path": "./"}
+            self.assertIs(project_files.request(tool, args, self.access), args)
+        for access in [
+            Access(),
+            Access(engines.HERMRETRO_V2, self.root),
+            replace(self.access, child=True),
+            replace(self.access, workspace=self.root),
+        ]:
+            args = {"path": "src/main.c"}
+            self.assertIs(project_files.request("write_file", args, access), args)
+
+    def test_recheck_before_edit_prevents_cross_game_or_link_retargeting(self):
+        other = make_c_game(self.home.base, "Second")
+        for name in ("write_file", "patch"):
+            original = {"path": "src/main.c"}
+            target = project_files.request(name, original, self.access)
+            with patch.object(scope, "current", return_value=Access(engines.HERMRETRO_V3, other)):
+                self.assertIn("error", catalog.discovery(name, target, self.fail, "chat", original_args=original))
+            os.link(self.root / "src/main.c", self.root / "copy.c")
+            self.assertIn("error", catalog.discovery(name, target, self.fail, "chat", original_args=original))
+            (self.root / "copy.c").unlink()
+
+    def test_only_an_exact_redundant_absolute_path_can_be_dropped_from_v4a(self):
+        path = str(self.root / "src/main.c")
+        text = f"*** Begin Patch\n*** Update File: {path}\n@@\n-old\n+new\n*** End Patch"
+        args = {"path": path, "patch": text}
+        sent = project_files.request("patch", args, self.access)
+        self.assertEqual(sent, {"patch": text})
+        run = Mock(return_value='{"success":true}')
+        catalog.discovery("patch", sent, run, "chat", original_args=args)
+        run.assert_called_once_with(sent)
+        for invalid in [
+            {**args, "path": str(self.root / "README.md")},
+            {**args, "old_string": "old"},
+            {**args, "patch": text.replace("Update", "Delete")},
+            {**args, "patch": text.replace("@@", "*** Add File: /outside")},
+            {**args, "patch": text.replace(path, "src/main.c"), "path": "src/main.c"},
+        ]:
+            self.assertIs(project_files.request("patch", invalid, self.access), invalid)
+        self.assertIs(project_files.request("patch", args, replace(self.access, child=True)), args)

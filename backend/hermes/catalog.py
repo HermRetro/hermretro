@@ -86,7 +86,8 @@ def _present_game(schema, policy):
 
 
 def _scoped(policy):
-    return policy.mode == modes.GUIDED or engines.of(policy.engine).native_chat
+    engine = engines.of(policy.engine)
+    return policy.mode == modes.GUIDED or engine.native_chat or engine.game_plugins
 
 
 def _listed(text, policy):
@@ -108,7 +109,7 @@ def _listed(text, policy):
         return line
 
     listed = "\n".join(line for line in map(kept, text.split("\n")) if line is not None)
-    if native and listed != text:
+    if (native or engines.of(policy.engine).game_plugins) and listed != text:
         # Counts in these headings describe the unfiltered, shared toolset.
         listed = re.sub(r"^Search \d+ additional tools", "Search additional tools", listed)
         listed = re.sub(r"^chromatic tools \(\d+\):$", "chromatic tools:", listed, flags=re.MULTILINE)
@@ -132,29 +133,60 @@ def _report_schema(schema, limits):
     return result
 
 
+def _legacy_schema(name, schema):
+    """Keep older chats on their own limits when the shared server also supports V3."""
+    if name not in {
+        "chromatic_emulator_inspect",
+        "chromatic_emulator_observe",
+        "chromatic_emulator_step",
+        "chromatic_emulator_run",
+        "chromatic_rom_build",
+        "chromatic_game_info",
+        "chromatic_game_publish",
+    }:
+        return schema
+    result = deepcopy(schema)
+    fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+    if name == "chromatic_game_info":
+        action = fields.get("controls", {}).get("additionalProperties")
+        if isinstance(action, dict) and "maxLength" in action:
+            action["maxLength"] = 60
+    elif name == "chromatic_game_publish":
+        if "mode" in fields:
+            fields["mode"].update(
+                enum=["source", "game"], description="source by default; an update keeps the last release's."
+            )
+    elif name == "chromatic_emulator_inspect":
+        views = fields.get("view", {}).get("enum", [])
+        fields.pop("rect", None)
+        for view in ("symbols", "screen"):
+            if view in views:
+                views.remove(view)
+    else:
+        if "route" in fields:
+            fields["route"]["maxItems"] = 8
+        if "scale" in fields:
+            fields["scale"].update(
+                maximum=4, description="Scale images with square pixels (contact sheets default to 2×)."
+            )
+        probe = fields.get("tryInput") or fields.get("quickCheck")
+        if probe and "within" in probe.get("properties", {}):
+            probe["properties"]["within"]["maximum"] = 60
+    return result
+
+
 def _schema(name, schema, policy):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
+    if name in ("tool_search", "tool_describe", "tool_call") and engines.of(policy.engine).game_plugins:
+        schema = deferred.schema(name, schema)
     if name == "tool_search" and _scoped(policy):
         return {**schema, "description": _listed(schema.get("description", ""), policy)}
     if name == "chromatic_present_game":
         return _present_game(schema, policy)
     if name == "chromatic_build_report":
         schema = _report_schema(schema, engines.of(policy.engine).report)
-    if name == "chromatic_emulator_inspect" and not engines.of(policy.engine).game_plugins:
-        schema = deepcopy(schema)
-        fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
-        views = fields.get("view", {}).get("enum", [])
-        fields.pop("rect", None)
-        for view in ("symbols", "screen"):
-            if view in views:
-                views.remove(view)
-    if name == "chromatic_game_publish" and not engines.of(policy.engine).game_plugins:
-        schema = deepcopy(schema)
-        fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
-        if "mode" in fields:
-            fields["mode"].update(
-                enum=["source", "game"], description="source by default; an update keeps the last release's."
-            )
+    if not engines.of(policy.engine).game_plugins:
+        schema = _legacy_schema(name, schema)
     if name == "chromatic_plan_review" and not engines.of(policy.engine).open_design:
         schema = deepcopy(schema)
         fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
@@ -268,7 +300,7 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                 else msg
                 for msg in request[key]
             ]
-            if engines.of(policy.engine).native_chat:
+            if engines.of(policy.engine).native_chat or engines.of(policy.engine).game_plugins:
                 filtered[key] = [deferred.message(msg, policy, _schema) for msg in filtered[key]]
             if reminder:
                 for msg in filtered[key]:
@@ -325,10 +357,13 @@ def _described(args, policy):
         if not isinstance(name, str):
             return None, []
         (shown if policy.visible(name) else missing).append(name)
+    alternatives = deferred.file_alternatives(missing, policy)
+    if alternatives:
+        shown = list(dict.fromkeys([*shown, *alternatives.values()]))
     return ({**args, "names": shown}, missing) if shown and missing else (args, [])
 
 
-DESCRIBE_LIMIT = 10
+DESCRIBE_LIMIT = deferred.DESCRIBE_LIMIT
 
 
 def described_here(tools):
@@ -360,7 +395,7 @@ def _describe(args, schemas, policy):
 def _asked(args, policy, schemas):
     """What to ask Hermes, with the unavailable names and the descriptions to add to its answer."""
     missing = []
-    if _scoped(policy) or engines.of(policy.engine).game_plugins:
+    if _scoped(policy):
         args, missing = _described(args, policy)
     args, overflow = _describe(args, schemas, policy)
     return args, missing, overflow
@@ -376,8 +411,11 @@ def discovery(
     tool_name, args, next_call, session_id=None, conversation_id=None, *, original_args=None, schemas=None, **_kwargs
 ):
     if tool_name in project_files.TOOLS and original_args is not None and original_args != args:
-        return project_files.response(tool_name, args, original_args, next_call, _policy(session_id, conversation_id))
-    if tool_name in ("write_file", "patch", "chromatic_project_script"):
+        raw = project_files.response(tool_name, args, original_args, next_call, _policy(session_id, conversation_id))
+        if tool_name in project_files.READS:
+            return raw
+        return file_feedback.after_edit(raw, session_id, conversation_id)
+    if tool_name in (*project_files.EDITS, "chromatic_project_script"):
         return file_feedback.after_edit(
             next_call(args), session_id, conversation_id, script=tool_name == "chromatic_project_script"
         )
@@ -410,7 +448,12 @@ def discovery(
                 ]
             }
         )
-    missing, overflow = [], {}
+    missing, overflow, continuation = [], {}, None
+    if tool_name == "tool_search":
+        asked, continuation = deferred.search_page(original_args if original_args is not None else args, policy)
+        if original_args is not None and asked != args:
+            return _compact({"error": engines.REFUSAL})
+        args = asked
     if tool_name == "tool_describe":
         asked, missing, overflow = _asked(original_args or args, policy, schemas or {})
         # Hermes has already locked the effective names. A changed policy cannot
@@ -433,6 +476,10 @@ def discovery(
             result["tools"].update(overflow)
         tools = {key: _schema(key, value, policy) for key, value in result["tools"].items() if policy.visible(key)}
         answer = {"tools": tools, **({"unavailable": missing} if missing else {})}
+        if alternatives := deferred.file_alternatives(missing, policy):
+            answer["alternatives"] = alternatives
+            if any(name in engines.HOST_TOOLS and name not in tools for name in alternatives.values()):
+                answer["hint"] = "Call a listed file tool directly if it appears in your tool list."
         if tool_name == "tool_describe" and len(tools) > 1 and engines.of(policy.engine).authoring_helpers:
             summaries = {key: tool_hints.overview(key, value) for key, value in tools.items()}
             if summaries != tools:
@@ -442,6 +489,11 @@ def discovery(
                     "signatureHelp": "? optional. For full fields and limits, tool_describe one name.",
                 }
         if tool_name == "tool_search":
+            if continuation:
+                answer["next"], later = deferred.search_page(continuation, policy)
+                if later:
+                    answer["remainingAfterNext"] = later["queries"]
+                answer["more"] = "Only the first page was searched. Pass next to tool_search."
             if engines.of(policy.engine).authoring_helpers:
                 answer["tools"] = {key: tool_hints.brief(key, value) for key, value in tools.items()}
             answer["results"] = []

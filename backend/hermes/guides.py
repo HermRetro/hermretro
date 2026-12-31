@@ -49,12 +49,19 @@ def descriptions(engine):
 def request(args, policy):
     """Hermes can show plugin-qualified names. Resolve only this game's accessible guides."""
     name = args.get("name") if isinstance(args, dict) else None
-    if not isinstance(name, str) or not name.startswith("plugin:") or not engines.of(policy.engine).game_plugins:
+    if not isinstance(name, str) or not engines.of(policy.engine).game_plugins:
         return args
     short = name.removeprefix("plugin:")
-    if short == engines.of(policy.engine).guide:
+    if name.startswith("plugin:") and short == engines.of(policy.engine).guide:
         short = "hermretro:" + short
-    return {**args, "name": short} if policy.guide(short) else args
+    if not policy.guide(short):
+        return args
+    resolved = {**args, "name": short} if short != name else args
+    if short == "hermretro:pixel-art" and args.get("file_path") == "references/cover.md":
+        cover = {**resolved, "file_path": "references/workflow.md"}
+        if allowed(policy.engine, cover, policy.components, policy.mode):
+            return cover
+    return resolved
 
 
 def reference_hint(path, access):

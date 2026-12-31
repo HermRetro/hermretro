@@ -59,13 +59,22 @@ def prepare(args, policy, conversation_id, session_id):
     if "convert" not in args:
         return args, options
     convert = args.pop("convert")
+    unsupported = args.keys() - {"detail", "pocket", "timeoutMs"}
     if type(convert) is not bool or (
-        convert and (args.keys() - {"detail", "pocket"} or args.get("detail", "compact") not in ("compact", "full"))
+        convert and (unsupported or args.get("detail", "compact") not in ("compact", "full"))
     ):
         raise Refused(
             "Use boolean convert only for the selected V3 game.",
-            "Use convert:true alone or with detail, replayChecks and pocket. For other options run chromatic_project_script first.",
+            "Use convert:true alone or with detail, timeoutMs, replayChecks and pocket. "
+            "For other options run chromatic_project_script first.",
         )
+    if convert and "timeoutMs" in args:
+        timeout = args["timeoutMs"]
+        if type(timeout) is not int or not 1_000 <= timeout <= 600_000:
+            raise Refused(
+                "Invalid build timeout. No conversion ran.",
+                "Omit timeoutMs or pass an integer from 1000 to 600000.",
+            )
     ids = [value for value in (conversation_id, session_id) if value]
     registry, profile = host.registry(), host.profile_identity()
     access = library.engine_access(registry, profile, ids)

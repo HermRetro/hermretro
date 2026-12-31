@@ -16,7 +16,8 @@ from ..world.layout import Layout
 from ..world.machinery import Machine
 from ..world.room import Room
 from ..world.terrain import PROPERTIES
-from .contract import BUTTONS, LIMITS, PHASES, SPEC
+from .contract import BUTTONS, PHASES, SPEC
+from .plan import limits_for
 
 # These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
 GUIDES = {
@@ -42,7 +43,7 @@ GUIDES = {
     ),
     "api:checks": (
         "Input replay, pixels, rooms, saves, actors and timing.",
-        "g.check g.test scenario.expect scenario.until scenario.then scenario.prove scenario.nonblank scenario.reads scenario.same_as g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.milestones g.reboot g.covers g.debug",
+        "g.check g.prove g.test scenario.expect scenario.until scenario.then scenario.prove scenario.nonblank scenario.reads scenario.same_as g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.milestones g.reboot g.covers g.debug",
         'g.player(at=(8,8))\ng.test("walk","right:4",sync=True).expect(hero={"x":16}).then("-:1 left:4",hero={"x":8})',
     ),
     "api:art": (
@@ -187,9 +188,9 @@ def call(game, name):
     return name + text
 
 
-def options(name):
+def options(game, name):
     if name == "api:game":
-        return dict(phases=PHASES, limits=LIMITS, target=list(SPEC["targets"]), sprite_height=[8, 16])
+        return dict(phases=PHASES, limits=limits_for(game), target=list(SPEC["targets"]), sprite_height=[8, 16])
     if name == "interface":
         return dict(
             speed="Frames per nonblank tile. 0 instant. A/B reveal unless B cancels.",
@@ -245,7 +246,7 @@ def topic(game, name):
     if name in GUIDES:
         description, _, example = GUIDES[name]
         info.update(description=description, example=example)
-    return {**info, "calls": [call(game, method) for method in methods(name)], **options(name)}
+    return {**info, "calls": [call(game, method) for method in methods(name)], **options(game, name)}
 
 
 def call_options():

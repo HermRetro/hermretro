@@ -10,7 +10,7 @@ import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js"
 import { emptyInput, identifier, pathSchema } from "./schemas.js";
 import { registerTrials } from "./trials.js";
 import { registerInputTest } from "./input-test.js";
-import { emulatorSchemas, emulatorColorCorrection, recordingOptionsSchema } from "./emulator-schemas.js";
+import { checkScale, emulatorSchemas, emulatorColorCorrection, recordingOptionsSchema } from "./emulator-schemas.js";
 import { changeSession, closeSession, readOnly, replaceSession } from "./annotations.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
 import { MAX_EMULATOR_BRANCH_ID_LENGTH, MAX_EMULATOR_OUTCOME_REASON_LENGTH } from "../emulator/emulator-limits.js";
@@ -53,6 +53,7 @@ const replayExpectSchema = z
   })
   .strict();
 const initialFrameCount = z.number().int().min(0).max(3600);
+
 /** Said in a step's result when the emulator stopped during its debug read, so the step never reads as a plain success. */
 function lostSession(observation) {
   const recorded = observation.recordingSpan !== undefined;
@@ -437,9 +438,11 @@ export function registerEmulatorTools(server, context) {
       try {
         return await emulator.perform(async (signal) => {
           const allowed = extra._meta?.["hermretro/playtests"] === true;
-          const v3 = extra._meta?.["hermretro/runtime"] === 3;
-          if (options.feedback && (!v3 || !options.route))
-            throw new EmulatorError("Use feedback with a V3 live route.");
+          const version = extra._meta?.["hermretro/runtime"];
+          const v3 = version === 3;
+          checkScale(scale, imageLayout, version, options);
+          if (options.feedback && (!v3 || options.trialPath || options.find || options.savedRoute))
+            throw new EmulatorError("Use feedback with V3 live inputs or a live route.");
           let steps = options;
           let search;
           let fileRoute = false;
@@ -448,7 +451,6 @@ export function registerEmulatorTools(server, context) {
             if (result.miss) return toolResult(result.miss);
             ({ steps, search } = result);
           } else if (options.savedRoute !== undefined) {
-            const version = extra._meta?.["hermretro/runtime"];
             fileRoute = editableRuntime(version);
             steps = await savedSteps(options, selectedProject, allowed, fileRoute && version, context);
           }
@@ -482,6 +484,7 @@ export function registerEmulatorTools(server, context) {
     },
     async (options, extra) => {
       try {
+        checkScale(options.scale, options.imageLayout, extra._meta?.["hermretro/runtime"], options);
         return await emulator.perform(
           async (signal) => observationResult(await emulator.service.observe(), options, signal),
           extra.signal,

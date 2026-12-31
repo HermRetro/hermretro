@@ -11,7 +11,7 @@ from ..game import descriptors, ownership
 from ..system import capture_staging, engines, file_identity, paths
 from . import source_files
 
-__all__ = ["allowed", "draft_source", "project_paths", "read_route"]
+__all__ = ["allowed", "draft_source", "missing_optional", "project_paths", "read_route"]
 
 PRIVATE = frozenset({".hermretro", ".git", ".hg", ".svn"})
 MANAGED = frozenset({"build", "license", "game.json"})
@@ -152,6 +152,23 @@ def allowed(root: Path, engine: str, value: str, *, write=False, directory=False
         if is_dir and descriptors.project_entries(here)[0]:
             return False
     return True
+
+
+def missing_optional(root: Path, engine: str) -> list[str]:
+    """List absent V3 files only where a new write is safe. A link is never absent."""
+    if not engines.of(engine).game_plugins:
+        return []
+    missing = []
+    for name in ("README.md", "play-routes.json"):
+        path = root / name
+        try:
+            if allowed(root, engine, str(path), write=True):
+                path.lstat()
+        except FileNotFoundError:
+            missing.append(name)
+        except OSError:
+            continue
+    return missing
 
 
 @contextmanager

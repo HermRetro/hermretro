@@ -3,6 +3,7 @@
 from PIL import Image
 
 from ..compiler.contract import number
+from .metasprites import MAX_HEIGHT, MAX_WIDTH
 
 
 class SpriteFrames:
@@ -48,8 +49,8 @@ class SpriteFrames:
 
 class Sheet(SpriteFrames):
     def __init__(self, art, name, source, width, height, colors):
-        self.width = number(width, 1, 64, "frame width")
-        self.height = number(height if height is not None else art.height, 1, 64, "frame height")
+        self.width = number(width, 1, MAX_WIDTH, "frame width")
+        self.height = number(height if height is not None else art.height, 1, MAX_HEIGHT, "frame height")
         super().__init__(art, name, source, colors)
         if self.image.width % self.width or self.image.height % self.height:
             raise ValueError(f"{name}: frame size {self.width}x{self.height} does not divide the sheet")

@@ -12,7 +12,7 @@ export const tryInput = z
     button: emulatorButton,
     variable: identifier,
     hold: z.number().int().min(1).max(8).optional(),
-    within: z.number().int().min(1).max(60).optional(),
+    within: z.number().int().min(1).max(240).optional(),
     expected: z.number().int().min(-32768).max(65535).optional(),
   })
   .strict()
@@ -25,6 +25,10 @@ export function inputProbe(checks, { button, variable, hold = 2, within = 30, ex
   if (within < hold) throw new EmulatorError("within must cover the entire hold.");
   const { address, length, signed } = checks.variable(variable, expected);
   return { button, probe: { address, length, signed }, expected: expected ?? null, offsets: 1, hold, within };
+}
+
+export function checkProbeWindow(probe, runtime) {
+  if (runtime !== 3 && probe?.within > 60) throw new EmulatorError("Use within up to 60 frames outside V3.");
 }
 
 export async function runGame(emulator, selectedProject, { romPath, debugMode, tryInput: trial, ...options }, signal) {
@@ -54,6 +58,7 @@ export async function bootGame(context, { includeImages, ...input }, extra) {
   const { emulator, selectedProject } = context;
   const images = [];
   const result = await context.safely(() => {
+    checkProbeWindow(input.tryInput, extra._meta?.["hermretro/runtime"]);
     if (includeImages !== undefined && (extra._meta?.["hermretro/runtime"] !== 3 || input.testStart))
       throw new Error("Use includeImages with a V3 ROM boot.");
     if (input.testStart)

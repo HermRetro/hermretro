@@ -126,6 +126,8 @@ GROUPS = {
 
 # Path: why the field accepts less than the others of its name and meaning (each of them accepts all it does).
 NARROWER = {
+    "emulator_input_test.within": "tests multiple press offsets up to 60 frames each. V3 single probes can wait 240",
+    "emulator_replay.scale": "a replay may deliver multiple images. V3 enlarges only individual live frames beyond 4×",
     "emulator_step.route[].inputs": "a route samples each endpoint automatically, with no per-input sample flag",
     "emulator_step.route[].expect": "a live endpoint has no recording to compare frames against",
     "script_transition.target": "names no event: a transition is inserted, not an edit of one",

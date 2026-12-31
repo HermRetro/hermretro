@@ -2,6 +2,37 @@ from .fixture import PortableGame
 
 
 class SpriteData(PortableGame):
+    def test_single_piece_addresses_and_flipped_reuse_across_the_color_bank_boundary(self):
+        info = self.convert("""g=Game()
+for i in range(130):
+    row=["321.....",f"{i:08b}"]+["1......."]*6
+    g.sprite("ship"+str(i),row)
+g.sprite("mirrored",[line[::-1] for line in row])
+g.art.swap("gold","mirrored","000000 ffc000 ff8800 ffff00")
+assert g.art.poses["gold"]==[(0,0,1,41)]
+g.build()""")
+        self.assertEqual(info["profile"]["estimates"]["sprite_tiles"], 130)
+        self.assertEqual(len(info["spritePoses"]), 129)
+        single = (self.game / "src/baked/art_single.c").read_text()
+        self.assertIn("{127, 0}, {0, 8}, {1, 8}, {1, 40}, {1, 41}", single)
+        loader = (self.game / "src/baked/art_tiles.c").read_text()
+        self.assertIn("set_sprite_data(0, 2, hr_sprite_tiles + 2048);", loader)
+
+    def test_canvas_fits_ten_columns_and_keeps_the_forty_piece_limit(self):
+        self.convert("""from PIL import Image
+g=Game()
+g.sprite("panel",["1"*80]*32)
+g.art.metasprite("strip",(80,8),[dict(pixels="1"*80)])
+g.art.sheet("row",Image.new("RGBA",(80,8)),width=80,height=8)
+assert len(g.art.poses["panel"])==40 and len(g.art.poses["strip"])==10
+g.build()""")
+        for art, error in [
+            ('["1"*80]*33', "50 sprite pieces"),
+            ('["1"*81]', "80 by 64"),
+            ('["1"]*65', "80 by 64"),
+        ]:
+            self.convert(f'g=Game(); g.sprite("wide",{art}); g.build()', fails=error)
+
     def test_checked_body_offsets_have_a_fixed_charge_per_placement(self):
         init = 'g=Game();g.player(at=(24,32));g.actor("bell",at=(64,24));'
 

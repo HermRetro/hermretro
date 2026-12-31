@@ -96,9 +96,9 @@ class Discovery(unittest.TestCase):
         for name, tips in (
             ("emulator_run", ("recording:{}", "Omit outputPath")),
             ("emulator_step", ("feedback", "expect.variables", "16 globals")),
-            ("game_info", ("400", "60", "32")),
+            ("game_info", ("400", "120", "32")),
             ("present_game", ("160",)),
-            ("build_report", ("140", "160")),
+            ("build_report", ("title", "summary", "kind", "140", "160", "320")),
         ):
             with self.subTest(name=name):
                 tool = "chromatic_" + name
@@ -272,7 +272,7 @@ class Discovery(unittest.TestCase):
             sent = project_files.request(name, original, self.access)
             self.assertEqual(sent["path"], str(target))
             self.assertTrue(scope.permitted(self.access, name, sent))
-            self.assertIs(project_files.request("write_file", original, self.access), original)
+            self.assertEqual(project_files.request("write_file", original, self.access), sent)
             for bad in ("src/../src/main.c", "src/.private", "../main.c", "gbdk:gb/../gb.h"):
                 arg = {"path": bad}
                 self.assertIs(project_files.request(name, arg, self.access), arg)

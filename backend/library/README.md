@@ -20,7 +20,7 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
   (`new_project` in `backend/system/engines.py`), and the current stage of a Guided game (it also notes the user's answer
   there); `post_compaction` — a conversation that moved into a new session keeps its game or New Game record and its
   kept kind there (`note_alias`), before that session's first turn; `pre_tool_call` — blocks Hermes's `write_file` and
-  `patch` (`gateway/file_guard.py` parses the request and `write_guard.py` checks each destination) from writing into a game's `.hermretro/` (wherever a link takes it), into a library
+  `patch` (`file_guard.py` parses the request and `write_guard.py` checks each destination) from writing into a game's `.hermretro/` (wherever a link takes it), into a library
   game's folder from any chat but that game's own conversation, and into a game without its source
   (`ownership.editable`: an install without its source). The game is the deepest library folder holding the path,
   matched by file-system identity (`backend/game/ownership.py`); `..` is read both by spelling and through links; a

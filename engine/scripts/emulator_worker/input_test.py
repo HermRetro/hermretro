@@ -21,9 +21,10 @@ def validate(params: dict[str, Any]) -> None:
     if probe["length"] > 2:
         raise RequestValidationError("Use a byte or word in work RAM")
     try:
-        bounded_integer(params["offsets"], "offsets", 1, 64)
+        offsets = bounded_integer(params["offsets"], "offsets", 1, 64)
         hold = bounded_integer(params["hold"], "hold", 1, 8)
-        bounded_integer(params["within"], "within", hold, 60)
+        # A single boot probe can cover a longer animation without multiplying the sweep budget.
+        bounded_integer(params["within"], "within", hold, 240 if offsets == 1 else 60)
         if params["expected"] is not None:
             limit = 1 << (8 * probe["length"] - int(probe["signed"]))
             bounded_integer(params["expected"], "expected", -limit if probe["signed"] else 0, limit - 1)

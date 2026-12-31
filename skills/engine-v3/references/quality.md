@@ -7,4 +7,4 @@ Pick checks that could expose a broken promise in the request. Include exclusion
 * **Progress** — Try another route or history, revisit a landmark and cross a storage boundary. Where saves matter, power on again and check what stayed.
 * **Readability** — Look at adjacent 160×144 frames around contact and transitions. Check for missing sprites, clipping, palette jumps and unclear cues. An image alone cannot establish sound or physical behavior.
 
-Reproduce a defect from a known state. Fix it, rebuild and replay that case plus a nearby one. Recheck affected outcomes. For a planned or requested continuous run follow hermretro:rom-debugging references/finish.md. Report gaps honestly.
+Reproduce a defect from a known state. Fix it, rebuild and replay that case plus a nearby one. Recheck affected outcomes. For planned or requested continuous runs follow F1 in hermretro:rom-debugging. Report gaps honestly.

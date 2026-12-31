@@ -251,6 +251,13 @@ class CardFile(unittest.TestCase):
         (self.root / "cover.png").write_bytes(encode_png(80, 72, lambda x, y: (x, y, 0, 255)))
         self.assertIn("must be exactly 160x144", cover(strict=False)["problem"])
 
+    def test_control_timing_round_trips_at_the_limit_without_changing_the_card_format(self):
+        controls = {"A": "x" * 119 + "🧭", "B": "Hold to block"}
+        result = game_card.update(self.root, {"controls": controls})
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(game_card.load(self.root)["controls"], controls)
+        self.assertEqual(game_card.public(self.root)["controls"], controls)
+
     def test_placeholders_and_bad_lists_do_not_count(self):
         # Each row is refused through the public update, with the text the agent is told.
         rows = (
@@ -259,13 +266,13 @@ class CardFile(unittest.TestCase):
             ({"genres": ["Arcade"] * 4}, "At most 3 genres."),
             ({"tags": ["x" * 30]}, "Each tag is 1 to 24 characters."),
             (
-                {"controls": {"A": "x" * 82, "B": "y" * 89}},
-                "Action for 'A' is 82 characters (max 60). Action for 'B' is 89 characters (max 60).",
+                {"controls": {"A": "x" * 121, "B": "y" * 129}},
+                "Action for 'A' is 121 characters (max 120). Action for 'B' is 129 characters (max 120).",
             ),
             ({"controls": {"Z" * 24: "jump"}}, "Button 1 is 24 characters (max 20)."),
             (
                 {"controls": {"A": ""}},
-                "Each control is a button name (up to 20 characters) and what it does (up to 60 characters).",
+                "Each control is a button name (up to 20 characters) and what it does (up to 120 characters).",
             ),
         )
         for fields, problem in rows:

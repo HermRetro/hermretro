@@ -220,6 +220,39 @@ g.build()`);
 });
 
 for (const height of [8, 16]) {
+  test(`8x${height} sprites cross CGB VRAM banks without losing the tenth piece or the clipped edge`, { skip }, async (t) => {
+    const { images } = await compose(t, `from hermretro import Game
+h=${height}
+g=Game(sprite_height=h,addresses=0,edges=0)
+per=128//(h//8)
+def piece(i):
+    return [".3......" if i>=per else "3.......",f"{i:08b}"]+["........"]*(h-2)
+def ribbon(name,first,end):
+    g.sprite(name,["".join(line) for line in zip(*(piece(i) for i in range(first,end)))])
+for i in range(0,per-2,10):
+    ribbon("low"+str(i),i,min(i+10,per-2))
+ribbon("badge",per-2,per+8)
+for i in range(per+8,2*per,10):
+    ribbon("high"+str(i),i,min(i+10,2*per))
+g.sprite("last",piece(2*per-1))
+g.native("""
+hr_draw(POSE_badge,8,16,0);
+hr_draw(POSE_badge,-76,48,S_FLIPX);
+hr_draw(POSE_last,8,80,0);
+addresses=1;
+for (uint8_t i=0;i<10;++i) {
+    uint8_t expected=((i-2u)*(sprite_height/8u))&127u;
+    if (shadow_OAM[i].tile!=expected || shadow_OAM[i].prop!=(i<2?0:8)) addresses=0;
+}
+edges=shadow_OAM[10].x==4 && shadow_OAM[10].prop==S_FLIPX &&
+    shadow_OAM[11].tile==128-sprite_height/8 && shadow_OAM[11].prop==8;
+""",phase="render")
+g.check("both","-:10",screen=True,addresses=1,edges=1,peak=12,dropped=0,overflow=0)
+g.build()`);
+    const markers = Array.from({ length: 10 }, (_, i) => [8 + i * 8 + Number(i >= 2), 16]);
+    assert.deepEqual(litPixels(images[0]), [...markers, [3, 48], [9, 80]]);
+  });
+
   test(`8x${height} layered pieces preserve negative offsets and clip partial cells at the window`, { skip }, async (t) => {
     await compose(t, `from hermretro import Game
 h=${height}

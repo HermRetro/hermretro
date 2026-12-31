@@ -53,6 +53,8 @@ export function variablePath(types, name) {
     index = 0;
   }
   const type = current.type;
+  const count = current.dimensions?.[index];
+  if (bytes(count)) invalid(`Choose an array element, e.g. ${base}${path}[0]. Index must be 0 to ${count - 1}.`);
   if (
     current.dimensions?.[index] !== undefined ||
     typeof type !== "string" ||

@@ -5,10 +5,15 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .. import library
 from ..system import engines
 from . import scope
 
-TOOLS = ("read_file", "search_files")
+READS = ("read_file", "search_files")
+EDITS = ("write_file", "patch")
+TOOLS = READS + EDITS
+_FOLDERS = frozenset({"src", "art", "scratch", "assets", "docs"})
+_ROOT_FILES = frozenset({"gbdk.json", "play-routes.json", "README.md"})
 _ENTRY_FILES = ("src/main.c", "assets/art/make.py")
 
 
@@ -27,6 +32,22 @@ def _symbol_file(access):
     return None
 
 
+def _relative_target(name, path, access):
+    """Resolve known names only. The process working directory has no role here."""
+    relative = Path(path)
+    parts = relative.parts
+    if not parts or relative.is_absolute() or ".." in parts or "\\" in path or any(ord(c) < 32 for c in path):
+        return None
+    if str(relative) not in _ROOT_FILES and parts[0] not in _FOLDERS:
+        return None
+    if name != "search_files" and (path.endswith("/") or len(parts) == 1 and parts[0] in _FOLDERS):
+        return None
+    target = str(access.root / relative)
+    if name in READS:
+        return target if access.readable(target, search=name == "search_files") else None
+    return target if access.writable(target) else None
+
+
 def request(name, args, access):
     """Never grant native access to a whole project. The effective path still needs authorization."""
     root = access.root
@@ -35,49 +56,43 @@ def request(name, args, access):
         or not isinstance(args, dict)
         or not root
         or access.workspace
+        or (name in EDITS and access.child)
         or not engines.of(access.engine).game_plugins
     ):
         return args
+    if name == "patch" and "patch" in args:
+        return library.project_patch(args, access)
     path = args.get("path", str(root) if name == "search_files" else None)
-    if not isinstance(path, str):
+    if not isinstance(path, str) or not path or path != path.strip():
         return args
-    if path.startswith("gbdk:"):
+    reading = name in READS
+    if reading and path.startswith("gbdk:"):
         header_name = path.removeprefix("gbdk:").removeprefix("gb/")
         if header := access.gbdk_header(header_name):
             return {**args, "path": str(header)}
         return args
-    # Resolve ordinary relative source paths only. The host checks the absolute
-    # target again at dispatch, including ownership, links and nested projects.
+
     relative = Path(path)
-    if (
-        not relative.is_absolute()
-        and relative.parts
-        and relative.parts[0] in ("src", "art", "scratch", "assets", "docs")
-    ):
-        target = str(root / relative)
-        if ".." not in relative.parts and access.readable(target, search=name == "search_files"):
-            return {**args, "path": target}
-    if Path(path) == root:
+    if reading and relative in (root, Path(".")):
         target = "src" if name == "search_files" else "gbdk.json"
         return {**args, "path": str(root / target)}
-    if Path(path) == root / "build/game.sym":
+    if reading and relative in (Path("build/game.sym"), root / "build/game.sym"):
         try:
             if symbols := _symbol_file(access):
                 return {**args, "path": str(symbols)}
         except OSError:
             pass
-    return args
+
+    target = _relative_target(name, path, access)
+    return {**args, "path": target} if target else args
 
 
 def response(name, args, original, next_call, access):
-    """Label the narrowed scope even when the host reports zero matches."""
-    if original.get("path") == args.get("path"):
-        return next_call(args)
-    narrowed = request(name, original, access)
-    if narrowed != args or not scope.permitted(access, name, args):
+    """Recheck the binding and effective arguments after Hermes locks the call."""
+    if request(name, original, access) != args or not scope.permitted(access, name, args):
         return json.dumps({"error": engines.REFUSAL})
     raw = next_call(args)
-    if not isinstance(raw, str):
+    if "path" not in args or not isinstance(raw, str):
         return raw
     try:
         data = json.loads(raw)

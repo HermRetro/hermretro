@@ -207,14 +207,16 @@ def observe(state, tool, args, data, *, response=None):
     if tool == "project_create" and args.get("template") == "c" and args.get("select"):
         state["firstPlay"] = True
         if chosen.game_plugins:
+            start = "README.md and play-routes.json are absent. Write directly if needed. "
             if args.get("foundation") == "bare":
                 return (
-                    'Edit src/main.c. No starter README.md. Test globals in play-routes.json, e.g. {"idle":[["-:60",{"ready":1}]]}. '
+                    start + 'Edit src/main.c. Test globals in play-routes.json, e.g. {"idle":[["-:60",{"ready":1}]]}. '
                     "See engine-v3 references/bare.md for palette fitting, sprites and fonts. "
                     "Raw tiles pair lo0,hi0,…,lo7,hi7, bit 7 left."
                 )
             return (
-                "Keep hr_run(). In assets/art/make.py use `from hermretro import Game` and g.helper for custom C. "
+                start
+                + "Keep hr_run(). In assets/art/make.py use `from hermretro import Game` and g.helper for custom C. "
                 'Add g.check before g.build(). Run chromatic_rom_build {"convert":true}.'
             )
         if chosen.game_checks:

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..compiler.contract import ident, number
+from .metasprites import MAX_HEIGHT, MAX_WIDTH
 from .sheets import SpriteFrames
 
 
@@ -53,10 +54,10 @@ def read(source, image):
     return frames.values() if isinstance(frames, dict) else frames, meta, image
 
 
-def dimensions(data, label, limit=64):
+def dimensions(data, label, limits=(MAX_WIDTH, MAX_HEIGHT)):
     if not isinstance(data, dict):
         raise ValueError(f"{label} needs w and h")
-    return number(data.get("w"), 1, limit, f"{label}.w"), number(data.get("h"), 1, limit, f"{label}.h")
+    return number(data.get("w"), 1, limits[0], f"{label}.w"), number(data.get("h"), 1, limits[1], f"{label}.h")
 
 
 def offset(data, label, bounds, size):
@@ -117,7 +118,7 @@ class Aseprite(SpriteFrames):
         try:
             entries, meta, image = read(source, image)
             super().__init__(art, ident(name), image, colors)
-            if "size" in meta and dimensions(meta["size"], "meta.size", 4096) != self.image.size:
+            if "size" in meta and dimensions(meta["size"], "meta.size", (4096, 4096)) != self.image.size:
                 raise ValueError(f"meta.size does not match the {self.image.width}x{self.image.height} PNG")
             self.frames = [frame(entry, i, self.image.size) for i, entry in enumerate(entries)]
             self.total = len(self.frames)

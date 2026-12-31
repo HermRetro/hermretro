@@ -33,6 +33,10 @@ class Requests(unittest.TestCase):
         self.check("project_inspect", {"summary": False}, {"summary": False})
         self.check("emulator_audio", {"view": "channels"}, {})
         self.check("emulator_inspect", {"symbol": "x"}, {"view": "memory", "symbol": "x"})
+        vram = {"view": "vram", "offset": 0, "length": 64}
+        self.check("emulator_inspect", vram, {**vram, "region": "vram"})
+        conflict = {**vram, "region": "wram"}
+        self.check("emulator_inspect", conflict, conflict)
         for args in ({"region": "wram", "symbol": "hp"}, {"symbol": "hp", "view": "oam"}):
             self.check("emulator_inspect", args, args)
 
@@ -41,7 +45,7 @@ class Requests(unittest.TestCase):
             "emulator_inspect", {"view": "screen", "detail": "full"}, {"view": "screen", "rect": [0, 0, 160, 144]}
         )
         debug = {"variableNames": ["lit"]}
-        probes = {"debug": debug, "sampleCount": 2, "feedback": True}
+        probes = {"debug": debug, "sampleCount": 2, "feedback": True, "watch": debug}
         self.check(
             "emulator_step",
             {**probes, "route": [{"inputs": ["a:2", "-:4"], "expect": {"lit": 1}}]},
@@ -86,6 +90,25 @@ class Requests(unittest.TestCase):
         step = {"watch": debug, "inputs": "right:12"}
         images = {"includeImages": True, "imageLayout": "contact-sheet", "detail": "compact"}
         self.check("emulator_step", {**images, "route": [step]}, {**images, **step})
+
+    def test_encoded_input_arrays_still_pass_through_schema_and_step_validation(self):
+        encoded = '[{"buttons":["left"],"frames":6},{"buttons":[],"frames":2,"sample":true}]'
+        inputs = [{"buttons": ["left"], "frames": 6}, {"buttons": [], "frames": 2, "sample": True}]
+        self.check("emulator_step", {"inputs": encoded}, {"inputs": inputs})
+        self.check("emulator_step", {"inputs": '["a:2","-:1"]'}, {"inputs": "a:2 -:1"})
+        for value in (
+            "[bad,",
+            "[]",
+            "[" * 1500 + "]" * 1500,
+            " " * 4096 + encoded,
+            '[{"unexpected":1}]',
+            '[{"buttons":[],"frames":1,"frames":2}]',
+        ):
+            self.check("emulator_step", {"inputs": value}, {"inputs": value})
+        steps = [{"inputs": "a:1,b:1"}] * 16
+        self.check("emulator_step", {"route": steps}, {"route": [{"inputs": "a:1 b:1"}] * 16})
+        too_many = {"route": steps + steps[:1]}
+        self.check("emulator_step", too_many, too_many)
 
     def test_comma_delimited_presses_preserve_watches_and_empty_entries_are_refused(self):
         watch = {"variableNames": ["dir_cw", "port_now", "gframe"]}

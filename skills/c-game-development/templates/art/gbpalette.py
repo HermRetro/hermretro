@@ -38,6 +38,7 @@ class Painting:
     colors: tuple
     conflicts: dict
     pixels: list
+    overfull: tuple = ()
 
     def preview(self, path, scale=1):
         """Preview the resolved colors, including any approximations."""
@@ -46,13 +47,10 @@ class Painting:
 
     def header(self, name, *, approximate=False):
         """Emit a palette and tile loader. Refuse lossy changes without explicit opt-in."""
+        if type(approximate) is not bool:
+            raise ValueError("Use approximate=True only after reviewing the preview.")
         if self.conflicts and not approximate:
-            raise ValueError(
-                f"{len(self.conflicts)} palette conflicts ({sum(self.conflicts.values())} pixels). "
-                f"First tile {next(iter(self.conflicts))}. "
-                "Inspect .conflicts and .preview(path). Try fit(..., slots=8) if slots are free, "
-                "adjust the art or use approximate=True after review."
-            )
+            raise ValueError(self._conflict_report())
         source = self.atlas.header(name + "_map")
         words = ", ".join(f"0x{r | g << 5 | b << 10:04x}" for r, g, b in self.colors)
         return source + f"""
@@ -63,13 +61,33 @@ void draw_{name}(void) {{
 }}
 """
 
+    def _conflict_report(self):
+        total = len(self.conflicts)
+        cells = " ".join(f"({x},{y})" for x, y in list(self.conflicts)[:16])
+        suffix = " …" if total > 16 else ""
+        lines = [f"{total} palette conflicts ({sum(self.conflicts.values())} pixels). Tiles {cells}{suffix}."]
+        if self.overfull:
+            x, y = self.overfull[0]
+            lines.append(f"Reduce cells with over four RGB555 colors, starting at ({x},{y}).")
+        if total > len(self.overfull):
+            if len(self.colors) == 32:
+                lines.append("All 8 slots are in use. Draw each 8×8 cell from one palette.")
+            else:
+                lines.append("For mixed palettes with up to four colors try fit(..., slots=8) if slots are free.")
+        lines.append("Inspect .conflicts and .preview(path). Use approximate=True only after review.")
+        return " ".join(lines)
+
 
 def _cells(pixels, count):
     for y in range(0, len(pixels), 8):
         for x in range(0, len(pixels[0]), 8):
             cell = [ink for row in pixels[y:y + 8] for ink in row[x:x + 8]]
-            if any(type(ink) is not int or not 0 <= ink < count for ink in cell):
-                raise ValueError(f"Cell ({x // 8},{y // 8}) needs inks 0–{count - 1}.")
+            for i, ink in enumerate(cell):
+                if type(ink) is not int or not 0 <= ink < count:
+                    dy, dx = divmod(i, 8)
+                    raise ValueError(
+                        f"Cell ({x // 8},{y // 8}) needs inks 0–{count - 1}. Pixel ({x + dx},{y + dy}) has {ink!r}."
+                    )
             yield x, y, cell
 
 
@@ -108,7 +126,7 @@ def fit(pixels, palettes, *, first=0, slots=None):
         colors.extend(_extra_colors(cells, colors, slots))
     choices = list(_choices(colors))
     local, preview = blank(w, h), blank(w, h)
-    assigned, conflicts = [], {}
+    assigned, conflicts, overfull = [], {}, []
     for x, y, cell in cells:
         slot = _assign(cell, choices)
         assigned.append(slot)
@@ -121,6 +139,8 @@ def fit(pixels, palettes, *, first=0, slots=None):
             changed += error != 0
         if changed:
             conflicts[x // 8, y // 8] = changed
+            if len({colors[ink] for ink in cell}) > 4:
+                overfull.append((x // 8, y // 8))
     atlas = pack(local, first=first)
     attrs = bytes(flags | slot for flags, slot in zip(atlas.attributes, assigned, strict=True))
-    return Painting(replace(atlas, attributes=attrs), tuple(colors), conflicts, preview)
+    return Painting(replace(atlas, attributes=attrs), tuple(colors), conflicts, preview, tuple(overfull))

@@ -13,10 +13,28 @@ test("inspect refuses mixed selectors, older runtimes and off-screen rectangles 
     { rect: [1, 0, 1, 1], limit: 1 },
     { offset: 1 },
     { symbol: "hp" },
+    { visibleOnly: true },
   ]) {
     await assert.rejects(inspectScreen(emulator, { view: "screen", ...options }, 3), /screen|pixel/);
   }
   await assert.rejects(inspectScreen(emulator, { view: "screen" }, 2), /V3 screen/);
+});
+
+test("V3 screen requests can include the real OAM scanline summary", async () => {
+  const pngBase64 = PNG.sync.write(new PNG({ width: 160, height: 144 })).toString("base64");
+  const scanlineSummary = { peakObjects: 11, hardwareLimit: 10, overLimitScanlines: 3, peakScanlines: [1, 2, 3] };
+  const emulator = {
+    observe: async () => ({ samples: [{ frame: 25, pngBase64 }] }),
+    inspect: async (options) => {
+      assert.deepEqual(options, { view: "oam", limit: 1, includeScanlineSummary: true, visibleOnly: false });
+      return { scanlineSummary, objects: [{ index: 0 }] };
+    },
+  };
+  const result = await inspectScreen(emulator, { view: "screen", includeScanlineSummary: true }, 3);
+  assert.equal(result.frame, 25);
+  assert.deepEqual(result.scanlineSummary, scanlineSummary);
+  assert.equal(result.objects, undefined);
+  assert.equal(result.density.length, 18);
 });
 
 test("color keys stay exact across palette changes within a frame", async () => {

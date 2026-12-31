@@ -253,9 +253,39 @@ class Discovery(unittest.TestCase):
         self.assertEqual(entry["name"], "hermretro:engine-v3")
         self.assertNotIn("skill_dir", entry)
         self.assertIn("# HermRetro V3", entry["content"])
+        self.v3_lookups(session)
         self.project_files(session, home / "hermretro/games" / session)
         self.agent_requests(session)
         print(f"ok: {phase} V3, V2 and returning V3 discovery", flush=True)
+
+    def v3_lookups(self, session):
+        names = [
+            "chromatic_project_create",
+            "chromatic_rom_build",
+            "chromatic_emulator_run",
+            "chromatic_emulator_step",
+            "chromatic_emulator_observe",
+            "chromatic_present_game",
+            "chromatic_project_inspect",
+            "chromatic_rom_inspect",
+            "chromatic_game_info",
+            "chromatic_session_status",
+        ]
+        sent = []
+        first = self.lookup("tool_search", {"queries": names, "limit": 3}, session, dispatched=sent)
+        self.assertEqual(sent, [{"queries": names[:7], "limit": 3}])
+        second = self.lookup("tool_search", first["next"], session, dispatched=sent)
+        self.assertEqual(sent[1:], [{"queries": names[7:], "limit": 3}])
+        self.assertEqual([row["query"] for row in first["results"] + second["results"]], names)
+        self.assertNotIn("next", second)
+        guessed = ["chromatic_project_files", "chromatic_project_move", "chromatic_project_rename"]
+        found = self.lookup("tool_describe", {"names": guessed}, session)
+        self.assertEqual(found["unavailable"], guessed)
+        self.assertEqual(list(found["tools"]), ["chromatic_project_inspect"])
+        cover = {"name": "hermretro:pixel-art", "file_path": "references/cover.md"}
+        entry = self.lookup("skill_view", cover, session)
+        self.assertIn("art/cover/", entry["content"])
+        self.assertNotIn("skill_dir", entry)
 
     def agent_requests(self, session):
         def effective(name, args):
@@ -267,6 +297,10 @@ class Discovery(unittest.TestCase):
         call = {"name": "chromatic_emulator_inspect", "arguments": {"symbol": "hp"}}
         result = effective("tool_call", {"calls": [call]})
         self.assertEqual(result["calls"][0]["arguments"], {"symbol": "hp", "view": "memory"})
+        report = {"title": "Retry", "summary": "Retry faster.", "changes": [{"kind": "fixed", "text": "Fixed retry."}]}
+        call = {"name": "chromatic_build_report", "arguments": report}
+        result = effective("tool_call", {"calls": [call]})
+        self.assertEqual(result["calls"][0]["arguments"]["changes"], [{"kind": "changed", "text": "Fixed retry."}])
 
     def project_files(self, session, root):
         def call(name, args):
@@ -275,6 +309,14 @@ class Discovery(unittest.TestCase):
 
             return json.loads(self.execute(name, args, session, dispatch))
 
+        path = f"scratch/{os.environ['HERMRETRO_DISCOVERY_PHASE']}.py"
+        target = root / path
+        written = call("write_file", {"path": path, "content": "value = 1\n"})
+        self.assertEqual(written.get("script"), path, written)
+        self.assertEqual(target.read_text(), "value = 1\n")
+        edited = call("patch", {"path": path, "old_string": "value = 1", "new_string": "value = 2"})
+        self.assertEqual(edited.get("files_modified"), [str(target)], edited)
+        self.assertIn("value = 2", call("read_file", {"path": path})["content"])
         descriptor = call("read_file", {"path": str(root)})
         self.assertIn(session, descriptor["content"])
         self.assertIn("src/main.c", descriptor["entryFiles"])

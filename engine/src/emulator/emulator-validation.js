@@ -116,7 +116,12 @@ export function stepInputs(options, sequenceSamples) {
     );
   }
   if (sequenceSamples !== undefined) {
-    if (!options.inputs || options.inputs.some((input) => input.sample === true))
+    if (
+      !options.inputs ||
+      options.inputs.some(
+        (input, index) => input.sample === true && (sequenceSamples !== 1 || index !== inputs.length - 1),
+      )
+    )
       throw new EmulatorError("Use sampleCount or explicit sample:true markers, not both. Nothing advanced.");
     scheduleSamples(inputs, frames, sequenceSamples);
   }

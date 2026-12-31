@@ -86,13 +86,17 @@ class SkillsTest(unittest.TestCase):
                 for skill in related[1].split(","):
                     self.assertIn(skill.strip(), names)
 
-    def test_v3_common_edits_stay_short(self):
+    def test_v3_common_workflows_stay_short(self):
         # Cover the pages repeatedly requested in maker trials. Bytes also count
         # dense code and links that the entry page's word limit misses.
         guide = SKILLS / "engine-v3"
-        pages = [guide / "SKILL.md"]
-        pages.extend(guide / "references" / f"{topic}.md" for topic in ("art", "controls", "interface", "play"))
-        self.assertLessEqual(sum(len(page.read_bytes()) for page in pages), 7600)
+        for topics, budget in (
+            (("art", "controls", "interface", "play"), 7600),
+            (("bare", "replay", "verification", "delivery"), 12_800),
+        ):
+            with self.subTest(topics=topics):
+                pages = [guide / "SKILL.md", *(guide / "references" / f"{topic}.md" for topic in topics)]
+                self.assertLessEqual(sum(len(page.read_bytes()) for page in pages), budget)
 
     def test_every_chromatic_tool_named_exists(self):
         tools = plugin_tools()

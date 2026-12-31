@@ -26,6 +26,7 @@ test("route lookup is scoped to the selected game, rereads edits and never takes
     { "../game": [] },
     { dash: [{ inputs: "a:2", expect: { scene: "other" } }] },
     { dash: [] },
+    { dash: Array(9).fill({ inputs: "a:2" }) },
     { dash: [{ inputs: "a:2", unknown: true }] },
     { a: [], b: [], c: [], d: [], e: [] },
     "x".repeat(32768),
@@ -82,6 +83,8 @@ test("V3 compact routes are scoped to the editable V3 runtime and validate each 
   });
   await save([["a:3", variables]]);
   for (const version of [undefined, 2]) await assert.rejects(read(version));
+  await save(Array(9).fill(["a:3", variables]));
+  await assert.rejects(read(3), /steps.*8/);
   const fields = Object.fromEntries(Array.from({ length: 16 }, (_, i) => ["v" + i, i]));
   await save([["a:2", fields]]);
   assert.deepEqual((await read(3)).route[0].expect.variables, fields);

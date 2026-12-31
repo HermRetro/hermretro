@@ -8,7 +8,7 @@ def _tile(pixels, left, top):
         for x in range(left, left + 8):
             ink = pixels[y][x]
             if not isinstance(ink, int) or not 0 <= ink <= 3:
-                raise ValueError(f"Pixel ({x}, {y}) needs an index 0–3.")
+                raise ValueError(f"Pixel ({x}, {y}) needs an index 0–3. Got {ink!r}.")
             lo = (lo << 1) | (ink & 1)
             hi = (hi << 1) | (ink >> 1)
         data.extend((lo, hi))

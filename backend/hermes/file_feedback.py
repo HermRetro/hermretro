@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 from .. import build, library
 from ..system import engines
@@ -13,8 +14,10 @@ _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", re.MULTILINE)
 
 
 def after_edit(raw, session_id, conversation_id, *, script=False):
-    """Check only the actual plan of the active game, after a successful file tool."""
-    if not isinstance(raw, str) or not any(name in raw for name in ("TEST-PLAN.md", "GAME-BRIEF.md", "FIRST-BUILD.md")):
+    """Add plan or script feedback only for verified changes in the active game."""
+    if not isinstance(raw, str) or not any(
+        name in raw for name in ("TEST-PLAN.md", "GAME-BRIEF.md", "FIRST-BUILD.md", ".py")
+    ):
         return raw
     try:
         result = json.loads(raw)
@@ -29,6 +32,17 @@ def after_edit(raw, session_id, conversation_id, *, script=False):
         path = access.root / "docs/game/TEST-PLAN.md"
         target = str(path.relative_to(access.root)) if script else str(path)
         extra = {}
+        if (
+            not script
+            and engines.of(access.engine).game_plugins
+            and len(files) == 1
+            and isinstance(files[0], str)
+            and files[0].endswith(".py")
+            and library.workspace.allowed(access.root, access.engine, files[0])
+        ):
+            helper = str(Path(files[0]).relative_to(access.root))
+            if helper.startswith(("scratch/", "art/")):
+                extra["script"] = helper
         if (
             target in files
             and library.workspace.allowed(access.root, access.engine, str(path))
@@ -64,7 +78,7 @@ def _patch(data: dict) -> dict | None:
 
 
 def _edit(name, options, data, source):
-    path = options["path"]
+    path = data.get("resolvedPath", options["path"])
     if data.get("files_modified") != [path]:
         return None
     if name == "patch":
@@ -81,6 +95,7 @@ def _edit(name, options, data, source):
         del short["resolved_path"]
     # The exact path is visible in the corresponding call.
     short.pop("files_modified")
+    short.pop("resolvedPath", None)
     short["modified"] = True
     tip = source.edit(path, text, written=name == "write_file")
     if tip:
@@ -96,7 +111,7 @@ def _read(options, data, raw, seen, source):
         or data.get("not_found")
     ):
         return None
-    path = options["path"]
+    path = data.get("resolvedPath", options["path"])
     # Only the most recent version may stand in for a repeated read. A revert must remain visible.
     previous = seen.get(path)
     seen[path] = (options, raw)
@@ -218,7 +233,7 @@ def _shorter(call, raw, seen, source, intent, files):
         elif name == "read_file":
             short = _read(options, data, raw, seen, source)
         else:
-            seen.pop(options["path"], None)
+            seen.pop(data.get("resolvedPath", options["path"]), None)
             short = _edit(name, options, data, source)
         if source.composed and files and (tip := source_context.mechanic(name, options, data, intent, seen)):
             return json.dumps({**(short or data), "components": tip}, separators=(",", ":"))

@@ -166,3 +166,42 @@ test("short inputs validate every leg and combined budgets before playing", asyn
     assert.deepEqual(emulator.calls, []);
   }
 });
+
+test("live V3 routes check up to 16 endpoints and keep the final sample within the image budget", async () => {
+  const emulator = player();
+  const run = (route) => playStep(emulator, emulatorSchemas.emulatorStep.parse({ route }), undefined, undefined, { v3: true });
+  const route = Array.from({ length: 16 }, () => ({ inputs: "-:6", expect: { scene: "Results" } }));
+  assert.throws(() => run([...route, leg()]));
+  await assert.rejects(playStep(emulator, { route: Array(9).fill(leg()) }), /8 samples/);
+  await assert.rejects(run([...route.slice(0, 15), leg([], 3600)]), /3600 frames/);
+  await assert.rejects(run([...route.slice(0, 15), { inputs: "-:1 ".repeat(50) }]), /64 inputs/);
+  assert.equal(emulator.calls.length, 0);
+  const { observation, watchResult } = await run(route);
+  assert.equal(watchResult.route.steps.length, 16);
+  assert.equal(watchResult.route.asserted, true);
+  assert.deepEqual(observation.samples.map((s) => s.inputIndex), [1, 3, 5, 7, 9, 11, 13, 15]);
+  assert.equal(observation.samples.at(-1).frame, observation.frame);
+  assert.equal(observation.recordingSpan.toActionIndex, 16);
+});
+
+test("route watches merge in frame order, respect the total event cap, and include the failed leg", async () => {
+  const emulator = player();
+  emulator.stepSymbols = async () => ({
+    variable: (name) => ({ name, symbol: name, address: 0xc001, length: 1, signed: false }),
+  });
+  const play = emulator.service.playStep;
+  emulator.service.playStep = async (options, signal, plan) => {
+    assert.deepEqual(plan.logs, [0]);
+    const result = await play(options, signal, plan);
+    const events = Array.from({ length: 6 }, (_, i) => ({ frame: result.startFrame + i + 1, probe: 0, value: i }));
+    return { ...result, watch: { events } };
+  };
+  const route = [...Array(5).fill(leg()), { ...leg(), until: { variable: "age", equals: 99 } }, leg()];
+  const args = { route, watch: { variableNames: ["age"] } };
+  const { watchResult } = await playStep(emulator, args, undefined, undefined, { v3: true });
+  assert.equal(watchResult.route.status, "stopped");
+  assert.equal(watchResult.route.steps.length, 6);
+  assert.equal(watchResult.events.length, 32);
+  assert.equal(watchResult.eventsTruncated, true);
+  assert.deepEqual(watchResult.events.at(-1), { frame: 32, variable: "age", symbol: "age", value: 1 });
+});

@@ -57,6 +57,9 @@ def _files(base: Path):
 
 def _stage(scope, work: Path) -> dict:
     before = {}
+    # A new game's scratch folder may be empty. Stage it even before the first preview.
+    if engines.of(scope.engine).game_plugins:
+        (work / "scratch").mkdir()
     for relative in _files(scope.root):
         source = scope.root / relative
         if not workspace.allowed(scope.root, scope.engine, str(source)):
@@ -197,14 +200,23 @@ def _generator_hint(output):
         return (
             "Use read_file and patch for play-routes.json in the game root. Scripts only see editable project folders."
         )
+    if "FileNotFoundError" in output and "/frames/" in output and ".png" in output:
+        return 'Use chromatic_emulator_inspect with {"view":"screen","rect":[0,0,16,8]} for pixels. Pass values to the script via args.'
     if "invalid literal for int()" in output and "'.'" in output:
         return "In kit:art use art.gbart.grid(rows) for dots and digits. Use pad=0 for short rows."
     if "cannot be interpreted as an integer" in output and "'bytes'" in output:
         return "Join tile blocks with b''.join(blocks). art.gbexport.c_array also accepts a list of byte blocks."
+    if "palette conflicts" in output and "Inspect .conflicts" in output:
+        return "Save .preview('scratch/atlas.png') and exit successfully before calling .header() to keep the preview."
     if any(text in output for text in ("palette conflicts", "mixed palettes", "mixes palettes", "CONFLICTS:")):
         return "One 8×8 cell can use four colors. With free slots try art.gbpalette.fit(pic, palettes, slots=8). Check .conflicts."
-    if "tiles exceed bank" in output or "atlas.counts[1]" in output:
-        return "art.gbatlas.pack reuses flipped tiles across two VRAM banks. Use atlas.header(name) to load both."
+    if any(text in output for text in ("tiles exceed bank", "atlas.counts[1]", "too many unique tiles")) or re.search(
+        r"assert\s+len\(tiles\)\s*<=?\s*25[56]\b", output
+    ):
+        return (
+            "For a CGB background use art.gbatlas.pack to share flipped tiles across two VRAM banks. "
+            "Use atlas.header(name) to load both, or split backgrounds above 512 tiles."
+        )
     return None
 
 

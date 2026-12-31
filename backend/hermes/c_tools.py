@@ -24,9 +24,9 @@ _ADAPTED = frozenset(
 def composed_schema(name, advertised, policy):
     if name in ("write_file", "patch"):
         tip = (
-            "Read the entire current file this turn before replacing it, including play-routes.json. Prefer patch for edits."
+            "Write new files directly. Before replacing an existing file, read it fully this turn. Prefer patch for edits."
             if name == "write_file"
-            else "Anchor each hunk on unique adjacent lines, including the function or route name. Avoid braces alone."
+            else "Use a game-relative path for one file, absolute paths in V4A. Anchor on unique lines, never braces alone."
         )
         return {**advertised, "description": tip + " " + advertised.get("description", "")}
     if name in ("read_file", "search_files"):
@@ -39,7 +39,7 @@ def composed_schema(name, advertised, policy):
                 else "file. Game root reads gbdk.json and lists entry files"
             )
             fields["path"]["description"] = (
-                f"Selected game {target}. Relative src/ paths work. Use skill_view for guides. {tool_hints.HEADER_READS}"
+                f"Selected game {target}. Game-relative paths work. Use skill_view for guides. {tool_hints.HEADER_READS}"
             )
         return result
     descriptions = {
@@ -92,15 +92,15 @@ def composed_schema(name, advertised, policy):
                 fields["debugMode"].update(enum=["rom"], description="Omit for C.")
         elif name == "chromatic_emulator_step" and "inputs" in fields:
             result["description"] = (
-                "Use frames for one hold, inputs for a sequence or route for checkpoints. "
-                "Watch up to 16 globals or debug 32 final values, e.g. actors[2].state. Use expect.variables and feedback on routes. "
-                "Skip images with includeImages:false."
+                "Use frames, inputs or route with expect.variables. Optional feedback for screen and audio. "
+                "Watch 16 globals or debug 32 final values, e.g. actors[2].state. Find names via inspect view:symbols. "
+                "Skip images with includeImages:false. Scale 1–4, up to 6 for one frame."
             )
             for key, text in {
-                "frames": "Hold buttons for this many frames. Omit buttons for neutral.",
+                "frames": "Omit buttons for neutral. Use 0 with debug alone to read current values.",
                 "sampleCount": "1–8 evenly spaced frames across inputs, or a subset of route endpoints. Omit with sample:true.",
-                "route": "Up to 8 steps, 64 inputs, 3600 frames. expect.variables stops on a miss. Optional final debug, no watch.",
-                "feedback": "With route, compare successive screens and count frames with changing audio per step.",
+                "route": "Up to 16 steps, 64 inputs, 3600 frames. expect.variables stops on a miss. Optional final debug and watch.",
+                "feedback": "Compare screens and count frames with changing audio for the step or each route leg.",
             }.items():
                 if key in fields:
                     fields[key]["description"] = text
@@ -109,9 +109,13 @@ def composed_schema(name, advertised, policy):
             )
             if "watch" in fields:
                 fields["watch"]["description"] = 'Changes over time, e.g. {"variableNames":["hp"]}. Up to 16 names.'
+        elif name == "chromatic_emulator_observe":
+            result["description"] = (
+                "Read one current frame and inputs with {}. For timed input use emulator_step, for memory use emulator_inspect."
+            )
         elif name == "chromatic_emulator_inspect" and "symbol" in fields:
             result["description"] = (
-                'Inspect OAM, VRAM or memory. Text pixels via view:screen. List globals with view:symbols. Read {"view":"memory","symbol":"hp"}.'
+                'Inspect OAM, VRAM or memory. Text pixels via view:screen. Add includeScanlineSummary for sprite limits. List globals with view:symbols. Read {"view":"memory","symbol":"hp"}.'
             )
             fields["symbol"]["description"] = (
                 "Optional substring in symbols. Exact name in memory replaces region, offset and bank. Omit length for a compiled 8/16-bit scalar. Value is unsigned."
@@ -123,22 +127,29 @@ def composed_schema(name, advertised, policy):
                 fields["offset"]["description"] = "Symbols page start (use next), or byte offset for memory and VRAM."
             if "length" in fields:
                 fields["length"]["description"] = "Required for raw bytes. With a symbol, 1–256 bytes."
+            if "includeScanlineSummary" in fields:
+                fields["includeScanlineSummary"]["description"] = (
+                    "Count sprite pressure across OAM with view:oam or view:screen."
+                )
+            if "region" in fields:
+                fields["region"]["description"] = "Required for raw memory. Defaults to vram with view:vram."
         elif name == "chromatic_game_info" and "controls" in fields:
+            width = fields["controls"].get("additionalProperties", {}).get("maxLength", 120)
             result["description"] = (
-                result.get("description", "") + " Description ≤400 characters, action ≤60, cover ≤32 colors."
+                result.get("description", "") + f" Description ≤400 characters, action ≤{width}, cover ≤32 colors."
             )
             if "description" in fields:
                 fields["description"]["description"] = "Short game description, at most 400 characters."
             fields["controls"]["description"] = (
                 'Full verified map, e.g. {"A":"Hold to glide"}. Use {} for passive games. '
-                "Button ≤20 characters, action ≤60. Include timing."
+                f"Button ≤20 characters, action ≤{width}. Include timing."
             )
         elif name == "chromatic_build_report":
             limits = engines.of(policy.engine).report
             result["description"] = (
-                result.get("description", "")
-                + f" Keep changes and tested concise. Up to {limits.results} each, {limits.tested} characters per line. "
-                "Notes ≤160 characters, questions ≤140 each. Use plan IDs only for checks."
+                tool_hints.REPORT_FIELDS + " " + result.get("description", "") + " "
+                f"Changes and tested ≤{limits.results} each, untested ≤6. Lines ≤{limits.tested} characters. "
+                "Notes ≤160, questions ≤140. Use plan IDs only for checks."
             )
         return result
     result = deepcopy(advertised)

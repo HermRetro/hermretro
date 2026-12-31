@@ -16,7 +16,7 @@ from .compiler.data import register_lookup, register_table
 from .compiler.flow import Flow
 from .events.authoring import Events
 from .compiler.helpers import add_helper
-from .compiler.plan import Plan
+from .compiler.plan import Plan, limits_for
 from .devices.cable import Cable
 from .graphics.animation import Cycles
 from .graphics.art import Art
@@ -364,8 +364,7 @@ class Game(Checks, Gameplay):
     def validate(self):
         requested = self.requested.copy()
         self.world.reserve_edits(requested)
-        limits = {"tiles": 512} if self.target == "gbc" and self.world.scenery else None
-        return Plan(requested, target=self.target, limits=limits)
+        return Plan(requested, target=self.target, limits=limits_for(self))
 
     def describe(self, name):
         """Inspect one API topic or local plugin without changing this game."""

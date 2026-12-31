@@ -29,7 +29,7 @@ class ReportLimits:
     results: int = 6
 
 
-DETAILED_REPORT = ReportLimits(summary=400, change=320, tested=320, untested=160, results=8)
+DETAILED_REPORT = ReportLimits(summary=400, change=320, tested=320, untested=320, results=8)
 
 
 @dataclass(frozen=True)

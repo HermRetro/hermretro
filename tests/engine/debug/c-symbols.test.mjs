@@ -64,6 +64,22 @@ test("V3 pages the running ROM's RAM globals and marks only known scalar widths"
   await assert.rejects(list({view:"memory",symbol:"frams"}), /frames/);
 });
 
+test("V3 symbol reads accept zero offset and bank only when consistent with the resolved address", async (t) => {
+  const { project } = await built(t);
+  const reads = [];
+  const emulator = { romDigest: ROM, inspect: async (options) => { reads.push(options); return { hex: "0100" }; } };
+  const read = (args, runtime = 3) =>
+    inspectCSymbols(emulator, () => project, { view: "memory", symbol: "frames", length: 2, ...args }, runtime);
+  assert.equal((await read({ bank: 0 })).value, 1);
+  assert.equal((await read({ offset: 0 })).value, 1);
+  for (const mixed of [{ offset: 1 }, { bank: 1 }, { region: "wram" }]) await assert.rejects(read(mixed));
+  for (const symbol of ["stack_top", "saved", "_current_bank"])
+    await assert.rejects(read({ bank: 0, symbol }), /fixed work RAM/);
+  await assert.rejects(read({ bank: 0 }, 2));
+  await assert.rejects(read({ offset: 0 }, 2));
+  assert.deepEqual(reads, Array(2).fill({ view: "memory", region: "wram", offset: 0xb1, length: 2 }));
+});
+
 test("game.noi's C variables are read by their C name, banked ones above 0xFFFF", () => {
   const variables = noiVariables(NOI);
   assert.deepEqual(
@@ -238,7 +254,7 @@ test("implicit memory widths need a matched V3 scalar and retain all explicit re
   assert.equal((await read("frames")).value, 511);
   assert.equal((await read("small")).value, 255);
   assert.equal((await read("frames", 1)).value, 255);
-  await refusal(read("buffer"), "SYMBOL_NOT_READABLE");
+  await refusal(read("buffer"), "SYMBOL_NOT_READABLE", /buffer\[0\].*0 to 1/);
   await refusal(read("fast"), "SYMBOL_NOT_READABLE");
   await refusal(read("saved"), "INVALID_INPUT", /length/);
   for (const length of [0, -1, 257, 1.5]) await refusal(read("frames", length), "INVALID_INPUT");

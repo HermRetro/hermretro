@@ -29,8 +29,8 @@ static void hr_draw_group(uint8_t pose, int16_t x, int16_t y, uint8_t flip) {
         }
     }
     /* Skip the slow path for distant actors. A flipped edge cell can
-       extend one tile beyond either side of the 64px pose canvas. */
-    if (x <= -64 - 8 || x >= 160 + 8 || y <= -64 - HR_PIECE_HEIGHT || y >= 144 + HR_PIECE_HEIGHT) return;
+       extend one tile beyond either side of the 80 by 64 pose canvas. */
+    if (x <= -80 - 8 || x >= 160 + 8 || y <= -64 - HR_PIECE_HEIGHT || y >= 144 + HR_PIECE_HEIGHT) return;
     /* Per-piece clipping also keeps OAM priority and overflow accounting
        when there is room for only part of the group. */
     int8_t left = 0, top = 0;

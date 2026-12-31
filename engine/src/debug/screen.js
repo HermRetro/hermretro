@@ -9,7 +9,8 @@ export async function inspectScreen(emulator, input, runtime) {
   if (
     runtime !== 3 ||
     input.view !== "screen" ||
-    Object.keys(input).some((k) => k !== "view" && k !== "rect" && k !== "limit")
+    (input.visibleOnly !== undefined && !input.includeScanlineSummary) ||
+    Object.keys(input).some((k) => !["view", "rect", "limit", "includeScanlineSummary", "visibleOnly"].includes(k))
   ) {
     throw new Error("Use the V3 screen view alone or with rect [x,y,width,height].");
   }
@@ -41,6 +42,16 @@ export async function inspectScreen(emulator, input, runtime) {
   }
   const colors = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a));
   const base = { view: "screen", frame: sample.frame, colors: counts.size };
+  if (input.includeScanlineSummary) {
+    // Both reads share the session lock. OAM limits apply to the full screen, even for a pixel crop.
+    const { scanlineSummary } = await emulator.inspect({
+      view: "oam",
+      includeScanlineSummary: true,
+      visibleOnly: input.visibleOnly ?? false,
+      limit: 1,
+    });
+    base.scanlineSummary = scanlineSummary;
+  }
   if (input.rect) {
     // Mid-screen palette swaps can exceed the number of colors in one hardware palette set.
     const indexed = colors.length <= MARKS.length;

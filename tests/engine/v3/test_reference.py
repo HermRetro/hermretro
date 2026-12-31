@@ -2,10 +2,26 @@
 
 import json
 
-from .fixture import PortableGame
+from .fixture import TEMPLATE, PortableGame
 
 
 class Reference(PortableGame):
+    def test_skill_examples_convert_with_their_gameplay_checks(self):
+        guide = TEMPLATE.parents[2] / "skills/engine-v3"
+        for page, checks in (
+            ("SKILL.md", {"dark", "dock"}),
+            ("references/art.md", {"pier"}),
+            ("references/play.md", {"leave", "wait"}),
+            ("references/proofs.md", {"toggle"}),
+        ):
+            with self.subTest(page=page):
+                # The fixture imports Game. Skip fragments that assume an existing game.
+                _, marker, body = (guide / page).read_text().partition("```python\nfrom hermretro import Game\n")
+                self.assertTrue(marker)
+                example, end, _ = body.partition("```")
+                self.assertTrue(end)
+                self.assertLessEqual(checks, set(self.convert(example)["checks"]))
+
     def test_reference_topics_match_all_shipped_plugins_and_cannot_mutate_defaults(self):
         source = """g=Game()
 sheet=g.describe("motion")

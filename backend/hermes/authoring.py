@@ -228,7 +228,7 @@ AUTHORING[engines.HERMRETRO_V3] = replace(
     "Runtime: batch mechanics with chromatic_component_inspect names. "
     'Edit assets/art/make.py and convert, build and check with chromatic_rom_build {"convert":true}. '
     "For bare, edit src/main.c and use chromatic_rom_build {}. "
-    "Create or select before file tools. List sources with chromatic_project_inspect {}. Open topic guides only as needed. "
+    "Create or select before file tools. Use game-relative paths. List sources with chromatic_project_inspect {}. "
     "Verify the defining behavior early and check the final ROM. Preserve passive and open-ended designs.",
     hints={
         **C.hints,

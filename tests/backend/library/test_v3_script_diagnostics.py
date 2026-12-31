@@ -149,6 +149,9 @@ class ScriptDiagnostics(ComponentCase):
             ("int('.')", "ValueError", "grid"),
             ("bytes([b'abc'])", "TypeError", "join"),
             ("assert False, '264 tiles exceed bank 0'", "AssertionError", "gbatlas"),
+            ("tiles=range(297)\nassert len(tiles)<256", "AssertionError", "gbatlas"),
+            ("raise ValueError('too many unique tiles (257)')", "ValueError", "gbatlas"),
+            ("open('outside/frames/example.png')", "FileNotFoundError", "chromatic_emulator_inspect"),
             ("raise ValueError('3 palette conflicts')", "ValueError", "slots=8"),
         ):
             with self.subTest(code=code):

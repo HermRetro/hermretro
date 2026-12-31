@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 3bd78cd1d2b99481993fc8db1aa02befdbddba1c15f9c1cd2d1133ae7ec39f78
- * body: sha256 68e0787c05f84b2632ae5fbedd1a5846a1682b67e0ac187463503ae21bdb1a4d
+ * sources: sha256 2ae46acaa81d244e9cca91ed5b8fa027fb76f5d06194acbe59b67ab91c66fe61
+ * body: sha256 0575d874c67b5c614e7fcab4ad1f819e91bccb79e42c5ea416ea51d289768ba5
  */
 import{atom as xe,Button as $,Codicon as P,CopyButton as kc,Dialog as vt,DialogContent as wt,DialogFooter as Lt,DialogHeader as pt,DialogTitle as mt,host as L,Input as xc,ListRow as Yg,MessageTextContent as Ta,
 PALETTE_AREA as Qg,randomUuid as fr,ROUTES_AREA as Ef,SandboxedFrame as Jg,ScrollArea as JD,SegmentedControl as Zg,SIDEBAR_NAV_AREA as Xg,Tip as Pt,ToolsetConfigPanel as eb,useQuery as Me,useQueryClient as $e,
@@ -510,7 +510,7 @@ ot save update progress."}}if(l&&l!==he())return{kind:"partial",error:"The activ
 offer??c?.offer,S=C.length>0,D=v.external??Yp(B,E.sha??c?.sha,c?c.expected:s);return y({result:"updated",restart:S,gateways:C,processes:w,at:Date.now(),...D}),{kind:"updated",restart:S}}async function Al({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await $v({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Te,process:d.process}:{kind:"failed",error:d.error}}var Xp="0.28.2:3bd78cd1d2b99481993fc8db1aa02befdbddba1c15f9c1cd2d1133ae7ec39f78";async function Hv(e,t,n){let r=he(),o=await zs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Te,process:d.process}:{kind:"failed",error:d.error}}var Xp="0.28.2:2ae46acaa81d244e9cca91ed5b8fa027fb76f5d06194acbe59b67ab91c66fe61";async function Hv(e,t,n){let r=he(),o=await zs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 Te?await zs({profile:Te},r):null;if(n&&e.profile!==Te&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([cu(o),s&&cu(s),a&&vl(o)]);if(r!==he())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,Te]),a){if(!u)return{restartFor:"manager"};if(Qp(t,u)){let h=Fv(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let y=h?.plugin;if(!h?.
@@ -999,8 +999,8 @@ t?n:Array.from(n.slice(0,2*t)).slice(0,t).join(""):null}var aa=(e,t,n)=>Array.is
 t,8,300),notCurrent:zn(n,300)}:null}function Dm(...e){let t=e.filter(Boolean);return t.length?{reason:t[0].reason,notVerified:[...new Set(t.flatMap(n=>n.notVerified))],notCurrent:t.find(n=>n.notCurrent)?.
 notCurrent??null}:null}function Om(e){if(!e||typeof e!="object")return null;let t=zn(e.title,60),n=zn(e.summary,400);if(!t&&!n)return null;let r=(Array.isArray(e.checks)?e.checks:[]).map(o=>({id:zn(o?.
 id,dR),text:zn(o?.text,100),result:cR.has(o?.result)?o.result:"not run"})).filter(o=>o.id&&o.text).slice(0,uR);return{title:t,summary:n,changes:(Array.isArray(e.changes)?e.changes:[]).map(o=>({kind:lR.
-has(o?.kind)?o.kind:"changed",text:zn(o?.text,320),asset:zn(o?.asset,4096)})).filter(o=>o.text).slice(0,8),questions:(Array.isArray(e.questions)?e.questions:[]).slice(0,6).map(o=>({check:zn(o?.check,160),
-question:zn(o?.question,140),works:zn(o?.works,32),issues:aa(o?.issues,2,32)})).filter(o=>o.check&&o.question&&o.works&&o.issues.length),tested:aa(e.tested,8,320),untested:aa(e.untested,6,160),checks:r,
+has(o?.kind)?o.kind:"changed",text:zn(o?.text,320),asset:zn(o?.asset,4096)})).filter(o=>o.text).slice(0,8),questions:(Array.isArray(e.questions)?e.questions:[]).slice(0,6).map(o=>({check:zn(o?.check,320),
+question:zn(o?.question,140),works:zn(o?.works,32),issues:aa(o?.issues,2,32)})).filter(o=>o.check&&o.question&&o.works&&o.issues.length),tested:aa(e.tested,8,320),untested:aa(e.untested,6,320),checks:r,
 difficulty:zn(e.difficulty,240),notes:aa(e.notes,3,200),suggestions:aa(e.suggestions,4,60),unfinished:Im(e.unfinished,e.notVerified)}}var Xs=e=>`${e.id} · ${e.text}`;function Tw(e){let t=e?.checks??[],
 n=new Set(["passed","failed"]);return{tested:[...e?.tested??[],...t.filter(r=>r.result==="passed").map(Xs)],failed:t.filter(r=>r.result==="failed").map(Xs),untested:[...e?.untested??[],...t.filter(r=>!n.
 has(r.result)).map(r=>`${Xs(r)}${r.result==="not run"?"":` (${r.result})`}`)]}}var la=(e,t)=>String(e??"")===ru?Om(t):null;function ir(e){if(e&&typeof e=="object")return e._multimodal?ir(e.text_summary??e.content?.[0]?.text):e;if(typeof e=="string")try{let t=JSON.parse(e);return t&&typeof t=="object"?t:null}catch{return null}

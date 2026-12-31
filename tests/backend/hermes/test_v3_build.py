@@ -102,6 +102,13 @@ class ConvertAndBuild(unittest.TestCase):
             self.assertNotIn("converted_game", self.compile.call_args.args[3])
         self.script.assert_not_called()
 
+    def test_compiler_timeouts_survive_conversion(self):
+        for value in (1_000, 120_000, 600_000):
+            with self.subTest(value=value):
+                result = self.invoke({"convert": True, "detail": "full", "timeoutMs": value})
+                self.assertEqual(result["conversion"]["output"], "converted")
+                self.assertEqual(self.compile.call_args.args[1], {"detail": "full", "timeoutMs": value})
+
     def test_pocket_companion_survives_conversion_and_compact_verdict(self):
         pair = {"success": False, "diagnostics": [{"code": "POCKET_BUILD_FAILED"}]}
         payload = {"success": True, "pocket": pair, "verification": "passed"}
@@ -173,6 +180,12 @@ class ConvertAndBuild(unittest.TestCase):
             {"convert": "true"},
             {"convert": None},
             {"detail": "bogus"},
+            {"timeoutMs": True},
+            {"timeoutMs": None},
+            {"timeoutMs": 999},
+            {"timeoutMs": 600_001},
+            {"timeoutMs": 1000.5},
+            {"timeoutMs": "120000"},
             {"projectPath": ".."},
             {"sourcePath": "probe.c"},
             {"outputPath": "build/probe.gbc"},

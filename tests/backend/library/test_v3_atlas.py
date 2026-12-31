@@ -51,6 +51,23 @@ class Atlas(ComponentCase):
         self.assertIn("513 distinct tiles", self.script(PATTERN + "pack(unique(513))")["error"])
         self.assertEqual(header.read_text(), before)
 
+    def test_first_preview_can_use_scratch_and_is_only_published_on_success(self):
+        self.call("add", names=["kit:art"])
+        code = """
+from art.gbart import blank
+from art.gbpalette import fit
+colors = [(0,0,0), (32,32,32), (64,64,64), (255,255,255)]
+fit(blank(8, 8), [colors]).preview("scratch/atlas.png")
+"""
+        preview = self.one / "scratch/atlas.png"
+        result = self.script(code + "raise ValueError('discard')\n")
+        self.assertIn("ValueError: discard", result["error"])
+        self.assertFalse(preview.exists())
+        result = self.script(code)
+        self.assertTrue(result.get("ok"), result)
+        self.assertEqual(result["changed"], ["scratch/atlas.png"])
+        self.assertTrue(preview.read_bytes().startswith(b"\x89PNG"))
+
     def test_exact_bank_boundaries_and_flips(self):
         result = self.script(
             PATTERN
@@ -99,6 +116,8 @@ try:
     paint.header("map")
 except ValueError as exc:
     assert "2 palette conflicts (16 pixels)" in str(exc)
+    assert "Tiles (0,0) (1,0)" in str(exc)
+    assert "slots=8" in str(exc)
 else:
     raise AssertionError("a lossy export needs approval")
 assert "draw_map" in paint.header("map", approximate=True)
@@ -111,6 +130,30 @@ for invalid in (blank(7,8), blank(8,8,8), blank(8,8,-1), []):
     raise AssertionError("invalid art accepted")
 """)
         self.assertTrue(result.get("ok"), result)
+
+    def test_reports_separate_full_slots_from_excess_colors_and_invalid_ink(self):
+        self.call("add", names=["kit:art"])
+        code = """
+from art.gbart import blank
+from art.gbpalette import fit
+colors = [(i*8,0,0) for i in range(32)]
+banks = [colors[i:i+4] for i in range(0,32,4)]
+pic = blank(16,8)
+pic[0][0] = 4
+pic[1][8:13] = range(5)
+"""
+        result = self.script(code + 'fit(pic,banks).header("map")')
+        self.assertIn("Tiles (0,0) (1,0)", result["error"])
+        self.assertIn("over four RGB555 colors, starting at (1,0)", result["error"])
+        self.assertIn("All 8 slots are in use", result["error"])
+        self.assertNotIn("slots=8", str(result))
+        self.assertIn("scratch/atlas.png", result["nextStep"])
+        result = self.script(code + 'fit(pic,banks).header("map",approximate="False")')
+        self.assertIn("approximate=True only after", result["error"])
+        result = self.script(code + "pic[5][15]=32\nfit(pic,banks)")
+        self.assertIn("Cell (1,0) needs inks 0–31. Pixel (15,5) has 32", result["error"])
+        result = self.script(code + "from art.gbtiles import tiles\ntiles(pic)")
+        self.assertIn("Pixel (0, 0) needs an index 0–3. Got 4", result["error"])
 
     def test_sprite_kit_extends_existing_letters_and_checks_both_budgets(self):
         for query in ("GBDK sprites", "bare sprites", "palette conflicts", "kit:art"):

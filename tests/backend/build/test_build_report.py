@@ -58,7 +58,7 @@ class BuildReport(unittest.TestCase):
         line = "x" * 319 + "🧭"
         changes = [{"kind": "changed", "text": line}]
         tested = [line] * 8
-        untested = "x" * 159 + "🧭"
+        untested = "x" * 319 + "🧭"
         question = {"check": untested, "question": "Sound?", "works": "Yes", "issues": ["Quiet"]}
         args = {
             **GOOD,
@@ -77,6 +77,7 @@ class BuildReport(unittest.TestCase):
         ):
             answer = self.report(args)
             self.assertIn("at most 320", self.report({**args, "tested": [line + "x"]})["error"])
+            self.assertIn("at most 320", self.report({**args, "untested": [untested + "x"]})["error"])
         self.assertTrue(answer["ok"], answer)
         self.assertEqual(answer["report"]["changes"], changes)
         self.assertEqual(answer["report"]["tested"], tested)
