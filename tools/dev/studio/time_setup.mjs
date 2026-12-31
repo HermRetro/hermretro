@@ -38,11 +38,15 @@ export async function timeSetup(page, sandbox) {
   const port = Number(await readFile(path.join(sandbox, 'model.port'), 'utf8'))
   const profile = path.join(sandbox, 'hermes', 'profiles', 'hermretro')
   if (!(await lstat(profile)).isDirectory() || !Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid sandbox studio')
+  // Only the fixture's five config writes opt out of starting extra background installers.
+  // The gateway, plugin installation, studio checks and first message keep their normal policy.
+  const env = { ...process.env, HERMES_HOME: profile, HERMES_DISABLE_LAZY_INSTALLS: '1' }
   for (const [key, value] of Object.entries({
     api: `http://127.0.0.1:${port}/benchmark/v1`, api_key: 'sandbox', transport: 'chat_completions', default_model: 'script', context_length: '128000'
   })) {
-    await promisify(execFile)('hermes', ['config', 'set', 'providers.sandbox.' + key, value], { env: { ...process.env, HERMES_HOME: profile } })
+    await promisify(execFile)('hermes', ['config', 'set', 'providers.sandbox.' + key, value], { env })
   }
+  mark('configured')
   await button('Refresh models').click()
   await app.locator('.cs-fr-option[title="sandbox"]').click({ timeout: 60_000 })
   const save = button('Continue')

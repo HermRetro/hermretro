@@ -243,7 +243,12 @@ const VERBS = {
   say: async ({ text, wait = true, timeout = 600 }) => {
     const box = page.locator('textarea:visible').last()
     await box.fill(text)
-    await box.press('Enter')
+    // New Game can accept a draft during a model refresh. Pressing Enter then leaves it unsent.
+    if (await box.evaluate(node => Boolean(node.closest('.cs-b-new')))) {
+      await page.locator('.cs-b-new:visible .cs-b-send').click({ timeout: timeout * 1000 })
+    } else {
+      await box.press('Enter')
+    }
     if (wait) {
       await page.waitForTimeout(1500)
       await idle(timeout * 1000)

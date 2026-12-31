@@ -16,7 +16,9 @@ To time a first visit in a configured Desktop development sandbox, run
 The scenario resets the sandbox studio and removes its toolchain link. Each run downloads fresh tools.
 The browser starts at the already open gateway and reports cumulative milliseconds from opening the plugin,
 including automated choices, studio endpoint configuration, model selection, verified New Game handoff, enabled Send, conversation and the first
-visible Tinker Shop player with a confirmed boot. Compare the same host and network. The sandbox model is scripted, so these times
+visible Tinker Shop player with a confirmed boot. From `providers` to `configured`, the fixture writes its local endpoint with five
+CLI calls. Only those calls disable background plugin installs so they don't queue extra work ahead of the first turn.
+Compare the same host and network. The sandbox model is scripted, so these times
 exclude real account sign-in and model generation latency. Repeat the scenario before each measurement.
 
 For a returning visit, leave that game open on Build and run `python tools/dev ui time-reopen`. It measures
