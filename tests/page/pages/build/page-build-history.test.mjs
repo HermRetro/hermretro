@@ -6,7 +6,7 @@ import { runScenarios } from '../../harness.mjs'
 await runScenarios([
   {
     name: 'page-history-preview-and-undo',
-    body: async ({ act, buildScenario, scenario, page, mount, settle, click, check, answered, key }) => {
+    body: async ({ act, buildScenario, scenario, page, mount, settle, click, check, answered, key, dom }) => {
       const game = 'fff666fff666'
       const sha = 'a'.repeat(64)
       const ref = 'b'.repeat(32)
@@ -91,7 +91,13 @@ await runScenarios([
       await settle()
       assert.match(panel.querySelector('iframe').src, /guest/)
       list.scrollTop = 0
-      await key('keydown', 'Escape')
+      const escape = source => act(async () => {
+        dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source, data: { cs: 'escape' } }))
+      })
+      const frame = panel.querySelector('iframe')
+      await escape(dom.window)
+      assert.ok(frame.isConnected, 'another window cannot close the preview')
+      await escape(frame.contentWindow)
       check('leaving the guest returns to the preview button without touching live files', () => {
         assert.ok(!panel.querySelector('iframe'))
         assert.equal(view.node.ownerDocument.activeElement.textContent, 'Preview')

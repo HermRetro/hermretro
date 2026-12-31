@@ -19,7 +19,7 @@ export function BuildPreview({ ctx, game, selected, back }) {
   const [failed, setFailed] = useState(null)
   const data = live && !failed && result?.attempt === attempt ? result.data : null
   const frameKey = data?.url ?? null
-  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, visible: live && !failed })
+  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onEscape: back, visible: live && !failed })
   const ready = bridge.frame.ready
 
   useLayoutEffect(() => {

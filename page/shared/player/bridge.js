@@ -45,7 +45,7 @@ export function forwardsGameKey(event, bindings) {
 
 /** `scopeRef`: when set (the page is shared with the chat), keys reach the game only after the user last clicked
  *  inside that element, so arrows and Enter in the chat stay the chat's. */
-export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, scopeRef = null, frameKey = null }) {
+export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, onEscape = null, scopeRef = null, frameKey = null }) {
   const [focused, setFocused] = useState(false)
   const [state, setState] = useState(IDLE)
   const [marks, setMarks] = useState([])
@@ -59,7 +59,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
   // keyup, as they went down, always follows, so no key stays held in the game.
   const held = useRef(new Map())
 
-  latest.current = { frameKey, onAnnotate, visible }
+  latest.current = { frameKey, onAnnotate, onEscape, visible }
 
   const post = useCallback(message => {
     try {
@@ -166,6 +166,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
         paint(false)
       },
       [FROM_FRAME.FOCUS]: data => setFocused(Boolean(data.value)),
+      [FROM_FRAME.ESCAPE]: () => latest.current.visible && latest.current.onEscape?.(),
       [FROM_FRAME.SNAP]: data => answer(data.id, cleanImage(data.url)),
       [FROM_FRAME.STATE]: data => {
         if (!painted.current) paint(true)
