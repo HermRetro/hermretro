@@ -24,7 +24,7 @@ class ProjectFiles(unittest.TestCase):
     def test_file_schemas_distinguish_new_files_and_patch_paths(self):
         for name, tip in [
             ("write_file", "Write new files directly"),
-            ("patch", "absolute paths in V4A"),
+            ("patch", "absolute paths for moves"),
             ("read_file", "Game-relative paths"),
             ("search_files", "Game-relative paths"),
         ]:
@@ -164,7 +164,7 @@ class ProjectFiles(unittest.TestCase):
             self.assertIn("error", catalog.discovery(name, target, self.fail, "chat", original_args=original))
             (self.root / "copy.c").unlink()
 
-    def test_only_an_exact_redundant_absolute_path_can_be_dropped_from_v4a(self):
+    def test_only_an_exact_redundant_path_can_be_dropped_from_v4a(self):
         path = str(self.root / "src/main.c")
         text = f"*** Begin Patch\n*** Update File: {path}\n@@\n-old\n+new\n*** End Patch"
         args = {"path": path, "patch": text}
@@ -178,7 +178,45 @@ class ProjectFiles(unittest.TestCase):
             {**args, "old_string": "old"},
             {**args, "patch": text.replace("Update", "Delete")},
             {**args, "patch": text.replace("@@", "*** Add File: /outside")},
-            {**args, "patch": text.replace(path, "src/main.c"), "path": "src/main.c"},
+            {**args, "patch": text.replace(path, "src/main.c"), "path": "art/main.c"},
         ]:
             self.assertIs(project_files.request("patch", invalid, self.access), invalid)
         self.assertIs(project_files.request("patch", args, replace(self.access, child=True)), args)
+
+    def test_v4a_only_changes_the_active_header_paths_and_preserves_crlf_and_patch_text(self):
+        patch = (
+            "*** Update File: preamble\r\n*** Begin Patch\r\n"
+            "*** Update File: src/main.c\r\n@@\r\n-abc\r\n+*** Update File: src/main.c\r\n"
+            "***  Add   File: scratch/my map.py\r\n+print('src/main.c')\r\n"
+            "*** End Patch\r\n*** Update File: trailing\r\n"
+        )
+        args = {"patch": patch, "mode": "patch"}
+        expected = patch.replace("File: src/main.c", f"File: {self.root}/src/main.c", 1).replace(
+            "File: scratch/", f"File: {self.root}/scratch/"
+        )
+        sent = project_files.request("patch", args, self.access)
+        self.assertEqual(sent, {"patch": expected, "mode": "patch"})
+        self.assertEqual(args["patch"], patch)
+        self.assertIs(project_files.request("patch", sent, self.access), sent)
+        other = Access(engines.HERMRETRO_V3, make_c_game(self.home.base, "Different"))
+        self.assertIn("error", project_files.response("patch", sent, args, self.fail, other))
+
+    def test_v4a_does_not_partially_rewrite_unapproved_or_destructive_operations(self):
+        (self.root / "src/alias").symlink_to("main.c")
+        first = "*** Begin Patch\n*** Update File: src/main.c\n@@\n-old\n+new\n"
+        for second in (
+            "Delete File: src/main.c",
+            "Move File: src/main.c -> src/other.c",
+            "Add File: /outside",
+            "Update File: src/alias",
+            "Update File: src/../src/main.c",
+            "Add File: .private",
+            "Add File: build/game.gb",
+        ):
+            args = {"patch": first + "*** " + second + "\n*** End Patch"}
+            self.assertIs(project_files.request("patch", args, self.access), args)
+        args = {"patch": first + "*** End Patch", "path": "src/main.c"}
+        sent = project_files.request("patch", args, self.access)
+        self.assertEqual(sent, {"patch": args["patch"].replace("src/main.c", str(self.root / "src/main.c"))})
+        os.link(self.root / "src/main.c", self.root / "other")
+        self.assertIn("error", project_files.response("patch", sent, args, self.fail, self.access))

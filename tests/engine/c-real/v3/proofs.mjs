@@ -328,8 +328,12 @@ test("V3 neutral waits, sequence samples and route feedback preserve the actual 
     { inputs: [{ buttons: [], frames: 2, sample: true }, { buttons: ["b"], frames: 4 }], sampleCount: 1 },
   ])
     assert.equal((await attempt("emulator_step", bad)).isError, true, JSON.stringify(bad));
-  const strip = await call("emulator_inspect", { view: "screen", rect: [0, 0, 160, 24], includeScanlineSummary: true });
+  const crop = { view: "screen", rect: [0, 0, 160, 24], includeScanlineSummary: true };
+  for (const limit of [0, 1.5, 41])
+    assert.equal((await attempt("emulator_inspect", { ...crop, limit })).isError, true);
+  const strip = await call("emulator_inspect", { ...crop, limit: 1 });
   assert.equal(strip.rows.length, 24);
+  assert.deepEqual(strip.topRGB, { [strip.key["."]]: strip.rows.join("").split(".").length - 1 });
   assert.equal(strip.scanlineSummary.hardwareLimit, 10);
   const read = await call("emulator_step", { frames: 0, debug, includeImages: false });
   assert.equal(read.advancedFrames, 0);

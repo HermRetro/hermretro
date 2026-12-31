@@ -28,7 +28,6 @@ export async function inspectScreen(emulator, input, runtime) {
   ) {
     throw new Error("Use screen pixels [x,y,width,height] inside 160×144, e.g. [0,0,160,16].");
   }
-  if (input.rect && input.limit !== undefined) throw new Error("Use limit for top screen colors without rect.");
   const { samples } = await emulator.observe();
   const sample = samples.at(-1);
   const image = PNG.sync.read(Buffer.from(sample.pngBase64, "base64"));
@@ -42,6 +41,9 @@ export async function inspectScreen(emulator, input, runtime) {
   }
   const colors = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a));
   const base = { view: "screen", frame: sample.frame, colors: counts.size };
+  // Count the entire requested region, even when its pixel rows need several pages.
+  if (!input.rect || input.limit !== undefined)
+    base.topRGB = Object.fromEntries(colors.slice(0, input.limit ?? 8).map((rgb) => [hex(rgb), counts.get(rgb)]));
   if (input.includeScanlineSummary) {
     // Both reads share the session lock. OAM limits apply to the full screen, even for a pixel crop.
     const { scanlineSummary } = await emulator.inspect({
@@ -70,7 +72,6 @@ export async function inspectScreen(emulator, input, runtime) {
       ...(lines < height && { next: [x, y + lines, width, height - lines] }),
     };
   }
-  const topRGB = Object.fromEntries(colors.slice(0, input.limit ?? 8).map((rgb) => [hex(rgb), counts.get(rgb)]));
   const density = Array.from({ length: 18 }, (_, row) => {
     let cells = "";
     for (let col = 0; col < 20; col++) {
@@ -85,7 +86,6 @@ export async function inspectScreen(emulator, input, runtime) {
   });
   return {
     ...base,
-    topRGB,
     density,
     key:
       "Per 8×8 cell, . = all " +

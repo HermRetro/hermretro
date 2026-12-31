@@ -6,19 +6,18 @@ whitespace, between ``*** Begin Patch`` and ``*** End Patch`` (from the top when
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 FILE_WRITE_TOOLS = frozenset({"write_file", "patch"})
 _BEGIN = re.compile(r"^\*\*\*\s*Begin\s+Patch\s*$")
 _END = re.compile(r"^\*\*\*\s*End\s+Patch\s*$")
-_WRITES = (re.compile(r"\*\*\*\s*Update\s+File:\s*(.+)"), re.compile(r"\*\*\*\s*Add\s+File:\s*(.+)"))
+_WRITE = re.compile(r"\*\*\*\s*(?:Update|Add)\s+File:\s*(.+)")
 _DELETE = re.compile(r"\*\*\*\s*Delete\s+File:\s*(.+)")
 _MOVE = re.compile(r"\*\*\*\s*Move\s+File:\s*(.+?)\s*->\s*(.+)")
 
 
-def patch_targets(text: str) -> list[tuple[str, bool]]:
-    """``(path, entry)`` for every file a V4A patch names; ``entry`` when the operation acts on the directory entry
-    (a delete, a move's source and destination)."""
-    lines = [line.removesuffix("\r") for line in text.split("\n")]
+def _headers(lines):
+    """Yield only active operation headers, retaining positions for lossless path replacement."""
     start, end = -1, len(lines)
     for index, line in enumerate(lines):
         if _BEGIN.match(line):
@@ -26,14 +25,20 @@ def patch_targets(text: str) -> list[tuple[str, bool]]:
         elif _END.match(line):
             end = index
             break
+    for index in range(start + 1, end):
+        line = lines[index].removesuffix("\r")
+        if match := _WRITE.match(line) or _DELETE.match(line) or _MOVE.match(line):
+            yield index, match
+
+
+def patch_targets(text: str) -> list[tuple[str, bool]]:
+    """List every path, tagging deletes and both sides of moves for directory entry checks."""
     found: list[tuple[str, bool]] = []
-    for line in lines[start + 1 : end]:
-        if match := next((m for pattern in _WRITES if (m := pattern.match(line))), None):
-            found.append((match.group(1).strip(), False))
-        elif match := _DELETE.match(line):
-            found.append((match.group(1).strip(), True))
-        elif match := _MOVE.match(line):
-            found += [(match.group(1).strip(), True), (match.group(2).strip(), True), (match.group(2).strip(), False)]
+    for _, match in _headers(text.split("\n")):
+        found.append((match.group(1).strip(), match.re is not _WRITE))
+        if match.re is _MOVE:
+            dest = match.group(2).strip()
+            found.extend([(dest, True), (dest, False)])
     return [(path, entry) for path, entry in found if path]
 
 
@@ -44,15 +49,33 @@ def targets(args: dict) -> list[tuple[str, bool]]:
     return found
 
 
-def project_patch(args, access):
-    """Accept a redundant path only for a patch naming that one writable file.
+def project_patch(args, access, resolve):
+    """Translate game-relative V4A adds and updates as one unit, before native authorization.
 
-    Keep the V4A text intact. In particular, a single path must never override a
-    move, delete or multi-file operation. The library guards still parse the text.
+    Never infer the destination of a move or delete. Only discard a redundant
+    path when it names the sole target exactly. Keep all hunk text intact.
     """
-    if args.keys() != {"path", "patch"} or not isinstance(args["patch"], str):
+    text = args.get("patch")
+    if not isinstance(text, str) or args.keys() - {"path", "patch", "mode"} or args.get("mode", "patch") != "patch":
         return args
-    path = args["path"]
-    if isinstance(path, str) and patch_targets(args["patch"]) == [(path, False)] and access.writable(path):
-        return {"patch": args["patch"]}
-    return args
+    lines = text.split("\n")
+    names = []
+    for index, match in _headers(lines):
+        if match.re is not _WRITE:
+            return args
+        name = match.group(1).strip()
+        names.append(name)
+        if Path(name).is_absolute():
+            if not access.writable(name):
+                return args
+            continue
+        target = resolve(name)
+        if not target or any(ord(c) < 32 for c in target):
+            return args
+        line = lines[index]
+        lines[index] = line[: match.start(1)] + target + line[match.end(1) :]
+    if not names or ("path" in args and names != [args["path"]]):
+        return args
+    effective = {**args, "patch": "\n".join(lines)}
+    effective.pop("path", None)
+    return effective if effective != args else args

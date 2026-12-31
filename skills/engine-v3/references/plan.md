@@ -1,6 +1,6 @@
 # Plan observable checks
 
-Follow the stage. Keep plans in `docs/game/`. If HermRetro maintains the brief, add only requested documents. In a bound V3 game, single-file reads, writes and patches accept game-relative paths. Use absolute paths in V4A headers across files.
+Follow the stage. Keep plans in `docs/game/`. If HermRetro maintains the brief, add only requested documents. In a bound V3 game, reads, writes and V4A updates or adds accept game-relative paths. Use absolute paths for moves and deletes.
 
 Use the relevant hermretro:game-planning templates. Record scope, exclusions, assumptions, approval and revision in GAME-BRIEF.md. Include one to three categories and which, if any, the user named. Link BACKLOG.md items to the brief and the checks. Log decisions, scope changes and superseded checks in DECISIONS.md. Preserve failed checks. Get approval before changing scope, increment the brief revision and keep the card accurate.
 

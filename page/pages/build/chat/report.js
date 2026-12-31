@@ -6,6 +6,8 @@ const CHECK_RESULTS = new Set(['passed', 'failed', 'not run', 'blocked', 'needs 
 const MAX_CHECKS = 100
 const MAX_CHECK_ID = 9
 const MAX_OVERRIDE = 160
+// Widest line in backend/system/engines.py DETAILED_REPORT, including exact untested text on a question.
+const MAX_REPORT_LINE = 320
 
 // Match Python's character limits, even for a non-BMP character at the boundary.
 function line(text, max) {
@@ -52,22 +54,22 @@ export function normalizeReport(value) {
     changes: (Array.isArray(value.changes) ? value.changes : [])
       .map(change => ({
         kind: REPORT_KINDS.has(change?.kind) ? change.kind : 'changed',
-        text: line(change?.text, 320),
+        text: line(change?.text, MAX_REPORT_LINE),
         asset: line(change?.asset, 4096)
       }))
       .filter(change => change.text)
       .slice(0, 8),
     questions: (Array.isArray(value.questions) ? value.questions : []).slice(0, 6).map(item => ({
-      check: line(item?.check, 320),
+      check: line(item?.check, MAX_REPORT_LINE),
       question: line(item?.question, 140),
       works: line(item?.works, 32),
       issues: lines(item?.issues, 2, 32)
     })).filter(item => item.check && item.question && item.works && item.issues.length),
-    tested: lines(value.tested, 8, 320),
-    untested: lines(value.untested, 6, 320),
+    tested: lines(value.tested, 8, MAX_REPORT_LINE),
+    untested: lines(value.untested, 6, MAX_REPORT_LINE),
     checks,
     difficulty: line(value.difficulty, 240),
-    notes: lines(value.notes, 3, 200),
+    notes: lines(value.notes, 3, MAX_REPORT_LINE),
     suggestions: lines(value.suggestions, 4, 60),
     unfinished: normalizeUnfinished(value.unfinished, value.notVerified)
   }

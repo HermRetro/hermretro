@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1313,
  "symlink_count": 0,
- "total_bytes": 41540808,
+ "total_bytes": 41540753,
  "suffix_counts": {
   ".js": 481,
   ".py": 288,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "bc64be44f89981a3983fbc8b1b9e0a46b30649a089a17d46fa5f41b75c7c83c0",
+ "aggregate_sha256": "8539cc554db2dfa1dde839abe2abd48b9d5ace8e8afb648f8c193c04b676abe6",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2061632,
+   "size": 2061568,
    "mode": "0o600",
-   "sha256": "b94cfbe6519cf7ae65bd9f72e797829b2e87be533c70ade419a542d8a42d8e4b"
+   "sha256": "061018171dc8fe5b29eadfc30fcb78fa4e0c15df964d04efcb4f7c20f89f81af"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -4847,9 +4847,9 @@
   {
    "path": "src/debug/screen.js",
    "type": "file",
-   "size": 3738,
+   "size": 3747,
    "mode": "0o644",
-   "sha256": "6ade23eb7d5cd5c43d04b6520afce637a9749b8c0bf08bcd3ff019179b1165b6"
+   "sha256": "b257d905555959069234f88eb7b9b43fde643997e0606327c6e64503009893a6"
   },
   {
    "path": "src/debug/source-debug-artifacts.js",

@@ -59,6 +59,7 @@ class BuildReport(unittest.TestCase):
         changes = [{"kind": "changed", "text": line}]
         tested = [line] * 8
         untested = "x" * 319 + "🧭"
+        notes = ["n" * 161, line, "s" * 320]
         question = {"check": untested, "question": "Sound?", "works": "Yes", "issues": ["Quiet"]}
         args = {
             **GOOD,
@@ -66,6 +67,7 @@ class BuildReport(unittest.TestCase):
             "tested": tested,
             "summary": "x" * 400,
             "untested": [untested],
+            "notes": notes,
             "questions": [question],
         }
         self.assertIn("at most 100", self.report(args)["error"])
@@ -78,11 +80,14 @@ class BuildReport(unittest.TestCase):
             answer = self.report(args)
             self.assertIn("at most 320", self.report({**args, "tested": [line + "x"]})["error"])
             self.assertIn("at most 320", self.report({**args, "untested": [untested + "x"]})["error"])
+            self.assertIn("at most 320", self.report({**args, "notes": [line + "x"]})["error"])
+            self.assertIn("at most 3", self.report({**args, "notes": [*notes, "extra"]})["error"])
         self.assertTrue(answer["ok"], answer)
         self.assertEqual(answer["report"]["changes"], changes)
         self.assertEqual(answer["report"]["tested"], tested)
         self.assertEqual(answer["report"]["questions"], [question])
         self.assertEqual(answer["report"]["untested"], [untested])
+        self.assertEqual(answer["report"]["notes"], notes)
 
     def test_a_good_report_is_trimmed_and_its_assets_resolved(self):
         answer = self.report(dict(GOOD))

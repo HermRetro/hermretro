@@ -98,7 +98,7 @@ class Discovery(unittest.TestCase):
             ("emulator_step", ("feedback", "expect.variables", "16 globals")),
             ("game_info", ("400", "120", "32")),
             ("present_game", ("160",)),
-            ("build_report", ("title", "summary", "kind", "140", "160", "320")),
+            ("build_report", ("title", "summary", "kind", "140", "notes ≤3", "320")),
         ):
             with self.subTest(name=name):
                 tool = "chromatic_" + name
@@ -108,6 +108,17 @@ class Discovery(unittest.TestCase):
                 for tip in tips:
                     self.assertIn(tip, compact["description"])
                 self.assertEqual(json.dumps(tools[tool]), original)
+
+    def test_note_width_is_scoped_to_the_engine_and_keeps_three_items(self):
+        name = "chromatic_build_report"
+        original = next(item.schema for item in declare.collect("backend", FEATURES).tools if item.name == name)
+        for engine in engines.PROFILES:
+            with self.subTest(engine=engine):
+                schema = catalog._schema(name, original, Access(engine))
+                notes = schema["parameters"]["properties"]["notes"]
+                self.assertEqual(notes["maxItems"], 3)
+                self.assertEqual(notes["items"]["maxLength"], 320 if engine == engines.HERMRETRO_V3 else 160)
+        self.assertEqual(original["parameters"]["properties"]["notes"]["items"]["maxLength"], 320)
 
     def test_narrow_before_dispatch_and_return_only_the_scoped_catalog(self):
         shown = "chromatic_rom_build"

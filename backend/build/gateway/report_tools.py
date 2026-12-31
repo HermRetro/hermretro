@@ -25,7 +25,7 @@ REPORT_LIMITS = {
     "change": engines.DETAILED_REPORT.change,
     "tested": engines.DETAILED_REPORT.tested,
     "untested": engines.DETAILED_REPORT.untested,
-    "notes": 160,
+    "notes": engines.DETAILED_REPORT.notes,
     "suggestions": 40,
     "check": 80,
     "difficulty": 200,
@@ -369,7 +369,13 @@ def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
     """The report as ``chromatic_build_report`` answers it, checked against the game ``root`` (None: no game)."""
     entry = host.registry().entry_for(str(root)) if root is not None else None
     limits = engines.of(engines.recorded(entry or {})).report
-    widths = {**REPORT_LIMITS, "summary": limits.summary, "tested": limits.tested, "untested": limits.untested}
+    widths = {
+        **REPORT_LIMITS,
+        "summary": limits.summary,
+        "tested": limits.tested,
+        "untested": limits.untested,
+        "notes": limits.notes,
+    }
     report: dict = {}
     for key in ("title", "summary"):
         if key not in args:

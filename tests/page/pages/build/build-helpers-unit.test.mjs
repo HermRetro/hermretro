@@ -191,13 +191,16 @@ await (async () => {
     const tested = Array(8).fill(text)
     const changes = [{ kind: 'changed', text }]
     const untested = ['a'.repeat(319) + '🧭']
+    const notes = ['n'.repeat(161), text, 's'.repeat(320)]
     const questions = [{ check: untested[0], question: 'Sound?', works: 'Yes', issues: ['Quiet'] }]
-    const report = normalizeReport({ title: 'Compass', tested, changes, untested, questions })
+    const report = normalizeReport({ title: 'Compass', tested, changes, untested, questions, notes })
     assert.deepEqual(report.untested, untested)
+    assert.deepEqual(report.notes, notes)
     assert.deepEqual(report.questions, questions)
     assert.deepEqual(report.changes, changes.map(change => ({ ...change, asset: null })))
     assert.deepEqual(report.tested, tested)
     assert.deepEqual(normalizeReport({ title: 'Cap', tested: Array(9).fill(text + 'x') }).tested, tested)
+    assert.deepEqual(normalizeReport({ title: 'Cap', notes: Array(4).fill(text + 'x') }).notes, Array(3).fill(text))
   })
 
   test('test-plan checks stay structured; the card lists passed, failed and untested ones apart', () => {

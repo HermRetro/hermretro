@@ -26,7 +26,7 @@ def composed_schema(name, advertised, policy):
         tip = (
             "Write new files directly. Before replacing an existing file, read it fully this turn. Prefer patch for edits."
             if name == "write_file"
-            else "Use a game-relative path for one file, absolute paths in V4A. Anchor on unique lines, never braces alone."
+            else "Game-relative paths work for updates and adds. Use absolute paths for moves or deletes. Anchor on unique lines."
         )
         return {**advertised, "description": tip + " " + advertised.get("description", "")}
     if name in ("read_file", "search_files"):
@@ -148,8 +148,8 @@ def composed_schema(name, advertised, policy):
             limits = engines.of(policy.engine).report
             result["description"] = (
                 tool_hints.REPORT_FIELDS + " " + result.get("description", "") + " "
-                f"Changes and tested ≤{limits.results} each, untested ≤6. Lines ≤{limits.tested} characters. "
-                "Notes ≤160, questions ≤140. Use plan IDs only for checks."
+                f"Changes and tested ≤{limits.results} each, untested ≤6, notes ≤3. Each line ≤{limits.tested} characters. "
+                "Questions ≤140 characters. Use plan IDs only for checks."
             )
         return result
     result = deepcopy(advertised)

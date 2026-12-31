@@ -61,7 +61,7 @@ def request(name, args, access):
     ):
         return args
     if name == "patch" and "patch" in args:
-        return library.project_patch(args, access)
+        return library.project_patch(args, access, lambda path: _relative_target(name, path, access))
     path = args.get("path", str(root) if name == "search_files" else None)
     if not isinstance(path, str) or not path or path != path.strip():
         return args

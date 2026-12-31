@@ -121,7 +121,7 @@ def _report_schema(schema, limits):
     fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
     if "summary" in fields:
         fields["summary"]["maxLength"] = limits.summary
-    for key, width in (("tested", limits.tested), ("untested", limits.untested)):
+    for key, width in (("tested", limits.tested), ("untested", limits.untested), ("notes", limits.notes)):
         if "items" in fields.get(key, {}):
             fields[key]["items"]["maxLength"] = width
     if "tested" in fields:

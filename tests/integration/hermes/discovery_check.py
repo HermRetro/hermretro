@@ -317,6 +317,10 @@ class Discovery(unittest.TestCase):
         edited = call("patch", {"path": path, "old_string": "value = 1", "new_string": "value = 2"})
         self.assertEqual(edited.get("files_modified"), [str(target)], edited)
         self.assertIn("value = 2", call("read_file", {"path": path})["content"])
+        body = f"*** Begin Patch\n*** Update File: {path}\n@@\n-value = 2\n+value = 3\n*** End Patch"
+        result = call("patch", {"patch": body})
+        self.assertEqual(result.get("files_modified"), [str(target)], result)
+        self.assertEqual(target.read_text().strip(), "value = 3")
         descriptor = call("read_file", {"path": str(root)})
         self.assertIn(session, descriptor["content"])
         self.assertIn("src/main.c", descriptor["entryFiles"])
