@@ -9,7 +9,7 @@ from backend.hermes import host as hermes_host
 from backend.game.descriptors import project_file
 from backend.library.gateway import rpcs as library_rpcs
 from backend.build.gateway import report_tools
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present, tools as library_tools
 from backend.broker.broker import Denied, Lane
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import FakeBrokerClient, isolated_home, make_library_game, make_project
@@ -36,7 +36,7 @@ class TwoGamesAtOnce(unittest.TestCase):
         return json.loads(library_tools.game_info_handler(args, conversation_id=chat, session_id=chat))
 
     def present(self, args, chat):
-        return json.loads(library_tools.present_game_handler(args, conversation_id=chat, session_id=chat))
+        return json.loads(present.present_game_handler(args, conversation_id=chat, session_id=chat))
 
     def test_each_chat_finds_its_own_game(self):
         self.assertEqual(hermes_host.chat_project("chat-a", "chat-a"), str(self.root_a))

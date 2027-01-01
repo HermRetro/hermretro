@@ -1,5 +1,5 @@
 // The choice is sent with what it was asked about (`expect`), so the backend refuses it for a game that changed since.
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, host, jsx, jsxs, useEffect } from '#sdk'
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, host, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
 import { useFlag } from '#core/feature-flags.js'
 import { RPC_GAME_GO_BACK } from '#core/rpc.js'
 import { discoverSource, fromDiscover } from './use-updates.js'
@@ -47,9 +47,13 @@ function choiceTitle(expect, game) {
   return expect?.mode === 'game' ? 'Replace your source with Game only?' : 'You edited this game'
 }
 
-export function ChoiceDialog({ ctx, jobs, games }) {
+export function ChoiceDialog({ ctx, jobs, games, complete }) {
   const ours = useStarted(ctx)
-  const job = Object.values(jobs).find(record => record.state === 'needsChoice' && ours[record.id]) ?? null
+  const pending = useRef(null)
+  const [saving, setSaving] = useState(null)
+  // A missing entry can only invalidate a choice after the entire shelf has loaded.
+  const job = Object.values(jobs).find(record => record.state === 'needsChoice' && ours[record.id] &&
+    (complete || games.some(item => item.id === record.game))) ?? null
   const game = job ? (games.find(item => item.id === job.game) ?? null) : null
   const discoverOn = useFlag('discover')
   // A shelf update and an install from Discover can both ask about saves. Go back is local.
@@ -65,17 +69,21 @@ export function ChoiceDialog({ ctx, jobs, games }) {
   }, [job?.id, stale])
 
   const choose = async choice => {
-    if (stale) return
-    forget(ctx, job.id)
+    if (stale || !asked) return
+    if (choice === 'keep_mine') return forget(ctx, job.id)
+    if (pending.current === job) return
 
-    if (choice === 'keep_mine' || !asked) {
-      return // nothing changes
-    }
-
-    const started = await startJob(ctx, asked.method, { ...asked.params, choice, expect: job.expect })
-
-    if (started.error) {
-      host.notify({ kind: 'error', message: started.error })
+    pending.current = job
+    setSaving(job)
+    try {
+      const params = { ...asked.params, choice, expect: job.expect }
+      const started = await startJob(ctx, asked.method, params, undefined, job)
+      if (started.error) host.notify({ kind: 'error', message: started.error })
+    } finally {
+      if (pending.current === job) {
+        pending.current = null
+        setSaving(null)
+      }
     }
   }
 
@@ -92,7 +100,13 @@ export function ChoiceDialog({ ctx, jobs, games }) {
         jsx(DialogHeader, { children: jsx(DialogTitle, { children: choiceTitle(job?.expect, game) }) }),
         jsx(DialogFooter, {
           children: choices(job?.expect).map(([choice, label]) =>
-            jsx(Button, { onClick: () => void choose(choice), size: 'sm', variant: choice === 'keep_mine' ? 'outline' : 'default', children: label }, choice)
+            jsx(Button, {
+              disabled: choice !== 'keep_mine' && saving === job,
+              onClick: () => void choose(choice),
+              size: 'sm',
+              variant: choice === 'keep_mine' ? 'outline' : 'default',
+              children: label
+            }, choice)
           )
         })
       ]

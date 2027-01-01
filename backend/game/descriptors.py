@@ -9,6 +9,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from . import shelf_reads
+
 __all__ = [
     "C_PROJECT_FILE",
     "game_project_file",
@@ -60,10 +62,18 @@ def project_files(root: Path, *, max_entries: int | None = None) -> list[Path]:
     return [Path(root, name) for name in of_winning_kind(project_entries(root, max_entries=max_entries)[1])]
 
 
+def _first_project(root: Path, max_entries: int | None = None) -> Path | None:
+    found = project_files(root, max_entries=max_entries)
+    return found[0] if found else None
+
+
 def game_project_file(root: Path, *, max_entries: int | None = None) -> Path | None:
     """The game's project file of either kind (the first of ``project_files``)."""
-    found = project_files(Path(root), max_entries=max_entries)
-    return found[0] if found else None
+    if not isinstance(root, Path):
+        root = Path(root)
+    if max_entries is not None:
+        return _first_project(root, max_entries)
+    return shelf_reads.project_file(root, _first_project)
 
 
 def project_file(root: Path, *, max_entries: int | None = None) -> Path | None:

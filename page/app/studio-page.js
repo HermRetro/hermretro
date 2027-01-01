@@ -10,6 +10,7 @@ import {
   useState,
   useValue
 } from '#sdk'
+import { enterFullscreen } from '#shared/player/fullscreen.js'
 import { remember, stored } from '#shared/storage.js'
 import { claimLive } from '#shared/player/live.js'
 import { Footer } from '#shared/ui/page.js'
@@ -40,12 +41,9 @@ import { ResetRun } from './reset/reset-run.js'
 import { useReset } from './reset/use-reset.js'
 import { activeVisit, currentRouting, setAmbientStudio } from '#core/routing.js'
 import {
-  canDraft,
   computeSteps,
   FirstRunScreen,
-  InstallStatus,
   RepairBanner,
-  SetupDemo,
   useDeviceSetup,
   useFirstRun,
   useInstall,
@@ -78,7 +76,7 @@ export function StudioPage({ ctx }) {
   const modelVisit = useDraftCatalogVisit(workspace, flow.awaiting)
   const buildCtx = useMemo(() => ({ ...ctx, workspace, modelVisit }), [ctx, workspace, modelVisit])
   const backendState = useBackend({ ...polling, returning: flow.returning, awaiting: flow.awaiting,
-    enabled: (flow.state === 'ready' && !flow.awaiting) || !!flow.buildReady, checkTools: !flow.buildReady })
+    enabled: flow.state === 'ready' && !flow.awaiting })
 
   return jsx(PlayerRequestsAllowed.Provider, {
     value: backendState.backend === 'ok',
@@ -142,18 +140,14 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
 
   // Initial answers have arrived; only changes after this are worth announcing.
   const settled = running && (Boolean(doctor.data || doctor.verified) || doctor.isError)
-  const [demoSession, setDemoSession] = useState(null)
-  const draftFocus = useRef(null)
-  const demo = !!demoSession && demoSession.session === flow.data?.session && demoSession.installation === flow.data.installation &&
-    demoSession.owner === flow.binding?.owner && demoSession.revision === flow.binding.revision
-  // Keep the demo running through both verification steps until the user leaves it.
-  const preparing = (canDraft(flow.data) && (!flow.buildReady || demo)) || (demo && flow.data.state === 'ready' && flow.data.studio_route) ||
-    (flow.arrived && backend === 'checking')
-  useEffect(() => {
-    if (demoSession && (!demo || !preparing)) setDemoSession(null)
-  }, [demoSession, demo, preparing])
-  const gated = preparing || (flow.state !== 'ready' && !flow.buildReady && !flow.reconciling)
-  const earlyPage = demo ? 'emulator' : 'build'
+  // Keep the remembered page inactive until the one-time handoff to New Game.
+  // Cached status can otherwise start the Emulator in the same render that finishes setup.
+  const [landed, setLanded] = useState(null)
+  const handoffKey = flow.arrived ? 'buildHandoff:' + flow.data.installation : null
+  const session = flow.data?.session
+  const handoff = handoffKey && landed !== handoffKey + session && stored(ctx, handoffKey) !== session
+  const arriving = flow.arrived && (handoff || backend === 'checking')
+  const gated = arriving || (flow.state !== 'ready' && !flow.reconciling)
 
   const toolchainStep = steps.find(step => step.id === 'toolchain')
   const wantInstall = running && toolchainStep?.state === 'todo'
@@ -167,7 +161,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     running: studioActive,
     status
   })
-  const { art, pending: artPending, settled: artDone } = usePageArtState(running || Boolean(canDraft(flow.data)))
+  const { art, pending: artPending, settled: artDone } = usePageArtState(running || (flow.state === 'installing' && flow.data?.studio_route))
   const artSettled = useRef(false)
   if (artDone) artSettled.current = true
   useInstallVerification({ doctor, install, setPolling, studioActive, toolchainStep })
@@ -196,18 +190,13 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const go = useCallback((id, selection = null) => goRef.current(id, selection), [])
   useEffect(() => lendGo(go), [go])
 
-  // Both verification steps can land on Build. Respect later game selections across visits.
-  const landed = useRef(null)
   useLayoutEffect(() => {
-    if (!flow.arrived) return
-    const key = 'buildHandoff:' + flow.data.installation
-    const session = flow.data.session
-    if (landed.current === key + session || stored(ctx, key) === session) return
-    landed.current = key + session
+    if (!handoff) return
+    setLanded(handoffKey + session)
     remember(ctx, workspaceKey(buildCtx, 'buildSelected'), 'new')
-    remember(ctx, key, session)
+    remember(ctx, handoffKey, session)
     goRef.current('build', 'new')
-  }, [ctx, flow.arrived, flow.data?.installation, flow.data?.session])
+  }, [ctx, handoff, handoffKey, session])
 
   const refresh = () => refreshStudio(queryClient, status, isCurrentGateway)
   const gamesChanged = useCallback(() => void queryClient.invalidateQueries({ queryKey: [ID, 'games'] }), [queryClient])
@@ -232,17 +221,17 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     go: leaveOptions,
     isCurrentGateway,
     optionsOpen,
-    page,
+    page: gated ? null : page,
     running
   })
   const retainingPage = retainingBuild || (!running && emulator.playerVisible)
 
+  const libraryScope = JSON.stringify([continuity.metadataScope, buildCtx.workspace])
+  const libraryVisit = useMemo(() => ({ scope: libraryScope }), [libraryScope])
   const shell = {
+    libraryVisit,
     ambientStudio: Boolean(isAmbientStudio),
-    draftFocus,
-    preparing: preparing ? flow.data : null,
-    setupModel: flow.setupModel,
-    ctx: preparing || page === 'build' || page === 'games' ? buildCtx : ctx,
+    ctx: page === 'build' || page === 'games' ? buildCtx : ctx,
     page,
     optionsOpen: showingOptions,
     go,
@@ -275,8 +264,9 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       focused: emulator.bridge.focused,
       rebuilt: emulator.rebuilt,
       capturesOpen: emulator.capturesOpen,
+      onPlayback: emulator.setWatchingClip,
       ask: emulator.ask,
-      fullScreen: () => void emulator.stageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
+      fullScreen: () => void enterFullscreen(emulator.stageRef.current),
       later: () => emulator.setDismissed(emulator.currentBuild),
       reload: () => emulator.setEmu(current => ({ id: emulator.game.id, reload: current.reload + 1 })),
       refresh: () => {
@@ -290,7 +280,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const showPage = !gated && (running || retainingPage)
   const playerTargetValue = useMemo(() => ({ key: continuity.playerTarget, actionsReady, canUseBackend }), [continuity.playerTarget, actionsReady, canUseBackend])
   const statusPanel = running ? null : jsx(NotRunning, { backend, gateway, onRefresh: refresh, refreshing, status }, 'off')
-  const waitingArt = !hasDeferredStyles() && !artSettled.current && artPending && (showPage || preparing)
+  const waitingArt = !hasDeferredStyles() && !artSettled.current && artPending && showPage
   const body = waitingArt
     ? jsx(Working, { quiet: true }, 'art-wait')
     : showPage
@@ -298,12 +288,9 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
           value: playerTargetValue,
           children: jsx(PageView, { page: currentPage, shell }, page === 'build' ? page + buildCtx.workspace : page)
         }, 'page')
-      : preparing ? demo
-        ? jsx(SetupDemo, { flow, ctx }, flow.data.session)
-        : jsx(PageView, { page: pageById('build'), shell }, 'draft')
-      : gated ? jsx(FirstRunScreen, { flow, ctx: buildCtx }, 'first-run') : statusPanel
+      : gated ? null : statusPanel
 
-  const pad = preparing ? (demo ? 'flush' : 'build') : gated ? 'cs-fr-pad' : showPage ? (currentPage.pad ?? null) : null
+  const pad = gated ? 'cs-fr-pad' : showPage ? (currentPage.pad ?? null) : null
   // After onboarding a broken game step is a banner, not the onboarding again.
   const broken = studioActive && settled && !gated ? steps.find(step => !step.complete) : null
   // The player stays mounted (hidden and paused) while another page is shown, so the game is not reloaded.
@@ -312,7 +299,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const stage =
     emulator.showPlayerStage || emulator.frameKey
       ? pageLive
-        ? jsx(PlayerStage, { ctx, frameKey: emulator.frameKey, frameRef, game: emulator.game, gameError: emulator.gameError, onLoad: emulator.onFrameLoad, player: emulator.player, ready: emulator.bridge.frame.ready, stageRef: emulator.stageRef, visible: emulator.playerVisible, over: playerOver }, 'player')
+        ? jsx(PlayerStage, { ctx, frameKey: emulator.frameKey, frameRef, game: emulator.game, gameError: emulator.gameError, onLoad: emulator.onFrameLoad, player: emulator.player, ready: emulator.bridge.frame.ready, retryFrame: emulator.retryFrame, stageRef: emulator.stageRef, visible: emulator.playerVisible, over: playerOver }, 'player')
         : emulator.onEmulator
           ? jsx(PlayerAway, { onBring: () => claimLive('page'), over: playerOver, stageRef: emulator.stageRef, where: 'Playing beside the chat' }, 'player')
           : null
@@ -323,7 +310,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     style: { height: '100%', containerType: 'size' },
     children: jsxs('div', {
       className: 'cs-page',
-      'data-page': preparing ? earlyPage : page,
+      'data-page': gated ? 'setup' : page,
       inert: flow.reconciling || flow.awaiting || undefined,
       style: {
         visibility: flow.reconciling ? 'hidden' : undefined,
@@ -335,21 +322,12 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
         jsx(PageStyle, {}, 'style'),
         !gated && jsx(UpdateDialog, { update: pluginUpdate }, 'update-dialog'),
         jsx(ResetRun, { reset }, 'reset-run'),
-        preparing ? jsx(StudioNav, {
-          pages: pages.filter(item => ['build', 'games', 'emulator'].includes(item.id)),
-          nav: { page: earlyPage },
-          progress: jsx(InstallStatus, { flow, onBuild: demo ? () => setDemoSession(null) : null }, flow.data.operation),
-          onGo: id => setDemoSession(id === 'emulator' ? {
-            session: flow.data.session, installation: flow.data.installation,
-            owner: flow.binding.owner, revision: flow.binding.revision
-          } : null)
-        }, 'early-nav') : gated ? null : jsx(
+        !gated && jsx(
               StudioNav,
               {
                 nav: { page, playing: Boolean(stage && emulator.game && emulator.player.data?.url) },
                 onGo: leaveOptions,
                 onRefresh: refresh,
-                progress: flow.buildReady ? jsx(InstallStatus, { flow }, flow.data.operation) : null,
                 options: {
                   toggle: () => {
                     if (!optionsOpen && doctor.verified) void doctor.refetch()
@@ -371,6 +349,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
             children: [
               jsx(BackgroundLayer, { ctx }, 'background'),
               broken ? jsx(RepairBanner, { step: broken }, 'repair') : null,
+              gated && jsx(FirstRunScreen, { flow, ctx: buildCtx }, 'first-run'),
               body,
               gated || waitingArt ? null : stage,
               !(gated || waitingArt) && pad && canHandoff && emulator.selected && currentPage.BelowPlayer ? jsx(currentPage.BelowPlayer, { shell, canMovePlayer }, 'side') : null,
@@ -383,6 +362,5 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       ]
     })
   })
-  // Setup can render a draft before the normal status query runs.
   return jsx(FeatureFlags.Provider, { value: gated ? flagsOn(flow.data) : fetchedFlags.current, children: contents })
 }

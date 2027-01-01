@@ -214,6 +214,14 @@ await runScenarios([
       check('Load the new build keeps the running frame until its save is kept', () => {
         assert.ok(pageFrame() === first); assert.equal(flushes.get(first).length, 1)
       })
+      await kept(first, false)
+      check('a failed save leaves the current build running', () => {
+        assert.ok(pageFrame() === first); assert.equal(resumed(first), 1)
+      })
+      await says(first, { cs: 'save-recovered' })
+      check('recovering a failed save rechecks progress before loading the pending build', () => {
+        assert.ok(pageFrame() === first); assert.equal(flushes.get(first).length, 2)
+      })
       await kept(first)
       check('then the new build loads in a new frame', () => { assert.ok(pageFrame()); assert.ok(pageFrame() !== first) })
 
@@ -235,6 +243,7 @@ await runScenarios([
       check('a failed save returns Play to the batch, the library game running on', () => {
         assert.ok(!document.querySelector('.cs-bm-play')); assert.ok(document.querySelector('.cs-bm-batch'))
         assert.ok(pageFrame() === second); assert.equal(resumed(second), 2)
+        assert.equal(scenario.notices.at(-1).message, 'Game progress is unsaved.')
       })
       await click('Play', document.querySelector('.cs-bm-batch'))
       check("Benchmark Play opens its player, which takes the game once the library player's save is kept", () => {
@@ -302,15 +311,39 @@ await runScenarios([
       await flushed(false)
       check('a failed save leaves that game playing under its own name', () => {
         assert.ok(frame() === comet); assert.ok(sent.some(command => command.type === 'resume'))
+        assert.ok(scenario.notices.some(notice => /Could not save progress/.test(notice.message)))
         assert.match(playing(), /^Comet Drift /); assert.equal(scenario.storage.emulatorGame, 'aaa111aaa111')
       })
 
+      const beforeTimeout = scenario.notices.length
+      const { ctx } = helpers
+      const schedule = ctx.setTimeout
+      let expire
+      ctx.setTimeout = (fn, ms) => {
+        if (ms !== 2500) return schedule(fn, ms)
+        expire = fn
+        return () => { expire = null }
+      }
       await tab('Games')
       await click('Play', cardOf('Old Orbit'))
+      await act(async () => expire())
+      ctx.setTimeout = schedule
+      await flushed(true)
+      check('a timeout reports once and a late success cannot switch the game', () => {
+        assert.ok(frame() === comet)
+        assert.equal(scenario.notices.length, beforeTimeout + 1)
+        assert.equal(scenario.notices.at(-1).message, 'The player did not confirm the save.')
+        assert.equal(scenario.storage.emulatorGame, 'aaa111aaa111')
+      })
+
+      await tab('Games')
+      await click('Play', cardOf('Comet Drift'))
       await settle()
+      await tab('Games')
+      await click('Play', cardOf('Old Orbit'))
       await flushed(true)
-      await flushed(true)
-      check('a kept save lets the other game play', () => {
+      check('rapid choices take one save and the last game opens without a second flush', () => {
+        assert.equal(sent.filter(command => command.type === 'flush').length, 3) // refusal, timeout, then one successful retry
         assert.ok(frame() && frame() !== comet); assert.match(playing(), /^Old Orbit /); assert.equal(scenario.storage.emulatorGame, 'ccc333ccc333')
       })
     }

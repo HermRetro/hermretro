@@ -46,8 +46,8 @@ export function LegacyGateway({ binding, reload }) {
   return jsxs('section', { className: 'cs-fr-state', children: [
     jsx('h2', { children: 'Load the current HermRetro plugin' }),
     error && jsx('p', { role: 'alert', children: error }),
-    binding?.data.status.restart_needed && jsx('button', { disabled: busy, onClick: load, children: 'Load updated plugin' }),
-    jsx('button', { disabled: busy, onClick: () => host.navigate(PLUGINS_HREF), children: 'Open plugin settings' }),
-    jsx('button', { disabled: busy, onClick: reload, children: 'Check again' })
+    binding?.data.status.restart_needed && jsx('button', { disabled: busy, title: busy ? 'Loading updated plugin…' : undefined, onClick: load, children: 'Load updated plugin' }),
+    jsx('button', { disabled: busy, title: busy ? 'Loading updated plugin…' : undefined, onClick: () => host.navigate(PLUGINS_HREF), children: 'Open plugin settings' }),
+    jsx('button', { disabled: busy, title: busy ? 'Loading updated plugin…' : undefined, onClick: reload, children: 'Check again' })
   ] })
 }

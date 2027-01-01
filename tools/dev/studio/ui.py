@@ -10,7 +10,7 @@ from pathlib import Path
 
 import studio
 
-VERBS = ("time-setup", "time-reopen", "shot", "text", "go", "click", "hover", "scroll", "type", "key", "say", "wait", "idle", "eval", "resize",
+VERBS = ("time-setup", "time-reopen", "endurance", "stress", "shot", "text", "go", "click", "hover", "scroll", "type", "key", "say", "wait", "idle", "eval", "resize",
          "theme", "reload", "errors", "url")  # fmt: skip
 
 
@@ -77,6 +77,16 @@ def request(args) -> tuple[str, dict]:
     limit = {"timeout": args.timeout} if args.timeout else {}  # left out, the browser's own limit for the verb
     if verb in TAKES and not " ".join(rest).strip():
         raise studio.StudioError(f"{verb} takes {TAKES[verb]}")
+    if verb == "stress":
+        if len(rest) != 1 or len(rest[0]) > 3 or not rest[0].isdecimal() or not 2 <= int(rest[0]) <= 100:
+            raise studio.StudioError("stress takes a switch count from 2 to 100")
+        count = int(rest[0])
+        return verb, {"count": count, "timeout": 90 + count * 10}
+    if verb == "endurance":
+        if len(rest) != 1 or len(rest[0]) > 4 or not rest[0].isdecimal() or not 1 <= int(rest[0]) <= 3600:
+            raise studio.StudioError("endurance takes a run length from 1 to 3600 seconds")
+        seconds = int(rest[0])
+        return verb, {"seconds": seconds, "timeout": seconds + 30}
     if verb == "shot":
         return verb, {
             "name": placed(rest[0]) if rest else None,

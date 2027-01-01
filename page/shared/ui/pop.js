@@ -21,7 +21,7 @@ export function useDismiss(open, root, onClose, { event = 'pointerdown', capture
       }
     }
     const key = e => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) {
         if (stopEscape) {
           e.stopPropagation()
         }
@@ -48,16 +48,16 @@ export function useDismiss(open, root, onClose, { event = 'pointerdown', capture
   }, [open, event, capture, target, escape, stopEscape, preventEscape])
 }
 
-export function usePop() {
+export function usePop(onEscape = null) {
   const [open, setOpen] = useState(false)
   const root = useRef(null)
   const closings = useRef(0)
   const close = () => {
     setOpen(false)
-    root.current?.querySelector('button')?.focus()
+    root.current?.querySelector('button')?.focus({ preventScroll: true })
   }
 
-  useDismiss(open, root, () => setOpen(false), { stopEscape: true, onEscape: close })
+  useDismiss(open, root, () => setOpen(false), { stopEscape: true, preventEscape: true, onEscape: onEscape ?? close })
 
   useEffect(() => {
     if (!open) {
@@ -71,7 +71,8 @@ export function usePop() {
       }
     }
 
-    ;(node.querySelector('[aria-checked=true]') ?? node.querySelector(MENU_ITEM))?.focus()
+    const current = node.querySelector('[aria-checked=true]:not(:disabled)')
+    ;(current ?? node.querySelector(`${MENU_ITEM}:not(:disabled)`))?.focus()
     node.addEventListener('focusout', left)
 
     return () => {

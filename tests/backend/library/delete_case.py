@@ -37,7 +37,14 @@ class DeleteCase(unittest.TestCase):
         return Path(profile).parents[1] if profile else self.profile_home
 
     def plan(self, game, root):
-        return deletion.plan(game, root, self.registry.load(), games=paths.games_dir(), home_of=self.home_of)
+        return deletion.plan(
+            game,
+            root,
+            self.registry.load(),
+            games=paths.games_dir(),
+            home_of=self.home_of,
+            library=self.registry.directory,
+        )
 
     def delete(self, game, root, part, revision=None):
         revision = revision or self.plan(game, root)["revision"]

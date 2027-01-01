@@ -1,4 +1,4 @@
-import { atom, host, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
+import { atom, host, useEffect, useMemo, useQuery, useQueryClient, useValue } from '#sdk'
 import { recordAction } from '#areas/chromatic/index.js'
 import { openEmulator } from '#areas/player/index.js'
 import { ID } from '#core/ids.js'
@@ -67,7 +67,7 @@ export function useDeviceOps(ctx, games) {
   const queryClient = useQueryClient()
   const follow = useValue(FOLLOW)
   const removals = useValue(REMOVED)
-  const shelf = (games ?? []).filter(game => game.deviceOp).map(game => ({ ...game.deviceOp, game: game.id }))
+  const shelf = useMemo(() => (games ?? []).filter(game => game.deviceOp).map(game => ({ ...game.deviceOp, game: game.id })), [games])
   const status = useQuery({
     queryKey: [ID, 'deviceInstall', removals],
     queryFn: () => askDevice('status'),
@@ -81,8 +81,8 @@ export function useDeviceOps(ctx, games) {
     refetchOnWindowFocus: false,
     retry: false
   })
-  const fresh = status.data?.ok === true ? Object.values(status.data.records ?? {}).filter(record => record?.game) : []
-  const ops = Object.fromEntries([...shelf, ...fresh].map(record => [record.game, record]))
+  const fresh = useMemo(() => status.data?.ok === true ? Object.values(status.data.records ?? {}).filter(record => record?.game) : [], [status.data])
+  const ops = useMemo(() => Object.fromEntries([...shelf, ...fresh].map(record => [record.game, record])), [shelf, fresh])
 
   useEffect(() => {
     if (follow > 0) {

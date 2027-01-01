@@ -270,7 +270,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   scenario.byMethod['prompt.submit'] = params => { log.push(['submit', params.text]); return { status: 'queued' } }
   log.length = 0
   await tap('Send feedback')
-  const recorded = () => Object.values(scenario.storage.playtest[frog.id])
+  const recorded = () => Object.values(scenario.storage.playtest).flat().map(row => row.answers)
   check('a retry after the card closed still records what was reported', () => {
     assert.deepEqual(log.map(([kind]) => kind), ['submit'])
     assert.match(log[0][1], /jump.png.*Is the jump right\?/s)

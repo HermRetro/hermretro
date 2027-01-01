@@ -19,6 +19,7 @@ class RestoreConcurrency(RestoreCase):
 
         self.assertEqual((answer.get("code"), answer["changed"], answer["removed"]), ("PARTIAL", 0, 1))
         self.assertEqual(self.keep.read_bytes(), b"editor")
+        self.assertEqual(answer["backupAt"], int(answer["backup"]))
 
     def test_an_editor_save_during_the_last_ancestor_scan_is_not_deleted(self):
         added = self.keep.parent / "added.txt"
@@ -165,5 +166,6 @@ class RestoreConcurrency(RestoreCase):
         self.assertEqual((reused["id"], reused["reason"], reused["buildRefs"]), (saved["id"], "build", [ref]))
         self.assertEqual(reused["backup"]["from"], "1000")
         self.assertGreater(reused["backup"]["at"], reused["at"])
+        self.assertEqual(answer["backupAt"], reused["backup"]["at"])
         self.assertTrue(self.restore(id=answer["backup"])["ok"])
         self.assertEqual(self.keep.read_bytes(), b"new")

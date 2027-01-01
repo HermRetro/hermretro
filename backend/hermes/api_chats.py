@@ -33,7 +33,9 @@ _CHAT_ENV = {
 }
 
 
-def run_profile_command(profile_home: Path, *arguments: str, timeout: float = 180) -> subprocess.CompletedProcess[str]:
+def run_profile_command(
+    profile_home: Path, *arguments: str, timeout: float = 180, disable_lazy_installs: bool = False
+) -> subprocess.CompletedProcess[str]:
     """Run the local Hermes CLI in the requested profile, even with a different saved active profile."""
     import hermes_sdk
 
@@ -44,6 +46,8 @@ def run_profile_command(profile_home: Path, *arguments: str, timeout: float = 18
     }
     # A named profile is already pinned by its path. A root home needs the pin to skip active_profile.
     env.update(HERMES_HOME=str(profile_home), HERMES_GATEWAY_PROFILE_PIN="1")
+    if disable_lazy_installs:
+        env["HERMES_DISABLE_LAZY_INSTALLS"] = "1"
     # A shell launcher can belong to another Hermes release. Stay in the serving one, which its
     # Python finds only by path, and keep the working directory out of Python imports.
     env["PYTHONPATH"] = str(Path(hermes_sdk.__file__).parents[1])

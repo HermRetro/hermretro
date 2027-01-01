@@ -7,7 +7,7 @@ from functools import partial
 from unittest.mock import Mock, patch
 
 from backend.build import modes
-from backend.build.gateway.playtest_tools import PLAYTEST_TOOL
+from backend.build.gateway.playtest_schema import PLAYTEST_TOOL
 from backend.features import FEATURES
 from backend.hermes import catalog, contracts, declare, host, image_access, scope, results
 from backend.library.gateway import component_tools, hooks
@@ -640,7 +640,7 @@ class EngineScope(unittest.TestCase):
             progress.assert_called_once()
 
     def test_long_descriptions_match_smaller_lookups_for_every_engine(self):
-        schemas = catalog.described_here(declare.collect("backend", FEATURES).tools)
+        schemas = declare.described_here(declare.collect("backend", FEATURES).tools)
         names = [
             "chromatic_session_status",
             "chromatic_project_inspect",
@@ -685,7 +685,7 @@ class EngineScope(unittest.TestCase):
 
     def test_long_description_requests_use_one_scoped_dispatch(self):
         tools = declare.collect("backend", FEATURES).tools
-        schemas = catalog.described_here(tools)
+        schemas = declare.described_here(tools)
         discover = partial(catalog.discovery, schemas=schemas)
         names = [
             "chromatic_" + name

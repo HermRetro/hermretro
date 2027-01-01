@@ -36,6 +36,7 @@ await runScenarios([
         { slug: 'openrouter', name: 'OpenRouter', authenticated: true, total_models: 1, models: ['script'] },
         { slug: 'custom:openrouter', name: 'Router', authenticated: true, is_user_defined: true, aliases: ['custom:openrouter', 'custom:router', 'router'], total_models: 1, models: ['script'] },
         { slug: 'lab', name: 'Off', authenticated: true, is_user_defined: true, aliases: ['custom:lab', 'custom:off', 'lab', 'off'], total_models: 1, models: ['x-1'] },
+        { slug: 'connected', name: 'Connected', authenticated: true, models: [] },
         { slug: 'off', name: 'Signed Out Co', authenticated: false, models: ['x-1'] }] })
       scenario.sets = []
       scenario.byMethod['config.set'] = params => { scenario.sets.push(params); return { key: params.key, value: params.value } }
@@ -87,8 +88,21 @@ await runScenarios([
         assert.deepEqual(scenario.sets.at(-1), { session_id: 'rt-of-st-old', key: 'reasoning', value: 'medium' })
         assert.match(chip().textContent, /GPT-6\.1 Sol·Medium/)
       })
+      const field = pop().querySelector('input')
+      await act(async () => {
+        field.dispatchEvent(new dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'Escape', isComposing: true }))
+      })
+      assert.ok(pop(), 'cancelling text composition leaves the picker open')
       await key('keydown', 'Escape')
-      check('Escape closes the panel', () => { assert.ok(!pop()) })
+      check('Escape closes the panel and returns to the model button', () => {
+        assert.ok(!pop())
+        assert.ok(dom.window.document.activeElement === chip())
+      })
+      await act(async () => chip().click())
+      const composer = conversation.node.querySelector('textarea[aria-label="Message Hermes"]')
+      await act(async () => pop().querySelector('input').focus())
+      await act(async () => composer.focus())
+      assert.ok(!pop() && dom.window.document.activeElement === composer, 'leaving the picker keeps focus on the destination')
       // While HermRetro works, a pick waits for the turn to end.
       await typeInto(conversation.node.querySelector('textarea[aria-label="Message Hermes"]'), 'add a boss')
       await click('Send', conversation.node.querySelector('.cs-b-comp'))
@@ -207,6 +221,12 @@ await runScenarios([
       await settle()
       check('a conversation on a legacy custom endpoint is that endpoint, not the built-in before it', () => {
         assert.equal(pop().querySelector('.cs-b-mp-prov[aria-pressed="true"]').getAttribute('aria-label'), 'Router')
+      })
+      await act(async () => { emit({ type: 'session.info', session_id: 'rt-of-st-old', payload: { model: 'x-1', provider: 'connected' } }) })
+      await settle()
+      check('a connected provider with no models is not described as signed out', () => {
+        assert.match(chip().textContent, /Model unavailable/)
+        assert.doesNotMatch(chip().textContent, /signed out/)
       })
       // A provider that is no longer signed in, though a custom endpoint's display name gives it the same alias.
       await act(async () => { emit({ type: 'session.info', session_id: 'rt-of-st-old', payload: { model: 'x-1', provider: 'off' } }) })

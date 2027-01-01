@@ -40,10 +40,9 @@ items (or the first item's `verb`), and Esc Back always. Running or opening a ro
 cursor on it first. Moving the mouse over a row points the cursor at it; a row the keys scroll under a still mouse is not pointed.
 The cursor is remembered apart from whether it shows: it shows while the mouse is over its row or after a key the menu takes,
 goes the moment the mouse leaves that row, and the menu, a tab clicked and a screen a click opens start with nothing shown. While
-nothing shows, ↑ or ↓ shows the remembered row without moving, and ← and → are left alone. On a row that is not the highlighted
-one, a focused button's Enter keydown and Space keyup are cancelled, so the keys never act on it; a click of any kind acts.
+nothing shows, ↑ or ↓ shows the remembered row without moving, and ← and → are left alone. Tabbing into a row moves the highlight to its button. Enter and Space activate that button once.
 A touch leaving a row keeps it. A button the mouse focused gives its focus back to the box when the mouse
-leaves its row, whatever key was pressed since; a button the keys focused keeps it.
+leaves its row, whatever key was pressed since; a button the keys focused keeps focus and its row highlight.
 A screen opened by a mouse click (`detail > 0`) starts hidden, one opened by a key shown.
 
 The four built-in tabs are:
@@ -67,7 +66,7 @@ Every kind also takes `note`, a short quiet line under its label that wraps when
 |---|---|---|
 | `choiceRow({ id, label, choices, current, choose, locked })` | ◀ value ▶ | `choices` are `{ id, label }`; `choose(id)`; `locked` shows the value with no arrows |
 | `toggleRow({ id, label, on, set, locked })` | ◀ On/Off ▶ | `set(boolean)` |
-| `actionRow({ id, label, value, run })` | value ▶ | ↵ or a click on its ▶ runs `run`; a null `run` shows no ▶ |
+| `actionRow({ id, label, value, run })` | value ▶ | ↵ or a click on its value or ▶ runs `run`; a null `run` shows no ▶ |
 | `screenRow({ id, label, value, screen })` | value ▶ | ↵ or a click opens `screen` |
 | `infoRow({ id, label, value })` | value | read-only |
 | `itemRow({ id, label, value, picked, choose, verb, choices, current, switchTo })` | ✓ value | an entry of a list screen, chosen with ↵ or a click; `verb` names ↵ in the hints (default Choose); `choices`, `current` and `switchTo` give it ←→ as `choiceRow`; a `picked` that is not a boolean shows the value plain, in its `tone` |

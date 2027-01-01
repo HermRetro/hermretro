@@ -7,7 +7,7 @@ import { questionFor } from './feedback.js'
 import { checkLine } from '#pages/build/chat/report.js'
 
 /** Builds kept per game; older ticks are dropped. */
-const KEPT_BUILDS = 12
+export const KEPT_BUILDS = 12
 
 const keyOf = text => String(text).trim().toLowerCase()
 

@@ -12,11 +12,68 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "ci"))
 
 import desktop_install_check as desktop
+import studio_check
 
 
 class DesktopInstall(unittest.TestCase):
     def setUp(self):
         isolated_home(self)
+
+    def test_profile_creation_keeps_studio_only_modules_out_of_the_installer(self):
+        with patch.object(studio_check, "sys") as interpreter:
+            interpreter.modules = {"example.backend.setup": object(), "example.backend.setup.first_run": object()}
+            self.assertEqual(studio_check.installer_modules(), 2)
+            for name in ("library", "publish", "hermes.host"):
+                with patch.dict(interpreter.modules, {f"example.backend.{name}": object()}):
+                    with self.assertRaisesRegex(SystemExit, "studio-only"):
+                        studio_check.installer_modules()
+
+    def test_studio_startup_defers_implementations_in_its_own_namespace(self):
+        with patch.object(studio_check, "module") as module, patch.object(studio_check, "sys") as interpreter:
+            module.return_value.__name__ = "example.backend.system.paths"
+            interpreter.modules = {
+                "example.backend.system.paths": object(),
+                "example.backend.library.gateway.tools": object(),
+                "other.backend.player.server": object(),
+            }
+            self.assertEqual(studio_check.startup_modules(), 2)
+            for name in (
+                "player.server",
+                "history.rpcs",
+                "publish.gateway.export_game",
+                "contributions.service",
+                "hermes.catalog",
+                "library.gateway.project_script",
+                "build.gateway.playtest_tools",
+                "build.gateway.report_tools",
+            ):
+                with self.subTest(name=name), patch.dict(interpreter.modules, {f"example.backend.{name}": object()}):
+                    with self.assertRaisesRegex(SystemExit, "before first use"):
+                        studio_check.startup_modules()
+
+    def test_diagnostic_reopens_the_same_game_again_in_a_fresh_uninstrumented_process(self):
+        for trace in (False, True):
+            with (
+                self.subTest(trace=trace),
+                patch.dict(os.environ, {"HERMRETRO_TEST_TRACE": "1"} if trace else {}, clear=True),
+                patch.object(studio_check, "TRACE", trace),
+                patch.object(studio_check, "measure") as measure,
+                patch.object(subprocess, "run") as run,
+                patch("builtins.print"),
+            ):
+                studio_check.exercise_studio(25, "fresh")
+                play, *reopens = run.call_args_list
+                self.assertEqual(play.args[0][-2:], ["play", "fresh"])
+                self.assertEqual(len(reopens), 2 if trace else 1)
+                self.assertEqual(measure.call_count, len(reopens))
+                for i, launch in enumerate(reopens):
+                    env = launch.kwargs["env"]
+                    self.assertEqual(launch.args[0][-2:], ["reopen", "fresh"])
+                    self.assertTrue(launch.kwargs["check"])
+                    self.assertEqual(env["HERMES_HOME"], play.kwargs["env"]["HERMES_HOME"])
+                    self.assertIn("HERMRETRO_TEST_OPENED", env)
+                    self.assertEqual("HERMRETRO_TEST_TRACE" in env, trace and i == 0)
+                    self.assertEqual(measure.call_args_list[i].args[0], "reopen saved game")
 
     def test_preflight_is_explicit_and_uses_the_disposable_home(self):
         with patch.object(subprocess, "run") as run:

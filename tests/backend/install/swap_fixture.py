@@ -15,12 +15,18 @@ class FakeRegistry:
 
     def __init__(self, fail=None):
         self.calls, self.fail = [], fail
+        self.directory = paths.library_dir()
+
+    def load(self):
+        return {"games": {}}
 
     def __getattr__(self, name):
         def record(*args, **kwargs):
             self.calls.append((name, *args))
             if name == self.fail:
                 raise OSError(f"{name} failed")
+            if name == "upsert":
+                return {"projectRoot": args[0]}
             return ("old-id", "new-id") if name == "move" else None
 
         return record

@@ -278,15 +278,6 @@ def _described(args, policy):
 DESCRIBE_LIMIT = 10
 
 
-def described_here(tools):
-    """The studio's own unconditional descriptions, which can complete a long tool_describe."""
-    return {
-        tool.name: {key: tool.schema[key] for key in ("description", "parameters")}
-        for tool in tools
-        if tool.check_fn is None and tool.name.startswith("chromatic_")
-    }
-
-
 def _describe(args, schemas, policy):
     """Hermes describes ten tools in one call. Leave host and conditional tools to that call."""
     names = args.get("names") if isinstance(args, dict) else None

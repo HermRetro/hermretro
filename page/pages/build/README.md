@@ -28,7 +28,8 @@ In a fresh ModRetro **Build it** draft, `new-game/rom-picker.jsx` accepts one .g
 The selection stays in memory until the first message. After the studio reserves the conversation,
 `chat/rom.js` transfers the bytes through `game_inspect` in 192 KiB chunks. The model receives a
 read-only inspection handle for this conversation. Switching to Guided or another engine clears
-the selection. A failed transfer or submission leaves the draft ready to retry in a fresh session.
+the selection. A failed transfer or definite refusal leaves the draft ready to retry in a fresh session.
+A missing acknowledgement keeps the same conversation, submission ID and inspection handle.
 
 `player/use-inline-player.js` refreshes the launch card when the selected game has a new presentation and its
 conversation is idle. A New Game conversation can receive its first presentation before the library lists
@@ -54,7 +55,7 @@ project cover and publishing checks untouched.
 not sent) and `emulator.presented` (refreshes the presented game in its conversation). The Games cover action separately opens the game
 with `shell.go('build', game.id)`.
 
-**Slots:** declares `build.gameActions` for the selected game's header. Games contributes Share there. Its Fix in Chat uses the active conversation sender and normal reply queue without editing the composer.
+**Slots:** declares `build.gameActions` for the selected game's header. Games contributes Share there. Fix in Chat appends the selected game's findings to its unsent draft. The user chooses when to send it.
 Its Publish tab follows the same Discover setting as Share on Games.
 
 **Exposes** (`index.js`): `isBuildSession(runtimeId)` and `buildShowing()`, for the Emulator page's tab beside the chat.
@@ -66,7 +67,10 @@ Replacing the listeners preserves queued tokens, open-request checks and the ret
 Final disposal cancels queued renders and prompt timers and releases each connection, including handles
 still being acquired. Replies from those checks cannot update the chat, apply held model choices or
 restart polling after disposal. Disposal also detaches live sessions and invalidates pending opens.
-Selecting a conversation again retains its current studio route and reloads the transcript. A failed
+Selecting a conversation again retains its current studio route and reloads the transcript.
+Status checks back off on a lost connection. If a turn finished offline, Build reads its history
+before releasing the next queued reply. An unfinished compiler step has an unknown outcome until
+Hermes supplies a result. A successful presentation can still show a playable copy. A failed
 submission stays available for retry with its attachments. Only an attached running turn can show
 prompt controls, and a fresh check restores questions and approvals that are still open.
 `transcript/step-words.js` reads backend tool labels and hidden steps from `#core/tool-words.js`. Change
@@ -91,21 +95,41 @@ turn's key is its place among the turns (`deriveTurns`). A trace that opens or c
 (`transcript/fold-body.js`); one already there when its turn is drawn does not.
 
 **Drafts.** Build restores the selection and New Game idea once setup identifies the studio.
+During first-run preparation the same New Game composer accepts local edits. Its setup controls show profile progress and then the studio model picker. Sending and attaching a ROM wait for the connected Build page.
 A workspace follows the connection, studio profile, installation and setup session through tool repairs.
 `composer/draft.js` stores up to 20 unsent messages of up to 32,768 UTF-16 code units each in
-`buildDrafts`. Longer edits, attachments and game drafts without a stable game identity stay in memory. Binding moves an edit from its game to its
-conversation. The transcript taking a message clears only that edit, including when the transcript offers Retry.
+`buildDrafts`. Saved drafts include bounded attachment references. Thumbnails, files, longer edits and
+game drafts without a stable game identity stay in memory. Binding moves an edit from its game to
+its conversation. The transcript taking a message clears only that edit. The `buildDelivery` record
+keeps the original prompt and submission ID for manual retry until Hermes confirms receipt.
 
 During a turn the composer saves replies in `buildQueue` for this connection, workspace and conversation
 (`chat/queue.js`). **Send now** delivers one as a follow-up. The queue listener in `chat/send-queued.js`
 sends the others in order when idle, including after switching games or reopening a saved conversation.
-Messages already held by Hermes stay in its queue.
+Local unsent replies can be edited, moved or removed. Only attachment references go into storage.
+A separate `buildQueueEdit` record restores an open editor after reload. The original reply waits
+until Save (Ctrl/Cmd+Enter) or Cancel (Escape). If the turn ended while editing, the queue stays
+paused until Resume queue. Dismissing a failed submit also leaves later messages paused.
+A model cost confirmation belongs to that selection. Choosing another model discards the old
+question. Canceling a model switch leaves queued replies paused.
+Stop pauses local replies before requesting
+`session.interrupt` with `hold_queue`. Resume queue releases a Hermes hold through `prompt.resume_queue`
+before resuming local delivery. Messages already held by Hermes stay in its queue.
 
-**Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the Settings menu's Build tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft, also editable during first-run setup before a model is selected), `buildStartWith` (`build` or `plan`, how New Game starts, set in the Build tab), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the Settings menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
+**Playtest feedback.** The checklist records the played build's identity, conversation and studio. A
+reused build number cannot inherit another version's checkmarks. Earlier unresolved reports in
+the same conversation return as rechecks. Unverified legacy answers stay out of the checklist.
+Only accepted feedback updates checkmarks. A failed local read or write leaves existing history alone.
+The agent receives the test plan ID alongside a custom question. Answers sharing an identical screenshot
+refer to one file by item number. Annotations share the build and frame details when the message is sent,
+so removing the first mark leaves the others in context.
+
+**Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the Settings menu's Build tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft), `buildStartWith` (`build` or `plan`, how New Game starts, set in the Build tab), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the Settings menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
 
 **Tests:** `tests/page/pages/build/page-build.test.mjs` (New Game, streamed conversation, selection, redirects and the shelf),
 `tests/page/pages/build/chat/page-build-rom.test.mjs` and `tests/page/pages/build/chat/rom.test.mjs` (ROM selection, transfer, retry, connection changes and history),
 `tests/page/pages/build/transcript/page-build-queue.test.mjs` (Send now, recovery and automatic delivery),
+`tests/page/pages/build/transcript/page-build-reliability.test.mjs` (Stop, queue editing, resume and late receipts),
 `tests/page/pages/build/transcript/page-build-transcript.test.mjs` (traces, media, far turns, interrupted conversations, reattach and unfinished turns),
 `tests/page/pages/build/transcript/build-transcript-unit.test.mjs` (call history, traces, turn keys and steps),
 `tests/page/pages/build/transcript/build-thought.test.mjs` (a thought's two lines and its fold),
@@ -114,7 +138,7 @@ Messages already held by Hermes stay in its queue.
 `tests/page/pages/build/player/page-build-player-flow.test.mjs` (presentations, binding, reconnects, game switches, speed, saves and artwork),
 `tests/page/pages/build/page-build-models.test.mjs` (model picker, routing, fallbacks, gateway switching, selected providers and logos),
 `tests/page/pages/build/page-build-plan.test.mjs` (Guided mode, cards, switching, contributions and plugin install),
-`tests/page/pages/build/page-build-history.test.mjs` (Builds menu, history restores, legacy snapshots and Undo redraw),
+`tests/page/pages/build/page-build-history.test.mjs` (Builds menu, missing and unbound snapshots, history restores and Undo redraw),
 `tests/page/pages/build/page-build-viewer.test.mjs` (art popup, asking for changes, Guided mode Art card and report images),
 `tests/page/areas/models/build-model-player-unit.test.mjs` (model catalog reads and player frame helpers),
 `tests/page/app/page-shell-return.test.mjs` (model/provider recovery and live reopen),
@@ -229,14 +253,14 @@ are tiles. A piece opens the art popup on it, an animation on that state (the op
 |---|---|---|
 | The game's title and the game switcher (its menu of games, the library view, the right-click menu, and the "N needs you" / "N working" / new-reply marks for other games) | `header/switcher.js` `BuildSwitcher` (`switcherEntries` gives its rows) | `.cs-b-sw*`, `.cs-b-ctx`, `.cs-b-needs`, `.cs-b-others`, `.cs-b-otherdot` |
 | The status pill (working, up to date, edited since a build, failed, outcome unknown, no builds yet) | `header/builds-menu.js` `BuildPill` | `.cs-b-pill*` |
-| The Builds menu (the conversation's builds, Show and Restore) | `header/builds-menu.js` `BuildsMenu` | `.cs-b-brow*`, `.cs-b-sw-pop.cs-b-builds` |
+| The Builds menu (Show, Preview, Restore and Undo restore) | `header/builds-menu.js` `BuildsMenu` and `header/build-history.jsx` `BuildHistory` | `.cs-b-brow*`, `.cs-b-sw-pop.cs-b-builds` |
 
 Their styles are in `build.css.js` (`HEADER_CSS`; narrow-window and reduced-motion changes in
 `BUILD_RESPONSIVE_CSS`); the header row itself, `.cs-b-head`, is in `transcript/transcript.css.js`.
 `build-page.js` is near the size limit (`tests/repo/test_layout.py`: a warning above 400 lines, a failure above 600),
 so a new header part goes in its own file in `header/`, with a row in the table above.
 
-`snapshotFor` (`header/build-snapshots.js`) matches ROM builds using the result's `buildRef`. When the compact
+`snapshotLookup` (`header/build-snapshots.js`) indexes ROM builds once per listing by the result's `buildRef`. When the compact
 transcript omits the result body, it requires the call ID and exact tool-result timestamp confirmed
 by the `builds` RPC for the bound conversation. A later single-file probe in the same turn leaves
 the confirmed game build and its restore point in place. A turn containing only probes shows the
@@ -244,10 +268,15 @@ last attempt without a restore point. Compact ROM results without that evidence
 show an unknown outcome. A raw validation error from a single wrapped tool call is paired with that step by
 its outer call ID. When Hermes rejects a batch, the trace shows the error once on its first visible
 step. Each member keeps its failed state for build history. Optimistic follow-ups in a running turn share the original request's work and build.
-Legacy snapshots that have no exact match and before-restore backups get their own dated Restore rows.
-The confirmation restores the chosen snapshot by ID.
-`header/build-restore.js` submits a rebuild after a complete restore. It reports an incomplete restore with
-the backup ID and reports a failed rebuild submission separately.
+Dated rows include other chats' saved builds and before-restore backups. Current compares the ready game's
+ROM digest and file revision. The closed header checks one reference. The open menu initially mounts
+up to 24 rows, reserving room for dated copies and the latest Undo restore. Show more expands each
+group independently. Arrow keys, Home and End move between actions. Escape steps back from a preview
+or cancels confirmation before closing the menu. `header/build-preview.js` releases its guest when
+closed, on a timeout or mismatch, or when a cancelled request eventually answers.
+`header/build-restore.js` requests a comparison when selecting Restore or Undo restore. Confirmation
+sends the comparison back to detect intervening edits. A complete restore requests a rebuild.
+Retry rebuild resends only that request. An incomplete restore reports the backup time.
 
 ## Adding a tab here
 

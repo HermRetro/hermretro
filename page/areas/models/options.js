@@ -2,6 +2,7 @@ import { atom, host, useEffect, useLayoutEffect, useMemo, useRef, useQuery, useQ
 import { callStudioOnly, fetchWhileCurrent } from '#core/backend.js'
 import { ID } from '#core/ids.js'
 import { activeVisit, ambientStudioRevision, routeRevisions, routingVisit, studioConnection, studioTarget } from '#core/routing.js'
+import { takeModelRefresh } from './list.js'
 import { catalogRead } from './catalog.js'
 
 // A sign-in or plugin change may happen outside this window. Only refresh
@@ -49,7 +50,11 @@ export function useModelOptions(runtime, needed = true, visit = sessionCatalog) 
   const enabled = needed && gateway === 'open' && Boolean(target)
   const current = () => visit.get() === generation && studioConnection() === source && routingVisit() === owner && routeRevisions.get() === revision && ambientStudioRevision.get() === studio
   const read = catalogRead(client, key, () => source,
-    () => callStudioOnly('model.options', runtime ? { session_id: runtime } : {}, 30_000, { spawnPriority: 'foreground' }), current)
+    () => {
+      const params = runtime ? { session_id: runtime } : {}
+      if (takeModelRefresh(source)) params.refresh = true
+      return callStudioOnly('model.options', params, 30_000, { spawnPriority: 'foreground' })
+    }, current)
 
   const queryFn = query => fetchWhileCurrent(query, current, read.queryFn)
   const query = useQuery({

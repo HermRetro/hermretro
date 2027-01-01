@@ -5,7 +5,7 @@ import { STAGE_NAMES, PICKED_STAGES } from './plan-view.js'
 import { PlaytestInvite } from './playtest-invite.jsx'
 import { Decisions, Preferences } from './decisions.jsx'
 import { Sound } from './sound.jsx'
-import { AssetPopup } from '#pages/build/viewer/asset-popup.js'
+import { AssetPopup, useAssetPopup } from '#pages/build/viewer/asset-popup.js'
 import { OpenAsset } from '#pages/build/viewer/stage.js'
 import { Card, Primary, Tabs } from './review-card.jsx'
 import { BriefChoices, BriefTitle } from './examples/brief-choices.jsx'
@@ -66,7 +66,7 @@ export function GuidedReview({
     choices.filter((key) => (presentation ? card[key] : card.options).length === 1).map((key) => [key, 0])
   ))
   const skip = plan.delegated
-  const [asset, inspect] = useState(null)
+  const [asset, inspect] = useAssetPopup(game, game?.session?.storedId, game?.projectRoot)
   const [audio, selectAudio] = useState({})
   const [changes, revise] = useState({})
   const sounds = Object.keys(soundNames).filter((kind) => card.sounds?.[kind]?.length)

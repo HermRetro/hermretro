@@ -176,6 +176,7 @@ export const cssMinify = ts => ({
 
 export const CRITICAL_CSS = new Set([
   'page/shared/styles/base.css.js',
+  'page/shared/styles/new-game.css.js',
   'page/shared/styles/responsive.css.js',
   'page/shared/ui/working.css.js',
   'page/app/shell.css.js',

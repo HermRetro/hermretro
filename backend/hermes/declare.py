@@ -43,8 +43,8 @@ def on_studio_start(function: Callable):
 
 @dataclass(frozen=True)
 class Tool:
-    """``handler(args, **kwargs)``, or ``make(ctx)`` returning the handler. ``step_words``: (while it runs, once it is
-    done) for the Build page's step list; None hides the step."""
+    """``handler(args, **kwargs)``, ``make(ctx)`` at activation, or ``load()`` returning the handler on first use.
+    ``step_words``: (while it runs, once it is done) for the Build page's step list; None hides the step."""
 
     schema: dict
     handler: Callable | None = None
@@ -53,6 +53,7 @@ class Tool:
     emoji: str = "🎮"
     check_fn: Callable | None = None
     approval_actions: tuple[str, ...] = ()
+    load: Callable[[], Callable] | None = None
 
     @property
     def name(self) -> str:
@@ -60,6 +61,15 @@ class Tool:
 
     def handler_for(self, ctx) -> Callable:
         return self.make(ctx) if self.make is not None else self.handler
+
+
+def described_here(tools):
+    """The studio's own unconditional descriptions, which can complete a long tool_describe."""
+    return {
+        tool.name: {key: tool.schema[key] for key in ("description", "parameters")}
+        for tool in tools
+        if tool.check_fn is None and tool.name.startswith("chromatic_")
+    }
 
 
 def chain(callbacks: list[Callable]) -> Callable:

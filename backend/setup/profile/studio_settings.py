@@ -123,6 +123,12 @@ def current_studio(target: Path, marker: dict | None, workspace: Path) -> bool:
         return False
 
 
+def defaults_current(profile_home: Path) -> bool:
+    """One activation-local read can rule out all three config migrations. Never authorize a write from it."""
+    config = hermes_api.read_profile_config(profile_home)
+    return not (compaction_cap_due(config.get("compression")) or turn_limit_due(config) or memory_keys_due(config))
+
+
 def refresh_compaction_cap(profile_home: Path) -> bool:
     """So the profile gets each release's cap however the plugin was updated, as ``studio_profile.refresh_soul`` does
     the SOUL."""

@@ -354,6 +354,14 @@ def completed(root, mode, commit, swapped, seen=None):
         raise InstallError("UPDATED", "The game changed. Refresh Games to see the result.", changed=True) from error
 
 
+def register_copy(root: Path, registry: Registry) -> str:
+    """A stopped install can leave an unregistered folder. Keep it for recovery, never report it as playable."""
+    identifier = game_id(root)
+    if not registry.upsert(str(root), only_if_missing=True) or registry.registered_root(identifier) != root.resolve():
+        raise InstallError("IO_ERROR", f"Could not add {root.name} to the library. Check the games folder.")
+    return identifier
+
+
 def done(root: Path, mode: str, commit: str | None, *, changed: bool) -> dict:
     return {
         "ok": True,

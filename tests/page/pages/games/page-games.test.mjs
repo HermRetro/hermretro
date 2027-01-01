@@ -391,9 +391,11 @@ await runScenarios([
       await tab('Games')
 
       const plans = {
-        [ALONE.id]: { ok: true, choices: [{ part: 'everything', ok: true }], trash: { ok: true }, chats: [], kept: [], busy: false, revision: 'rev-alone' },
+        [ALONE.id]: { ok: true, choices: [{ part: 'everything', ok: true }], trash: { ok: true }, chats: [], kept: [], busy: false, revision: 'rev-alone',
+          filesRevision: 'alone', source: false, saves: true, previous: false },
         [BOTH.id]: { ok: true, choices: [{ part: 'game', ok: true }, { part: 'source', ok: false, code: 'NO_CHECKED_ROM' }, { part: 'everything', ok: true }],
-          trash: { ok: true }, chats: [], kept: [], busy: false, revision: 'rev-both' }
+          trash: { ok: true }, chats: [{ targets: ['own'] }, { targets: [] }], kept: [{ targets: ['shared'] }], busy: false, revision: 'rev-both',
+          filesRevision: 'both', source: true, saves: true, previous: true }
       }
       const deletes = []
       scenario.byMethod['plugin.hermretro.game_delete'] = params => {
@@ -403,13 +405,35 @@ await runScenarios([
       }
       const dialog = () => doc.querySelector('[role="dialog"] .cs-delete')
       const dialogButtons = () => [...dialog().querySelectorAll('button')].map(node => [node.textContent, node.disabled])
+      const lists = () => [...dialog().querySelectorAll('section')].map(row => [row.querySelector('h4').textContent, ...[...row.querySelectorAll('li')].map(item => item.textContent)])
       await click('Delete', await menu('Both'))
       await settle()
-      check('Delete asks Delete <title>? with the game\'s choices, one that cannot run disabled with its reason, and Cancel', () => {
+      check('Delete defaults to the ROM and shows only what that choice moves', () => {
         assert.equal(dialog().querySelector('h2').textContent, 'Delete Both?')
-        assert.deepEqual(dialogButtons(), [['Game', false], ['SourceIts checked ROM is gone', true], ['Both', false], ['Cancel', false]])
+        assert.deepEqual(dialogButtons(), [['ROM', false], ['Source', false], ['Everything', false], ['Cancel', false], ['Delete ROM', false]])
+        assert.equal(dialog().querySelector('[aria-pressed=true]').textContent, 'ROM')
+        assert.deepEqual(lists(), [['Moved to Trash', 'ROM and build files', 'Previous version']])
       })
-      await click('Game', dialog())
+      await click('Source', dialog())
+      check('a blocked choice can be inspected, with a visible reason and no way to confirm it', () => {
+        assert.deepEqual(dialogButtons().at(-1), ['Delete source', true])
+        assert.equal(dialog().querySelector('[role=status]').textContent, 'Its checked ROM is gone')
+        assert.deepEqual(lists(), [
+          ['Permanently deleted', 'Build history', 'Image versions', '1 chat'],
+          ['Moved to Trash', 'Project files', 'Previous version']
+        ])
+      })
+      await click('Everything', dialog())
+      check('only a whole delete removes progress, and changing the selection never starts the job', () => {
+        assert.deepEqual(dialogButtons().at(-1), ['Delete everything', false])
+        assert.deepEqual(lists(), [
+          ['Permanently deleted', 'Saved progress and backups', 'Build history', 'Image versions', '1 chat'],
+          ['Moved to Trash', 'Game folder', 'Previous version']
+        ])
+        assert.equal(deletes.length, 0)
+      })
+      await click('ROM', dialog())
+      await click('Delete ROM', dialog())
       await settle()
       check('a choice starts the delete as a job with the plan\'s revision, and the dialog closes', () => {
         assert.equal(deletes.length, 1)
@@ -420,14 +444,43 @@ await runScenarios([
       })
       await click('Delete', await menu('Alone'))
       await settle()
-      check('a game with one choice says Delete', () => { assert.deepEqual(dialogButtons(), [['Delete', false], ['Cancel', false]]) })
+      check('a game with one choice says Delete', () => { assert.deepEqual(dialogButtons(), [['Cancel', false], ['Delete', false]]) })
+      check('only the game folder goes to Trash, and no source history is advertised for a standalone ROM', () => {
+        assert.deepEqual(lists(), [['Permanently deleted', 'Saved progress and backups'], ['Moved to Trash', 'Game folder']])
+      })
       await click('Cancel', dialog())
       plans[ALONE.id] = { ...plans[ALONE.id], trash: { ok: false, code: 'NO_TRASH', error: 'none' } }
       await click('Delete', await menu('Alone'))
       await settle()
-      check('with no usable trash every choice is disabled', () => { assert.deepEqual(dialogButtons(), [['DeleteNo trash for this folder', true], ['Cancel', false]]) })
+      check('with no usable trash every choice is disabled', () => {
+        assert.deepEqual(dialogButtons(), [['Cancel', false], ['Delete', true]])
+        assert.equal(dialog().querySelector('[role=status]').textContent, 'No trash for this folder')
+      })
       await click('Cancel', dialog())
-      plans[ALONE.id] = { ...plans[ALONE.id], trash: { ok: true } }
+      plans[ALONE.id] = { ...plans[ALONE.id], trash: { ok: true }, busy: true }
+      await click('Delete', await menu('Alone'))
+      await settle()
+      check('a busy game can be checked again from the dialog', () => {
+        assert.deepEqual(dialogButtons(), [['Cancel', false], ['Check again', false], ['Delete', true]])
+        assert.equal(dialog().querySelector('[role=status]').textContent, 'Game in use')
+      })
+      plans[ALONE.id] = { ...plans[ALONE.id], busy: false, saves: false, revision: 'new' }
+      await click('Check again', dialog())
+      await settle()
+      check('a fresh review replaces the old list and still needs confirmation', () => {
+        assert.deepEqual(lists(), [['Moved to Trash', 'Game folder']])
+        assert.deepEqual(dialogButtons(), [['Cancel', false], ['Delete', false]])
+        assert.equal(deletes.length, 1)
+      })
+      await click('Cancel', dialog())
+      plans[ALONE.id] = { ...plans[ALONE.id], revision: null }
+      await click('Delete', await menu('Alone'))
+      await settle()
+      check('an incomplete review cannot start a delete', () => {
+        assert.ok(!dialog())
+        assert.match(scenario.notices.at(-1).message, /Reload HermRetro/)
+        assert.equal(deletes.length, 1)
+      })
       await act(async () => { emit({ type: 'plugin.hermretro.job', payload: { id: deletes[0].requestId, kind: 'delete', game: BOTH.id, title: 'Both', state: 'failed', error: { ok: false, code: 'CHATS_LEFT', error: '1 of its chats could not be deleted. Delete them from the sidebar.', part: 'source', trashed: ['/p'], deleted: [], left: ['c'] } } }) })
       check('a delete that failed is told once, with its sentence', () => {
         assert.ok(scenario.notices.some(notice => notice.kind === 'error' && /could not be deleted/.test(notice.message)))

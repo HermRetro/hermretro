@@ -33,14 +33,28 @@ def _structure(root: Path, copy: Path) -> list[dict]:
     return []
 
 
-def manifest(copy, names):
-    return [{"path": name, "size": (copy / name).stat().st_size, "sha256": file_sha256(copy / name)} for name in names]
+def manifest(copy, names, checkpoint=None):
+    files = []
+    for name in names:
+        if checkpoint:
+            checkpoint()
+        path = copy / name
+        files.append({"path": name, "size": path.stat().st_size, "sha256": file_sha256(path)})
+    return files
 
 
 def prepare(
-    root: Path, copy: Path, entry: dict, source: bool, written: dict | None = None, *, discover=None, repo=None
+    root: Path,
+    copy: Path,
+    entry: dict,
+    source: bool,
+    written: dict | None = None,
+    *,
+    discover=None,
+    repo=None,
+    checkpoint=None,
 ) -> dict:
-    problems, sources = publish_copy.snapshot(root, copy, source=source)
+    problems, sources = publish_copy.snapshot(root, copy, source=source, checkpoint=checkpoint)
     result = {"problems": problems, "warnings": [], "manifest": [], "source": source, "rom": None}
     result["sources"] = sources
     if problems:
@@ -66,11 +80,13 @@ def prepare(
             or build.get("sha256") != file_sha256(copy / relative)
         ):
             why.append(finding("ROM_OLD", relative, "Restore the project and build the game again."))
-    result["original"] = release.payload_digest(copy, source=source)
+    result["original"] = release.payload_digest(copy, source=source, checkpoint=checkpoint)
     if written:
         publish_copy.write_release(copy, written)
         publish_copy.check_licence(copy, written, result)
-    result["baseline"] = release.payload_digest(copy, source=source)
+        result["baseline"] = release.payload_digest(copy, source=source, checkpoint=checkpoint)
+    else:
+        result["baseline"] = result["original"]
     if why:
         if source:
             (copy / relative).unlink(missing_ok=True)
@@ -120,7 +136,7 @@ def prepare(
     for name in names:
         if not name.isprintable() or "\\" in name:
             problems.append(finding("BAD_NAME", name, "Rename this file before sharing it."))
-    files = result["manifest"] = manifest(copy, names)
+    files = result["manifest"] = manifest(copy, names, checkpoint)
     tree = [{"path": f["path"], "size": f["size"], "mode": "100644", "kind": "blob"} for f in files]
     tree_issues = install_git.tree_problems(
         tree, max_files=install_check.MAX_FILES, max_total=install_check.MAX_TOTAL_BYTES
@@ -128,7 +144,7 @@ def prepare(
     # Keep path and portability findings here. The scan reports the same size and count limits
     # from the actual bytes, using the sharing tool's error codes.
     problems.extend(item for item in tree_issues if item["code"] not in ("TOO_MANY", "TOO_BIG"))
-    scan = publish_scan.scan(copy, names)
+    scan = publish_scan.scan(copy, names, checkpoint=checkpoint)
     problems.extend(scan["blocking"])
     result["warnings"].extend(
         scan["warnings"] + publish_ready.readme_links(copy, names) + publish_ready.unused_assets(copy, names)

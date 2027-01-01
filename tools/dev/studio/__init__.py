@@ -464,8 +464,19 @@ def up(desktop: Path, sync: bool = True) -> None:
     wait_for(lambda: answers(f"http://127.0.0.1:{ports['webapp']}/"), "the sandbox's gateway")
     serving = "{pid} {started}".format(**tracked()["gateway"])  # the pid too: macOS's start mark is to the second
     browser = studio_sync.stamp(
-        ("tools/dev/studio/browser.mjs", "tools/dev/studio/time_setup.mjs", "tools/dev/studio/time_reopen.mjs"), desktop
+        (
+            "tools/dev/studio/browser.mjs",
+            "tools/dev/studio/endurance.mjs",
+            "tools/dev/studio/stress.mjs",
+            "tools/dev/studio/time_setup.mjs",
+            "tools/dev/studio/time_reopen.mjs",
+        ),
+        desktop,
     )
+    # Changing the test renderer only restarts this slot's headless browser.
+    gpu = sys.platform == "linux" and os.environ.get("HERMRETRO_STUDIO_GPU") == "1"
+    if gpu:
+        browser += "-vulkan"
     stop_older("browser", browser)
     port = SANDBOX / "browser.port"
     # The browser's entry names the gateway whose page it shows, so a page of an earlier gateway is reloaded even
@@ -480,7 +491,7 @@ def up(desktop: Path, sync: bool = True) -> None:
         port.unlink(missing_ok=True)
         start(
             "browser",
-            ["node", str(HERE / "browser.mjs"), str(SANDBOX), str(desktop)],
+            ["node", str(HERE / "browser.mjs"), str(SANDBOX), str(desktop)] + (["--gpu"] if gpu else []),
             record={"code": browser},
             STUDIO_TOKEN=settings()["token"],
         )

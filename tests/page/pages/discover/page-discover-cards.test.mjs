@@ -28,13 +28,14 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, rend
   }))
   const revision = 'a'.repeat(64)
   const calls = []
+  const descriptions = Promise.withResolvers()
   const reads = action => calls.filter(params => params.action === action)
   scenario.byMethod['plugin.hermretro.game_install'] = params => {
     calls.push(params)
     switch (params.action) {
       case 'discoverList':
         if (params.since === revision) return { ok: true, revision, unchanged: true }
-        return params.cards ? { ok: true, revision, games: cards, cards: true, batchCovers: true } : { ok: true, revision, games }
+        return params.cards ? { ok: true, revision, games: cards, cards: true, batchCovers: true } : descriptions.promise
       case 'discoverCovers':
         return { ok: true, images: params.files.map(file => file.id === '2' ? null : 'COVER') }
       case 'discoverAsset':
@@ -74,7 +75,13 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, rend
   assert.equal(reads('discoverCovers').length, 4)
   assert.equal(reads('discoverAsset').length, 1)
   const search = text => typeInto(doc.querySelector('.cs-dis input'), text)
+  const first = doc.querySelector('.cs-dis-cover')
+  await search('Race 00')
+  await until('request descriptions', () => reads('discoverList').length === 3)
+  assert.ok(doc.querySelector('.cs-dis-cover') === first, 'a title match stays mounted during the upgrade')
   await search('moon')
+  assert.doesNotMatch(doc.querySelector('.cs-dis').textContent, /No matching games/)
+  await act(async () => descriptions.resolve({ ok: true, revision, games }))
   await until('description outside the first 20', () => doc.querySelector('.cs-dis-cover strong')?.textContent === 'Race 20')
   await search('moonlight')
   await search('moon')
@@ -87,6 +94,19 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, rend
     assert.equal(reads('discoverCovers').at(-1).files[0].id, '21')
     assert.equal(images(), 1)
   })
+  const field = doc.querySelector('.cs-dis input')
+  const escape = composing => act(async () => {
+    field.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: composing }))
+  })
+  await escape(true)
+  assert.equal(field.value, 'moon')
+  await escape(false)
+  assert.equal(field.value, '')
+  await search('moonlight')
+  await click('Clear filters')
+  assert.equal(field.value, '')
+  assert.ok(doc.activeElement === field)
+  await search('moon')
   await click('Race 20')
   assert.match(doc.querySelector('.cs-dis-game').textContent, /Under the moon/)
   assert.equal(reads('discoverDetail').length, 2, 'reuse the full search result')

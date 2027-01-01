@@ -64,3 +64,25 @@ test('a new gateway never gets another studio’s bytes or cleanup call', async 
   await assert.rejects(attachRom('stored', rom), /connection changed/)
   assert.deepEqual(sent, [['first', 'romChunk']])
 })
+
+test('a connection change during confirmation never hands another studio an attachment', async () => {
+  scenario.connectionId = 'first'
+  const rom = selected()
+  const sent = [], progress = []
+  scenario.byMethod[RPC_GAME_INSPECT] = params => {
+    sent.push(params.action)
+    if (params.action === 'romAttach') scenario.connectionId = 'second'
+    return { ok: true, romPath, sizeBytes: 1 }
+  }
+  await assert.rejects(attachRom('stored', rom, bytes => progress.push(bytes)), /connection changed/)
+  assert.deepEqual(progress, [1])
+  assert.deepEqual(sent, ['romChunk', 'romAttach'])
+})
+
+test('one injection cannot add duplicate attachments but distinct pins still share a frame', async () => {
+  const { mergeAttachments } = await import('#pages/build/chat/attachments.js')
+  const a = { path: 'frame', key: 'pin1' }
+  const b = { path: 'frame', key: 'pin2' }
+  const art = { path: 'frog.png' }
+  assert.deepEqual(mergeAttachments([a], [a, b, b, art, { ...art }]), [a, b, art])
+})

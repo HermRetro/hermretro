@@ -20,7 +20,11 @@ through the root. Both packages use the same settings schema and installation.
 The SDK provides storage, inline image checks, event delivery and same-profile deletion.
 The host reader remains authoritative for compaction totals and the complete set of
 chats and active leases affected by deletion.
-The setup callback owns the handlers for that activation. `dispatch.py` matches an approval
+The setup callback owns the handlers for that activation. Presentation, contribution and publishing
+register their schemas and approval actions up front. Their implementations load on first use after
+approval and scope checks. A per-activation cache checks the package revision before and after loading
+each deferred tool or page RPC. A changed revision prevents dispatch.
+`dispatch.py` matches an approval
 request to Hermes's continuation by session, call ID, tool and arguments. The matching
 handler can consume that continuation once. No token goes into a public tool schema.
 

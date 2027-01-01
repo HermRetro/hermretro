@@ -15,14 +15,15 @@ export const UPDATE_CSS = `
 .cs-upd-scrim { align-items: center; background: color-mix(in srgb, black 55%, transparent); backdrop-filter: blur(2px); display: flex; inset: 0; justify-content: center; padding: 24px; position: fixed; z-index: 80; }
 .cs-upd-dlg { background: linear-gradient(var(--ui-bg-secondary), var(--ui-bg-secondary)), var(--ui-bg-editor); border-radius: 10px;
   box-shadow: 0 0 0 1px var(--ui-stroke-secondary), 0 24px 60px color-mix(in srgb, black 55%, transparent); display: flex; flex-direction: column;
-  max-height: min(640px, calc(100vh - 48px)); overflow: hidden; width: min(520px, 100%); }
+  max-height: min(640px, calc(100vh - 48px)); overflow-y: auto; overscroll-behavior: contain; width: min(520px, 100%); }
 .cs-upd-head { display: flex; flex-direction: column; gap: 10px; padding: 22px 24px 16px; position: relative; }
 .cs-upd-head h2 { font-size: 30px; padding-right: 24px; }
 .cs-upd-head h2 span { color: var(--ui-accent); }
 .cs-upd-ver { align-items: center; color: var(--ui-text-secondary); display: flex; font: 700 11px ${MONO}; gap: 8px; letter-spacing: .1em; }
 .cs-upd-ver b { background: color-mix(in srgb, var(--ui-accent) 16%, transparent); border-radius: 4px; color: var(--ui-text-primary); padding: 3px 7px; }
-.cs-upd-x { appearance: none; background: none; border: 0; color: var(--ui-text-tertiary); cursor: pointer; position: absolute; right: 14px; top: 14px; }
-.cs-upd-x:hover { color: var(--ui-text-primary); }
+.cs-upd-x { appearance: none; background: none; border: 0; color: var(--ui-text-tertiary); cursor: pointer; display: grid; height: 30px; place-items: center; position: absolute; right: 8px; top: 8px; width: 30px; }
+.cs-upd-x:hover { background: color-mix(in srgb, currentColor 12%, transparent); color: var(--ui-text-primary); }
+.cs-upd-x:focus-visible { outline: 2px solid currentColor; }
 .cs-upd-notes, .cs-upd-body { border-top: 1px solid var(--ui-stroke-secondary); display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow: auto; padding: 16px 24px 18px; }
 .cs-upd-body { gap: 10px; }
 .cs-upd-text { color: var(--ui-text-secondary); font-size: 13.5px; line-height: 1.45; margin: 0; }

@@ -13,6 +13,7 @@ export function Emulator({ shell }) {
       EmulatorBar,
       {
         capturesOpen: player.capturesOpen,
+        onPlayback: player.onPlayback,
         backendReady: shell.backend === 'ok' && actionsReady,
         ctx,
         focused: player.focused,

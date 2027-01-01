@@ -89,6 +89,20 @@ class Guests(unittest.TestCase):
         self.assertEqual(fetch(f"{root}/{self.server.token}/rom-{self.sha}/index.html")[0], 404)  # not a library game
         self.assertEqual(fetch(self.guest["url"], headers={"Host": "example.com"})[0], 403)
 
+    def test_preview_cleanup_releases_only_its_own_frame_even_when_the_rom_bytes_are_shared(self):
+        first = player.guest_url(bytes(bytearray(ROM)), True, preview=True)
+        second = player.guest_url(ROM, True, preview=True)
+        self.assertNotEqual(first["release"], second["release"])
+        self.assertNotIn(first["release"], first["url"])
+        self.assertNotIn("release", self.guest)
+        held = self.server.guests.find(first["url"].split("/")[3])
+        self.assertIs(held.rom, self.server.guests.find(self.token).rom)
+        player.release_preview(first["release"])
+        player.release_preview(first["release"])
+        self.assertEqual(fetch(first["url"])[0], 404)
+        self.assertEqual(fetch(second["url"])[0], 200)
+        self.assertEqual(fetch(self.guest["url"])[0], 200)
+
     def test_the_oldest_guest_makes_room_for_a_fifth(self):
         for _ in range(guests.MAX_GUESTS):
             newest = player.guest_url(ROM, True)

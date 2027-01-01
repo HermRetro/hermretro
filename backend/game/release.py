@@ -111,10 +111,12 @@ def _regular(path: Path) -> bool:
     return path.is_file() and not path.is_symlink()
 
 
-def payload_digest(root: Path, *, source: bool) -> str:
+def payload_digest(root: Path, *, source: bool, checkpoint=None) -> str:
     """A digest of exactly what a publish holds: every file of ``files`` by path and content."""
     digest = hashlib.sha256(b"hermretro\0publish\0v1\0")
     for relative in files(root, source=source):
+        if checkpoint:
+            checkpoint()
         digest.update(relative.encode() + b"\0" + file_sha256(Path(root) / relative).encode() + b"\0")
     return digest.hexdigest()
 

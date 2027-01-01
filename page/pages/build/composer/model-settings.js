@@ -5,9 +5,10 @@ import { effortLevels, fixedEffort, modelName } from '#areas/models/index.js'
 
 const FAST_HINT = 'Quicker replies. Uses more of your plan'
 
-export function EffortColumn({ caps, shown, disabled, narrow, onEffort }) {
+export function EffortColumn({ caps, shown, disabled, narrow, onEffort, allowDefault = false }) {
   const fixed = fixedEffort(caps)
   const levels = effortLevels(caps)
+  if (allowDefault && !fixed) levels.unshift(['', 'Default', 'The model’s own effort'])
   const picked = levels.find(([key]) => key === shown.effort)
 
   return jsxs('div', {

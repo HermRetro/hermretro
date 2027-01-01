@@ -100,7 +100,7 @@ LAYOUTS = {
     ),
     "project": (".backend.game.project", ".backend.catalog.project", ".backend.library.project"),
     "asset_versions": (".backend.assets.versions",),
-    "history": (".backend.history.rpcs",),
+    "history": (".backend.history.hooks", ".backend.history.rpcs"),
     "studio_profile": (".backend.setup.profile.studio_profile", ".backend.setup.studio_profile"),
 }
 
@@ -185,7 +185,9 @@ def _check_keep_both() -> None:
     image.write_bytes(base64.b64decode(PNG.split(",")[1]))
     old = registry.upsert(str(root))["id"]
     versions._keep_version(image, root)
-    base = history._snapshots_dir()
+    # Use the snapshot helper the old gateway already loaded. Importing the
+    # deferred RPCs here would mix in the new installation before the event.
+    base = history.snapshots_dir() if hasattr(history, "snapshots_dir") else history._snapshots_dir()
     snapshot = history.snapshots.take(base, old, root, identity=swap.layout.game_identity(root))
 
     backend = paths.__name__.removesuffix(".system.paths")

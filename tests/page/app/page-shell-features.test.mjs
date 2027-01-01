@@ -24,17 +24,19 @@ await runScenarios([
       const hermesBg = () => dom.window.document.querySelector('.cs-page')?.style.getPropertyValue('--cs-hermes-bg')
       const styleText = () => dom.window.document.getElementById('hermretro-page-style')?.textContent ?? ''
       let answer
-      scenario.byMethod[PAGE_ART] = () => new Promise(resolve => { answer = resolve })
+      scenario.byMethod[PAGE_ART] = params => params.part === 'styles'
+        ? { ok: true, css: pageArt().css } : new Promise(resolve => { answer = resolve })
 
       const view = await mount(page)
       await settle()
-      check('the page holds behind Working while page_art is pending, with no stage, cartridge or solid Hermes block', () => {
-        assert.equal(asks(), 1)
+      check('the styled page opens with the images still pending', () => {
+        assert.equal(asks(), 2)
+        assert.ok(styleText().includes('.cs-b-chat{'))
         assert.equal(cart(), '')
         assert.equal(hermes(), '')
         assert.equal(hermesBg(), '')
-        assert.ok(dom.window.document.querySelector('.cs-pad > .cs-watch'))
-        assert.ok(!dom.window.document.querySelector('.cs-rp-stage'))
+        assert.ok(!dom.window.document.querySelector('.cs-pad > .cs-watch'))
+        assert.ok(dom.window.document.querySelector('.cs-rp-stage'))
       })
       await act(async () => { answer(pageArt()) })
       await settle()
@@ -53,7 +55,7 @@ await runScenarios([
       await mount(page)
       await settle()
       check('asked once per session: a refresh and a page opened again keep the answer', () => {
-        assert.equal(asks(), 1)
+        assert.equal(asks(), 2)
         assert.equal(cart(), `url("${artUrl('cart-hermretro.png')}")`)
       })
     }
@@ -73,16 +75,32 @@ await runScenarios([
       scenario.byMethod[method] = () => { throw new Error('Connection lost') }
       const styles = () => dom.window.document.getElementById('hermretro-page-style').textContent
       await mount(page)
-      await until('art retries exhausted', () => scenario.queryClient.getQueryState(key)?.status === 'error')
-      check('the studio can still check its connection after the artwork retries fail', () => {
+      await until('style request failed', () => scenario.queryClient.getQueryState(key)?.status === 'error')
+      check('the studio can still check its connection after the stylesheet request fails', () => {
         assert.equal(requests(), 3)
         assert.ok(!styles().includes('.cs-opt{'))
         assert.ok(dom.window.document.querySelector('.cs-refresh'))
       })
       const art = Promise.withResolvers()
       scenario.byMethod[method] = () => art.promise
+      const connection = Promise.withResolvers()
+      const refresh = () => dom.window.document.querySelector('.cs-refresh')
+      const statusReads = () => scenario.calls.filter(call => call.includes(statusRpc)).length
+      const before = statusReads()
+      scenario.byMethod[statusRpc] = () => connection.promise
       await click('Check studio connection')
+      await until('checking the connection', () => statusReads() > before)
+      const started = statusReads()
+      await click('Check studio connection')
+      await settle()
+      check('a second click during a connection check starts no new request', () => {
+        assert.equal(refresh().getAttribute('aria-busy'), 'true')
+        assert.equal(statusReads(), started)
+      })
+      scenario.byMethod[statusRpc] = complete
+      await act(async () => connection.resolve(complete))
       await until('art requested again', () => requests() === 4)
+      assert.equal(refresh().getAttribute('aria-busy'), 'false')
       await click('Check studio connection')
       await settle()
       check('checking again lets the pending artwork request finish', () => assert.equal(requests(), 4))

@@ -14,7 +14,10 @@ Game images for the Build page: the art popup's RPCs (`rpcs.py`), how a project 
 A game's images live in `<root>/assets/<kind>/` (`sprites/`, `backgrounds/`, `ui/`, `fonts/`, subfolders included): mostly `*.png`, each beside its `<image>.gbsres` sidecar (JSON: `id`, `name`, and for a sprite its frame size and animations; [Project files](../library/README.md#project-files)). To count or list them, use `project_images(root, kinds=None)` from `project_files.py`: it yields `(path, resolved path, kind)` for each image (`kind` is `sprite`, `background` or `ui`; `kinds={"sprite"}` keeps only sprites), never one outside `root`, e.g. `sum(1 for _ in project_images(root, kinds={"sprite"}))`. The `assets` RPC lists the game's pictures with it.
 The walk sorts each directory and enters subdirectories as needed. The RPC loads one index of library folders per
 request and matches each image to its deepest owner by filesystem identity, which also handles alternate case
-spellings on case-insensitive disks. It stops after finding the first eligible image beyond the cap.
+spellings on case-insensitive disks. It stops after finding the first eligible image beyond the page. The optional positive integer `limit` reduces the default page size of 400 for small previews.
+When `truncated` is true, pass `next` back as `after` with the same game or root. The marker is the last
+directory entry returned, so a removed file does not shift the starting point. Only the directory walk
+provides paths to the filesystem. Each page checks ownership again.
 
 ## Kept versions
 

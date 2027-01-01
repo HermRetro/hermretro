@@ -1,6 +1,8 @@
 import { useEffect, useRef } from '#sdk'
 
 const KEYS = {
+  Home: ['edge', 0],
+  End: ['edge', -1],
   ArrowUp: ['piece', -1],
   ArrowDown: ['piece', 1],
   ArrowLeft: ['side', -1],
@@ -24,7 +26,8 @@ export function usePopupKeys(actions, inputRef, scope) {
     const onKey = event => {
       const target = event.target
 
-      if (scope && !scope.current?.contains(target)) return
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+      if (scope && (!target?.nodeType || !scope.current?.contains(target))) return
 
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return
@@ -34,7 +37,7 @@ export function usePopupKeys(actions, inputRef, scope) {
         event.preventDefault()
 
         if (target === inputRef.current) {
-          target.blur()
+          target.closest('.cs-v')?.focus({ preventScroll: true })
         } else {
           latest.current.close()
         }
@@ -45,7 +48,7 @@ export function usePopupKeys(actions, inputRef, scope) {
       const [name, step] = KEYS[event.key] ?? []
       const action = name ? latest.current[name] : null
 
-      if (!action || /^(TEXTAREA|INPUT|SELECT)$/.test(target?.tagName ?? '') || (event.key === ' ' && target?.closest?.('button'))) {
+      if (!action || target?.isContentEditable || /^(TEXTAREA|INPUT|SELECT)$/.test(target?.tagName ?? '') || (event.key === ' ' && target?.closest?.('button'))) {
         return
       }
 

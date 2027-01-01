@@ -17,19 +17,26 @@ export function paintSheet(image, colors) {
     return byPalette.get(key)
   }
 
+  const large = image.naturalWidth * image.naturalHeight > 1024 * 1024 || Math.max(image.naturalWidth, image.naturalHeight) > 4096
+  const sheet = large ? { image, colors, blocks: new Map() } : paintRegion(image, colors, 0, 0, image.naturalWidth, image.naturalHeight)
+  if (byPalette.size === 2) byPalette.delete(byPalette.keys().next().value)
+  byPalette.set(key, sheet)
+  return sheet
+}
+
+function paintRegion(image, colors, x, y, width, height) {
   const canvas = document.createElement('canvas')
-
-  canvas.width = image.naturalWidth
-  canvas.height = image.naturalHeight
-
+  canvas.width = width
+  canvas.height = height
   const context = canvas.getContext('2d')
+  if (!context) return image
+  context.drawImage(image, -x, -y)
+  recolor(context, colors)
+  return canvas
+}
 
-  if (!context) {
-    return image
-  }
-
-  context.drawImage(image, 0, 0)
-
+export function recolor(context, colors) {
+  const { canvas } = context
   try {
     const data = context.getImageData(0, 0, canvas.width, canvas.height)
     const pixels = data.data
@@ -53,10 +60,27 @@ export function paintSheet(image, colors) {
   } catch {
     // A tainted canvas cannot be read: the sheet is shown as it is.
   }
+}
 
-  byPalette.set(key, canvas)
-
-  return canvas
+// Recolor only the visible part of a large sheet. One extra tile on each edge keeps unaligned
+// 8×16 slices intact, even when they would otherwise straddle two blocks.
+function drawTile(context, sheet, x, y, scale) {
+  if (sheet.blocks) {
+    const left = Math.floor(x / 256) * 256
+    const top = Math.floor(y / 256) * 256
+    const key = `${left},${top}`
+    if (!sheet.blocks.has(key)) {
+      if (sheet.blocks.size === 8) sheet.blocks.delete(sheet.blocks.keys().next().value)
+      sheet.blocks.set(key, paintRegion(sheet.image, sheet.colors, left, top, 264, 272))
+    }
+    const block = sheet.blocks.get(key)
+    if (block !== sheet.image) {
+      x -= left
+      y -= top
+    }
+    sheet = block
+  }
+  context.drawImage(sheet, x, y, 8, 16, 0, 0, 8 * scale, 16 * scale)
 }
 
 /** Where GB Studio puts a tile's x = 0 in a sprite canvas `width` pixels wide: the left of its middle 16 pixels
@@ -79,7 +103,7 @@ export function drawSpriteFrame(context, sheet, tiles, { width, height, left, to
     context.save()
     context.translate(left + (tileLeft + (mirror ? 8 : 0)) * scale, top + (tileTop + (tile.flipY ? 16 : 0)) * scale)
     context.scale(mirror ? -1 : 1, tile.flipY ? -1 : 1)
-    context.drawImage(sheet, Number(tile.sliceX) || 0, Number(tile.sliceY) || 0, 8, 16, 0, 0, 8 * scale, 16 * scale)
+    drawTile(context, sheet, Number(tile.sliceX) || 0, Number(tile.sliceY) || 0, scale)
     context.restore()
   }
 }

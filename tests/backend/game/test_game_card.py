@@ -14,7 +14,7 @@ from backend.hermes import host as hermes_host
 from tests.backend.build.playtest_fakes import passing_plan
 from tests.support import isolated_home, record_build, throwaway_profile
 from tests.support import COVER, encode_png, make_project
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present, tools as library_tools
 
 GOOD = {
     "title": "Space Game",
@@ -304,7 +304,7 @@ class ToolsAndPresent(unittest.TestCase):
 
     def present(self):
         return json.loads(
-            library_tools.present_game_handler({"project": str(self.root)}, conversation_id="conv", session_id="run-1")
+            present.present_game_handler({"project": str(self.root)}, conversation_id="conv", session_id="run-1")
         )
 
     def test_failed_rebuild_cannot_present_an_incomplete_card_game(self):
@@ -314,7 +314,7 @@ class ToolsAndPresent(unittest.TestCase):
 
     def test_benchmark_still_requires_the_complete_card(self):
         passing_plan(self.root)
-        with mock.patch.object(library_tools.runs, "session_of", return_value="run"):
+        with mock.patch.object(present.runs, "session_of", return_value="run"):
             self.assertEqual(self.present()["code"], "GAME_INFO_INCOMPLETE")
 
     def test_local_delivery_with_a_starter_card_then_a_revision_with_art(self):

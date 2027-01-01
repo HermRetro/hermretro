@@ -1,5 +1,5 @@
 import { jsx, useLayoutEffect } from '#sdk'
-import { usePageArt } from './art.js'
+import { usePageStyles } from './art.js'
 
 let beforeStyle = ''
 let deferredStyle = ''
@@ -25,7 +25,7 @@ export function hasDeferredStyles() {
 }
 
 export function PageStyle() {
-  const deferred = usePageArt()?.css ?? deferredStyle
+  const deferred = usePageStyles() ?? deferredStyle
   const stylesheet = beforeStyle + deferred + afterStyle
 
   useLayoutEffect(() => {

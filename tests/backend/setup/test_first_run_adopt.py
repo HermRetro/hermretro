@@ -140,7 +140,7 @@ class Adopt(test_first_run.FirstRunFixture):
             self.finish()
         self.assertEqual(taken.exception.code, "NAME_TAKEN")
         with self.assertRaises(store.FirstRunError):
-            first_run_profile.create(self.home, self.target, view["session"], run=self.run_command)
+            first_run_profile.create(self.target, view["session"], run=self.run_command)
         verify = {"action": "verify", "session": view["session"], "snapshot": view["snapshot"]}
         self.assertEqual(self.rpc(verify)["code"], "STUDIO_REQUIRED")
         self.assertEqual(self.adopt()["state"], "ready")

@@ -74,6 +74,18 @@ class KeepBoth(SwapCase):
         self.assertIsNotNone(release.installed(self.root))
         self.assertEqual(os.listdir(self.recovered), [])
 
+    def test_a_missing_library_entry_during_rollback_preserves_the_recovery_folder(self):
+        registry = FakeRegistry()
+        registry.move = mock.Mock(side_effect=[("old-id", "new-id"), None])
+        with mock.patch.object(announce, "emit", return_value=1), self.assertRaises(SwapError) as failed:
+            self.keep_both(registry)
+        self.assertEqual(failed.exception.code, "RECOVERY_NEEDED")
+        self.assertEqual((self.root / "docs" / "plan.md").read_text(), "plan")
+        kept = Path(failed.exception.details["kept"])
+        self.assertTrue((kept / "incoming" / "game.json").is_file())
+        self.assertTrue((kept / "change.json").is_file())
+        self.assertEqual(self.card(self.root)["title"], "Space Game")
+
     def test_history_that_cannot_go_back_either_keeps_the_other_version_out_of_the_old_place(self):
         def emit(name, *, on_undo, **payload):
             on_undo(mock.Mock(side_effect=OSError("cannot return history")))
@@ -192,6 +204,23 @@ class FailingSteps(SwapCase):
         self.assertEqual((kept / "records" / "game.json").read_bytes(), card)
         self.assertEqual(layout.game_identity(self.root), "ab" * 16, "the records that could go back went back")
         self.assertTrue((kept / "incoming" / "game.json").is_file())
+
+    def test_a_failure_finding_a_free_folder_restores_the_original_and_the_slot(self):
+        slot = self.make_slot()
+        with mock.patch.object(install_swap.install_locks, "fresh_folder", side_effect=OSError("full")):
+            failure = self.failing(from_slot=True)
+        self.assertEqual(failure.code, "SWAP_FAILED")
+        self.assert_old_game()
+        self.assertTrue(slot.is_dir())
+        self.assertEqual(os.listdir(self.recovered), [])
+
+    def test_a_missing_library_entry_never_counts_as_a_successful_transfer(self):
+        registry = FakeRegistry()
+        registry.move = mock.Mock(return_value=None)
+        failure = self.failing(registry=registry)
+        self.assertEqual(failure.code, "SWAP_FAILED")
+        self.assert_old_game()
+        self.assertEqual(os.listdir(self.recovered), [])
 
     def test_a_failed_rename_of_the_remix_puts_it_back(self):
         failure = self.failing(fail_rename=lambda source, target: source == self.root)

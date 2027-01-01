@@ -5,7 +5,8 @@ import { registerAliases } from '../../aliases.mjs'
 registerAliases()
 const { JSDOM } = await import('jsdom')
 const { labelNote, shelfFit, shelfOrder } = await import('#pages/build/new-game/cart-shelf.js')
-const { BUILD_CSS, BUILD_GLASS_CSS } = await import('#pages/build/build.css.js')
+const { NEW_GAME_CSS } = await import('#shared/styles/new-game.css.js')
+const { BUILD_GLASS_CSS } = await import('#pages/build/build.css.js')
 const { World } = await import('#backgrounds/platformer/world.js')
 const { T } = await import('#backgrounds/platformer/physics.js')
 const { SCALE } = await import('#backgrounds/platformer/run.js')
@@ -62,7 +63,7 @@ test('the cartridges stand on the ground and their captions hang below it at a f
 test('the form above the shelf is centred only while it fits, so a tall form scrolls back to its title', () => {
   // with plain centring, a form taller than the room left above the shelf (a narrow pane, a long idea) overflows
   // above the top of its scroll box, where scrolling cannot reach (measured in Chromium: the title 9-121 px out)
-  const dom = new JSDOM(`<!doctype html><style>${BUILD_CSS}</style><div class="cs-b-new"></div>`)
+  const dom = new JSDOM(`<!doctype html><style>${NEW_GAME_CSS}</style><div class="cs-b-new"></div>`)
   const form = dom.window.getComputedStyle(dom.window.document.querySelector('.cs-b-new'))
   assert.equal(form.getPropertyValue('justify-content'), 'safe center')
   assert.equal(form.getPropertyValue('overflow'), 'auto')

@@ -8,7 +8,7 @@ from ...hermes import host
 from ...hermes.declare import on_studio_start
 from ...game import release
 from . import reviews
-from .publish_tools import APPROVAL_ACTIONS
+from .tools import APPROVAL_ACTIONS
 
 PUBLISH_TOOL = "chromatic_game_publish"
 
@@ -38,7 +38,7 @@ def approve_publish(tool_name=None, args=None, **kwargs):
         host.logger.debug("hermretro: could not read the publish for its approval", exc_info=True)
         planned = {}
     title = (bound or {}).get("title") or "this chat's game"
-    contents = "Game only" if planned.get("mode") == "game" else "Source"
+    contents = {"game": "Game only", "web": "Web game"}.get(planned.get("mode"), "Source")
     message = (
         f"Publish {title} ({contents}) to GitHub, as public files anyone can read. "
         f"Account: {planned.get('login')}. Create repository: {bool(planned.get('create'))}. "
@@ -49,7 +49,9 @@ def approve_publish(tool_name=None, args=None, **kwargs):
         f"changelog: {json.dumps(str(planned.get('changes') or args.get('changes') or ''))}; files: {planned.get('files', 'unknown')}."
     )
     if args["action"] == "export":
-        message = f"Export {title} ({contents}, {planned.get('files')} files) to {planned.get('path')}?"
+        files = planned.get("files")
+        count = "1 file" if files == 1 else f"{files} files"
+        message = f"Export {title} ({contents}, {count}) to {planned.get('path')}?"
     call = str(kwargs.get("tool_call_id") or "") or secrets.token_hex(16)
     return {"action": "approve", "message": message, "rule_key": f"hermretro:{PUBLISH_TOOL}:{call}"}
 

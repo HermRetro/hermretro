@@ -4,7 +4,7 @@ import threading
 import unittest
 from unittest import mock
 
-from backend.benchmark import removal, reset
+from backend.benchmark import chats, hooks, removal, reset
 from backend.runs import batches, deletions, store
 from tests.support import isolated_home
 
@@ -79,6 +79,26 @@ class Removal(unittest.TestCase):
 
     def record(self):
         return json.loads((self.home / "benchmark" / deletions.RECORD).read_text(encoding="utf-8"))
+
+    def test_an_idle_start_does_not_need_benchmark_handlers_or_create_a_store(self):
+        with mock.patch.dict("sys.modules", {"backend.benchmark.rpcs": None}):
+            hooks.resume_deletions()
+        self.assertFalse(self.batches.parent.exists())
+
+    def test_startup_finishes_a_pending_delete_without_opening_the_benchmark(self):
+        batch = self.make()["id"]
+        hermes = Hermes({"s-1": [], "s-2": []})
+        removal.begin([batch], store.store_id(), hermes)
+        with (
+            mock.patch.dict("sys.modules", {"backend.benchmark.rpcs": None, "backend.benchmark.driver": None}),
+            mock.patch.object(chats, "StudioChats", return_value=hermes),
+            mock.patch.object(chats, "announce", self.announced.append),
+        ):
+            hooks.resume_deletions()
+            self.settle()
+        self.assertEqual(self.announced, [{"batch": batch, "deleted": True}])
+        self.assertCountEqual(hermes.deleted, ["s-1", "s-2"])
+        self.assertNotIn(batch, removal._pending())
 
     def test_failed_removal_is_retryable_from_disk(self):
         batch = self.make(sessions=())["id"]

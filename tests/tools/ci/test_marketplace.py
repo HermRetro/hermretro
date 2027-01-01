@@ -99,6 +99,70 @@ class Marketplace(unittest.TestCase):
 
 class Performance(unittest.TestCase):
     @unittest.skipUnless(hasattr(sys, "monitoring"), "timing diagnostics require Python 3.12+")
+    def test_trace_attributes_only_the_installed_entry_and_hermes_package_manager(self):
+        def probe(value):
+            return value
+
+        def load(entry):
+            return entry("private argument")
+
+        def call(file, name, function=probe):
+            def run(argument):
+                return function(argument)
+
+            run.__code__ = run.__code__.replace(co_filename=str(file), co_name=name)
+            return run
+
+        work = Path.cwd()
+        root = work / ".hermes/plugins/hermretro"
+        register = call(work / "hermes_cli/plugins_loader.py", "_import_and_register", load)
+        foreign = call(work / "another/backend/hermes/sdk.py", "bind")
+        exchange = call(work / "pm/client.py", "_exchange")
+        other = call(work / "other/client.py", "_exchange")
+        for entry, expected in (
+            (root / "__init__.py", "HermRetro installer entry"),
+            (root / "skills/__init__.py", "HermRetro studio entry"),
+            (work / ".hermes/profiles/hermretro/plugins/hermretro/__init__.py", "HermRetro studio entry"),
+            (work / ".hermes/plugins/other/__init__.py", None),
+        ):
+            output = io.StringIO()
+            with self.subTest(entry=entry), redirect_stdout(output):
+                with ThreadPoolExecutor(max_workers=1) as pool, activation_trace.trace("enable"):
+                    pool.submit(register, call(entry, "<module>")).result()
+                    foreign("private argument")
+                    (exchange if expected else other)("private argument")
+                line = output.getvalue()
+                durations = json.loads(line.split(" (inclusive ms) ")[1])
+                self.assertIn("all plugin imports and registration", durations)
+                self.assertNotIn("SDK binding", durations)
+                self.assertNotIn("private argument", line)
+                self.assertNotIn(str(work), line)
+                self.assertEqual("HermRetro import and registration" in durations, bool(expected))
+                self.assertEqual("package manager exchange" in durations, bool(expected))
+                if expected:
+                    self.assertIn(expected, durations)
+                    self.assertIn("CLI to first package manager exchange", durations)
+
+    @unittest.skipUnless(hasattr(sys, "monitoring"), "timing diagnostics require Python 3.12+")
+    def test_verification_reports_playtest_only_with_both_nested_spans(self):
+        def build():
+            pass
+
+        def check(measured):
+            if measured:
+                build()
+
+        file = Path(__file__).name
+        phases = {(file, "check"): "sample build and playtest", (file, "build"): "sample build"}
+        for measured in (False, True):
+            with self.subTest(measured=measured), patch.dict(activation_trace.PHASES, phases):
+                with redirect_stdout(io.StringIO()) as output, activation_trace.trace("verification"):
+                    check(measured)
+                durations = json.loads(output.getvalue().split(" (inclusive ms) ")[1])
+                self.assertIn("sample build and playtest", durations)
+                self.assertEqual("playtest including launch and cleanup" in durations, measured)
+
+    @unittest.skipUnless(hasattr(sys, "monitoring"), "timing diagnostics require Python 3.12+")
     def test_trace_includes_worker_registration_without_recording_arguments(self):
         def bind(value):
             return value

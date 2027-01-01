@@ -4,12 +4,19 @@ The loopback HTTP routes live in `server.py`. `frame.py` assembles the game or d
 
 **Battery saves**: a library game's frame starts its player on the game's battery save and its revision (the shim's
 `data-save`, `data-save-revision`), and the shim posts each write of the player's cartridge RAM to
-`codex-save?revision=<the one it replaces>`, one at a time, kept by the library (`<library>/saves/<id>.sav`, 128 KiB at
-most, `game.saves.keep_battery_save`), which answers the new revision, or 409 when the game, its save or the library
-changed since (the shim then sends nothing more). Before the page closes, replaces or reloads a player it asks the frame
-to flush (`afterSaves`): the game is held and the frame kept until the server kept the save; the shim also flushes on
-`pagehide` and holds the player's Restart the same way: a game keeps its save when its player is closed, reloaded or
-restarted, as a Chromatic does. Only the factory reset's Games part refuses a save read before it
+`codex-save?revision=<the one it replaces>&write=<id>`, one at a time. The library keeps up to 128 KiB
+in `<library>/saves/<id>.sav`. `http_response.py` checks the write IDs and returns the new revision. If the response is lost, the frame
+retries the same bytes and write id before sending newer progress. The last write for each of 32 recent games
+can be acknowledged again while the game folder, save, original revision and reset epoch still match.
+On a final page exit, newer RAM can go immediately with `&after=<pending id>`. The server accepts the upload
+on the original revision or immediately after that specific write. A late older upload cannot undo it.
+An older frame without a write id gets ordinary revision checks only. A conflict returns 409.
+An invalid or unreadable save blocks startup and writes with HTTP 503. Only an absent file starts empty.
+Before the page closes, replaces or reloads a player it asks the frame to flush (`afterSaves`). The player's Restart
+also waits for the server to confirm the save. A conflict stops writes and keeps the game open. A transient failure
+or stalled write also keeps the frame open and allows a retry. The player can download the latest RAM as a `.sav`
+or confirm Discard & reload. Forced exits have only a best-effort `pagehide` flush.
+Only the factory reset's Games part refuses a save read before it
 (`captures_paused(saves=True)`). The demo and a guest keep none.
 
 A supported stock GB Studio build can play its canonical ROM directly. The broker keeps the engine's verified
@@ -82,6 +89,10 @@ in none of it, so a guest's frame can name no library route. Its page context ha
 screenshots and recordings are then browser downloads) and its shim registers no annotation host, so nothing in it
 asks Hermes. No folder is known for a guest and nothing is written for one.
 
+Build previews use `guest_url(..., preview=True)`. Equal ROMs share immutable bytes. Each preview
+has its own release handle separate from its URL. `release_preview(handle)` drops only that preview
+and leaves a stopped server stopped. The four-guest limit still applies if a client disconnects.
+
 ## What it adds
 
 - RPCs (`rpcs.py`): `player`, `skins_folder`, `captures`, `capture_image`.
@@ -90,7 +101,7 @@ asks Hermes. No folder is known for a guest and nothing is written for one.
 
 ## Front door
 
-`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `capture_root` and `clips` (a game's captures and the Chromatic's clips: `backend/device/`), `get_server`, `guest_url` (a ROM played from memory: Guests, above), `screenshot_bytes`. Standard library only (never imports `rpcs.py` from `__init__.py`).
+`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `capture_root` and `clips` (a game's captures and the Chromatic's clips: `backend/device/`), `get_server`, `guest_url` (a ROM played from memory: Guests, above), `release_preview`, `screenshot_bytes`. Standard library only (never imports `rpcs.py` from `__init__.py`).
 
 ## Tests
 

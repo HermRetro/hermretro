@@ -3,9 +3,10 @@
   "from": "new-game",
   "remove": [
     "profiles/hermretro",
-    "hermretro/first-run/record.json"
+    "hermretro/first-run/record.json",
+    "hermretro/.cache/toolchain"
   ],
   "steps": [
-    "wait Setup HermRetro"
+    "wait Start setup"
   ]
 }

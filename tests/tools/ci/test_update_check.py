@@ -15,7 +15,7 @@ from unittest import mock
 from backend.assets import versions
 from backend.game import project
 from backend.hermes import host
-from backend.history import moved, rpcs as history
+from backend.history import hooks as history_hooks, moved, rpcs as history
 from backend.install.gateway import install_swap
 from backend.library.gateway import announce
 from backend.system import paths
@@ -236,7 +236,7 @@ class KeepBothAfterUpdate(unittest.TestCase):
         self.paths = SimpleNamespace(
             __name__="released.backend.system.paths", PLUGIN_VERSION=paths.PLUGIN_VERSION, games_dir=paths.games_dir
         )
-        loaded = {
+        self.loaded = {
             "paths": self.paths,
             "host": SimpleNamespace(_registry=host.registry),
             "history": history,
@@ -244,7 +244,11 @@ class KeepBothAfterUpdate(unittest.TestCase):
             "install_swap": install_swap,
             "project": project,
         }
-        self.enterContext(mock.patch.object(update_inside, "module", side_effect=loaded.__getitem__))
+        self.enterContext(mock.patch.object(update_inside, "module", side_effect=self.loaded.__getitem__))
+
+    def test_both_transfers_are_checked_with_only_the_history_hook_loaded(self):
+        self.loaded["history"] = history_hooks
+        update_inside._check_keep_both()
 
     def test_both_transfers_are_checked_with_the_released_history_interface(self):
         released_library = mock.Mock(wraps=install_swap.layout)
@@ -342,6 +346,8 @@ class StudioGateway(unittest.TestCase):
         )
         started = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
         loaded = {f".{name}" for name in started.stdout.split()}
+        self.assertIn(".backend.history.hooks", loaded)
+        self.assertNotIn(".backend.history.rpcs", loaded)
         for role in ("paths", "host", "install_swap", "asset_versions", "history", "project"):
             with self.subTest(role):
                 self.assertTrue(loaded & set(update_inside.LAYOUTS[role]))

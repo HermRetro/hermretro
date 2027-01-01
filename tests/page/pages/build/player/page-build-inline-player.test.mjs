@@ -52,6 +52,22 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
     assert.ok(conversation.node.querySelector('dialog.cs-ip[open]')); assert.ok(framePlay())
   })
   const playingFrame = inlineFrame()
+  const screen = conversation.node.querySelector('.cs-ip-screen')
+  const doc = dom.window.document
+  doc.fullscreenElement = screen
+  doc.exitFullscreen = async () => {
+    doc.fullscreenElement = null
+    doc.dispatchEvent(new dom.window.Event('fullscreenchange'))
+  }
+  await act(async () => {
+    screen.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  })
+  check('Escape leaves full screen with the same game still open in Build', () => {
+    assert.equal(doc.fullscreenElement, null)
+    assert.ok(inlineFrame() === playingFrame)
+  })
+  delete doc.exitFullscreen
+  delete doc.fullscreenElement
   scenario.games = answered({ games: [{ ...frog, webExport: false, web: null, session: { storedId: 'st-old' } }] })
   await conversation.rerender()
   check('the newest Build reply retains its active frame after a source edit', () => {
@@ -243,7 +259,20 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await act(async () => { ip().querySelector('[aria-label="More"]').click() })
   assert.match(ip().querySelector('.cs-ip-pop').textContent, /AnnotateScreenshotAsk HermRetro/)
   assert.deepEqual([...ip().querySelectorAll('[role=menuitemradio]')].map(node => [node.textContent, node.getAttribute('aria-checked')]), [['Fit', 'true'], ['2×', 'false'], ['3×', 'false'], ['4×', 'false']])
-  await act(async () => { ip().querySelector('[aria-label="More"]').click() })
+  const moreButton = ip().querySelector('[aria-label="More"]')
+  const active = () => dom.window.document.activeElement
+  assert.equal(active().textContent, 'Fit')
+  const menuKey = key => act(async () => {
+    active().dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  })
+  await menuKey('ArrowDown')
+  assert.equal(active().textContent, '2×')
+  await menuKey('Escape')
+  assert.ok(active() === moreButton && !ip().querySelector('.cs-ip-pop'))
+  await act(async () => moreButton.click())
+  await act(async () => ip().querySelector('[aria-label="Mute"]').focus())
+  assert.ok(!ip().querySelector('.cs-ip-pop'), 'leaving More closes it without intercepting Tab')
+  assert.equal(active().getAttribute('aria-label'), 'Mute')
   await click('Play Test', ip())
   check('Playtest opens on the untested item, with simple replies for an older report', () => {
     assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Sound')

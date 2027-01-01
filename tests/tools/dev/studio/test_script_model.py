@@ -125,6 +125,23 @@ class ScriptModelTest(unittest.TestCase):
         self.assertEqual(calls[0]["function"]["name"], "tool_call")
         self.assertEqual(finish, "tool_calls")
 
+    def test_route_evidence_identifies_the_requested_model_before_the_response_fallback(self):
+        state = {"shows": "a state", "saved": True, "scripts": [SCRIPT]}
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "model.jsonl"
+            for model, endpoint in (("script-2", "/benchmark"), ("unlisted-value", "/benchmark"), ("script-2", "")):
+                status, body = self.completion(state, model=model, endpoint=endpoint, log=log)
+                self.assertEqual(status, 200)
+                chunk = json.loads(body.splitlines()[0].removeprefix("data: "))
+                self.assertEqual(chunk["model"], "script-2" if model == "script-2" else "script")
+            evidence = log.read_text(encoding="utf-8")
+            self.assertNotIn("unlisted-value", evidence)
+            routes = [json.loads(line) for line in evidence.splitlines()]
+            self.assertEqual(
+                [(row["named"], row["model"]) for row in routes],
+                [(True, "script-2"), (True, None), (False, "script-2")],
+            )
+
     def test_state_files_that_do_not_read_are_the_answer(self):
         words, calls, finish = self.streamed({"saved": True})
         self.assertIn("(The sandbox's state files do not read: ", words)
@@ -146,20 +163,23 @@ class ScriptModelTest(unittest.TestCase):
         calls = [call for chunk in chunks for call in chunk["choices"][0]["delta"].get("tool_calls", [])]
         return words, calls, chunks[-1]["choices"][0]["finish_reason"]
 
-    def completion(self, state: dict) -> tuple[int, str]:
+    def completion(self, state: dict, *, model=None, endpoint="", log=None) -> tuple[int, str]:
         """One completion of the turn, from a states folder holding ``state``: its HTTP status and body."""
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "t.json").write_text(json.dumps(state), encoding="utf-8")
             script_model.Handler.folder = Path(folder)
             script_model.Handler.names = {"GAMES": "/g"}
-            script_model.Handler.log = None
+            script_model.Handler.log = log
             with mock.patch("socket.getfqdn", side_effect=AssertionError("the scripted model looked its address up")):
                 server = script_model.Server(("127.0.0.1", 0), script_model.Handler)
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
                 body = {"stream": True, "messages": turn(), "tools": [{"function": {"name": "tool_call"}}]}
+                if model is not None:
+                    body["model"] = model
                 request = urllib.request.Request(
-                    f"http://127.0.0.1:{server.server_address[1]}/v1/chat/completions", data=json.dumps(body).encode()
+                    f"http://127.0.0.1:{server.server_address[1]}{endpoint}/v1/chat/completions",
+                    data=json.dumps(body).encode(),
                 )
                 try:
                     with urllib.request.urlopen(request, timeout=10) as answer:

@@ -57,6 +57,35 @@ async function open(h) {
 
 await runScenarios([
   {
+    name: 'share-sign-in-background',
+    body: async h => {
+      const { clock, count, poll, press, share, state } = await open(h)
+      const doc = h.dom.window.document
+      const visibility = async value => {
+        Object.defineProperty(doc, 'visibilityState', { configurable: true, value })
+        await h.act(async () => doc.dispatchEvent(new h.dom.window.Event('visibilitychange')))
+        await h.settle()
+      }
+      await share(0)
+      await press('Sign in')
+      const before = count('signInStatus')
+      await visibility('hidden')
+      await clock.fire()
+      assert.equal(count('signInStatus'), before)
+      state.status = null
+      await visibility('visible')
+      assert.equal(count('signInStatus'), before + 1)
+      await poll()
+      assert.ok(clock.delays().includes(4000))
+      state.status = WAITING
+      await poll()
+      assert.ok(clock.delays().includes(2000))
+      await press('Cancel')
+      await visibility('visible')
+      assert.equal(count('signInStatus'), before + 3)
+    }
+  },
+  {
     name: 'share-sign-in-walk',
     body: async h => {
       const { button, calls, clock, count, opened, panel, poll, press, scenario, setup, share, state } = await open(h)

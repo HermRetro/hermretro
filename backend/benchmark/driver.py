@@ -24,6 +24,7 @@ from ..system import engines, paths
 from ..runs import batches, kinds, store
 from ..runs import StoreError
 from . import metrics
+from .chats import GatewayError
 
 POLL_SECONDS = 2.0
 # A gateway that stops answering is asked again this many times (two seconds apart) before the run is given up.
@@ -46,10 +47,6 @@ def kind_context(kind: str, components=True) -> str:
 def sent(batch: dict, folder=None) -> str:
     engine, components = kinds.workflow(batch, folder)
     return batch["prompt"]["text"].rstrip() + "\n\n" + unattended(engine) + " " + kind_context(engine, components)
-
-
-class GatewayError(Exception):
-    """Hermes could not be reached: what it did with the call is not known."""
 
 
 class GatewayRefused(GatewayError):

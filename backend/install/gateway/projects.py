@@ -62,9 +62,9 @@ def remix(root, commit, workers, registry):
             title = game_card.load(root)["title"][: game_card.LIMITS["title"][1] - 8].rstrip() + " (remix)"
             install_swap.make_own(staged, title)
         with install_locks.games_lock(games):
-            target = steps.guard(lambda: install_locks.unique_folder(games, title))
+            target = steps.guard(lambda: install_locks.fresh_folder(games, title, registry))
             os.rename(staged, target)
-        registry.upsert(str(target))
+            steps.register_copy(target, registry)
         return steps.done(target, "game+source", commit, changed=True)
     finally:
         steps.clean(staging)

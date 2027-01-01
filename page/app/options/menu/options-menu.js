@@ -54,7 +54,7 @@ function OptionsBody({ view, ctx, studio, bar, at, setAt, lit, setLit, keys, onT
         jsxs('div', {
           className: beside ? 'cs-opt-body aside' : 'cs-opt-body',
           role: onTab ? 'tabpanel' : undefined,
-          children: [jsx(OptionRows, { at: lit ? here : null, onHover: (index, row) => { point(index); onHover(row) }, onLeave: row => { setLit(false); onLeave(row) }, onPoint: point, rows }), beside && jsx('div', { className: 'cs-opt-aside', children: beside }), below]
+          children: [jsx(OptionRows, { at: lit ? here : null, onHover: (index, row) => { point(index); onHover(row) }, onLeave: row => { if (!onLeave(row)) setLit(false) }, onPoint: point, rows }), beside && jsx('div', { className: 'cs-opt-aside', children: beside }), below]
         }),
         jsx('div', {
           className: 'cs-opt-foot',
@@ -131,10 +131,12 @@ export function OptionsMenu({ ctx, studio, onClose, tabs: base = OPTION_TABS }) 
     clicked.current = false
     pointing.current = false
 
-    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) {
+    if (event.defaultPrevented || event.nativeEvent.isComposing ||
+        event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) {
       return
     }
 
+    if (event.key !== 'Escape' && event.target.closest('input, select, textarea, [contenteditable=true]')) return
     if (keys.current?.(event.key, event.target === event.currentTarget)) {
       setLit(true)
       event.preventDefault()
@@ -152,6 +154,7 @@ export function OptionsMenu({ ctx, studio, onClose, tabs: base = OPTION_TABS }) 
     },
     children: jsxs('section', {
       'aria-label': 'Settings',
+      'aria-modal': true,
       className: 'cs-opt-box',
       onClickCapture: event => { clicked.current = event.detail > 0 },
       onFocus: event => { pointerFocus.current = pointing.current ? event.target : null },
@@ -192,7 +195,11 @@ export function OptionsMenu({ ctx, studio, onClose, tabs: base = OPTION_TABS }) 
           onLeave: row => {
             const focused = row.ownerDocument.activeElement
 
-            if (focused === pointerFocus.current && row.contains(focused)) box.current.focus({ preventScroll: true })
+            if (!row.contains(focused)) return false
+            // Keyboard focus owns this row until focus moves, even if the pointer leaves.
+            if (focused !== pointerFocus.current) return true
+            box.current.focus({ preventScroll: true })
+            return false
           },
           onRun: () => box.current?.focus?.({ preventScroll: true }),
           onOpen: next => turn(list => [...list, { ...next, at: null, key: Symbol(next.title) }]),

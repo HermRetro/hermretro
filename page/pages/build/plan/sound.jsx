@@ -1,7 +1,7 @@
 import { Codicon, useState } from '#sdk'
 
 import { AssetImage } from '#pages/build/assets/images.js'
-import { useProjectAssets } from '#pages/build/composer/mentions.js'
+import { useAssetCatalog } from '#pages/build/assets/catalog.js'
 import { projectPiece } from '#pages/build/viewer/pieces.js'
 import { Card, Primary, Tabs } from './review-card.jsx'
 import { labels } from './game-design.jsx'
@@ -74,7 +74,7 @@ function Recordings({ plan, game, sounds, kind, audio, selectAudio, changes, rev
   const mode = heard(cue)
   const clip = cue[mode]
   const image = selectedOption(plan, 'style')?.image
-  const assets = useProjectAssets(game.id, game.sourceDigest)
+  const assets = useAssetCatalog(game).items
   function artwork(option) {
     const names = [option.scene, option.name].filter(Boolean).map((text) => text.toLowerCase())
     const asset = assets && assets.find((a) => ['sprite', 'background'].includes(a.kind) && names.includes(a.name?.toLowerCase()))

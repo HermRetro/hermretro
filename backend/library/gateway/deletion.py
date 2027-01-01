@@ -20,10 +20,10 @@ from ...system.capture_lock import capture_changes
 from ...system.capture_staging import cancel_copies, directory_identity
 from . import delete_chats, delete_records
 from ...install import install_locks, install_previous, install_stage
-from ...game import layout, ownership, play, release
+from ...game import layout, ownership, play, release, saves
 from .game_workers import reserve
 
-__all__ = ["delete"]
+__all__ = ["delete", "files_revision"]
 
 PARTS = ("game", "source", "everything")
 REASONS = {
@@ -117,7 +117,28 @@ def _linked(base: Path, paths: list[Path]) -> bool:
     return False
 
 
-def plan(identifier: str, root: Path, data: dict, *, games: Path, home_of) -> dict:
+def files_revision(root: Path) -> str:
+    """Bind a destructive review to the whole local tree, including captures, hidden files and links.
+    Read metadata only, never file contents or a symlink's target. A failed walk invalidates the review.
+    """
+    digest = hashlib.sha256()
+
+    def record(name: str, info: os.stat_result):
+        stamp = (name, info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        digest.update(json.dumps(stamp).encode())
+
+    def failed(error):
+        raise error
+
+    record(".", root.lstat())
+    for folder, dirs, files, fd in os.fwalk(root, onerror=failed, follow_symlinks=False):
+        dirs.sort()
+        for name in sorted(dirs + files):
+            record(os.path.join(folder, name), os.stat(name, dir_fd=fd, follow_symlinks=False))
+    return digest.hexdigest()
+
+
+def plan(identifier: str, root: Path, data: dict, *, games: Path, home_of, library: Path) -> dict:
     root = Path(root)
     record = release.installed(root) or {}
     found, slot = choices(root), own_slot(identifier, root, data)
@@ -127,16 +148,26 @@ def plan(identifier: str, root: Path, data: dict, *, games: Path, home_of) -> di
         found, moved = [{"part": choice["part"], "ok": False, "code": refused} for choice in found], set()
     no_trash = next((answer for path in moved if not (answer := trash.destination(path))["ok"]), None)
     chats = delete_chats.reviewed(data, identifier, home_of)
+    files = files_revision(root) if refused is None else None
+    previous = files_revision(slot) if refused is None and slot in moved else None
+    progress = saves.review(library, identifier) if refused is None else ""
     revision = {
+        "files": files,
+        "previous": previous,
+        "progress": progress,
         "libraryId": identifier,
         "identity": layout.game_identity(root),
         "root": str(root),
         "commit": record.get("commit"),
         "mode": record.get("mode"),
-        "chats": [chat["targets"] for chat in chats["chats"]],
+        "chats": chats["chats"],
     }
     return {
         "choices": found,
+        "filesRevision": files,
+        "saves": bool(progress),
+        "source": refused is None and ownership.chat_allowed(root),
+        "previous": previous is not None,
         "trash": {"ok": True} if no_trash is None else {"ok": False, "code": "NO_TRASH", "error": no_trash["error"]},
         "chats": chats["chats"],
         "kept": chats["kept"],
@@ -151,40 +182,74 @@ PENDING_REVIEWS = "Cached install reviews are pending cleanup."
 
 
 def delete(
-    identifier: str, root: Path, part: str, revision: str, *, registry, workers, games: Path, home_of, step
+    identifier: str,
+    root: Path,
+    part: str,
+    revision: str,
+    *,
+    registry,
+    workers,
+    games: Path,
+    home_of,
+    step,
+    before_move=None,
 ) -> dict:
     """Raises ``DeleteError`` (``SwapError`` ``GAME_BUSY`` from the reservation) and changes nothing when a check
     fails."""
     root = Path(root)
     step("checking")
+    if root.parent != Path(os.path.realpath(games)):
+        raise DeleteError("OUTSIDE_GAMES", REASONS["OUTSIDE_GAMES"])
     with reserve(root, workers):
-        capture_owner = directory_identity(root) if part == "everything" else None
-        data = registry.load()
-        now = plan(identifier, root, data, games=games, home_of=home_of)
-        if now["revision"] != revision:
-            raise DeleteError("CHANGED", "This game changed since you chose. Look again, then delete.")
-        if now["busy"]:
-            raise DeleteError("GAME_BUSY", "A chat of this game is still working. Try again when it has finished.")
-        chosen = next((choice for choice in now["choices"] if choice["part"] == part), None)
-        if chosen is None:
-            raise DeleteError("NOT_INSTALLED", REASONS["NOT_INSTALLED"])
-        if not chosen["ok"]:
-            raise DeleteError(chosen["code"], REASONS[chosen["code"]])
-        if not now["trash"]["ok"]:
-            raise DeleteError("NO_TRASH", now["trash"]["error"])
-        if part != "game" and not events.listeners_ready():
-            raise DeleteError("UNAVAILABLE", "The game history could not be loaded. Nothing was deleted.")
-        edited = part == "source" and release.local_edits(root) is True  # measured with its source
-        facts = {"identity": layout.game_identity(root), "shared": shared(identifier, root, data), "edited": edited}
-        moving = paths_for(root, part, own_slot(identifier, root, data))
-        step("deleting")
-        trashed: list[str] = []
         # A full delete holds the games lock until the old folder's library records are gone.
         with (
             history_lock(host.data_dir()) if part != "game" else nullcontext(),
             capture_changes(),
             install_locks.games_lock(games) if part == "everything" else nullcontext(),
         ):
+            capture_owner = directory_identity(root) if part == "everything" else None
+            data = registry.load()
+            now = plan(identifier, root, data, games=games, home_of=home_of, library=registry.directory)
+            if now["busy"]:
+                raise DeleteError("GAME_BUSY", "A chat of this game is still working. Try again when it has finished.")
+            chosen = next((choice for choice in now["choices"] if choice["part"] == part), None)
+            if chosen is None:
+                raise DeleteError("NOT_INSTALLED", REASONS["NOT_INSTALLED"])
+            if not chosen["ok"]:
+                raise DeleteError(chosen["code"], REASONS[chosen["code"]])
+            if now["revision"] != revision:
+                raise DeleteError("CHANGED", "This game changed since you chose. Look again, then delete.")
+            if not now["trash"]["ok"]:
+                raise DeleteError("NO_TRASH", now["trash"]["error"])
+            if part != "game" and not events.listeners_ready():
+                raise DeleteError("UNAVAILABLE", "The game history could not be loaded. Nothing was deleted.")
+            edited = part == "source" and release.local_edits(root) is True  # measured with its source
+            facts = {"identity": layout.game_identity(root), "shared": shared(identifier, root, data), "edited": edited}
+            moving = paths_for(root, part, own_slot(identifier, root, data))
+            step("deleting")
+            trashed: list[str] = []
+            # Overwrite commits a separate, verified library game before any irreversible cleanup.
+            if before_move is not None:
+                replacement = before_move()
+                # The new game shares the original's public identity. Exclude just that new entry
+                # when rechecking who owns the previous version and which chats may be removed.
+                latest = registry.load()
+                others = {key: entry for key, entry in latest["games"].items() if key != replacement}
+                checked = plan(
+                    identifier,
+                    root,
+                    {**latest, "games": others},
+                    games=games,
+                    home_of=home_of,
+                    library=registry.directory,
+                )
+                if (
+                    identifier not in others
+                    or checked["revision"] != revision
+                    or checked["busy"]
+                    or not checked["trash"]["ok"]
+                ):
+                    raise DeleteError("CHANGED", "The original game changed or is busy. Both copies were kept.")
             reviews_left = _move_and_forget(
                 moving, trashed, part, facts["identity"], root=root, capture_owner=capture_owner
             )

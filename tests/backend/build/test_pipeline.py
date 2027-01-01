@@ -11,7 +11,7 @@ from backend.game import freshness, project
 from backend.build import finish_run, pipeline, plan_checks, plan_stages, playtest, playtest_run
 from backend.build.gateway import playtest_tools, report_tools
 from backend.library import games as library
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present
 from tests.backend.build.playtest_fakes import (
     OTHER,
     ROM,
@@ -292,7 +292,7 @@ class Tools(unittest.TestCase):
         for patch in (
             mock.patch.object(hermes_host, "chat_project", lambda *_ids: str(self.root)),
             mock.patch.object(
-                library_tools.player_server, "get_server", **{"return_value.play_url.return_value": "http://x/"}
+                present.player_server, "get_server", **{"return_value.play_url.return_value": "http://x/"}
             ),
         ):
             patch.start()
@@ -305,7 +305,7 @@ class Tools(unittest.TestCase):
         path.write_text("| ID | Then | Status |\n|---|---|---|\n" + rows)
 
     def present(self, **args):
-        return json.loads(library_tools.present_game_handler(args, conversation_id="c1", session_id="s1"))
+        return json.loads(present.present_game_handler(args, conversation_id="c1", session_id="s1"))
 
     def report(self, checks=None, **args):
         card = {"title": "Lantern", "summary": "A lamp in the dark.", "difficulty": "Easy."}

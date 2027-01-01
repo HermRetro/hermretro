@@ -16,7 +16,7 @@ import { resumeBuildChat } from '#pages/build/chat/actions.js'
 import { BUILD_HELPER_PANEL } from '#pages/build/chat/store.js'
 import { waitingMessages } from '#pages/build/chat/reducer.js'
 import { automaticReplies, queuedReplies } from '#pages/build/chat/queue.js'
-import { QueuedReply } from './queued-reply.jsx'
+import { QueuedReply, ResumeQueue } from './queued-reply.jsx'
 import { useUpdating } from '#areas/update/index.js'
 import { InlinePlayer } from '#pages/build/player/inline-player.js'
 import { canPlayInBuild, PlayCard } from '#pages/build/player/play-card.js'
@@ -113,7 +113,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
     } else {
       setBehind(true)
     }
-  }, [items, chat?.queued, chat?.outbox, limit])
+  }, [items, chat?.queued, chat?.outbox, chat?.editing, limit])
 
   const reading = useRef(null)
   const noteReading = () => {
@@ -151,6 +151,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
     }
 
     observer.observe(column)
+    observer.observe(element)
     element.addEventListener(FOLD, hold)
 
     return () => {
@@ -326,6 +327,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
             ...[...waitingMessages(chat), ...queuedReplies(chat)].map((item, index) =>
               jsx(QueuedReply, { chat, stored, item }, item.submission ?? `q${index}`)
             ),
+            jsx(ResumeQueue, { chat, stored }, 'resume-queue'),
             chat?.lost?.length && !busy ? jsx(LostTurnCard, { chat, stored }, 'lost') : null,
             // A playable game whose conversation has not built it (it was built elsewhere): play it here, once the
             // agent is not working, or once it offers a playable preview.
@@ -333,7 +335,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
               ? jsxs('div', {
                   className: 'cs-b-her',
                   children: [
-                    (plan.session && !plan.allowPlay) || !canPlayInBuild(game) ? null : jsx(PlayCard, { ...playtest, ctx, game, hardwareOn, onPlay }),
+                    (plan.session && !plan.allowPlay) || !canPlayInBuild(game) ? null : jsx(PlayCard, { ...playtest, ctx, game, stored, hardwareOn, onPlay }),
                     playerOpen
                     ? jsx(InlinePlayer, { ...playtest, delivery: null, onSend, ctx, game, note: null, onClose: onClosePlayer, onFrame, stored }, `player:${game.id}`)
                     : null

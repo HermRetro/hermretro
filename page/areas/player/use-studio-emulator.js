@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useQuery } from '#sdk'
 import { remember } from '#shared/storage.js'
 import { usePlayerBridge } from '#shared/player/bridge.js'
-import { claimLive, leaveLive, releaseLive } from '#shared/player/live.js'
+import { claimLive, leaveLive, releaseLive, saveFailed } from '#shared/player/live.js'
 import { studioError, studioPlayerRequest } from '#core/backend.js'
 import { useChromatic } from '#areas/chromatic/index.js'
 import { useGameImage, useGamesShelf, useRemovedGames } from '#areas/games/index.js'
@@ -43,6 +43,7 @@ export function useStudioEmulator({
   const [emuOpened, setEmuOpened] = useState(false)
   const [dismissed, setDismissed] = useState(null)
   const [capturesOpen, setCapturesOpen] = useState(false)
+  const [watchingClip, setWatchingClip] = useState(false)
   const pickedLibraryGame = Boolean(emu.id && emu.id !== DEMO_ID)
   const checkPicked = actionsReady && pickedLibraryGame
   const buildStatus = useQuery({
@@ -110,7 +111,7 @@ export function useStudioEmulator({
 
   useEffect(() => () => releaseLive('page'), [])
 
-  const { player, opened } = usePlayerQuery({
+  const { player, opened, retryFrame, markSaved } = usePlayerQuery({
     id: game?.id ?? null,
     reload: emu.reload,
     game: current,
@@ -129,8 +130,8 @@ export function useStudioEmulator({
     : null
   const playerVisible = Boolean(showPlayerStage || frameKey) && pageLive && onEmulator
   const chromatic = useChromatic(game)
-  const visible = playerVisible && !optionsOpen && !chromatic
-  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data, canUseBackend), visible })
+  const visible = playerVisible && !optionsOpen && !chromatic && !watchingClip
+  const bridge = usePlayerBridge({ ctx, gameId: game?.id, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data, canUseBackend), visible })
   const { snap, saveForChat } = chromatic ?? bridge
   const ask = useCallback(() => askAboutGame(ctx, game, { snap, saveForChat }, canUseBackend), [ctx, game, snap, saveForChat, canUseBackend])
 
@@ -140,15 +141,31 @@ export function useStudioEmulator({
   const playing = visible && bridge.frame.ready && !bridge.frame.paused
   const onFrameLoad = useTitleScreen({ ctx, frameKey, frameRef, gameId: thumbnailGame, playing, snap: bridge.snap, canUseBackend })
 
-  // The game played here changes once the frame running the last one kept its save.
+  // Rapid Play requests share the outgoing frame's save. Only the last choice opens.
+  const switching = useRef(null)
+  useEffect(() => () => {
+    switching.current?.drop?.()
+    switching.current = null
+  }, [frameKey])
   const play = useCallback(id => {
-    leaveLive('page', () => {
-      seedPlay(id)
-      setEmu(curr => ({ id, reload: curr.reload + 1 }))
-      remember(ctx, EMULATOR_GAME, id)
-    })
+    if (switching.current) {
+      switching.current.id = id
+    } else {
+      const choice = { id }
+      switching.current = choice
+      choice.drop = leaveLive('page', () => {
+        switching.current = null
+        markSaved()
+        seedPlay(choice.id)
+        setEmu(curr => ({ id: choice.id, reload: curr.reload + 1 }))
+        remember(ctx, EMULATOR_GAME, choice.id)
+      }, notified => {
+        switching.current = null
+        if (!notified) saveFailed()
+      })
+    }
     go('emulator')
-  }, [ctx, go, seedPlay])
+  }, [ctx, go, markSaved, seedPlay])
   // Returning from an install notice must preserve a game already in progress.
   useEffect(() => lendEmulator(id => (id === emu.id ? go('emulator') : play(id))), [emu.id, go, play])
 
@@ -169,8 +186,10 @@ export function useStudioEmulator({
     player,
     playerVisible,
     rebuilt,
+    retryFrame,
     selected,
     setCapturesOpen,
+    setWatchingClip,
     setDismissed,
     setEmu,
     shelf,

@@ -1,5 +1,15 @@
 name: Studio qualification
 on:
+  workflow_dispatch:
+    inputs:
+      trace:
+        description: Run only the instrumented cold setup and reopen diagnostic
+        type: boolean
+        default: false
+      paired:
+        description: Run all four scenarios and then the diagnostic on the same runner
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       finished:
@@ -47,12 +57,21 @@ jobs:
           EXPECTED: ${{ matrix.arch }}
         run: |
           test "$(uname -sm)" = "$EXPECTED" || { echo "FIX: use a native $EXPECTED runner"; exit 1; }
+      - name: Use the CI Hermes pin for a manual run
+        if: github.event_name == 'workflow_dispatch' && !inputs.hermes
+        shell: bash
+        run: |
+          pin=$(sed -nE 's/^  HERMES_REF: ([a-f0-9]{40})$/\1/p' .github/workflows/ci.yml)
+          [[ "$pin" =~ ^[a-f0-9]{40}$ ]] || { echo "FIX: pin one Hermes revision in CI"; exit 1; }
+          echo "HERMES_REF=$pin" >> "$GITHUB_ENV"
       - uses: ./.github/actions/hermes
         with:
-          ref: ${{ inputs.hermes }}
+          ref: ${{ inputs.hermes || env.HERMES_REF }}
       - name: Setup, build, play and reopen
         env:
           EXPECTED: ${{ steps.finished.outputs.sha || github.sha }}
+          TRACE_COLD: ${{ github.event_name == 'workflow_dispatch' && !inputs.hermes && inputs.trace }}
+          PAIRED: ${{ github.event_name == 'workflow_dispatch' && !inputs.hermes && inputs.paired }}
         run: |
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned Desktop tools from tools/npm/package-lock.json"; exit 1; }
           run_studio() {
@@ -61,7 +80,16 @@ jobs:
             "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$EXPECTED" --studio "$@"
             echo "::endgroup::"
           }
+          # Finish every uninstrumented measurement before adding a diagnostic to this runner.
+          if [[ "$TRACE_COLD" == true ]]; then
+            [[ "$PAIRED" != true ]] || { echo "FIX: choose either trace or paired"; exit 1; }
+            run_studio diagnostic --trace-activation
+            exit 0
+          fi
           run_studio cold
           run_studio preflight --preflight
           run_studio initialized --existing-home
           run_studio warm --existing-home --warm-welcome
+          if [[ "$PAIRED" == true ]]; then
+            run_studio diagnostic --trace-activation
+          fi

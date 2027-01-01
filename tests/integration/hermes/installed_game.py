@@ -1,5 +1,6 @@
 """Drive the installed studio via Hermes's real hook, middleware and tool pipeline."""
 
+import time
 from uuid import uuid4
 
 from hermes_cli.plugins import get_plugin_manager
@@ -15,6 +16,7 @@ class InstalledStudio:
         self.rpc = rpc
         self.chat = chat
         self.calls = 0
+        self.first_calls = {}
         self.outcomes = []
         self.manager = get_plugin_manager()
 
@@ -29,6 +31,7 @@ class InstalledStudio:
 
     def call(self, name, args=None):
         self.calls += 1
+        started = time.monotonic()
         result = handle_function_call(
             name,
             args or {},
@@ -36,6 +39,8 @@ class InstalledStudio:
             tool_call_id=uuid4().hex,
             enabled_toolsets=["chromatic"],
         )
+        if name not in self.first_calls:
+            self.first_calls[name] = round((time.monotonic() - started) * 1000, 1)
         self.outcomes.append((name, observed(result)[0]))
         return payload(result) or {}
 

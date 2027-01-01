@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend.game import project, shelf_reads
+from backend.game import descriptors, project, shelf_reads
 from backend.library import bindings, registry_store
 from backend.history import snapshots
 from backend.runs import batches
@@ -15,6 +15,28 @@ from tests.support import isolated_home
 class CatalogAndStoragePerfCaches(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+
+    def test_descriptor_scan_is_scoped_to_an_unchanged_shelf_row(self):
+        root = self.home.base / "game"
+        root.mkdir()
+        first, studio = root / "gbdk.json", root / "Puzzle.GBSPROJ"
+        first.touch()
+        with mock.patch.object(descriptors, "project_entries", wraps=descriptors.project_entries) as scan:
+            with shelf_reads.reading():
+                for _ in range(12):
+                    self.assertEqual(descriptors.game_project_file(root), first)
+                self.assertEqual(scan.call_count, 1)
+                self.assertIsNone(descriptors.game_project_file(root, max_entries=0))
+                with shelf_reads.reading(False):
+                    self.assertEqual(descriptors.game_project_file(root), first)
+                self.assertEqual(scan.call_count, 3)
+                studio.touch()
+                os.utime(root, (1, 1))  # also invalidate on filesystems with coarse timestamps
+                self.assertEqual(descriptors.game_project_file(root), studio)
+                self.assertEqual(scan.call_count, 4)
+            with shelf_reads.reading():
+                self.assertEqual(descriptors.game_project_file(root), studio)
+            self.assertEqual(scan.call_count, 5)
 
     def test_hash_cache_evicts_lru_without_clearing_all_entries(self):
         with tempfile.TemporaryDirectory() as tmp:

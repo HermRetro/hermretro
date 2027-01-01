@@ -19,9 +19,11 @@ await runScenarios([
         const warnings = mode === 'source' ? [{ code: 'ROM_OMITTED', message: 'ROM omitted.' }] : []
         return { ok: !blocking.length, review: blocking.length ? null : 'pinned', blocking, rom: null, manifest: [], warnings, name: 'comet' }
       }
-      await mount(page)
+      const studio = await mount(page)
       await settle()
       const doc = dom.window.document
+      const search = doc.querySelector('[aria-label="Search games"]')
+      await typeInto(search, 'Comet Drift')
       await click('Share', doc.querySelector('.cs-gcard'))
       await settle()
       const panel = doc.querySelector('.cs-share')
@@ -38,6 +40,17 @@ await runScenarios([
         assert.match(panel.textContent, /Review export/)
         assert.equal(reviews.length, 2)
       })
+      const before = scenario.games
+      scenario.games = answered({ games: [{ ...game, title: 'New Name', displayTitle: 'New Name', card: null }] })
+      await studio.rerender()
+      check('a refreshed title leaving filtered results keeps the share draft and review', () => {
+        assert.ok(!doc.querySelector('[data-shelf-id]'))
+        assert.ok(panel.isConnected)
+        assert.equal(panel.querySelector('[aria-label="File name"]').value, 'comet-copy')
+        assert.equal(reviews.length, 2)
+      })
+      scenario.games = before
+      await studio.rerender()
       await click('Game only', panel)
       await settle()
       check('an explicit choice stays selected and shows the build problem', () => {
@@ -76,7 +89,7 @@ await runScenarios([
   },
   {
     name: 'page-games-share',
-    body: async ({ act, answered, buildScenario, check, click, dom, emit, mount, page, scenario, settle, tab, typeInto }) => {
+    body: async ({ act, answered, buildScenario, check, click, ctx, dom, emit, holdTimers, mount, page, scenario, settle, tab, typeInto }) => {
       const game = libraryGames(Math.round(Date.now()/1000))[0]
       buildScenario({ selected: game.id })
       scenario.storage.page = 'games'
@@ -148,6 +161,10 @@ await runScenarios([
         assert.doesNotMatch(panel().textContent,/Manual|Automatic/)
       })
       await click('Review files (99)', panel())
+      assert.match(panel().textContent, /src\/level39\.c/)
+      assert.doesNotMatch(panel().textContent, /src\/level40\.c/)
+      await click('Show more files', panel())
+      await click('Show more files', panel())
       check('the file list opens without expanding the warnings', () => {
         assert.match(panel().textContent, /src\/level98\.c/)
         assert.doesNotMatch(panel().textContent, /Binary asset/)
@@ -176,6 +193,10 @@ await runScenarios([
       await click('Check again',panel())
       await settle()
       await click('Review files (99)', panel())
+      assert.match(panel().textContent, /src\/level39\.c/)
+      assert.doesNotMatch(panel().textContent, /src\/level40\.c/)
+      await click('Show more files', panel())
+      await click('Show more files', panel())
       check('a signed-out user can inspect files before selecting an account', () => {
         assert.match(panel().textContent, /src\/level98\.c/)
         assert.match(panel().textContent, /Sign in/)
@@ -285,7 +306,22 @@ await runScenarios([
         assert.match(panel().textContent,/Open on GitHub/)
         assert.doesNotMatch(panel().textContent, /Continue to Publish/)
       })
+      const clipboard = ctx.os.writeClipboard
+      ctx.os.writeClipboard = async () => false
+      await click('Copy link', panel())
+      assert.equal(panel().querySelector('.cs-share-actions [role=alert]').textContent, 'https://github.com/ada/comet')
+      ctx.os.writeClipboard = clipboard
+      const clock = holdTimers()
+      await click('Copy link', panel())
+      assert.equal(scenario.clipboard.at(-1), 'https://github.com/ada/comet')
+      assert.ok(!panel().querySelector('.cs-share-actions [role=alert]'))
+      const label = () => panel().querySelector('.cs-share-copy').textContent
+      assert.equal(label(), 'Copied')
+      await clock.fire(2000)
+      assert.equal(label(), 'Copy link')
+      await click('Copy link', panel())
       await click('Done', panel())
+      assert.ok(!clock.delays().includes(2000), 'closing the result cancels its feedback timer')
       scenario.gameJobs = answered({ ok: true, jobs: [] })
       await tab('Games')
       await click('Share', doc.querySelector('.cs-gcard'))
@@ -294,6 +330,10 @@ await runScenarios([
       await settle()
       await click('Game only', panel())
       await settle()
+      assert.doesNotMatch(panel().querySelector('details[open]').textContent, /src\/level98\.c/)
+      await click('Show more files', panel().querySelector('details[open]'))
+      assert.equal(doc.activeElement.textContent, 'src/level41.c')
+      await click('Show more files', panel().querySelector('details[open]'))
       check('before sign-in the public history notice precedes the expanded list of removed files', () => {
         const text = panel().textContent
         assert.match(text, /Sign in/)
@@ -306,6 +346,9 @@ await runScenarios([
       await typeInto(panel().querySelector('[aria-label="Release notes"]'), 'Share the ROM')
       await click('Review upload', panel())
       await settle()
+      await click('Show more files', panel().querySelector('details[open]'))
+      assert.equal(doc.activeElement.textContent, 'src/level41.c')
+      await click('Show more files', panel().querySelector('details[open]'))
       check('a Game only update shows removed source and public history before publishing', () => {
         assert.doesNotMatch(panel().textContent, /Ready with warnings/)
         assert.match(panel().textContent, /Upload v0.0.2/)
@@ -343,8 +386,17 @@ await runScenarios([
       await click('Share', doc.querySelector('.cs-b-head'))
       const panel = doc.querySelector('.cs-share')
       await settle()
+      const progress = data => act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, ...data } }))
+      await progress({ step: 'packing', percent: 47 })
+      await progress({ step: 'packing', percent: 2 })
+      await progress({ step: 'checking' })
+      check('late polls never move packing backwards', () => {
+        assert.equal(panel.querySelector('progress').value, 47)
+        assert.match(panel.textContent, /47%/)
+      })
       await click('Cancel', panel)
-      await act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, step: 'saving' } }))
+      assert.match(panel.textContent, /Cancelling/)
+      await progress({ step: 'saving' })
       check('a reopened export keeps its format and two local stages', () => {
         assert.match(panel.textContent, /ZIP.*Files checked.*Saving…/)
         assert.doesNotMatch(panel.textContent, /GitHub|repository|Cancel/)
@@ -413,7 +465,7 @@ await runScenarios([
         assert.doesNotMatch(panel.textContent, /gh auth login|Sign in/)
       })
       unavailable = false
-      await click('Review upload', panel)
+      await click('Check again', panel)
       await settle()
       check('sign-in is offered without the terminal command and nothing starts by itself', () => {
         assert.match(panel.textContent, /Sign in/)
@@ -433,7 +485,7 @@ await runScenarios([
         assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in|gh auth login|Sign in/)
       })
       unavailable = false
-      await click('Review upload', panel)
+      await click('Check again', panel)
       await settle()
       check('recovery reviews the selected contents without starting an upload', () => {
         assert.match(panel.textContent, /@ada/)
