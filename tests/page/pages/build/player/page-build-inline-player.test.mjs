@@ -259,7 +259,20 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await act(async () => { ip().querySelector('[aria-label="More"]').click() })
   assert.match(ip().querySelector('.cs-ip-pop').textContent, /AnnotateScreenshotAsk HermRetro/)
   assert.deepEqual([...ip().querySelectorAll('[role=menuitemradio]')].map(node => [node.textContent, node.getAttribute('aria-checked')]), [['Fit', 'true'], ['2×', 'false'], ['3×', 'false'], ['4×', 'false']])
-  await act(async () => { ip().querySelector('[aria-label="More"]').click() })
+  const moreButton = ip().querySelector('[aria-label="More"]')
+  const active = () => dom.window.document.activeElement
+  assert.equal(active().textContent, 'Fit')
+  const menuKey = key => act(async () => {
+    active().dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  })
+  await menuKey('ArrowDown')
+  assert.equal(active().textContent, '2×')
+  await menuKey('Escape')
+  assert.ok(active() === moreButton && !ip().querySelector('.cs-ip-pop'))
+  await act(async () => moreButton.click())
+  await act(async () => ip().querySelector('[aria-label="Mute"]').focus())
+  assert.ok(!ip().querySelector('.cs-ip-pop'), 'leaving More closes it without intercepting Tab')
+  assert.equal(active().getAttribute('aria-label'), 'Mute')
   await click('Play Test', ip())
   check('Playtest opens on the untested item, with simple replies for an older report', () => {
     assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Sound')

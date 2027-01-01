@@ -1,4 +1,4 @@
-import { Codicon, jsx, jsxs, Tip, useEffect, useRef } from '#sdk'
+import { Codicon, jsx, jsxs, Tip, useLayoutEffect, useRef, useState } from '#sdk'
 import { SettingsButton } from './options/menu/options-menu.js'
 import { UpdateChip } from '#areas/update/index.js'
 
@@ -6,7 +6,18 @@ export function StudioNav({ pages, nav, onGo, onRefresh, options, viaProfile = n
   const { page } = nav
   const strip = useRef(null)
 
-  useEffect(() => {
+  const [checking, setChecking] = useState(false)
+  async function checkConnection() {
+    if (checking) return
+    setChecking(true)
+    try {
+      await onRefresh()
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  useLayoutEffect(() => {
     const tab = strip.current?.querySelector('[aria-current]')?.getBoundingClientRect()
     const shown = strip.current?.getBoundingClientRect()
 
@@ -66,8 +77,9 @@ export function StudioNav({ pages, nav, onGo, onRefresh, options, viaProfile = n
         className: 'cs-top-end',
         children: [
           update ? jsx(UpdateChip, { update }) : null,
-          jsx('button', { type: 'button', className: 'cs-refresh', title: 'Check studio connection', onClick: onRefresh,
-            children: jsxs('span', { children: [jsx(Codicon, { name: 'refresh', size: 14 }), jsx('span', { className: 'cs-sr', children: 'Check studio connection' })] }) }),
+          jsx('button', { type: 'button', className: 'cs-refresh', title: 'Check studio connection', onClick: checkConnection,
+            'aria-busy': checking, 'aria-disabled': checking,
+            children: jsxs('span', { children: [jsx(Codicon, { name: 'refresh', size: 14, spinning: checking }), jsx('span', { className: 'cs-sr', children: 'Check studio connection' })] }) }),
           jsx(SettingsButton, { onToggle: options.toggle, open: Boolean(options.menu) })
         ]
       }),

@@ -89,7 +89,7 @@ await runScenarios([
   },
   {
     name: 'page-games-share',
-    body: async ({ act, answered, buildScenario, check, click, dom, emit, mount, page, scenario, settle, tab, typeInto }) => {
+    body: async ({ act, answered, buildScenario, check, click, ctx, dom, emit, holdTimers, mount, page, scenario, settle, tab, typeInto }) => {
       const game = libraryGames(Math.round(Date.now()/1000))[0]
       buildScenario({ selected: game.id })
       scenario.storage.page = 'games'
@@ -306,7 +306,22 @@ await runScenarios([
         assert.match(panel().textContent,/Open on GitHub/)
         assert.doesNotMatch(panel().textContent, /Continue to Publish/)
       })
+      const clipboard = ctx.os.writeClipboard
+      ctx.os.writeClipboard = async () => false
+      await click('Copy link', panel())
+      assert.equal(panel().querySelector('.cs-share-actions [role=alert]').textContent, 'https://github.com/ada/comet')
+      ctx.os.writeClipboard = clipboard
+      const clock = holdTimers()
+      await click('Copy link', panel())
+      assert.equal(scenario.clipboard.at(-1), 'https://github.com/ada/comet')
+      assert.ok(!panel().querySelector('.cs-share-actions [role=alert]'))
+      const label = () => panel().querySelector('.cs-share-copy').textContent
+      assert.equal(label(), 'Copied')
+      await clock.fire(2000)
+      assert.equal(label(), 'Copy link')
+      await click('Copy link', panel())
       await click('Done', panel())
+      assert.ok(!clock.delays().includes(2000), 'closing the result cancels its feedback timer')
       scenario.gameJobs = answered({ ok: true, jobs: [] })
       await tab('Games')
       await click('Share', doc.querySelector('.cs-gcard'))

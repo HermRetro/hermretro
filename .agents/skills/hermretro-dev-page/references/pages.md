@@ -22,7 +22,7 @@ Only a Hermes offer counts. A catalog update uses the reviewed pin and catalog v
 The owner's `status` with `catalog_only` distinguishes a reviewed pin from an explicit override.
 For tracked Git the page looks up the offered commit among the repository's stable tags.
 GitHub supplies notes only. The dialog caps them at the offered version and leaves them out if unknown.
-Any key, Later or a click outside dismisses the notice. The page stores the dismissed target
+Escape, Later, Close or a click outside dismisses the offer. Tab stays in the dialog. The page stores the dismissed target
 and last running version per connection and installing profile. A first visit establishes a baseline.
 A subsequent increase opens What’s new once. Hermes alone schedules and applies automatic updates.
 For an explicit Update the page rechecks the offered source and target, including after a queue or review.

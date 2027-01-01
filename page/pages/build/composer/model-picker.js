@@ -64,6 +64,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
   const [open, setOpen] = useState(false)
   const [stars, toggleStar] = useModelStars(ctx)
   const box = useRef(null)
+  const chip = useRef(null)
   const search = useRef(null)
   const data = options?.data
   const providers = useMemo(() => signedInProviders(data), [data])
@@ -137,7 +138,11 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
     }
   }, [open, up])
 
-  useDismiss(open, box, () => setOpen(false), { event: 'mousedown', capture: false, target: document, preventEscape: true })
+  const close = () => {
+    setOpen(false)
+    chip.current?.focus({ preventScroll: true })
+  }
+  useDismiss(open, box, () => setOpen(false), { capture: false, stopEscape: true, preventEscape: true, onEscape: close })
 
   useEffect(() => {
     if (!open) {
@@ -158,7 +163,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
   }, [confirm?.message])
 
   const choose = row => {
-    setOpen(false)
+    close()
 
     if (!disabled && (draft || row.model !== shown.model || row.provider !== slug)) {
       // Leaving fast mode on would carry Hermes's priority tier to a model without the switch (Anthropic and
@@ -167,11 +172,13 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
       onPick(modelChoice(shown.fast, row), row)
     }
   }
-  const close = () => setOpen(false)
   const connect = manage ? () => { close(); manage() } : connectProvider(close)
   return jsxs('div', {
     className: unavailable ? 'cs-b-mp recover' : 'cs-b-mp',
     ref: box,
+    onBlur: event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+    },
     children: [
       unavailable && jsxs('span', {
         className: 'cs-b-model-warning',
@@ -180,6 +187,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
       jsxs('button', {
         'aria-expanded': open,
         'aria-haspopup': 'dialog',
+        ref: chip,
         className: `cs-b-mp-chip${open ? ' open' : ''}${warning ? ' warn' : ''}`,
         disabled,
         onClick: () => {

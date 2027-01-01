@@ -6,6 +6,8 @@ export const EMULATOR_CSS = `
 .cs-reload .dot { animation: cs-pulse 1.2s ease-in-out infinite; background: var(--ui-accent); flex: none; height: 8px; width: 8px; }
 @keyframes cs-pulse { 50% { opacity: .3; } }
 .cs-rp-bar { align-items: center; border-bottom: 1px solid var(--ui-stroke-tertiary); display: flex; flex-wrap: wrap; gap: 6px; padding: 8px clamp(12px, 2cqi, 32px); }
+.cs-rp-bar button { min-height: 30px; min-width: 30px; }
+.cs-rp-bar button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
 .cs-rp-focus { align-items: center; color: var(--ui-text-quaternary); display: inline-flex; font: 700 9.5px ${MONO}; gap: 6px; letter-spacing: .1em; padding: 0 8px; text-transform: uppercase; }
 .cs-rp-focus i { background: var(--ui-text-quaternary); border-radius: 50%; height: 7px; width: 7px; }
 .cs-rp-focus.on { color: var(--ui-green); }
@@ -37,8 +39,9 @@ export const EMULATOR_CSS = `
 .cs-side-note { align-items: center; background: var(--ui-bg-secondary); border-bottom: 1px solid var(--ui-stroke-tertiary); color: var(--ui-text-secondary); display: flex; font-size: 12px; gap: 8px; line-height: 1.4; padding: 5px clamp(10px, 2cqi, 20px); }
 .cs-side-note > .codicon { color: var(--ui-accent); flex: none; }
 .cs-side-note-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.cs-side-note-x { background: none; border: 0; border-radius: 4px; color: var(--ui-text-tertiary); cursor: pointer; display: inline-flex; flex: none; padding: 2px; }
-.cs-side-note-x:hover { color: var(--ui-text-primary); }
+.cs-side-note-x { background: none; border: 0; border-radius: 4px; color: var(--ui-text-tertiary); cursor: pointer; display: inline-flex; flex: none; align-items: center; justify-content: center; height: 30px; width: 30px; }
+.cs-side-note-x:hover { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
+.cs-side-note-x:focus-visible { outline: 2px solid var(--ui-accent); }
 .cs-rp-msg.cs-rp-away { justify-items: center; text-align: center; }
 .cs-rp-away .cs-eyebrow { justify-content: center; }
 .cs-side { height: 100%; min-height: 0; overflow: hidden auto; }

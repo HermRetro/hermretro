@@ -288,7 +288,13 @@ await runScenarios([
         shows('No matching models')
         assert.ok(button('Continue').disabled)
       })
-      await typeInto(search, '')
+      const escape = isComposing => harness.act(async () => {
+        search.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing }))
+      })
+      await escape(true)
+      assert.equal(search.value, 'gold')
+      await escape(false)
+      assert.equal(search.value, '')
       await click('Replacement')
       check('clearing a filter restores the remaining model without accepting it automatically', () => {
         assert.ok(!button('Continue').disabled)

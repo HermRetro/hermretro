@@ -88,8 +88,21 @@ await runScenarios([
         assert.deepEqual(scenario.sets.at(-1), { session_id: 'rt-of-st-old', key: 'reasoning', value: 'medium' })
         assert.match(chip().textContent, /GPT-6\.1 Sol·Medium/)
       })
+      const field = pop().querySelector('input')
+      await act(async () => {
+        field.dispatchEvent(new dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'Escape', isComposing: true }))
+      })
+      assert.ok(pop(), 'cancelling text composition leaves the picker open')
       await key('keydown', 'Escape')
-      check('Escape closes the panel', () => { assert.ok(!pop()) })
+      check('Escape closes the panel and returns to the model button', () => {
+        assert.ok(!pop())
+        assert.ok(dom.window.document.activeElement === chip())
+      })
+      await act(async () => chip().click())
+      const composer = conversation.node.querySelector('textarea[aria-label="Message Hermes"]')
+      await act(async () => pop().querySelector('input').focus())
+      await act(async () => composer.focus())
+      assert.ok(!pop() && dom.window.document.activeElement === composer, 'leaving the picker keeps focus on the destination')
       // While HermRetro works, a pick waits for the turn to end.
       await typeInto(conversation.node.querySelector('textarea[aria-label="Message Hermes"]'), 'add a boss')
       await click('Send', conversation.node.querySelector('.cs-b-comp'))

@@ -1,4 +1,5 @@
 import { Button, Codicon, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
+import { GameSearch } from '#shared/ui/game-search.jsx'
 import { useShelfNavigation } from './shelf-navigation.js'
 import { missingRom } from './install/use-updates.js'
 
@@ -91,19 +92,8 @@ export function RefreshGames({ games }) {
 export function LibraryTools({ view, total, refresh }) {
   const { options, update, filtered, clear, count } = view
   const search = useRef(null)
-  return <div className="cs-library-tools" onFocus={event => event.currentTarget.scrollIntoView?.({ block: 'nearest' })}>
-    <label className="cs-library-search">
-      <Codicon name="search" size={15} />
-      <input ref={search} type="search" aria-label="Search games" placeholder="Search games" value={options.search}
-        onChange={event => update({ search: event.target.value })}
-        onKeyDown={event => {
-          if (event.key === 'Escape' && !event.nativeEvent.isComposing && options.search) {
-            event.preventDefault()
-            event.stopPropagation()
-            update({ search: '' })
-          }
-        }} />
-    </label>
+  return <div className="cs-library-tools cs-game-filters" onFocus={event => event.currentTarget.scrollIntoView?.({ block: 'nearest' })}>
+    <GameSearch inputRef={search} value={options.search} onChange={search => update({ search })} />
     <select aria-label="Filter games" value={options.filter} onChange={event => update({ filter: event.target.value })}>
       <option value="all">All games</option>
       <option value="mine">My games</option>

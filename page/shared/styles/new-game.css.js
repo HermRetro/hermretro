@@ -24,9 +24,16 @@ export const NEW_GAME_CSS = `
 .cs-b-comp:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 60%, var(--ui-stroke-secondary)); }
 .cs-b-comp textarea { background: transparent; border: 0; color: var(--ui-text-primary); font: inherit; font-size: 13.5px; line-height: 1.5; max-height: 200px; min-height: 22px; outline: none; padding: 4px 0; resize: none; }
 .cs-b-send, .cs-b-stop { align-items: center; appearance: none; border: 0; border-radius: 50%; cursor: pointer; display: inline-flex; flex: none; height: 30px; justify-content: center; transition: opacity .15s ease, transform .1s ease; width: 30px; }
-.cs-b-send { background: var(--ui-accent); color: white; }
+.cs-b-send { background: var(--ui-accent); color: var(--ui-bg-editor); }
+.cs-b-send:enabled:hover { background: color-mix(in srgb, var(--ui-accent) 85%, var(--ui-text-primary)); }
+.cs-b-comp :is(.cs-b-send, .cs-b-stop, .cs-b-mp-chip):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+.cs-b-mp-pop button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
 .cs-b-send:disabled { background: var(--ui-bg-quaternary); color: var(--ui-text-quaternary); cursor: default; }
-.cs-b-send:not(:disabled):active, .cs-b-stop:active { transform: scale(.94); }
+.cs-b-send:not(:disabled):active, .cs-b-stop:enabled:active { transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) {
+  .cs-b-send:enabled:active, .cs-b-stop:enabled:active { transform: none; }
+  .cs-b-comp :is(.cs-b-send, .cs-b-stop, .cs-b-mp-chip) { transition: none; }
+}
 .cs-b-stop { background: var(--ui-text-primary); }
 .cs-b-stop:disabled { cursor: wait; opacity: .55; }
 .cs-b-stop i { background: var(--ui-bg-editor); border-radius: 2px; height: 10px; width: 10px; }
@@ -46,8 +53,8 @@ export const NEW_GAME_CSS = `
 .cs-b-mp.recover .cs-b-mp-chip { margin-left: auto; background: var(--ui-accent); color: var(--ui-bg-editor); padding: 7px 12px; font-weight: 600; border-radius: 6px; }
 .cs-b-mp.recover ~ .cs-grow, .cs-b-mp.recover ~ .cs-b-send:disabled { display: none; }
 .cs-b-mp { position: relative; min-width: 0; }
-.cs-b-mp-chip { align-items: center; appearance: none; background: transparent; border: 0; border-radius: 8px; color: var(--ui-text-secondary); cursor: pointer; display: inline-flex; font: inherit; font-size: 12px; gap: 6px; max-width: 100%; min-width: 0; padding: 4px 8px 4px 5px; transition: background .12s ease, color .12s ease; white-space: nowrap; }
-.cs-b-mp-chip:hover, .cs-b-mp-chip.open { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
+.cs-b-mp-chip { align-items: center; appearance: none; background: transparent; border: 0; border-radius: 8px; color: var(--ui-text-secondary); cursor: pointer; display: inline-flex; font: inherit; font-size: 12px; gap: 6px; max-width: 100%; min-height: 30px; min-width: 0; padding: 4px 8px 4px 5px; transition: background .12s ease, color .12s ease; white-space: nowrap; }
+.cs-b-mp-chip:enabled:hover, .cs-b-mp-chip.open { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
 .cs-b-mp-chip.open { box-shadow: inset 0 0 0 1px var(--ui-stroke-secondary); }
 .cs-b-mp-chip:disabled { cursor: default; opacity: .55; }
 .cs-b-mp-chip.warn { color: var(--ui-yellow); }

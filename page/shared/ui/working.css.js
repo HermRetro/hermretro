@@ -7,6 +7,10 @@ export const WORKING_CSS = `
 .cs-lem path { fill: none; }
 .cs-lem .track { stroke: var(--ui-stroke-tertiary); stroke-width: .07; }
 .cs-lem .run { animation: cs-lem 1.4s linear infinite; stroke: var(--ui-accent); stroke-dasharray: 18 82; stroke-linecap: round; stroke-width: .11; }
+@media (prefers-reduced-motion: reduce) {
+  .cs-watch { animation-duration: 0s; }
+  .cs-lem .run { stroke-dasharray: none; }
+}
 @keyframes cs-watch-in { from { opacity: 0; } }
 @keyframes cs-lem { to { stroke-dashoffset: -100; } }
 `

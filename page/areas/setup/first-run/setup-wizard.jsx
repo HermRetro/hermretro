@@ -65,11 +65,17 @@ function Models({ provider, pick, change, back, submit, busy }) {
   const models = choices.filter(row => row.search.includes(needle))
   const selected = provider.models.includes(pick.model)
   const current = useRef(null)
+  function clearSearch(event) {
+    if (event.key !== 'Escape' || event.nativeEvent.isComposing || !search) return
+    event.preventDefault()
+    event.stopPropagation()
+    setSearch('')
+  }
   useEffect(() => { current.current?.scrollIntoView?.({ block: 'nearest' }) }, [provider.slug])
   return <>
     {(provider.models.length > 6 || search !== null) && <input type="search" aria-label="Search models" placeholder="Search models"
-      value={search ?? ''} onChange={event => setSearch(event.target.value)} />}
-    <div className="cs-fr-list" role="group" aria-label="Default model">
+      value={search ?? ''} onKeyDown={clearSearch} onChange={event => setSearch(event.target.value)} />}
+    <div className="cs-fr-list" role="group" aria-label="Default model" aria-busy={busy}>
       {models.map(({ id, label }) =>
         <button className="cs-fr-option" key={id} aria-pressed={pick.model === id} title={id}
           ref={pick.model === id ? current : undefined} onClick={() => { if (pick.model !== id) change({ provider: provider.slug, model: id }) }}>
@@ -225,10 +231,10 @@ export function SetupWizard({ flow, ctx }) {
       <div className="cs-fr-between">
         {provider ? <strong><Mark provider={provider} />{provider.name || provider.slug}</strong> :
           <strong>{add && catalog ? 'Connect through Hermes' : 'Available in Hermes'}</strong>}
-        <button disabled={busy} aria-label="Refresh models" onClick={() => { setAdding(false); setError(''); refresh() }}>
-          <Codicon name="refresh" size={14} />Refresh</button>
+        <button disabled={busy} aria-busy={busy} aria-label="Refresh models" onClick={() => { setAdding(false); setError(''); refresh() }}>
+          <Codicon name="refresh" size={14} spinning={busy} />Refresh</button>
       </div>
-      {busy && <span role="status">Checking models…</span>}
+      {busy && !catalog && <span role="status">Checking models…</span>}
       {!busy && !options.length && catalog?.providers.some(row => row.authenticated) &&
         <span role="status">Connected · No models available</span>}
       {provider ? <Models provider={provider} pick={pick} change={edit} back={() => edit(null)} busy={busy}

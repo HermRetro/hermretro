@@ -83,8 +83,24 @@ await runScenarios([
       })
       const art = Promise.withResolvers()
       scenario.byMethod[method] = () => art.promise
+      const connection = Promise.withResolvers()
+      const refresh = () => dom.window.document.querySelector('.cs-refresh')
+      const statusReads = () => scenario.calls.filter(call => call.includes(statusRpc)).length
+      const before = statusReads()
+      scenario.byMethod[statusRpc] = () => connection.promise
       await click('Check studio connection')
+      await until('checking the connection', () => statusReads() > before)
+      const started = statusReads()
+      await click('Check studio connection')
+      await settle()
+      check('a second click during a connection check starts no new request', () => {
+        assert.equal(refresh().getAttribute('aria-busy'), 'true')
+        assert.equal(statusReads(), started)
+      })
+      scenario.byMethod[statusRpc] = complete
+      await act(async () => connection.resolve(complete))
       await until('art requested again', () => requests() === 4)
+      assert.equal(refresh().getAttribute('aria-busy'), 'false')
       await click('Check studio connection')
       await settle()
       check('checking again lets the pending artwork request finish', () => assert.equal(requests(), 4))

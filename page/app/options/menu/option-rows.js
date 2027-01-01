@@ -25,7 +25,10 @@ function Value({ row }) {
       row.open()
     }
 
-    return jsxs('span', { className: tone, children: [row.value, jsx('button', { 'aria-label': row.value || row.label, onClick: open, type: 'button', children: '▶︎' })] })
+    return jsx('span', { className: tone, children: jsxs('button', {
+      'aria-label': row.value || row.label, onClick: open, type: 'button',
+      children: [row.value && jsx('span', { children: row.value }), '▶︎']
+    }) })
   }
 
   if (!row.change) {
@@ -44,8 +47,6 @@ function Value({ row }) {
 
   return jsxs('span', { className: tone, children: [step(-1, '◀︎', 'Previous'), row.value, step(1, '▶︎', 'Next')] })
 }
-
-const cancel = keys => event => keys.includes(event.key) && event.preventDefault()
 
 export function OptionRows({ rows, at, onPoint, onHover, onLeave }) {
   const list = useRef(null)
@@ -78,8 +79,8 @@ export function OptionRows({ rows, at, onPoint, onHover, onLeave }) {
           if (row.pick) row.pick()
           else if (row.screen) row.open()
         },
-        onKeyDown: index === at ? undefined : cancel(['Enter', ' ']),
-        onKeyUp: index === at ? undefined : cancel([' ']),
+        onFocus: () => { if (index !== at) onPoint(index) },
+        'data-interactive': row.pick || row.screen ? '' : undefined,
         onPointerMove: event => event.pointerType === 'mouse' && index !== at && onHover(index, event.currentTarget),
         onPointerLeave: event => event.pointerType === 'mouse' && index === at && onLeave(event.currentTarget),
         role: 'listitem',

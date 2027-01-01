@@ -250,7 +250,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
     jsx(LibraryTools, { view, total: partial ? null : list.length + pending.length, refresh: notice ? null : refresh }, 'tools'),
     notice,
     ...recovery,
-    view.filtered && !view.count && !partial ? jsx('h3', { className: 'cs-dl-title', children: 'No matching games' }, 'no-match') : null,
+    view.filtered && !view.count && !partial ? jsx('p', { className: 'cs-dl-title', role: 'status', children: 'No matching games' }, 'no-match') : null,
     mine.length || !view.filtered ? jsxs('section', {
       'aria-label': 'My games',
       className: 'cs-mine',

@@ -5,14 +5,18 @@ export const SHELL_CSS = `
 .cs-studio-scroll, .cs-side { background: var(--ui-bg-editor); }
 .cs-studio-scroll { position: relative; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
 .cs-studio-scroll.cs-opt-lock { overflow-y: hidden; }
-.cs-refresh { border:0; background:transparent; color:var(--ui-text-secondary); cursor:pointer; padding:4px; }
+.cs-refresh { background: transparent; border: 0; color: var(--ui-text-secondary); cursor: pointer; display: grid; height: 28px; place-items: center; width: 28px; }
+.cs-refresh:not([aria-disabled=true]):hover { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
+.cs-refresh:focus-visible { outline: 2px solid var(--ui-accent); }
+.cs-refresh[aria-disabled=true] { cursor: progress; opacity: .65; }
+.cs-top :is(.cs-refresh, .cs-opt-gear, .cs-seg button):not([aria-disabled=true]):active { box-shadow: inset 0 0 0 2px currentColor; }
 .cs-top { align-items: center; background: var(--ui-bg-editor); border-bottom: 1px solid var(--ui-stroke-tertiary); display: grid; gap: 24px; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); padding: 14px clamp(16px, 3.5cqi, 64px); position: sticky; top: 0; z-index: 10; }
 .cs-brand { all: unset; color: var(--ui-text-primary); cursor: pointer; font: 700 18px/.9 ${DISPLAY}; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
 .cs-brand span { color: var(--ui-accent); }
 .cs-brand:hover span { text-decoration: underline; text-underline-offset: 4px; }
 .cs-brand:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 4px; }
 .cs-seg { box-shadow: inset 0 0 0 1px var(--ui-stroke-secondary); display: inline-flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.cs-seg button { align-items: center; appearance: none; background: transparent; border: 0; color: var(--ui-text-tertiary); cursor: pointer; display: inline-flex; font: 700 10.5px/1 ${MONO}; gap: 7px; letter-spacing: .12em; padding: 7px 16px; text-transform: uppercase; white-space: nowrap; }
+.cs-seg button { align-items: center; appearance: none; background: transparent; border: 0; color: var(--ui-text-tertiary); cursor: pointer; display: inline-flex; font: 700 10.5px/1 ${MONO}; gap: 7px; letter-spacing: .12em; min-height: 28px; padding: 7px 16px; text-transform: uppercase; white-space: nowrap; }
 .cs-seg button + button { box-shadow: inset 1px 0 0 var(--ui-stroke-secondary); }
 .cs-seg button:hover { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
 .cs-seg button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
@@ -41,7 +45,8 @@ export const SHELL_CSS = `
 .cs-art { aspect-ratio: 3 / 4; background: var(--cs-hermes-bg, transparent); flex: none; justify-self: center; max-width: 440px; pointer-events: none; width: 100%;
   -webkit-mask: var(--cs-hermes) center top / contain no-repeat, linear-gradient(currentColor 0 74%, transparent); -webkit-mask-composite: source-in;
   mask: var(--cs-hermes) center top / contain no-repeat, linear-gradient(currentColor 0 74%, transparent); mask-composite: intersect; }
-.cs-page-head { align-items: end; display: grid; gap: 16px 28px; grid-template-columns: minmax(0, 1fr) auto; }
+.cs-page-head > .cs-row button, .cs-game-filters button { min-height: 30px; min-width: 30px; }
+.cs-page-head { align-items: center; display: grid; gap: 16px 28px; grid-template-columns: minmax(0, 1fr) auto; }
 .cs-page-head > .cs-col { gap: 12px; }
 .cs-tabs { border-bottom: 1px solid var(--ui-stroke-tertiary); display: flex; gap: 4px; margin-top: -10px; }
 .cs-tabs button { appearance: none; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ui-text-tertiary); cursor: pointer; font: 700 10.5px/1 ${MONO}; letter-spacing: .12em; padding: 8px 12px; text-transform: uppercase; }

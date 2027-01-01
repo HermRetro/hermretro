@@ -1,4 +1,5 @@
-import { Button, Codicon, jsx, jsxs, useEffect, useRef } from '#sdk'
+import { Button, Codicon, jsx, jsxs, useEffect, useLayoutEffect, useRef } from '#sdk'
+import { dialogStops } from '#shared/ui/options-dialog.js'
 import { UPDATE_STEPS } from './flow.js'
 import { Highlights } from './highlights.jsx'
 import { Fill, UpdateButton, UpdateFoot, UpdateHead, WaitLine } from './update-parts.js'
@@ -167,26 +168,21 @@ function content(update, close) {
   }
 }
 
-const FOCUSABLE = 'summary, button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-
 export function UpdateDialog({ update }) {
   const { open, phase, setOpen } = update
-  const passive = (phase === 'idle' && !update.queued) || phase === 'done'
   const closable = phase !== 'updating'
   const close = () => setOpen(false)
   const box = useRef(null)
   const shown = open && !(phase === 'idle' && !update.ready)
 
   // A modal: focus moves into it, Tab stays inside, and focus goes back where it was when it closes.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!shown) {
       return undefined
     }
 
     const before = document.activeElement
-    const inside = () => [...(box.current?.querySelectorAll(FOCUSABLE) ?? [])]
-
-    ;(inside()[0] ?? box.current)?.focus()
+    const inside = () => dialogStops(box.current)
 
     const tab = event => {
       if (event.key !== 'Tab') {
@@ -212,9 +208,18 @@ export function UpdateDialog({ update }) {
 
     return () => {
       window.removeEventListener('keydown', tab, true)
-      before?.focus?.()
+      before?.focus?.({ preventScroll: true })
     }
   }, [shown])
+
+  // Each stage can remove the focused button. Keep keys inside the dialog
+  // through the buttonless install stage, without replacing the return target.
+  useLayoutEffect(() => {
+    const panel = box.current
+    if (shown && !panel.contains(document.activeElement)) {
+      ;(dialogStops(panel)[0] ?? panel).focus({ preventScroll: true })
+    }
+  }, [shown, phase])
 
   useEffect(() => {
     if (!shown || !closable) {
@@ -222,7 +227,7 @@ export function UpdateDialog({ update }) {
     }
 
     const escape = event => {
-      if (passive || event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
         event.preventDefault()
         event.stopImmediatePropagation()
         setOpen(false)
@@ -250,6 +255,7 @@ export function UpdateDialog({ update }) {
       'aria-label': 'hermretro update',
       'aria-modal': 'true',
       className: 'cs-upd-dlg',
+      onKeyDown: event => event.stopPropagation(),
       ref: box,
       role: 'dialog',
       tabIndex: -1,

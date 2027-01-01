@@ -1,5 +1,6 @@
 import { BACKGROUNDS } from '#backgrounds/index.js'
 import { NEW_GAME_CSS } from '#shared/styles/new-game.css.js'
+import { GAME_SEARCH_CSS } from '#shared/styles/game-search.css.js'
 import { BASE_CSS } from '#shared/styles/base.css.js'
 import { RESPONSIVE_CSS } from '#shared/styles/responsive.css.js'
 import { WORKING_CSS } from '#shared/ui/working.css.js'
@@ -25,7 +26,7 @@ export function splitStyles(pages) {
       WORKING_CSS,
       ...BACKGROUNDS.flatMap(background => background.css ?? [])
     ].join(''),
-    deferred: [OPTIONS_CSS, ...pages.flatMap(chunks)].join(''),
+    deferred: [OPTIONS_CSS, GAME_SEARCH_CSS, ...pages.flatMap(chunks)].join(''),
     after: RESPONSIVE_CSS
   }
 }
