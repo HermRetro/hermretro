@@ -67,7 +67,11 @@ class WebExport(PublishBase):
         injected = "</title><script>throw 123;</script>"
 
         def page(identity, rom=b"abc"):
-            return web_export.render(rom, b"wasm", injected, identity, injected).decode()
+            source = self.home.base / "test.gbc"
+            source.write_bytes(rom)
+            target = self.home.base / f"{identity}-{len(rom)}.html"
+            web_export.write(target, source, b"wasm", injected, identity, injected)
+            return target.read_text()
 
         def key(html):
             return re.search('data-cartridge="([a-f0-9]+)"', html)[1]
@@ -77,7 +81,7 @@ class WebExport(PublishBase):
         self.assertIn("&lt;/title&gt;", doc)
         self.assertIn("default-src 'none'", doc)
         executable = re.findall(r"<script>(.*?)</script>", doc, re.S)
-        self.assertEqual(len(executable), 2)
+        self.assertEqual(len(executable), 1)
         hashes = [base64.b64encode(hashlib.sha256(script.encode()).digest()).decode() for script in executable]
         self.assertEqual(hashes, re.findall(r"'sha256-(.*?)'", doc))
         self.assertNotIn("script-src 'unsafe-inline'", doc)

@@ -1,4 +1,5 @@
 import { Codicon, host, jsx, jsxs, useEffect, useQuery, useRef, useState, useValue } from '#sdk'
+import { enterFullscreen } from '#shared/player/fullscreen.js'
 import { usePageArtState } from '#core/art.js'
 import { callBackend, callStudio } from '#core/backend.js'
 import { on } from '#core/events.js'
@@ -133,6 +134,7 @@ function SideEmulator({ ctx, initialGame, paneId }) {
   const [reload, setReload] = useState(0)
   const [dismissed, setDismissed] = useState(null)
   const [capturesOpen, setCapturesOpen] = useState(false)
+  const [watchingClip, setWatchingClip] = useState(false)
   // The agent's latest presentation of this game: a new one loads the newest build directly (it is
   // an explicit "try this now") and shows its note until the user dismisses it.
   const presentation = useValue(PRESENTED)[gameId] ?? null
@@ -154,7 +156,7 @@ function SideEmulator({ ctx, initialGame, paneId }) {
   const artSettled = useRef(false)
   if (artDone) artSettled.current = true
   const waitingArt = !hasDeferredStyles() && !artSettled.current && artPending
-  const { player, opened } = usePlayerQuery({
+  const { player, opened, retryFrame } = usePlayerQuery({
     scope: 'side',
     id: gameId,
     reload,
@@ -168,7 +170,7 @@ function SideEmulator({ ctx, initialGame, paneId }) {
   const rebuilt = Boolean(live && currentBuild && dismissed !== currentBuild)
   const frameKey = live && player.data?.url ? `${opened}:${player.data.url}` : null
   const chromatic = useChromatic(game)
-  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data), scopeRef, visible: live && shown && !chromatic })
+  const bridge = usePlayerBridge({ ctx, gameId: game?.id, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data), scopeRef, visible: live && shown && !chromatic && !watchingClip })
   const hardwareOn = Boolean(buildStatus.data?.device?.hardwareEnabled)
 
   return jsxs('div', {
@@ -183,12 +185,13 @@ function SideEmulator({ ctx, initialGame, paneId }) {
           : [
               jsx(EmulatorBar, {
                 capturesOpen,
+                onPlayback: setWatchingClip,
                 ctx,
                 focused: bridge.focused,
                 game,
                 hardwareOn,
                 onAsk: () => askAboutGame(ctx, game, chromatic ?? bridge),
-                onFull: () => void stageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
+                onFull: () => void enterFullscreen(stageRef.current),
                 onToggleCaptures: () => setCapturesOpen(open => !open),
                 player,
                 visible: shown
@@ -213,7 +216,7 @@ function SideEmulator({ ctx, initialGame, paneId }) {
                 : null,
               jsx(PlayerNotice, { game, onRefresh: () => setReload(value => value + 1), player, refreshing: player.isFetching }, 'notice'),
               jsx(PlayerStage, {
-                ctx, frameKey, frameRef, game, player, ready: bridge.frame.ready, stageRef, visible: true,
+                ctx, frameKey, frameRef, game, player, ready: bridge.frame.ready, retryFrame, stageRef, visible: true,
                 over: shown ? jsx(OverPlayer, { game, onLater: () => setDismissed(currentBuild), onReload: () => setReload(value => value + 1), rebuilt }, 'over') : null
               }, 'player')
             ]

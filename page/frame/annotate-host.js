@@ -171,7 +171,7 @@ export function installAnnotateHost() {
   addEventListener(
     'keydown',
     event => {
-      if (active && event.key === 'Escape') {
+      if (active && event.key === 'Escape' && !event.target?.closest?.('.hr-save')) {
         event.stopPropagation()
         setActive(false)
       }

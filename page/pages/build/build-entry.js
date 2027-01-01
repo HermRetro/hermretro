@@ -1,7 +1,5 @@
 // Its own file, not index.js, so a tab can import it.
-import { jsx, jsxs, useMemo } from '#sdk'
-import { Background } from '#core/background.js'
-import { BuildNewGame } from './new-game/new-game.js'
+import { jsx, useMemo } from '#sdk'
 import { chatless } from '#core/chat-insert.js'
 import { studioTarget } from '#core/routing.js'
 import { forwardsGameKey } from '#shared/player/bridge.js'
@@ -24,21 +22,6 @@ function blockRetainedKeys(event) {
 }
 
 export function Build({ shell }) {
-  if (!shell.preparing) return jsx(ConnectedBuild, { shell })
-  const pick = shell.setupModel
-  const selected = pick?.model && pick.provider
-  return jsx('div', { className: 'cs-b', children: jsxs('div', {
-    className: 'cs-b-chat cs-b-attract',
-    children: [
-      jsx(Background, { id: 'platformer' }),
-      jsx(BuildNewGame, { ctx: shell.ctx, draftFocus: shell.draftFocus, picker: selected && jsx('span', {
-        className: 'cs-chip', children: [pick.model, pick.effort].filter(Boolean).join(' · ')
-      }) })
-    ]
-  }) })
-}
-
-function ConnectedBuild({ shell }) {
   // A game without its source has no chat, so no place on Build: a selection or a go('build', id) of it, or one
   // remembered, falls back to New game as for a game that is gone.
   const games = useMemo(() => shell.gameList.filter(game => !chatless(game)), [shell.gameList])
@@ -49,8 +32,7 @@ function ConnectedBuild({ shell }) {
   }
   const build = jsx(BuildPage, {
     ctx: shell.ctx,
-    draftFocus: shell.draftFocus,
-    canAttachRom: shell.status.data?.default_engine === 'gbstudio' && !shell.retainingBuild,
+    canAttachRom: shell.retainingBuild || !shell.status.data ? null : shell.status.data.default_engine === 'gbstudio',
     hardwareOn: shell.hardwareOn,
     games,
     // A cached Build list may predate a download. Only a settled read can say the selected game is gone.

@@ -13,7 +13,7 @@ from backend.hermes import results, workflow
 from backend.contributions import hooks as contributions_hooks
 from backend.build import plan_stages
 from backend.build.gateway import stage_tools
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present
 from tests.backend.library.kind_words import foreign
 from tests.support import complete_card, isolated_home, make_library_game
 
@@ -60,9 +60,9 @@ class KindHints(unittest.TestCase):
 
     def present(self):
         with mock.patch.object(
-            library_tools.player_server, "get_server", **{"return_value.play_url.return_value": "http://player/"}
+            present.player_server, "get_server", **{"return_value.play_url.return_value": "http://player/"}
         ):
-            answer = json.loads(library_tools.present_game_handler({}, conversation_id=self.chat, session_id=self.chat))
+            answer = json.loads(present.present_game_handler({}, conversation_id=self.chat, session_id=self.chat))
         return " ".join(str(answer.get(key) or "") for key in ("error", "nextStep"))
 
     def hints(self, kind) -> dict[str, str]:
@@ -80,9 +80,9 @@ class KindHints(unittest.TestCase):
         found["present, stale"] = self.present()
         shutil.rmtree(root / SOURCE[kind])
         with (
-            mock.patch.object(library_tools.play, "playable_freshness", return_value=(True, None, None)),
-            mock.patch.object(library_tools.direct_play, "playable", return_value=None),
-            mock.patch.object(library_tools.pipeline, "gate", return_value=None),
+            mock.patch.object(present.play, "playable_freshness", return_value=(True, None, None)),
+            mock.patch.object(present.direct_play, "playable", return_value=None),
+            mock.patch.object(present.pipeline, "gate", return_value=None),
         ):
             found["present, layout"] = self.present()
         for player in ({"ready": True}, None):

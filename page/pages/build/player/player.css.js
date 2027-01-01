@@ -26,12 +26,16 @@ export const INLINE_PLAYER_CSS = `
 .cs-ip-btn:hover:not(:disabled) { background: var(--ui-bg-tertiary); color: var(--ui-text-primary); }
 .cs-ip-btn:disabled { cursor: default; opacity: .45; }
 .cs-ip-btn[aria-pressed=true] { background: color-mix(in srgb, var(--ui-accent) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 55%, transparent); color: var(--ui-text-primary); }
-.cs-ip-btn.primary { background: var(--ui-accent); color: white; }
-.cs-ip-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-accent) 85%, white); color: white; }
+.cs-ip-btn.primary { background: var(--ui-accent); color: var(--ui-bg-editor); }
+.cs-ip-btn:focus-visible, .cs-ip-pop-row:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+.cs-ip-btn.primary:focus-visible { outline-color: currentColor; }
+.cs-ip-btn:enabled:active, .cs-ip-pop-row:enabled:active { box-shadow: inset 0 0 0 1px currentColor; }
+.cs-ip-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-accent) 85%, var(--ui-text-primary)); color: var(--ui-bg-editor); }
 .cs-ip-menu { flex: none; position: relative; }
 .cs-ip-pop { background: linear-gradient(var(--ui-bg-secondary), var(--ui-bg-secondary)), var(--ui-bg-editor); border-radius: 9px; box-shadow: 0 0 0 1px var(--ui-stroke-secondary), 0 12px 30px color-mix(in srgb, black 35%, transparent); display: flex; flex-direction: column; max-height: 300px; min-width: 170px; overflow-y: auto; padding: 4px; position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; }
 .cs-ip-pop-row { align-items: center; background: none; border: 0; border-radius: 6px; color: var(--ui-text-secondary); cursor: pointer; display: flex; font: inherit; font-size: 12.5px; gap: 8px; padding: 6px 8px; text-align: left; }
-.cs-ip-pop-row:hover { background: var(--ui-bg-tertiary); color: var(--ui-text-primary); }
+.cs-ip-pop-row:disabled { opacity: .45; cursor: default; }
+.cs-ip-pop-row:enabled:hover { background: var(--ui-bg-tertiary); color: var(--ui-text-primary); }
 .cs-ip-pop-row > span { flex: 1; }
 .cs-ip-swatch { border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, white 25%, transparent); display: block; height: 14px; width: 14px; }
 .cs-ip-body { display: flex; }

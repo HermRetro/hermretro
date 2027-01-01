@@ -2,6 +2,7 @@ import { Codicon, jsx, jsxs } from '#sdk'
 import { Slot } from '#core/slots.js'
 import { Cartridge } from '#areas/games/index.js'
 import { playableSha } from '#areas/player/index.js'
+import { playtestRecord } from './playtest-records.js'
 import { playtestChecks } from './use-playtest.js'
 
 // A running frame can keep playing its ROM after the build becomes stale.
@@ -9,11 +10,11 @@ export function canPlayInBuild(game, mounted = false) {
   return Boolean((game?.webExport && playableSha(game)) || (mounted && game?.rom))
 }
 
-export function PlayCard({ ctx, game, hardwareOn, build, report, onPlay, state }) {
+export function PlayCard({ ctx, game, stored, hardwareOn, build, report, onPlay, state }) {
   if (state === 'unplayable') {
     return jsx('span', { className: 'cs-b-pc unplayable', children: 'The playable copy is not ready yet' })
   }
-  const { pending, items } = playtestChecks(ctx, game.id, build?.n, report)
+  const { pending, items } = playtestChecks(ctx, playtestRecord(ctx, game, build, stored), report)
   const count = pending.length
   const title = game.displayTitle || game.title
   return jsxs('div', {

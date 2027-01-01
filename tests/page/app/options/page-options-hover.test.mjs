@@ -74,7 +74,7 @@ test('Enter after a click on a row\'s arrow and a move of the mouse runs the hov
   const { node, unmount } = await mount(jsx(OptionsMenu, { ctx: {}, studio: {}, onClose: () => {}, tabs: [tab] }))
   const arrow = node.querySelector('button[aria-label="Next Size"]')
 
-  arrow.focus()
+  await act(async () => arrow.focus())
   await act(async () => arrow.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, detail: 1 })))
   await hover(node.querySelectorAll('.cs-opt-row')[1])
   await act(async () => { document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })) })
@@ -92,7 +92,7 @@ test('a button keeps its focus when the mouse moves over its own row', async () 
   const { node, unmount } = await mount(jsx(OptionsMenu, { ctx: {}, studio: {}, onClose: () => {}, tabs: [tab] }))
   const arrow = node.querySelector('button[aria-label="Next Size"]')
 
-  arrow.focus()
+  await act(async () => arrow.focus())
   await hover(node.querySelectorAll('.cs-opt-row')[1])
 
   assert.equal(node.querySelector('.cs-opt-row.on b').textContent, 'Size')
@@ -132,7 +132,7 @@ const activate = async (target, name) => {
 }
 const mouseClick = async button => {
   await act(async () => { button.dispatchEvent(new dom.window.PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' })) })
-  button.focus()
+  await act(async () => button.focus())
   await act(async () => button.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, detail: 1 })))
 }
 const lit = node => [...node.querySelectorAll('.cs-opt-row.on, .cs-opt-row[aria-current], .cs-opt-tabs.at')].map(item => item.querySelector('b')?.textContent ?? 'tabs')
@@ -280,21 +280,18 @@ test('a key that moves no focus, Shift say, leaves the mouse\'s focus to be give
   await unmount()
 })
 
-test('Enter and Space on a button the keys focused do nothing while its row is hidden, and work once a key shows it', async () => {
+test('Tab focus reveals the row and Enter and Space activate the focused control exactly once', async () => {
   const ran = []
   const tab = { id: 'form', label: 'Form', useRows: () => ({ rows: [actionRow({ id: 'go', label: 'Go', value: 'Go', run: () => ran.push('go') }), infoRow({ id: 'v', label: 'V' })] }) }
   const { node, unmount } = await mount(jsx(OptionsMenu, { ctx: {}, studio: {}, onClose: () => {}, tabs: [tab] }))
   const button = node.querySelector('button[aria-label="Go"]')
 
   await key(node, 'Tab')
-  button.focus()
+  await act(async () => button.focus())
+  assert.deepEqual(lit(node), ['Go'])
   await activate(button, 'Enter')
-  await activate(button, ' ')
-  assert.deepEqual([ran, document.activeElement === button], [[], true])
-  await activate(button, 'ArrowDown')
-  button.focus()
-  await activate(button, 'Enter')
-  button.focus()
+  assert.ok(document.activeElement === node.querySelector('.cs-opt-box'), 'the menu takes focus after the action')
+  await act(async () => button.focus())
   await activate(button, ' ')
   assert.deepEqual(ran, ['go', 'go'])
   await unmount()
@@ -302,31 +299,32 @@ test('Enter and Space on a button the keys focused do nothing while its row is h
 
 const startRows = chosen => ({ id: 'form', label: 'Form', useRows: () => ({ rows: [choiceRow({ id: 'start', label: 'Start with', choices: SIZES, current: 1, choose: id => chosen.push(id) }), actionRow({ id: 'model', label: 'Model', value: 'Model', run: () => {} })] }) })
 
-test('Space released after the mouse took the highlight off its row is cancelled', async () => {
+test('Space stays with the focused button when the pointer leaves its row', async () => {
   const chosen = []
   const { node, unmount } = await mount(jsx(OptionsMenu, { ctx: {}, studio: {}, onClose: () => {}, tabs: [startRows(chosen)] }))
   const arrow = node.querySelector('button[aria-label="Next Start with"]')
   const row = node.querySelectorAll('.cs-opt-row')[0]
 
   await key(node, 'Tab')
-  arrow.focus()
+  await act(async () => arrow.focus())
   await hover(row)
   const held = await fire(arrow, 'keydown', ' ')
   await leave(row, null)
-  assert.deepEqual([held, await fire(arrow, 'keyup', ' ')], [false, true])
+  assert.deepEqual([held, await fire(arrow, 'keyup', ' '), lit(node)], [false, false, ['Start with']])
   await unmount()
 })
 
-test('Enter on a button the keys focused in a row other than the hovered one is cancelled', async () => {
+test('Tab focus takes precedence over a previously hovered setting', async () => {
   const chosen = []
   const { node, unmount } = await mount(jsx(OptionsMenu, { ctx: {}, studio: {}, onClose: () => {}, tabs: [startRows(chosen)] }))
   const arrow = node.querySelector('button[aria-label="Next Start with"]')
 
   await hover(node.querySelectorAll('.cs-opt-row')[1])
   await key(node, 'Tab')
-  arrow.focus()
-  assert.equal(await activate(arrow, 'Enter'), true)
-  assert.deepEqual([chosen, lit(node)], [[], ['Model']])
+  await act(async () => arrow.focus())
+  assert.deepEqual(lit(node), ['Start with'])
+  assert.equal(await activate(arrow, 'Enter'), false)
+  assert.deepEqual([chosen, lit(node)], [[2], ['Start with']])
   await unmount()
 })
 
@@ -345,7 +343,7 @@ test('a button the keys focused keeps its focus when the mouse leaves its row', 
   const row = node.querySelectorAll('.cs-opt-row')[1]
 
   await key(node, 'Tab')
-  arrow.focus()
+  await act(async () => arrow.focus())
   await hover(row)
   await leave(row, null)
   assert.ok(document.activeElement === arrow, 'the keys\' focus stays')

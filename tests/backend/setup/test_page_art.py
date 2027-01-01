@@ -56,6 +56,22 @@ class PageArt(unittest.TestCase):
         secret.write_bytes(b"secret")
         return art
 
+    def test_styles_and_images_are_independent_and_together_match_the_original_reply(self):
+        read = setup_rpcs.rpc_page_art(None)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(paths, "ART_DIR", self.art_copy(tmp)):
+            art = paths.ART_DIR
+            original = ask()
+            (art / "providers").rename(art / "missing")
+            styles = read({"part": "styles"})
+            self.assertEqual(styles, {"ok": True, "css": original["css"]})
+            self.assertFalse(read({"part": "images"})["ok"])
+            (art / "missing").rename(art / "providers")
+            (art / "page.css").write_bytes(b"\xff")
+            self.assertFalse(read({"part": "styles"})["ok"])
+            images = read({"part": "images"})
+            self.assertNotIn("css", images)
+            self.assertEqual(styles | images, original)
+
     def test_a_linked_logo_is_left_out(self):
         with tempfile.TemporaryDirectory() as tmp:
             art = self.art_copy(tmp)

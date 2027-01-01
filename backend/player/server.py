@@ -15,7 +15,7 @@ import threading
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 
 from ..toolchain import player_runtime
 from .. import game, library
@@ -77,6 +77,7 @@ class PlayerServer:
         self.token = secrets.token_hex(32)
         self.generations: dict[str, dict[str, _Generation]] = {}
         self.uploads = UploadBudget()
+        self.save_receipts = game.saves.SaveReceipts()
         self.annotation_versions: dict[str, dict[str, bytes]] = {}
         self.guests = Guests()
         self.previews = PreviewExports()
@@ -114,9 +115,13 @@ class PlayerServer:
         found = game.play.verified_meta(root)
         return self.url(identifier, found["sha256"] if found else None)
 
-    def guest_url(self, rom: bytes, colour: bool, title: str) -> dict:
-        token, guest = self.guests.admit(rom, colour, title)
-        return {"url": f"http://127.0.0.1:{self.port}/{token}/{guest.pin}/index.html", "romSha256": guest.sha256}
+    def guest_url(self, rom: bytes, colour: bool, title: str, *, preview: bool = False) -> dict:
+        token, guest = self.guests.admit(rom, colour, title, preview=preview)
+        return {
+            "url": f"http://127.0.0.1:{self.port}/{token}/{guest.pin}/index.html",
+            "romSha256": guest.sha256,
+            **({"release": guest.release} if guest.release else {}),
+        }
 
     def capture_url(self, identifier: str, cid: str) -> str:
         return self.base(identifier) + f"codex-captures/{cid}/media"
@@ -169,9 +174,16 @@ def get_server(resolve=None) -> PlayerServer:
         return _server
 
 
-def guest_url(rom: bytes, colour: bool, title: str = "") -> dict:
-    """``{url, romSha256}``; raises ``PlayerError``."""
-    return get_server().guest_url(rom, colour, title)
+def guest_url(rom: bytes, colour: bool, title: str = "", *, preview: bool = False) -> dict:
+    """``{url, romSha256, release?}``; raises ``PlayerError``."""
+    return get_server().guest_url(rom, colour, title, preview=preview)
+
+
+def release_preview(handle: str) -> None:
+    """Forget one closed preview. A late close never starts a new player server."""
+    with _server_lock:
+        if _server is not None:
+            _server.guests.release_preview(handle)
 
 
 class _Handler(GuestRoutes):
@@ -354,19 +366,6 @@ class _Handler(GuestRoutes):
         # Check the capture's route, pins and limits before inviting the client to send the body.
         return True if self.command == "POST" else super().handle_expect_100()
 
-    def _keep_save(self, identifier: str, length: int):
-        asked = game.saves.save_epoch()
-        revision = parse_qs(urlsplit(self.path).query).get("revision", [""])[0]
-        body = self._body(length)
-        if not body:
-            raise UploadError(400, "Expected the cartridge's RAM.")
-        registry = library.Registry(paths.library_dir())
-        try:
-            kept = game.saves.keep_battery_save(registry, identifier, body, revision, asked)
-        except game.saves.SaveChanged as error:
-            return self._json(409, {"error": str(error)})
-        return self._json(200, {"ok": True, "revision": kept})
-
     def do_POST(self):
         self._body_unread = True
         try:
@@ -383,7 +382,7 @@ class _Handler(GuestRoutes):
             if rel == "codex-captures":
                 return self._capture_post(player, identifier, self._post_length(MAX_FORM))
             if rel == "codex-save" and game.valid_id(identifier):
-                return self._keep_save(identifier, self._post_length(game.saves.MAX_SAVE_BYTES))
+                return self._keep_save(player.save_receipts, identifier, self._post_length(game.saves.MAX_SAVE_BYTES))
             if rel == "codex-device":
                 body = self._body(self._post_length(MAX_JSON_BYTES))
                 try:
@@ -426,6 +425,17 @@ class _Handler(GuestRoutes):
         build = self._build(identifier, root, direct)
         if self.pin and build["romSha256"] != self.pin:
             return self._text(409, STALE_PLAYER)
+        try:
+            save = game.saves.battery_save(library.Registry(paths.library_dir()), identifier)
+        except OSError:
+            # Keep the original frame URL and its pins. Never launch an empty, unsavable session.
+            return self._send(
+                503,
+                b'<!doctype html><meta name="color-scheme" content="light dark">'
+                b'<body style="font:14px system-ui;text-align:center"><p role="alert">Could not read the game save.</p>'
+                b'<a href="">Retry</a>',
+                MIME[".html"],
+            )
         # A HEAD response needs the document length without issuing a capture token.
         generation = "0" * 32
         if self.command != "HEAD":
@@ -435,7 +445,6 @@ class _Handler(GuestRoutes):
                 identifier,
                 _Generation(destination, self._pins(), build["romSha256"], build["sourceRevision"]),
             )
-        save = game.saves.battery_save(library.Registry(paths.library_dir()), identifier)
         document = frame_document(build, generation, player.annotation_path(), save)
         return self._send(200, document, "text/html; charset=utf-8")
 

@@ -1,4 +1,5 @@
 import { host } from '#sdk'
+import { captureSaved } from '#shared/player/capture-events.js'
 import { callStudio, studioError } from '#core/backend.js'
 import { chatless, openGameChat } from '#core/chat-insert.js'
 import { RPC_CAPTURE_IMAGE } from '#core/rpc.js'
@@ -11,6 +12,7 @@ export async function saveCapture(game, png) {
   try {
     const result = await callStudio(RPC_CAPTURE_IMAGE, { id: game.id, png })
 
+    if (result?.path) captureSaved(game.id)
     return result?.path ? { path: result.path, failure: null } : { path: null, failure: result?.error || 'no path returned' }
   } catch (error) {
     return { path: null, failure: studioError(error, 'save screenshots') }

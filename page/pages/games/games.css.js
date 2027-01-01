@@ -2,6 +2,17 @@ import { DISPLAY, MONO } from '#shared/styles/tokens.js'
 
 export const GAMES_CSS = `
 .cs-library { display: flex; flex-direction: column; gap: inherit; flex: 1; }
+.cs-library-tools { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.cs-library-tools .cs-game-search { flex: 1 1 215px; max-width: 400px; }
+.cs-library-count { color: var(--ui-text-secondary); font: 12px ${MONO}; margin-left: auto; }
+@container (width < 680px) {
+  .cs-library-tools .cs-game-search { flex-basis: 100%; max-width: none; }
+}
+.cs-library-tools, .cs-gcard[data-shelf-id] { scroll-margin: 76px 0 12px; }
+.cs-gcard .cs-cart-space { aspect-ratio: 299 / 340; width: 100%; }
+.cs-gcard .cs-card-space { min-height: var(--cs-caption-height, 62.8px); min-width: 0; }
+.cs-missing-games { overflow-wrap: anywhere; }
+.cs-gcard .cs-action-space { height: 34px; }
 .cs-dev { align-items: center; background: var(--ui-bg-quaternary); display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 11px 14px; }
 .cs-dev .dot { background: var(--ui-text-quaternary); flex: none; height: 8px; width: 8px; }
 .cs-dev.on .dot { background: var(--ui-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-green) 22%, transparent); }
@@ -58,6 +69,7 @@ export const GAMES_CSS = `
 }
 @container game-card (width < 200px) {
   .cs-split { flex-wrap: wrap; }
+  .cs-action-space[data-secondary] { height: 73px; }
   .cs-gprimary { flex-basis: 100%; }
   .cs-split .secondary { flex: 1; }
 }
@@ -78,5 +90,8 @@ button.cs-hwchip:hover { background: var(--ui-bg-quaternary); color: var(--ui-te
 .cs-empty > .cs-col { gap: 16px; }
 .cs-empty > .cs-art { max-width: 340px; }
 .cs-gfolder { align-items: center; display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; min-width: 0; }
+.cs-gfolder[role=alert] { border: 1px solid var(--ui-stroke-secondary); border-left: 3px solid var(--ui-yellow); gap: 8px 14px; padding: 10px 14px; }
+.cs-gfolder[role=alert] strong { display: flex; align-items: center; gap: 7px; color: var(--ui-yellow); }
+.cs-gfolder[role=alert] > .cs-mono { flex: 1 1 230px; white-space: normal; overflow-wrap: anywhere; }
 .cs-gfolder > .cs-mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 `

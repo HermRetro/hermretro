@@ -173,22 +173,18 @@ is kept for 10 minutes; a failure is not kept. Never raises.
 { ok: false, error }
 ```
 
-## `page_art` — no params
+## `page_art` — params `{ part?: "styles" | "images" }`
 
-The static assets the page asks for instead of carrying them in its bundle, read from `art/` in the plugin folder: the
-cartridge (`--cs-cart`), the Hermes bust (`--cs-hermes`), every provider logo in `art/providers/` keyed by file name as
-the brand table (`page/shared/art/providers/index.js`) names them, and the generated deferred stylesheet
-(`art/page.css`, with its generated-file banner stripped). Only regular files are read, never through a link. The page
-asks once per session: a setup provider picker (first run's and plugin settings') through the verified setup binding it
-is shown with (`requestAt` with its route checks, no status discovery), the studio page once the studio answers `status`
-or enters draft mode, and the beside-chat tab when live, with `callStudio` (the backend already chosen: it never changes
-the route or looks for another profile); a setup screen without a picker asks nothing. Whichever asks first answers for
-the session under a key outside `[ID]` so a refresh does not invalidate it (`page/core/art.js`). An answer carrying
-`css` is kept for the session (`staleTime: Infinity`). A transient error retries up to twice, and an answer without
-`css` (including an older backend without `page_art`, mapped to `missing` via `describeRequestError(error).notLoaded`)
-becomes stale after 5 s so a gateway restart, reconnect, or a reopen whose status starts checking again can fetch the
-stylesheet once available; `missing` sets `refetchOnMount: false`, so a warm remount when status is already cached `ok`
-does not repeat `-32601`. Never raises.
+The studio reads the generated `art/page.css` without its banner first (`styles`). Only the
+first attempt can hold the page behind Working, for up to two seconds. Further attempts run
+in the background. The `images` request loads the cartridge, Hermes bust and provider logos
+independently of layout. Only regular files are read, never through a link.
+
+Omitting `part` returns both sets of fields for older pages. A combined reply from an older
+gateway also satisfies both reads. The shell and beside-chat player share successful results for the
+session outside the main query cache prefix. Setup's welcome screen needs neither request.
+Transient failures retry twice. A missing method does not trigger another profile scan.
+Checking the connection retries only missing results with no request in progress.
 
 ```
 { ok: true, cart: "data:image/png;base64,…", hermes: "data:image/png;base64,…", logos: { "openai.png": "data:image/png;base64,…", "xai.svg": "data:image/svg+xml;base64,…" }, css: "…" }

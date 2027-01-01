@@ -427,7 +427,7 @@ class Registry:
         return listed
 
     def library_listing(
-        self, *, snapshot: dict | None = None, summary: bool = False, catalog: bool = False
+        self, *, snapshot: dict | None = None, summary: bool = False, catalog: bool = False, initial: bool = False
     ) -> tuple[list[dict], list[str]]:
         data = self.load() if snapshot is None else snapshot
         games = []
@@ -441,6 +441,8 @@ class Registry:
                 key=lambda item: project.timestamp(item[1].get("updatedAt") if isinstance(item[1], dict) else None),
                 reverse=True,
             )
+            if initial:
+                entries = entries[:24]
         with shelf_reads.reading(summary):
             for identifier, entry in entries:
                 if not project.valid_id(identifier):

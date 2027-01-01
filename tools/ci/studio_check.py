@@ -59,6 +59,33 @@ def profile_timings():
         yield
 
 
+def installer_modules():
+    loaded = [name for name in sys.modules.copy() if ".backend." in name]
+    if any(name.endswith((".backend.library", ".backend.publish", ".backend.hermes.host")) for name in loaded):
+        raise SystemExit("first-run installation loaded studio-only code")
+    return len(loaded)
+
+
+def startup_modules():
+    """Check only the installed plugin. Other Hermes plugins may have a backend too."""
+    prefix = module("paths").__name__.removesuffix("system.paths")
+    loaded = {name.removeprefix(prefix) for name in sys.modules.copy() if name.startswith(prefix)}
+    deferred = {
+        "player.server",
+        "history.rpcs",
+        "publish.gateway.export_game",
+        "contributions.service",
+        "hermes.catalog",
+        "library.gateway.project_script",
+        "build.gateway.playtest_tools",
+        "build.gateway.report_tools",
+    }
+    early = sorted(loaded & deferred)
+    if early:
+        raise SystemExit(f"FIX: studio loaded feature implementations before first use: {', '.join(early)}")
+    return len(loaded)
+
+
 def setup():
     welcome = json.loads(Path("welcome.json").read_text())
     mode = "Cold"
@@ -71,17 +98,17 @@ def setup():
         mode = "Warm"
     start = time.monotonic()
     with trace("begin") if TRACE else nullcontext():
-        started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
+        started = rpc(
+            "first_run",
+            {"action": "begin", "guided": True, "snapshot": welcome["snapshot"], "session": welcome["session"]},
+        )
     begun = time.monotonic()
     session, operation = started["session"], started["operation"]
     measure(f"{mode.lower()} begin", begun - start)
     if not started["prepare_tools"] or not session or not operation:
         raise SystemExit("fresh setup did not offer early installation")
     params = {"session": session, "operation": operation, "snapshot": started["snapshot"]}
-    loaded = [name for name in sys.modules if ".backend." in name]
-    modules = len(loaded)
-    if any(name.endswith((".backend.library", ".backend.publish", ".backend.hermes.host")) for name in loaded):
-        raise SystemExit("first-run installation loaded studio-only code")
+    modules = installer_modules()
 
     def publish():
         created = rpc("first_run", {**params, "action": "profile"})
@@ -101,7 +128,8 @@ def setup():
         created = rpc("first_run")
     print(
         f"{mode} first_run through begin {(begun - start) * 1000:.1f} ms, "
-        f"installer admission {(admitted - begun) * 1000:.1f} ms, {modules} backend modules",
+        f"installer admission {(admitted - begun) * 1000:.1f} ms, {modules} backend modules at begin, "
+        f"{installer_modules()} after profile publication",
         flush=True,
     )
     if (
@@ -115,16 +143,27 @@ def setup():
         f"From consent to running installer {admitted - start:.2f}s, profile published at {published - start:.2f}s",
         flush=True,
     )
-    finished = rpc("first_run", {**params, "action": "finish_models", "snapshot": created["snapshot"]})
-    if finished["provider_decision"] == "pending" or finished["image_decision"] == "pending":
-        raise SystemExit("clean setup still requires provider configuration")
-    env = {**os.environ, "HERMES_HOME": str(PROFILE)}
-    env["HERMRETRO_TEST_CONSENT"] = str(start)
-    for action in ("play", "reopen"):
+    exercise_studio(start, session)
+
+
+def exercise_studio(start, session):
+    env = {**os.environ, "HERMES_HOME": str(PROFILE), "HERMRETRO_TEST_CONSENT": str(start)}
+    subprocess.run([sys.executable, "-I", __file__, "play", session], env=env, check=True)
+
+    def reopen(environment):
         opened = time.monotonic()
-        subprocess.run([sys.executable, "-I", __file__, action, session], env=env, check=True)
-        if action == "reopen":
-            measure("reopen saved game", time.monotonic() - opened)
+        subprocess.run(
+            [sys.executable, "-I", __file__, "reopen", session],
+            env={**environment, "HERMRETRO_TEST_OPENED": str(opened)},
+            check=True,
+        )
+        measure("reopen saved game", time.monotonic() - opened)
+
+    reopen(env)
+    if TRACE:
+        # Same home and save, fresh interpreter. A repeat can benefit from warm filesystem caches.
+        print("Studio diagnostic repeat without tracing", flush=True)
+        reopen({key: value for key, value in env.items() if key != "HERMRETRO_TEST_TRACE"})
 
 
 def play():
@@ -150,6 +189,7 @@ def play():
             golden_path.exercise_game(suite, studio, root)
         if not suite.checks or not all(item["passed"] for item in suite.checks) or suite.checks[-1]["id"] != "GP10":
             raise SystemExit(f"installed game failed: {[item for item in suite.checks if not item['passed']]}")
+        print("Studio first tool calls (ms) " + json.dumps(studio.first_calls), flush=True)
         print(f"Installed studio built, played and rebuilt in {time.monotonic() - started:.1f}s", flush=True)
     finally:
         studio.close()
@@ -179,8 +219,11 @@ def finish_install(status):
 
 
 def lifecycle(action, session):
+    entered = time.monotonic()
     with trace(action) if TRACE else nullcontext():
         status = rpc("first_run")
+    ready = time.monotonic()
+    print(f"Studio {action} first RPC loaded {startup_modules()} backend modules", flush=True)
     if status["session"] != session or not status["studio_route"]:
         raise SystemExit("lost the new studio's session or loaded the wrong plugin")
     try:
@@ -188,7 +231,14 @@ def lifecycle(action, session):
             consent = float(os.environ["HERMRETRO_TEST_CONSENT"])
             print(f"First installed studio RPC at {time.monotonic() - consent:.2f}s", flush=True)
             finish_install(status)
-            status = rpc("first_run", {"action": "verify", "session": session, "snapshot": status["snapshot"]})
+            identity = {"session": session, "operation": status["operation"], "snapshot": status["snapshot"]}
+            start = time.monotonic()
+            with trace("verification") if TRACE else nullcontext():
+                checked = rpc("first_run", {**identity, "action": "check_game"})
+            if checked["completed"] or not checked["game_checked"]:
+                raise SystemExit("the test game did not pass before model confirmation")
+            print(f"Studio tools, sample build and playtest took {time.monotonic() - start:.3f}s", flush=True)
+            status = rpc("first_run", {**identity, "action": "verify", "model_confirmed": True})
         if status["state"] != "ready" or not status["completed"]:
             raise SystemExit(f"setup did not stay ready: {status['state']}")
         if action == "play":
@@ -211,7 +261,9 @@ def lifecycle(action, session):
                 raise SystemExit("active studio was not recognized")
             measure("verified repair", time.monotonic() - started)
             play()
+        listing = time.monotonic()
         saved = rpc("games")["games"]
+        listed = time.monotonic()
         if len(saved) != 1:
             raise SystemExit("expected exactly one saved game")
         game = saved[0]["id"]
@@ -228,11 +280,23 @@ def lifecycle(action, session):
             raise SystemExit("the library changed after restarting")
         else:
             print("Reopened the saved game with the same chat, ROM digest and installation.", flush=True)
+        verified = time.monotonic()
     finally:
         client, _ = module("client").try_connect(module("paths").runtime_dir())
         if client:
             with client:
                 client.request({"op": "shutdown", "force": True})
+    if action == "reopen":
+        # The parent's wall clock also includes interpreter shutdown. Keep that full gate intact.
+        phases = {
+            "process and imports": entered - float(os.environ["HERMRETRO_TEST_OPENED"]),
+            "first studio RPC": ready - entered,
+            "startup checks": listing - ready,
+            "games": listed - listing,
+            "saved identity and ROM": verified - listed,
+            "cleanup": time.monotonic() - verified,
+        }
+        print("Studio reopen phases (ms) " + json.dumps({k: round(v * 1000, 1) for k, v in phases.items()}))
 
 
 if __name__ == "__main__":

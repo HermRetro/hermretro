@@ -257,7 +257,7 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
   }
   // The page's long timers (the Build page's open-request poll, 1.2 to 4 s), held instead of run by the real
   // clock: a fixed wait for one raced it on a loaded machine (the poll came late, or early with an old answer).
-  // Call holdTimers() before the page schedules them; clock.fire() then runs every timer held so far, once.
+  // Call holdTimers() before the page schedules them; clock.fire() runs each once, optionally only those with one delay.
   const holdTimers = (atLeast = 1_000) => {
     const held = new Map()
     const realSet = realSetTimeout
@@ -271,9 +271,13 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
     return {
       held: () => held.size,
       delays: () => [...held.values()].map(item => item.ms),
-      fire: async () => {
-        const due = [...held.values()]
-        held.clear()
+      fire: async delay => {
+        const due = []
+        for (const [id, task] of held) {
+          if (delay !== undefined && task.ms !== delay) continue
+          held.delete(id)
+          due.push(task)
+        }
         await act(async () => { for (const { run } of due) run() })
         await settle()
       }

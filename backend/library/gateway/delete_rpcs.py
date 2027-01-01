@@ -22,7 +22,12 @@ def rpc_game_delete(params: dict) -> dict:
     if action == "plan":
         root = game_root(game)
         registry = host.registry()
-        return {"ok": True, **deletion.plan(game, root, registry.load(), games=paths.games_dir(), home_of=home_of)}
+        return {
+            "ok": True,
+            **deletion.plan(
+                game, root, registry.load(), games=paths.games_dir(), home_of=home_of, library=registry.directory
+            ),
+        }
     if action != "delete":
         return bad("action is plan or delete.")
     request, part, revision = request_id(params), params.get("part"), params.get("revision")

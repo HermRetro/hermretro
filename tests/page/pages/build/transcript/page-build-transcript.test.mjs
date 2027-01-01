@@ -224,6 +224,79 @@ await runScenarios([
     }
   },
   {
+    name: 'page-build-asset-search',
+    body: async ({ act, answered, buildScenario, check, dom, key, mount, page, scenario, settle, typeInto }) => {
+      const frog = frogPost()
+      buildScenario({ selected: frog.id })
+      scenario.games = answered({ games: [{ ...frog, session: { storedId: 'st-picker' } }] })
+      scenario.byMethod['session.resume'] = resumeConversation(() => [{ role: 'user', content: 'Draw', timestamp: 1 }])
+      const first = Promise.withResolvers()
+      const reads = [], messages = []
+      const rows = Array.from({ length: 10 }, (_, i) => ({ path: '/art/' + i, name: 'Sprite ' + i, kind: 'sprite', file: 'frog' + i + '.png' }))
+      scenario.byMethod['plugin.hermretro.assets'] = params => {
+        reads.push(params.after)
+        if (reads.length === 1) return first.promise
+        if (reads.length === 2) return { ok: false }
+        return { ok: true, assets: rows.slice(7) }
+      }
+      scenario.byMethod['prompt.submit'] = request => messages.push(request)
+      // Modern browsers can return a promise from scrollIntoView. React must never call it as cleanup.
+      dom.window.HTMLElement.prototype.scrollIntoView = () => Promise.resolve()
+      const view = await mount(page)
+      await settle()
+      const box = view.node.querySelector('textarea[aria-label="Message Hermes"]')
+      const picker = () => view.node.querySelector('.cs-b-mention')
+      const active = () => picker().querySelector('[aria-selected="true"]')
+      await typeInto(box, 'Fix @')
+      await key('keydown', 'Enter', box)
+      check('Enter while assets load leaves the message in the box', () => {
+        assert.match(picker().textContent, /Loading/)
+        assert.equal(box.value, 'Fix @')
+        assert.equal(messages.length, 0)
+      })
+      await act(async () => first.resolve({ ok: true, assets: rows.slice(0, 8), truncated: true, next: 'page-two' }))
+      await settle()
+      check('the failed second page retains earlier matches and shows a retry', () => {
+        assert.match(picker().textContent, /8\+ in this game/)
+        assert.match(picker().textContent, /Retry/)
+        assert.equal(picker().querySelectorAll('[role=option]').length, 8)
+      })
+      await typeInto(box, 'Fix @frog9')
+      await key('keydown', 'Enter', box)
+      await settle()
+      check('retry resumes and searches beyond the first page without sending', () => {
+        assert.deepEqual(reads, [undefined, 'page-two', 'page-two'])
+        assert.equal(messages.length, 0)
+        assert.equal(active().querySelector('b').textContent, 'Sprite 9')
+      })
+      await typeInto(box, 'Fix @absent')
+      await key('keydown', 'Enter', box)
+      check('no matches is distinct from a failed search and Enter stays in the picker', () => {
+        assert.match(picker().textContent, /No asset matches/)
+        assert.equal(messages.length, 0)
+      })
+      await typeInto(box, 'Fix @')
+      await key('keydown', 'ArrowUp', box)
+      await act(async () => box.dispatchEvent(new dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter', isComposing: true })))
+      check('up wraps through all distinct matches and IME confirmation does not attach', () => {
+        assert.match(picker().textContent, /9–10 of 10/)
+        assert.equal(active().id, box.getAttribute('aria-activedescendant'))
+        assert.equal(active().querySelector('b').textContent, 'Sprite 9')
+        assert.equal(reads.length, 3)
+      })
+      await key('keydown', 'ArrowDown', box)
+      await key('keydown', 'PageDown', box)
+      await key('keydown', 'Tab', box)
+      check('Tab attaches the selected item on the next page exactly once', () => {
+        assert.ok(!picker())
+        assert.equal(view.node.querySelector('.cs-b-comp .cs-b-chip').textContent, '@Sprite 8')
+        assert.equal(box.value, 'Fix ')
+        assert.equal(messages.length, 0)
+      })
+      await view.close()
+    }
+  },
+  {
     name: 'page-build-far-turns',
     body: async ({ act, answered, buildScenario, check, dom, mount, page, scenario, settle }) => {
       // Every turn stays in the conversation: one far from the view waits for its pictures, and a picture that loads
@@ -550,7 +623,10 @@ await runScenarios([
       })
       await click('Try again', second.node.querySelector('.cs-b-card.bad'))
       await settle()
-      check('Try again uses the fresh session', () => {
+      check('Try again uses the fresh session and original submission exactly once', () => {
+        assert.ok(submissions[0].submission_id)
+        assert.equal(submissions[0].submission_id, submissions[1].submission_id)
+        assert.equal(second.node.textContent.split('retry this text').length, 2)
         assert.deepEqual(submissions.map(s => [s.session_id, s.text]), [['rt-before','retry this text'],['rt-after','retry this text']])
       })
       await second.close()

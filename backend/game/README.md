@@ -20,6 +20,8 @@ describes the game card, the object the page receives and the publishing contrac
 - `cartridge.py` (a ROM a Chromatic cartridge can hold), `play.py` (which player plays a game and an installed game's
   checked ROM), `direct_play.py` (the live player's receipt), `saves.py` (battery saves), `ownership.py` (which game
   holds a path, and whether it may have a chat) and `shelf_reads.py` (bounded reads of a game's files).
+  A shelf read reuses one project descriptor path while its directory revision matches. Limited scans
+  and migrations still check disk directly. The path is released at the end of the read.
 
 ## Front door
 
@@ -49,11 +51,20 @@ Automatic capture fills a missing thumbnail once. Thumbnails are `<library>/thum
 from the player is `<library>/saves/<id>.sav` (`saves.py`: `battery_save`, `keep_battery_save`; at most
 `MAX_SAVE_BYTES`, 128 KiB), outside the game's folder so it is never published or installed with it. It follows the
 game's library entry: `Registry.move` (Keep both, and its undo) takes it to the new id, `Registry.remove` deletes it.
+The original installation retains its rollback backups (`<id>.<digest>.sav`). Deletion reviews the live save and
+all matching backups together with `saves.review`, then removes that same set of names. Only an absent file means
+an empty slot. An unreadable or invalid save prevents the player from opening or overwriting the slot.
 Each name is reached from the library folder's descriptor without following a link, only a plain file with one name
 is read, the folder is `0700` and each save `0600`. A save's revision names the game's folder (its device and inode)
 and the bytes: a write names the revision it replaces and is published under `capture_changes` only while the save
 epoch (`save_epoch`, which only the Games reset advances) is the one it started in, so it never lands on another game
-that took the id, over a newer save, or after Delete or the Games reset; a write of the bytes already kept changes nothing. The card is the project's own `game.json` and
+that took the id, over a newer save, or after Delete or the Games reset. A write of the bytes already kept changes
+nothing. For a lost acknowledgement, `SaveReceipts` checks the write id, reset epoch, original and current revisions
+and exact bytes under that same lock. It holds no RAM contents. A final upload can follow the frame's pending
+write only if that exact receipt is still current or the original revision is unchanged. A late pending write
+cannot replace the final upload. Moving progress to an occupied name fails without replacing either save.
+
+The card is the project's own `game.json` and
 `cover.png` (`game_card.py`).
 
 Which title the user sees: the card's `title` (the project's `game.json`, set by `chromatic_game_info`; `game_card.scaffold` writes a starter card with the project's name), which the `games` RPC answers as `displayTitle` and the pages show (`game.displayTitle || game.title`). The registry's and the RPC's `title` is the project's own name (`project.project_title`: the project file's name, else the web export's, else the stored title or folder name; a C game's `gbdk.json` is read only as a regular file of the game, never through a link, of at most 20 MB, the engine's limit).

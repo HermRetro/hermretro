@@ -57,8 +57,11 @@ await runScenarios([
         if (!field().value) await typeInto(field(), 'someone/space-game')
         await click('Preview', modal())
       }
+      const shelfReads = () => scenario.invalidated.filter(key => key?.[1] === 'games').length
+      const readsBeforeCheck = shelfReads()
       await scenario.fns.gameUpdates()
       check('hourly checks use only the anonymous update method', () => {
+        assert.equal(shelfReads(), readsBeforeCheck)
         assert.deepEqual(sent('game_check_updates'), {})
         assert.equal(sent('game_updates'), undefined)
       })
@@ -68,7 +71,10 @@ await runScenarios([
         assert.equal(field().getAttribute('placeholder'), 'https://github.com/owner/game')
         assert.ok(button('Preview', modal()).disabled, 'nothing to read yet')
         const updates = scenario.queries.find(query => query.key === 'gameUpdates')
-        assert.equal(updates.refetchOnMount, 'always'); assert.equal(updates.refetchInterval, 3_600_000)
+        assert.equal(updates.enabled, true)
+        assert.equal(updates.staleTime, 15 * 60_000)
+        assert.equal(updates.gcTime, updates.staleTime)
+        assert.equal(updates.refetchInterval, 3_600_000)
       })
 
       // Reading: only the reply to the latest press, for the link still in the field, is kept.
@@ -125,6 +131,20 @@ await runScenarios([
         assert.ok(review() === null, 'the review card is closed')
         assert.match(section().textContent, /Installing…/)
       })
+      const search = shelf.node.querySelector('[aria-label="Search games"]')
+      await typeInto(search, 'SPACE')
+      check('matching an in-progress download keeps the card, count and empty state consistent', () => {
+        assert.ok(section().querySelector('.cs-gcard'))
+        assert.equal(shelf.node.querySelector('.cs-library-count').textContent, '1 / 2')
+        assert.ok(!shelf.node.textContent.includes('No matching games'))
+      })
+      await typeInto(search, 'not here')
+      check('an unrelated search hides the download card without stopping its progress announcement', () => {
+        assert.ok(!section().querySelector('.cs-gcard'))
+        assert.ok(shelf.node.textContent.includes('No matching games'))
+        assert.match(section().querySelector('[aria-live]').textContent, /Space Game: Installing/)
+      })
+      await typeInto(search, '')
       await preview()
       await act(async () => { replies.at(-1).resolve(READ) })
       await settle()
@@ -193,7 +213,7 @@ await runScenarios([
       await tell(job({ id: sent('game_install').requestId, state: 'succeeded', step: null, result: { ok: true } }))
 
       // The same game from another source: Overwrite, Rename or Skip; Overwrite asks again with what it changes.
-      const holder = { id: 'ddd444ddd444', title: 'Comet Drift', root: '/home/u/games/Comet' }
+      const holder = { id: 'ddd444ddd444', title: 'Comet Drift', root: '/home/u/games/Comet', filesRevision: 'preview' }
       const changes = { deleted: ['notes.md', 'project/'], replaced: ['game.json'], added: ['LICENSE'] }
       scenario.byMethod['plugin.hermretro.game_inspect'] = () => ({ ...READ, alreadyInstalled: [{ ...holder, sameSource: false }], conflict: { holder, changes: { game: changes, 'game+source': null }, rename: { title: 'Comet Drift (1)', taken: [{ id: 'ddd444ddd444', title: 'Comet Straße' }, { id: 'fff666fff666', title: 'Pixel Pals' }] } } })
       await preview()
@@ -260,17 +280,45 @@ await runScenarios([
 
       await preview()
       await settle()
-      scenario.byMethod['plugin.hermretro.game_delete'] = () => ({ ok: true, choices: [{ part: 'everything', ok: true }], trash: { ok: true }, chats: [{ ids: ['s1'] }, { ids: ['s2'] }], kept: [], busy: false, revision: 'r'.repeat(64) })
+      const plan = { ok: true, choices: [{ part: 'everything', ok: true }], trash: { ok: true }, chats: [{ ids: ['s1'] }, { ids: ['s2'] }], kept: [], busy: false,
+        revision: 'r'.repeat(64), filesRevision: 'changed', source: true, previous: true, saves: true }
+      scenario.byMethod['plugin.hermretro.game_delete'] = () => plan
       await click('Download game', review())
       await settle()
       await click('Overwrite', dialog())
+      await settle()
+      check('an edit after preview requires a fresh comparison before overwrite', () => {
+        assert.ok(!dialog())
+        assert.equal(sent('game_install').requestId, renamed.requestId)
+        assert.match(review().querySelector('[role="alert"]').textContent, /game changed/)
+        assert.ok(!button('Download game', review()))
+      })
+      plan.filesRevision = holder.filesRevision
+      plan.busy = true
+      await click('Preview again', review())
+      await settle()
+      await click('Download game', review())
+      await settle()
+      await click('Overwrite', dialog())
+      await settle()
+      check('a busy original blocks Overwrite and offers a fresh review', () => {
+        assert.deepEqual(labels(), ['Cancel', 'Check again', 'Overwrite'])
+        assert.ok(button('Overwrite', dialog()).disabled)
+        assert.equal(sent('game_install').requestId, renamed.requestId)
+      })
+      plan.busy = false
+      await click('Check again', dialog())
       await settle()
       const listed = () => [...dialog().querySelectorAll('section')].map(part => [part.querySelector('h4').textContent, [...part.querySelectorAll('li')].map(item => item.textContent)])
       check('Overwrite asks again, with what goes, what is replaced and what is added', () => {
         assert.deepEqual(sent('game_delete'), { action: 'plan', id: 'ddd444ddd444' })
         assert.equal(dialog().querySelector('h2').textContent, 'Overwrite Comet Drift?')
-        assert.deepEqual(listed(), [['Deleted', ['notes.md', 'project/', '2 chats']], ['Replaced', ['game.json']], ['Added', ['LICENSE']]])
-        assert.deepEqual(labels(), ['Overwrite', 'Cancel'])
+        assert.deepEqual(listed(), [
+          ['Permanently deleted', ['Saved progress and backups', 'Build history', 'Image versions', '2 chats']],
+          ['Moved to Trash', ['Game folder', 'Previous version']],
+          ['Removed files', ['notes.md', 'project/']], ['Replaced files', ['game.json']], ['Added files', ['LICENSE']]
+        ])
+        assert.deepEqual(labels(), ['Cancel', 'Overwrite'])
       })
       await click('Overwrite', dialog())
       await settle()
@@ -279,11 +327,14 @@ await runScenarios([
         assert.deepEqual(overwrote.conflict, { choice: 'overwrite', holder: 'ddd444ddd444', revision: 'r'.repeat(64) })
         assert.ok(dialog() === null, 'the dialog closes')
       })
-      await tell(job({ id: overwrote.requestId, kind: 'install', game: 'ab'.repeat(16), title: 'Space Game', state: 'succeeded', step: null, result: { ok: true, replaced: { id: 'ddd444ddd444', deleted: ['s1', 's2'] }, warning: '1 of its chats could not be deleted.' } }))
+      await tell(job({ id: overwrote.requestId, kind: 'install', game: 'ab'.repeat(16), title: 'Space Game', state: 'succeeded', step: null,
+        result: { ok: true, id: 'eee555eee555', root: '/home/u/games/Comet (1)', playable: true, replaced: { id: 'ddd444ddd444', deleted: ['s1', 's2'] }, warning: '1 of its chats could not be deleted.' } }))
       await settle()
       check('an install that overwrote a game tells what the delete left', () => {
         assert.ok(scenario.notices.some(note => note.kind === 'warning' && note.message === '1 of its chats could not be deleted.'))
+        assert.ok(button('Play', modal()))
       })
+      await click('Done', modal())
 
       const withSource = { ...READ, rom: { path: 'build/game.gbc', sizeBytes: 131072 }, modes: { ...READ.modes, 'game+source': { ok: true, problems: [], size: 140000 } } }
       scenario.byMethod['plugin.hermretro.game_inspect'] = () => withSource
@@ -488,8 +539,19 @@ await runScenarios([
       scenario.gameJobs = answered({ ok: true, jobs: [prompt('update'), prompt('install'), {
         ...prompt('back'), kind: 'go_back', expect: { baseline, previous: 'b'.repeat(40), saveWarning: 'restore' }
       }] })
+      const full = scenario.games
+      scenario.games = answered({ ok: true, partial: true, games: [{ id: 'abc123abc123', title: 'Early game', state: 'ready' }] })
       await render()
-      assert.match(dialog().textContent, /Update anyway/)
+      check('a partial shelf keeps unanswered save decisions for games outside the first page', () => {
+        assert.ok(!dialog())
+        assert.ok(scenario.storage.gameJobs.update)
+      })
+      scenario.games = answered({ ...full.data, unavailable: ['abc123abc123'] })
+      await render()
+      check('an unrelated missing game never blocks a save decision for a known game', () => {
+        assert.match(dialog().textContent, /Update anyway/)
+      })
+      scenario.games = full
       scenario.status.data.flags = []
       await render()
       check('disabling drops both Discover update prompts and keeps the local rollback choice', () => {
@@ -625,10 +687,19 @@ await runScenarios([
       check('a different new game defaults to Game + Source', () => assert.equal(selected(), 'Game + Source'))
       await click('Cancel', modal())
       original.repair = true
-      await addFromGitHub(click, shelf)
-      await typeInto(modal().querySelector('input'), 'example/game')
-      await click('Preview', modal())
+      const damaged = { ...game, state: 'unbuilt', install: { ...game.install, repair: true } }
+      scenario.games = answered({ ok: true, games: [damaged], unavailable: [], pending: [] })
+      await shelf.rerender()
+      check('a missing download leads with recovery while keeping Play disabled', () => {
+        assert.equal(doc.querySelector('.cs-gcard .main').textContent, 'Reinstall')
+        assert.ok(doc.querySelector('[data-shelf-id] .cs-cart').disabled)
+        assert.match(doc.querySelector('.cs-gcard .cs-gline').textContent, /Missing ROM/)
+      })
+      await click('Reinstall', shelf.node)
       await settle()
+      check('repair opens the matching review without starting an install', () => {
+        assert.equal(scenario.paramsByMethod['plugin.hermretro.game_install'], undefined)
+      })
       check('a matching preview keeps Game only to restore a missing ROM', () => {
         assert.equal(selected(), 'Game only')
         assert.match(modal().textContent, /Restore ROM/)

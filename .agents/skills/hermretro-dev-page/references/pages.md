@@ -22,7 +22,7 @@ Only a Hermes offer counts. A catalog update uses the reviewed pin and catalog v
 The owner's `status` with `catalog_only` distinguishes a reviewed pin from an explicit override.
 For tracked Git the page looks up the offered commit among the repository's stable tags.
 GitHub supplies notes only. The dialog caps them at the offered version and leaves them out if unknown.
-Any key, Later or a click outside dismisses the notice. The page stores the dismissed target
+Escape, Later, Close or a click outside dismisses the offer. Tab stays in the dialog. The page stores the dismissed target
 and last running version per connection and installing profile. A first visit establishes a baseline.
 A subsequent increase opens What’s new once. Hermes alone schedules and applies automatic updates.
 For an explicit Update the page rechecks the offered source and target, including after a queue or review.
@@ -54,23 +54,29 @@ once Hermes runs the new code; a linked checkout is left to the dev loop.
 
 ### First-time setup
 
-The shell reads the passive first-run record before opening any page, behind a quiet "Checking HermRetro…" line (no Setup screen, no background). A studio this page already confirmed for the same connection, profile and route revision opens at once on a return to the page, while the record is read again; any other answer replaces it. The shell draws with the newest good status of that connection and profile (whichever chat was focused) while the focused chat's own status is read; actions still wait for their own checks (`canOpenPlayer`). The welcome screen waits for **Setup HermRetro**. During profile preparation users can draft an idea and choose Guided or Build it locally. Publication triggers immediate route discovery. During installation users can choose a model and reasoning level from the studio catalog or skip this step. Settings reopens the picker and links to Hermes for account management. A settled provider decision in a new studio opens the local New Game draft and the bundled Hello Color demo. The compact progress menu shows installer components and offers pause, resume and retry. Hermes renders the studio image toolset settings. Studio verification enables the full Build page immediately, retaining the draft and cursor, or leaves the demo running until the user returns to Build. See `page/areas/setup/first-run/` for the flow and settings controls.
+The shell reads the passive first-run record behind “Checking HermRetro…”. On return to a confirmed studio
+on the same connection, profile and route revision, the shell opens while the record is read again.
+Any other answer replaces it. Actions still wait for their own checks (`canOpenPlayer`).
 
-The picker and draft can open on an owned studio while the installer status is pending. Progress controls
-wait for its reply.
-The page briefly polls faster between GBDK and compiler completion. It can apply verified readiness directly
-for a matching route, session, snapshot and operation. Ambiguous replies require another read.
+`page/areas/setup/first-run/` keeps new users in the guide through Studio, Provider, Model and Checks.
+**Start setup** approves the install. Profile publication starts route discovery. The installer runs alongside
+provider selection and offers pause, resume and retry. Only a confirmed studio can supply `model.options`.
+Hermes handles sign-in, keys and custom endpoints. Refresh the catalog on return and before completion.
+A pending selection belongs to the current workspace. Saving it as the New Game default requires a live match.
+After install, the studio runs a test build and playtest even if the user is still choosing a model.
+A matching completed record opens New Game once. Keep Build, the composer and Emulator out of first-run setup.
+Image generation stays optional in Settings.
 
 ### Games
 
-- **Cartridge grid**: the HermRetro cartridge (`art/cart-hermretro.png`, 299×340, dark grey, HERMRETRO on its top plate) with the game's title screen filling the label window (`left 13.38%, top 28.82%, width 73.24%, height 56.76%`, `border-radius 1.5cqw`, no border). The shell sets the picture as `--cs-cart` once the `page_art` answer arrives (holding on `Working` until the first answer settles); if it fails, only the label is drawn.
+- **Cartridge grid**: the HermRetro cartridge (`art/cart-hermretro.png`, 299×340, dark grey, HERMRETRO on its top plate) with the game's title screen filling the label window (`left 13.38%, top 28.82%, width 73.24%, height 56.76%`, `border-radius 1.5cqw`, no border). The shell sets the picture as `--cs-cart` once the `page_art` images arrive, without delaying layout; if it fails, only the label is drawn.
 - Under each (rows line up across the shelf): title (the card's); one line of tagline (failed: the build error in red; none: "No description yet"; description and genres in its tooltip); a status line (coloured dot + Ready / Changed / Build failed / Not built, then "built … ago"; size in its tooltip); a row of actions.
 - The main action is Play (→ Emulator page), Rebuild when changed since the last build (build prompt into its chat, not sent), Fix in chat when failed, Build when never built. Edit opens an editable My games cartridge on Build. On an unbuilt remix, Edit is the main action and Build ROM stays in More.
 - The main action and More form a split button, followed by Edit and Share where eligible. Share defaults to Game + Source as a ZIP for playable projects. Keep the labels as the card narrows, hiding icons first.
 - More opens a menu with Play last build (changed only), Install on Chromatic ([Install](player.md#install); disabled with the reason), Check (an install whose outcome is unknown), Open its chat for downloaded source, Make cover art / Finish card (incomplete card only), Show in folder, Delete.
 - A game's chat is always its Build conversation: every action that opens one (Edit, Open its chat, Fix in chat, Build, Rebuild, the player's Ask Hermes, annotations and Build it in chat) calls `openGameChat` (`page/core/chat-insert.js`), which opens the game on Build with any prompt in its message box, not sent. A game without a Build conversation gets a blank one, bound by its first message; no Hermes chat is ever opened for a game. From the emulator tab beside the chat the hermretro page opens on Build.
 - A downloaded game without its source (`source` false) has no chat: none of those actions shows for it, on the card, in the players (Ask Hermes, annotate, the stage's Build it in chat) or on Build (it is left out of Build's games; a selection of it falls back to New game). Nor do they for a game whose `source` is not known yet (`chatless` in `page/core/chat-insert.js`: a tab beside the chat before its status). The demo cartridge keeps its Ask Hermes.
-- **Delete** asks `Delete <title>?` with the game's choices (`Delete`; for a game downloaded with its source `Game`, `Source`, `Both`), each that cannot run disabled with its short reason (`No trash for this folder` when the trash cannot take it), and Cancel; it runs as a job (`Deleting…`), everything to the system trash (`page/pages/games/delete/`).
+- **Delete** asks `Delete <title>?`. A download with its source offers ROM, Source or Everything. Selecting a part updates the review. Only the separate Delete button starts the job (`Deleting…`). The review separates the files moved to Trash from records permanently deleted, shows any reason the choice cannot run, and offers Check again for a busy game (`page/pages/games/delete/`).
 - **My games** and **Downloaded**: two sections, each a plain heading over a shelf. My games holds the user's own games (a remix too) and the Blank cartridge; Downloaded the games installed from a link or imported locally.
 - A game showing its title screen rather than a cover gets a small "No cover" tag on the label.
 - The hardware state is one chip beside New game ("Chromatic tools on", or the button "Emulator only · Set up my Chromatic"); the full strip stays only on the empty library.
@@ -97,7 +103,7 @@ for a matching route, session, snapshot and operation. Ambiguous replies require
 - **GIF** under an MP4 or WebM in the Captures strip saves up to six seconds from the current position. It starts at 480 pixels wide and 30 pictures a second. To fit a 3 MB itch.io cover it can reduce the scale, then the frame rate. See `tests/page/pages/emulator/captures/`.
 - Below 700 px of page width the bar stops wrapping, and below 560 px its buttons keep only their icons, each with a tooltip; the header likewise stays one row (tighter segments, the update chip's dot only, and below 600 px no wordmark).
 - "Hermes rebuilt <game> · Load the new build" banner when the game's web ROM (`web.sha256`) changed after the frame loaded. It lies over the foot of the player's stage (`over-player.js`, given to `PlayerStage` as its `over`: the page's `OverPlayer` field on the Emulator page, directly in the tab beside the chat), so a game being played never moves or changes size when it comes or goes and the player's own header (Pause, More) stays in reach. The Captures strip, which the user opens, is in the page under the bar.
-- A loading frame stays unseen behind "Starting the player for <game>…" until its document reports its player (the bridge's `frame.ready`, for that `frameKey`; the frame shim reports once the handheld's picture is decoded), then fades in and stays shown. A document that never reports is shown after 8 s; a new document in the same frame starts unseen again.
+- A loading frame stays unseen behind "Starting the player for <game>…" until its document reports its player (the bridge's `frame.ready`, for that `frameKey`; the frame shim reports once the handheld's picture is decoded), then fades in and stays shown. After 8 s a slow frame offers Retry and keeps listening. A new document in the same frame starts unseen again.
 - Under the player: a one-line hint ("Hermes shows your game beside the chat when it is ready for you to try.") and the user's own **Open beside the chat** button ([The emulator beside the chat](player.md#the-emulator-beside-the-chat)).
 - Default device finish: the first skin in `player/skins/` (**Hermes Edition · Nous Black**).
 

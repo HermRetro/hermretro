@@ -39,9 +39,15 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
   scenario.byMethod['prompt.submit'] = params => {
     messages.push(params)
     if (session === 2) throw new Error('Submission declined.')
+    if (messages.length === 2) throw new Error('Network timeout')
     return { ok: true }
   }
-  const view = await mount(page)
+  let view = await mount(page)
+  const remount = async () => {
+    await view.close()
+    view = await mount(page)
+    await settle()
+  }
   await settle()
   const element = query => view.node.querySelector('.cs-b-new ' + query)
   const picker = () => element('input[accept=".gb,.gbc"]')
@@ -89,15 +95,36 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
   })
 
   await choose(file)
+  await choose(new File(['bad'], 'wrong.txt'))
+  check('an invalid replacement keeps the selected ROM', () => assert.match(chip().textContent, /Private name.GBC/))
   await typeInto(element('textarea'), 'What does its header say?')
+  const catalog = scenario.models
+  scenario.models = { ...catalog, isFetching: true }
+  await view.rerender()
+  await press(send())
+  check('checking the provider keeps both drafts without starting a session or upload', () => {
+    assert.ok(chip() && send().disabled)
+    assert.equal(element('textarea').value, 'What does its header say?')
+    assert.equal(session, 0)
+    assert.deepEqual(uploads, [])
+  })
+  scenario.models = catalog
+  await view.rerender()
   await press(send())
   await settle()
   check('a failed chunk keeps the reservation until the upload is discarded', () => {
     assert.deepEqual(uploads.map(row => row.action), ['romChunk', 'romChunk', 'romDiscard'])
     assert.deepEqual(uploads[2], { action: 'romDiscard', storedId: 'stored-1', requestId: uploads[0].requestId })
     assert.equal(messages.length, 0)
+    assert.equal(element('progress').value, chunk)
     assert.equal(actions.at(-1).action, 'start')
     assert.ok(send().disabled)
+  })
+  await remount()
+  check('returning during upload cleanup keeps acknowledged bytes and blocks a second start', () => {
+    assert.equal(element('progress').value, chunk)
+    assert.ok(send().disabled)
+    assert.equal(session, 1)
   })
   await act(async () => discards[0].resolve({ ok: true }))
   check('the discarded transfer cancels the pending chat and keeps both drafts', () => {
@@ -105,7 +132,16 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
     assert.equal(element('textarea').value, 'What does its header say?')
     assert.ok(chip() && !send().disabled)
   })
-  await press(send())
+  await remount()
+  check('Retry stays with the file after leaving and returning to New Game', () => {
+    assert.ok(!element('progress'))
+    assert.match(chip().textContent, /Private name.GBC/)
+    assert.equal(element('textarea').value, 'What does its header say?')
+    assert.doesNotMatch(JSON.stringify(scenario.storage), /Private name/)
+  })
+  const retryUpload = element('.cs-b-chips .cs-v-b')
+  assert.equal(retryUpload.textContent, 'Retry')
+  await press(retryUpload)
   await settle()
   check('a rejected first message releases its completed handle before canceling the chat', () => {
     assert.equal(messages.length, 1)
@@ -141,6 +177,23 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
     assert.match(view.node.querySelector('.cs-b-user').textContent, /Private name.GBC/)
     assert.doesNotMatch(view.node.querySelector('.cs-b-user').textContent, /attached\//)
     assert.ok(!view.node.querySelector('input[accept=".gb,.gbc"]'))
+  })
+  check('a lost acknowledgement retains the conversation without saving ROM bytes or the file name', () => {
+    assert.match(view.node.textContent, /Delivery unconfirmed/)
+    assert.doesNotMatch(JSON.stringify(scenario.storage), /Private name|\/v7\+\//)
+    assert.equal(discards.length, 2)
+    assert.equal(actions.filter(row => row.action === 'cancel').length, 2)
+  })
+  const retry = view.node.querySelector('.cs-b-card.bad button')
+  await act(async () => { retry.click(); retry.click() })
+  await settle()
+  check('double retry keeps the same prompt, handle, session and submission', () => {
+    assert.equal(messages.length, 3)
+    assert.deepEqual(messages[2], messages[1])
+    assert.equal(session, 3)
+    assert.equal(uploads.at(-1).action, 'romAttach')
+    assert.equal(view.node.querySelectorAll('.cs-b-user').length, 1)
+    assert.doesNotMatch(view.node.textContent, /Delivery unconfirmed/)
   })
   await view.close()
 })

@@ -7,24 +7,6 @@ from ...hermes import host
 from ...hermes.tool_args import tool_error
 from .. import access, project_scripts
 
-SCHEMA = {
-    "name": project_scripts.NAME,
-    "description": (
-        "Run an offline Python helper from scratch/ or art/ in this game's copy. "
-        "Use project-relative paths. New and changed source and artwork files return to the game. "
-        "Deletions, managed files and changes from failed scripts are discarded."
-    ),
-    "parameters": {
-        "type": "object",
-        "additionalProperties": False,
-        "required": ["script"],
-        "properties": {
-            "script": {"type": "string", "description": "Project-relative .py file under scratch/ or art/."},
-            "args": {"type": "array", "items": {"type": "string"}, "maxItems": 32},
-        },
-    },
-}
-
 
 def handle(args, session_id=None, conversation_id=None, **_kwargs):
     try:

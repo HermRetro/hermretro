@@ -38,7 +38,7 @@ await runScenarios([
         let acknowledge
         scenario.byMethod['prompt.submit'] = () => {
           emit({ type: 'message.start', session_id: runtime, payload: { turn_id: 'first-turn' } })
-          emit({ type: 'tool.complete', session_id: runtime, payload: { tool_id: 'first-build', name: 'chromatic_rom_build', args: {}, result: { result: 'Completed.' } } })
+          emit({ type: 'tool.complete', session_id: runtime, payload: { tool_id: 'first-build', name: 'chromatic_rom_build', args: {}, result: { result: 'Completed.', ...(historyOnly ? {} : { buildRef: 'c'.repeat(32) }) } } })
           if (!historyOnly) emit(presentation(newGame, runtime, 101))
           return new Promise(resolve => { acknowledge = resolve })
         }

@@ -108,8 +108,8 @@ await runScenario(async ({ scenario, render, check, dom }) => {
   }
   await render()
   check('installed page reads setup status', () => assert.deepEqual(actions, ['status']))
-  check('installed page offers Setup HermRetro', () => {
-    const setup = [...dom.window.document.querySelectorAll('button')].find(el => el.textContent === 'Setup HermRetro')
+  check('installed page offers Start setup', () => {
+    const setup = [...dom.window.document.querySelectorAll('button')].find(el => el.textContent === 'Start setup')
     assert.ok(setup && !setup.disabled)
   })
 }, { activate })

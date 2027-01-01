@@ -50,6 +50,8 @@ export const TRANSFER_CSS = `
   display: flex; list-style: none; text-align: center; padding: 20px 10px; margin: 0;
   border-top: 1px solid var(--ui-stroke-secondary); color: var(--ui-text-secondary);
 }
+.cs-share-meter { display: flex; align-items: center; gap: 12px; padding: 0 16px; font-variant-numeric: tabular-nums; }
+.cs-share-meter progress { min-width: 0; flex: 1; height: 8px; accent-color: var(--ui-accent); }
 .cs-share-stages li { flex: 1; min-width: 0; position: relative; font-weight: 500; }
 .cs-share-stages li + li::before {
   content: ''; position: absolute; top: 10px; right: 50%; width: 100%; height: 2px;

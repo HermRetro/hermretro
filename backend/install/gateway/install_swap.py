@@ -1,7 +1,5 @@
-"""Nothing is deleted or overwritten until the new state is in place (move aside, put the new in place, remove the old
-last): a failure or a stop leaves at most an extra copy, never a lost file. Inside the reservation the lock order is id
-lock, library path lock, hold, folder lock (the caller's ``game_card.folder_lock``), games lock.
-``backend/library/README.md`` ("Changing an installed game") has every step and what a stop after it leaves.
+"""Move the old version aside, put the new one in place, then retire the old one.
+Lock order is id, library path, broker hold, folder, games. See backend/install/README.md.
 """
 
 from __future__ import annotations
@@ -18,43 +16,51 @@ from ...system.capture_staging import cancel_copies
 from ...system.capture_lock import capture_changes
 from ...system.events import listeners_ready
 from ...library.gateway import announce
-from .. import SwapError, install_locks, install_previous
+from .. import SwapError, install_journal, install_locks, install_previous
 from ...game import game_card, layout, licence, play
 from . import install_saves
-from .install_carry import RECORDS, carry, undo
+from ..install_carry import RECORDS, carry, undo
+from ..install_journal import lock_path
 
 __all__ = ["replace"]
 
-RECOVERED = "recovered"
-
 
 class Change:
-    """One change's folder ``W`` (backend/install/README.md#changing-an-installed-game): ``incoming`` (the
-    version going in), ``previous`` (the version going out) and ``old_slot`` (the previous version an update
-    retires)."""
+    """One change's private folder W and its record of completed steps."""
 
     def __init__(self, root: Path, what: str):
         self.root, self.games, self.what = Path(root), Path(root).parent, what
-        place = self.games / install_locks.STATE / RECOVERED
+        place = self.games / install_locks.STATE / install_journal.RECOVERED
+        install_journal.stamp(place.parent)
+        install_journal.stamp(place)
         place.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
         for number in range(1, 1000):
             folder = place / f"{self.root.name}-{stamp}{'' if number == 1 else f'-{number}'}"
             try:
-                folder.mkdir()
+                folder.mkdir(mode=0o700)
                 break
             except FileExistsError:
                 continue
+        else:
+            raise OSError("No free folder for the change.")
         self.folder = folder
         self.incoming, self.previous, self.old_slot = folder / "incoming", folder / "previous", folder / "old-slot"
 
-    def take(self, staged: Path) -> None:
-        """The staged payload (in its ``.install-*`` folder, on the same disk) as ``incoming``."""
+    def begin(self, staged: Path | None, *, keep_both=False, target=None, keep_slot=False) -> None:
         try:
-            os.rename(staged, self.incoming)
-        except OSError:
+            self.record = install_journal.start(self, staged, keep_both=keep_both, target=target, keep_slot=keep_slot)
+            if staged is not None:
+                os.rename(staged, self.incoming)
+        except Exception:
             self.drop()
             raise
+        if staged is None:
+            _take_slot(self)
+
+    def checkpoint(self, **fields) -> None:
+        self.record.update(fields)
+        install_journal.write(self.folder, self.record)
 
     def drop(self) -> None:
         """Called only once it holds nothing of the user's."""
@@ -76,7 +82,7 @@ def replace(root: Path, staged: Path, registry, *, slot: dict | None, target=Non
     with capture_changes():
         install_saves.prepare(registry, root, target or {})
         change = Change(root, "update")
-        change.take(staged)
+        change.begin(staged, keep_slot=slot is not None, target=target)
         _swap_folders(change, slot, False, kept)
     return _finish_swap(change, registry, kept, slot=slot)
 
@@ -87,22 +93,23 @@ def restore(root: Path, registry, *, build, target=None) -> dict:
     with capture_changes():
         restore_save = install_saves.prepare(registry, root, target or {})
         change = Change(root, "previous version")
-        _take_slot(change)
+        change.begin(None, target=target)
         _swap_folders(change, None, True, kept, restore_save)
     return _finish_swap(change, registry, kept, build=build)
 
 
 def _swap_folders(change: Change, slot: dict | None, from_slot: bool, kept: list[str], restore_save=None) -> None:
-    root, moved, swapped = change.root, [], []
+    root, moved, swapped = change.root, install_journal.Moves(change), []
     try:
         if slot is not None:  # 0: what the old version holds of the library, before the library forgets it
             layout.write_state(root, layout.SLOT_FILE, slot)
         carry(root, change.incoming, moved, kept)  # 1: the user's files into the new version
         (change.incoming / layout.STATE_DIR).mkdir(exist_ok=True)
+        change.checkpoint(carryDigest=moved.digest.hexdigest())
         with install_locks.games_lock(change.games):  # 2: the swap, back to back
             os.rename(root, change.previous)
             swapped.append("aside")
-            os.replace(_lock_file(change.previous), _lock_file(change.incoming))  # the lock follows the game
+            os.replace(lock_path(change.previous), lock_path(change.incoming))  # the lock follows the game
             swapped.append("lock")
             os.rename(change.incoming, root)
             if restore_save is not None:
@@ -116,11 +123,18 @@ def _swap_folders(change: Change, slot: dict | None, from_slot: bool, kept: list
         raise change.kept(f"The {change.what} is in place, but the change could not finish.", error) from error
 
 
+def _register(change: Change, registry, build) -> None:
+    root = change.root
+    if not registry.upsert(str(root), build=build(root) if build is not None else None):
+        raise OSError("The game could not be registered.")
+    change.checkpoint(registered=True)
+
+
 def _finish_swap(change: Change, registry, kept: list[str], *, slot: dict | None = None, build=None) -> dict:
     root = change.root
     try:
         registry.forget_builds(str(root))  # 4: the library
-        registry.upsert(str(root), build=build(root) if build is not None else None)
+        _register(change, registry, build)
     except Exception as error:
         raise change.kept(f"The {change.what} is in place, but the change could not finish.", error) from error
     try:
@@ -141,7 +155,7 @@ def _undo_swap(change: Change, moved: list, swapped: list, wrote_slot: bool, fro
     stuck = []
     for step, undo_step in (
         ("incoming", lambda: os.rename(change.root, change.incoming)),
-        ("lock", lambda: os.replace(_lock_file(change.incoming), _lock_file(change.previous))),
+        ("lock", lambda: os.replace(lock_path(change.incoming), lock_path(change.previous))),
         ("aside", lambda: os.rename(change.previous, change.root)),
     ):
         if step in swapped:
@@ -151,7 +165,9 @@ def _undo_swap(change: Change, moved: list, swapped: list, wrote_slot: bool, fro
                 if step == "incoming":
                     return change.kept("The previous version is in place but its save could not be restored.", error)
                 stuck.append(step)
-    stuck += undo(moved)
+    # If the original folder has not returned, even a free filename could belong to another game.
+    if not stuck:
+        stuck += undo(moved)
     if wrote_slot and not stuck:
         (change.root / layout.STATE_DIR / layout.SLOT_FILE).unlink(missing_ok=True)
     if from_slot and not stuck:
@@ -197,15 +213,9 @@ def _put_slot_back(change: Change) -> list:
         return ["slot"]
 
 
-def _lock_file(folder: Path) -> Path:
-    return folder / layout.STATE_DIR / game_card.LOCK_FILE
-
-
 def keep_both(root: Path, registry, *, staged: Path | None = None, build=None, target=None) -> dict:
-    """The records it rewrites are copied into ``W/records`` first, and put back from there if it fails before the
-    remix is registered at its new name, or when a listener of ``library.game_moved`` fails: then everything moves back
-    (``_undo_transfer``), so the other version takes the old place only once the remix's history and image versions are
-    its own."""
+    """Back up the remix records first. The incoming game takes the old place only after the
+    remix has its own library entry, history and image versions. Earlier failures undo the transfer."""
     if not listeners_ready():
         raise SwapError("SWAP_FAILED", "The game history could not be loaded. Nothing was changed.")
     stored = game_card.load(root).get("title")  # read before anything moves: a card edited by hand may hold anything
@@ -213,10 +223,7 @@ def keep_both(root: Path, registry, *, staged: Path | None = None, build=None, t
     with history_lock(host.data_dir()), capture_changes():
         restore_save = install_saves.prepare(registry, root, target or {}, remix=True)
         change = Change(root, "update" if staged is not None else "previous version")
-        if staged is not None:
-            change.take(staged)
-        else:
-            _take_slot(change)
+        change.begin(staged, keep_both=True, target=target)
         identity, remix = _move_remix(change, registry, from_slot=staged is None, title=title)
         if restore_save is not None:
             try:
@@ -226,7 +233,7 @@ def keep_both(root: Path, registry, *, staged: Path | None = None, build=None, t
                     f"Both games are in place ({root} and {remix}), but the save could not be restored.", error
                 ) from error
     try:
-        registry.upsert(str(root), build=build(root) if build is not None else None)  # 5
+        _register(change, registry, build)  # 5
         if staged is not None and install_previous.slot_folder(change.games, identity).exists():
             os.rename(
                 install_previous.slot_folder(change.games, identity), change.old_slot
@@ -251,17 +258,19 @@ def _move_remix(change: Change, registry, *, from_slot: bool, title: str) -> tup
     except Exception as error:
         raise _undo_identity(change, saved, from_slot, error) from error
     with install_locks.games_lock(change.games):
-        remix = install_locks.unique_folder(change.games, title)
         try:
+            remix = install_locks.fresh_folder(change.games, title, registry)
             os.rename(root, remix)  # 2: the remix to its new name
         except Exception as error:
             raise _undo_identity(change, saved, from_slot, error) from error
         try:
             moved = registry.move(str(root), str(remix))  # 3: its library entry follows it
+            if not moved:
+                raise OSError("The original library entry is missing.")
         except Exception as error:
             raise _undo_move(change, remix, saved, from_slot, error) from error
         transfers = ExitStack()
-        if moved and announce.game_moved(
+        if announce.game_moved(
             old=moved[0],
             new=moved[1],
             old_root=str(root),
@@ -271,6 +280,7 @@ def _move_remix(change: Change, registry, *, from_slot: bool, title: str) -> tup
         ):
             raise _undo_transfer(change, registry, remix, transfers, saved, from_slot)
         try:
+            change.checkpoint(remix=remix.name, remixIdentity=layout.game_identity(remix, bounded=True))
             os.rename(change.incoming, root)  # 4: the other version in the old place
         except Exception as error:
             raise change.kept(
@@ -335,11 +345,11 @@ def _undo_transfer(
         )
     stuck = _put_back(saved)
     try:
-        registry.move(str(remix), str(change.root))
+        if not registry.move(str(remix), str(change.root)):
+            raise OSError("The edited copy's library entry is missing.")
     except Exception as failure:
-        return change.kept(
-            f"Your edited copy is back at {change.root}, but the library still names it at {remix}.", failure
-        )
+        message = f"Your edited copy is back at {change.root}, but its records could not move back from {remix}."
+        return change.kept(message, failure)
     try:
         transfers.close()
     except Exception as failure:

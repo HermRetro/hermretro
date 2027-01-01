@@ -4,8 +4,9 @@ from contextlib import contextmanager
 
 from ..hermes import api as hermes_api
 from ..hermes import finite_chat, host
-from ..hermes.declare import on_studio_start, rpc
-from ..system import flags, profiles
+from ..hermes.declare import rpc
+from ..system import flags
+from .chats import StudioChats, announce as _announce
 from . import driver, removal, report, results, transcript
 from ..runs import batches, store
 
@@ -84,18 +85,8 @@ def rpc_benchmark_lineup_delete(ctx):
     return _handler(ctx, lambda params: store.delete_lineup(params.get("store"), params.get("id")))
 
 
-class _Gateway:
+class _Gateway(StudioChats):
     """The studio profile's gateway, as driver.py asks for it."""
-
-    @staticmethod
-    def _home():
-        try:
-            home = hermes_api.profile_dir(profiles.STUDIO_PROFILE)
-            if not home.is_dir() or hermes_api.profile_is_deleted(home):
-                raise driver.GatewayError("The studio profile is unavailable.")
-            return home
-        except (ImportError, ValueError, OSError) as error:
-            raise driver.GatewayError("Hermes profile lookup is unavailable.") from error
 
     def _call(self, function, *args, **kwargs):
         home = self._home()
@@ -139,30 +130,6 @@ class _Gateway:
             return hermes_api.chat_usage(self._home(), session)
         except driver.GatewayError:
             return None
-
-    def footprints(self, sessions: list[str]) -> dict | None:
-        try:
-            return hermes_api.chat_footprints(self._home(), sessions)
-        except driver.GatewayError:
-            return None
-
-    def delete_chat(self, session: str) -> bool:
-        try:
-            hermes_api.delete_chat(self._home(), session)
-        except (driver.GatewayError, hermes_api.ChatDeleteError) as error:
-            logger.warning("benchmark: Hermes did not delete a chat: %s", error)
-            return False
-        return True
-
-
-def _announce(payload: dict) -> None:
-    hermes_api.broadcast("benchmark", payload)
-
-
-@on_studio_start
-def resume_deletions() -> None:
-    """At the studio gateway's start, flag or not."""
-    removal.resume(_Gateway(), _announce)
 
 
 def _unreachable(error: Exception) -> store.StoreError:

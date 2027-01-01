@@ -48,7 +48,7 @@ def staging(root: Path):
         shutil.rmtree(work, ignore_errors=True)
 
 
-def snapshot(root: Path, copy: Path, *, source: bool = True) -> tuple[list[dict], str | None]:
+def snapshot(root: Path, copy: Path, *, source: bool = True, checkpoint=None) -> tuple[list[dict], str | None]:
     """Under the game lock copy the outgoing files plus the inputs needed to verify the build. Game only skips
     art entirely. Never count build-only inputs against the package limits. Copy public files
     (``release.files``) and the records the release's writes read (the game's id, the ``LICENSE`` files hermretro
@@ -72,6 +72,8 @@ def snapshot(root: Path, copy: Path, *, source: bool = True) -> tuple[list[dict]
         inputs = 0
         names += [f"{layout.STATE_DIR}/{name}" for name in RECORDS if (root / layout.STATE_DIR / name).is_file()]
         for name in names:
+            if checkpoint:
+                checkpoint()
             try:
                 data, size = read(root, name)
             except HardLink:
@@ -98,10 +100,12 @@ def snapshot(root: Path, copy: Path, *, source: bool = True) -> tuple[list[dict]
             read_sha[name] = hashlib.sha256(data).hexdigest()
         if problems:  # a file refused is never reopened for the digest
             return problems, None
-        return source_digest(root, copy, read_sha, art=source)
+        return source_digest(root, copy, read_sha, art=source, checkpoint=checkpoint)
 
 
-def source_digest(root: Path, copy: Path, copied: dict[str, str], *, art=True) -> tuple[list[dict], str | None]:
+def source_digest(
+    root: Path, copy: Path, copied: dict[str, str], *, art=True, checkpoint=None
+) -> tuple[list[dict], str | None]:
     """``([], freshness.source_digest)`` of a GB Studio game from the SHA-256 of the files ``snapshot`` copied
     (``copied``, by their path in the game) and of the build's other sources, each read like them (``read``: no link
     followed, no hard link, within ``MAX_READ_BYTES``), ``MAX_UNPUBLISHED_BYTES`` in all. ``([SOURCE_UNREADABLE],
@@ -121,6 +125,8 @@ def source_digest(root: Path, copy: Path, copied: dict[str, str], *, art=True) -
         return [_unknown("", f"The game has more than {game.freshness.MAX_SOURCE_FILES} source files.")], None
     hashes, unpublished = [], 0
     for path in listed:
+        if checkpoint:
+            checkpoint()
         relative = path.relative_to(root).as_posix()
         sha256 = copied.get(relative)
         if sha256 is None:

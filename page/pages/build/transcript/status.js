@@ -1,5 +1,6 @@
 import { Button, jsx, jsxs } from '#sdk'
 import { openInFullChat } from '#pages/build/chat/actions.js'
+import { activeWork } from '#pages/build/chat/store.js'
 import { AGENT } from '#core/ids.js'
 import { clock, useNow } from '#shared/ui/time.js'
 import { stepWords } from './step-words.js'
@@ -12,15 +13,17 @@ export function BuildStatus({ chat, onStop }) {
   }
 
   const quietFor = now - (chat.lastEventAt ?? now)
-  const running = [...chat.items].reverse().find(item => item.kind === 'tools' && item.tools.some(tool => tool.state === 'running'))
-  const tool = running ? [...running.tools].reverse().find(entry => entry.state === 'running') : null
-  const waiting = chat.waiting || chat.items.some(item => (item.kind === 'clarify' || item.kind === 'approval') && !item.answered)
+  const { prompt, tool } = activeWork(chat.items)
+  const waiting = chat.waiting || prompt
   const slow = tool && /rom_build|web_build|toolchain_prepare|emulator_step|emulator_replay|flash/.test(tool.name)
   let tone = ''
   let headline
   let detail = null
 
-  if (waiting) {
+  if (chat.stopping) {
+    tone = 'wait'
+    headline = 'Stopping…'
+  } else if (waiting) {
     tone = 'wait'
     headline = `${AGENT} is waiting for your answer` // the question is in the message box below
   } else if ((chat.unreachable ?? 0) >= 3) {

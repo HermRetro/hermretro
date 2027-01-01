@@ -8,7 +8,7 @@ from pathlib import Path
 from ..hermes import api as hermes_api
 from ..system import file_identity, flags, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
-from ..toolchain import first_run_store as store, progress, recovery
+from ..toolchain import check_game, first_run_store as store, progress, recovery
 
 from .profile import first_run_profile, profile_publication, studio_profile
 
@@ -148,6 +148,19 @@ def _fresh_destination(profile, record):
     )
 
 
+def _checked(record, profile, tools=None):
+    proof = record.get("game_check")
+    if (
+        not isinstance(proof, dict)
+        or not isinstance(proof.get("tools"), dict)
+        or proof.get("operation") != record["operation"]
+        or proof.get("snapshot") != profile["snapshot"]
+    ):
+        return False
+    # A passive status read only stats the files. Final confirmation verifies the player bytes again.
+    return proof["tools"] == (tools or store.tool_identity(checked=proof["tools"]))
+
+
 def _view(route, target, profile, record):
     state = _state(record, profile)
     studio = _studio_route(route, target, profile)
@@ -159,6 +172,7 @@ def _view(route, target, profile, record):
         "studio_route": studio,
         "player_runtime": True,
         "private_experiments": True,
+        "game_checked": bool(studio and state == "installing" and record and _checked(record, profile)),
         "flags": list(flags.read().enabled),
         "build_ready": bool(
             studio
@@ -283,6 +297,7 @@ def _begin(route, target, params):
             if blocker := _preflight():
                 raise store.FirstRunError(blocker["code"], blocker["error"])
             current = _new_record(target, profile, legacy=False)
+            current["guided"] = params.get("guided") is True
             store.save(current)
             return _view(route, target, profile, current)
 
@@ -333,9 +348,7 @@ def _handle(route, params, doctor, ensure_broker):
                 first_run_profile.adopt(pinned, profiles, _profile(pinned), store.read(), params)
         return _view(route, target, _profile(target), store.read())
     if action == "profile":
-        from ..hermes import host
-
-        first_run_profile.create(host.profile_home(), studio_profile.studio_dir(), params.get("session"))
+        first_run_profile.create(studio_profile.studio_dir(), params.get("session"))
         return _view(route, target, _profile(target), store.read())
     if action in ("install", "retry_install"):
         record = store.required(params.get("session"))
@@ -364,7 +377,8 @@ def _handle(route, params, doctor, ensure_broker):
             denied.get("message") or "Check the current install before retrying.",
         )
     if action == "finish_models":
-        # Model preferences stay in the page. Acknowledge only this setup session, including a skip.
+        # Older pages acknowledged the model step before the install finished. Guided visits
+        # confirm the live model and verified installation together on the studio route.
         with profile_publication.profiles_directory(target) as (pinned, profiles):
             profile_publication.lock_profiles(profiles)
             with store.locked():
@@ -378,13 +392,14 @@ def _handle(route, params, doctor, ensure_broker):
                     or not _names(current, live)
                     or current["completed"]
                     or current["operation"] != params.get("operation")
+                    or current.get("guided")
                     or current["provider_decision"] != "pending"
                 ):
                     raise store.FirstRunError("SETUP_CHANGED", "The studio changed. Read its current status.")
                 current["provider_decision"] = "skipped"
                 store.save(current)
         return _view(route, target, _profile(target), current)
-    if action not in ("verify", "verify_build"):
+    if action not in ("verify", "verify_build", "check_game"):
         raise store.FirstRunError("UNKNOWN_ACTION", "Unknown first-run action.")
     if params.get("snapshot") != profile["snapshot"]:
         raise store.FirstRunError("SETUP_CHANGED", "The studio changed. Read its current status.")
@@ -392,6 +407,19 @@ def _handle(route, params, doctor, ensure_broker):
         raise store.FirstRunError("STUDIO_REQUIRED", "Reconnect to the HermRetro studio to verify setup.")
     if record and "operation" in params and params["operation"] != record["operation"]:
         raise store.FirstRunError("SETUP_CHANGED", "The install changed before verification.")
+    preview = action == "check_game"
+    confirm = action == "verify" and params.get("model_confirmed") is True
+    if (preview or confirm) and (
+        not record
+        or record["session"] != params.get("session")
+        or record["operation"] != params.get("operation")
+        or not record["admitted"]
+        or record["completed"]
+        or record["provider_decision"] == "legacy"
+        or not _names(record, profile)
+        or _state(record, profile) != "installing"
+    ):
+        raise store.FirstRunError("SETUP_CHANGED", "Setup changed. Check again.")
     build_only = action == "verify_build"
     check = {"probe": True}
     if build_only:
@@ -411,13 +439,20 @@ def _handle(route, params, doctor, ensure_broker):
     # Only an incomplete installation can keep a working compiler after a failed play probe.
     compiler = (
         store.tool_identity(build_only=True)
-        if not build_only and record and record["admitted"] and not record["completed"]
+        if not build_only and not confirm and record and record["admitted"] and not record["completed"]
         else None
     )
     if paths.engine_identity() != paths.ENGINE_IDENTITY:
         raise store.FirstRunError("RESTART_REQUIRED", "Reconnect to the updated HermRetro plugin.")
-    report = doctor(check)
-    verified = _verified(report, tools, build_only=build_only)
+    if confirm:
+        if not _checked(record, profile, tools):
+            raise store.FirstRunError("SETUP_CHANGED", "The game tools changed. Check again.")
+        verified = True
+    else:
+        report = doctor(check)
+        verified = _verified(report, tools, build_only=build_only)
+        if preview and verified and not _checked(record, profile, tools):
+            check_game()
     with store.locked():
         profile = _profile(target)
         if params.get("snapshot") != profile["snapshot"]:
@@ -443,6 +478,8 @@ def _handle(route, params, doctor, ensure_broker):
             current = _new_record(target, profile, legacy=True)
         if not _names(current, profile):
             raise store.FirstRunError("SETUP_CHANGED", "The studio profile changed.")
+        if (preview or confirm) and current != record:
+            raise store.FirstRunError("SETUP_CHANGED", "Setup changed during verification.")
         if build_only:
             if current["completed"] or current != record:
                 raise store.FirstRunError("SETUP_CHANGED", "The install changed during verification.")
@@ -466,16 +503,26 @@ def _handle(route, params, doctor, ensure_broker):
                 current["build_verified"] = compiler
             else:
                 current.pop("build_verified", None)
+            current.pop("game_check", None)
             current.update(verified=None, repair_needed=True)
             store.save(current)
             return _view(route, target, profile, current)
         if tools["directory"] is None:
             raise store.FirstRunError("VERIFY_UNAVAILABLE", "The verified tool directory could not be found.")
-        if store.provider_decision(current) == "pending":
+        if preview:
+            current["game_check"] = {"tools": tools, "operation": current["operation"], "snapshot": profile["snapshot"]}
+            store.save(current)
+            return _view(route, target, profile, current)
+        if confirm:
+            current["provider_decision"] = "selected"
+        if store.provider_decision(current) == "pending" or (
+            current.get("guided") and not current["completed"] and not confirm
+        ):
             raise store.FirstRunError("PROVIDERS_PENDING", "Finish the provider step before continuing.")
         if current.get("image_decision") == "pending":
             raise store.FirstRunError("IMAGE_PENDING", "Finish the image generation step before continuing.")
         current.pop("build_verified", None)
+        current.pop("game_check", None)
         current.update(verified=tools, completed=True, repair_needed=False, repair_paused=False)
         store.save(current)
         return _view(route, target, profile, current)

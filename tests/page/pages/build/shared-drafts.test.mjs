@@ -44,6 +44,19 @@ await (async () => {
     assert.deepEqual(data.buildDrafts, [])
   })
 
+  test('drafts keep asset references and frame annotations without embedding media', () => {
+    const data = {}
+    const ctx = workspace('pictures', data)
+    const draft = messageDraft(ctx, 'edit')
+    const frame = { name: 'Frame 2', key: 'mark:2', path: 'art/frame.png', detail: 'Move the star left' }
+    edit(ctx, draft).setAttachments([{ ...frame, image: 'data:image/png;base64,AA==', file: 'private' }])
+    assert.deepEqual(data.buildDrafts[0].attachments, [frame])
+    data.buildDrafts[0].key = JSON.stringify(['pictures', 'chat', 'restore'])
+    assert.deepEqual(messageDraft(ctx, 'restore').value.get().attachments, [frame])
+    edit(ctx, draft).setAttachments([])
+    assert.equal(data.buildDrafts.length, 1)
+  })
+
   test('the newest 20 messages are retained and an oversized edit never restores a stale prefix', () => {
     const data = {}
     const ctx = workspace('history', data)

@@ -17,7 +17,7 @@ from backend.system import paths
 from tests.backend.broker.bare import bare_broker
 from backend.broker.broker import Lane
 from backend.library.gateway import rpcs as library_rpcs
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present, tools as library_tools
 from backend.setup import tools as setup_tools
 from tests.support import FakeBrokerClient, isolated_home, make_library_game, make_project, registered_hook
 from tests.support import CTX, HomeCase, make_rom, record_build, recorded_build
@@ -387,7 +387,7 @@ class GamesRpc(unittest.TestCase):
     def present(self, args=None, **kwargs):
         kwargs.setdefault("conversation_id", "conv")
         kwargs.setdefault("session_id", "run-1")
-        return json.loads(library_tools.present_game_handler(args or {}, **kwargs))
+        return json.loads(present.present_game_handler(args or {}, **kwargs))
 
     def own(self, root):
         """Make ``root`` this chat's library game, built as it stands (present shows only a recorded build)."""

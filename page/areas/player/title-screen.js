@@ -12,11 +12,17 @@ export function useTitleScreen({ ctx, frameRef, frameKey, gameId, playing, snap,
   const queryClient = useQueryClient()
 
   useLayoutEffect(() => {
-    if (!gameId || !playing || !loaded || loaded.frame !== frameRef.current || loaded.key !== frameKey || tried.current.has(gameId)) {
+    // A hidden game can come back. A detached frame must not stay alive through the thumbnail job.
+    if (progress.current?.loaded !== loaded) progress.current = null
+    if (loaded && (loaded.frame !== frameRef.current || loaded.key !== frameKey)) {
+      setLoaded(null)
+      return undefined
+    }
+    if (!gameId || !playing || !loaded || tried.current.has(gameId)) {
       return undefined
     }
 
-    if (progress.current?.loaded !== loaded || progress.current.gameId !== gameId) {
+    if (progress.current?.gameId !== gameId) {
       progress.current = { gameId, loaded, attempts: 0 }
     }
 

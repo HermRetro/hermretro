@@ -7,12 +7,12 @@ const { JSDOM } = await import('jsdom')
 const { runAttract, SCALE } = await import('#backgrounds/platformer/run.js')
 const { buildLevel } = await import('#backgrounds/platformer/level.js')
 const { BUILD_PAGE } = await import('#pages/build/index.js')
-const { SHELL_CSS } = await import('#app/shell.css.js')
+const { composeStyles } = await import('#app/style.js')
 
 const NIGHT = 'rgb(16, 18, 24)', DAY = 'rgb(250, 250, 250)'
 // The stylesheet the Build page actually gets (after the shell's): a rule dropped from its composition fails here
 // even if it is still in build.css.js.
-const BUILD_CSS = SHELL_CSS + BUILD_PAGE.css.join('\n')
+const BUILD_CSS = composeStyles([BUILD_PAGE])
 
 function setup({ still = false, hidden = false } = {}) {
   const dom = new JSDOM(`<!doctype html><div class="cs-pad build" style="background-color: ${NIGHT}">

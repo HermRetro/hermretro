@@ -6,7 +6,7 @@ import { Slot } from '#core/slots.js'
 import { AsyncButton } from '#shared/ui/page.js'
 import { Captures } from './captures/captures.jsx'
 
-export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOpen, onAsk, onToggleCaptures, onFull, visible, backendReady = true }) {
+export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOpen, onPlayback, onAsk, onToggleCaptures, onFull, visible, backendReady = true }) {
   const onDemo = game?.id === DEMO_ID
   const shown = useChromatic(game) ?? player?.data?.url
 
@@ -45,5 +45,5 @@ export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOp
     ]
   }, 'bar')
 
-  return [bar, jsx(Captures, { ctx, game, open: backendReady && capturesOpen }, 'caps')]
+  return [bar, backendReady && visible && capturesOpen && game ? jsx(Captures, { ctx, game, onPlayback }, game.id) : null]
 }

@@ -1,26 +1,8 @@
-import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
-import { moveFocus } from '#shared/ui/arrow-keys.js'
-import { MENU_ITEM, useDismiss } from '#shared/ui/pop.js'
+import { Codicon, jsx, jsxs } from '#sdk'
+import { menuKeys, usePop } from '#shared/ui/pop.js'
 
 export function BarMenu({ label, icon, text = null, items, onPick, disabled = false }) {
-  const [open, setOpen] = useState(false)
-  const root = useRef(null)
-  const trigger = useRef(null)
-  const close = (refocus = true) => {
-    setOpen(false)
-
-    if (refocus) {
-      trigger.current?.focus()
-    }
-  }
-
-  useDismiss(open, root, () => setOpen(false), { stopEscape: true, preventEscape: true, onEscape: () => close() })
-
-  useEffect(() => {
-    if (open) {
-      root.current?.querySelector(MENU_ITEM)?.focus()
-    }
-  }, [open])
+  const { open, root, toggle, close } = usePop()
 
   return jsxs('span', {
     className: 'cs-ip-menu',
@@ -32,8 +14,7 @@ export function BarMenu({ label, icon, text = null, items, onPick, disabled = fa
         'aria-label': label,
         className: 'cs-ip-btn',
         disabled,
-        onClick: () => setOpen(!open),
-        ref: trigger,
+        onClick: toggle,
         title: label,
         type: 'button',
         children: [jsx(Codicon, { name: icon, size: 14 }), text ? jsx('span', { className: 'cs-ip-lbl', children: text }) : null]
@@ -41,7 +22,7 @@ export function BarMenu({ label, icon, text = null, items, onPick, disabled = fa
       open
         ? jsx('div', {
             className: 'cs-ip-pop',
-            onKeyDown: event => (event.key === 'Tab' ? close(false) : moveFocus(event, event.currentTarget, MENU_ITEM)),
+            onKeyDown: menuKeys,
             role: 'menu',
             children: items.map(item =>
               jsxs(
@@ -55,6 +36,7 @@ export function BarMenu({ label, icon, text = null, items, onPick, disabled = fa
                     onPick(item.id)
                   },
                   role: item.checked === undefined ? 'menuitem' : 'menuitemradio',
+                  tabIndex: -1,
                   type: 'button',
                   children: [
                     item.swatch ? jsx('i', { className: 'cs-ip-swatch', style: { background: item.swatch } }) : item.icon ? jsx(Codicon, { name: item.icon, size: 13 }) : null,

@@ -156,7 +156,8 @@ def _legacy_schema(name, schema, engine):
     elif name == "chromatic_game_publish":
         if "mode" in fields:
             fields["mode"].update(
-                enum=["source", "game"], description="source by default; an update keeps the last release's."
+                enum=["source", "game", "web"],
+                description="source by default. Updates keep the last release’s mode. web is local only, a standalone index.html.",
             )
     elif name == "chromatic_emulator_inspect":
         views = fields.get("view", {}).get("enum", [])
@@ -367,15 +368,6 @@ def _described(args, policy):
 DESCRIBE_LIMIT = deferred.DESCRIBE_LIMIT
 
 
-def described_here(tools):
-    """The studio's own unconditional descriptions, which can complete a long tool_describe."""
-    return {
-        tool.name: {key: tool.schema[key] for key in ("description", "parameters")}
-        for tool in tools
-        if tool.check_fn is None and tool.name.startswith("chromatic_")
-    }
-
-
 def _describe(args, schemas, policy):
     """Hermes describes ten tools in one call. Leave host and conditional tools to that call."""
     names = args.get("names") if isinstance(args, dict) else None
@@ -400,6 +392,21 @@ def _asked(args, policy, schemas):
         args, missing = _described(args, policy)
     args, overflow = _describe(args, schemas, policy)
     return args, missing, overflow
+
+
+def tool_request(name, args, session_id, conversation_id, schemas):
+    """Normalize arguments through the catalog bound to this activation."""
+    from . import v3_requests
+
+    if name == "tool_describe":
+        return describe_request(args, session_id, conversation_id, schemas)
+    if name == "tool_search":
+        return deferred.search_page(args, scope.current(session_id, conversation_id))[0]
+    if name == "skill_view":
+        return guides.request(args, scope.current(session_id, conversation_id))
+    if name in project_files.TOOLS:
+        return project_files.request(name, args, scope.current(session_id, conversation_id))
+    return v3_requests.request(name, args, session_id, conversation_id)
 
 
 def describe_request(args, session_id, conversation_id, schemas):

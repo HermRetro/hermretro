@@ -1,4 +1,5 @@
 import { atom, useValue } from '#sdk'
+import { captureSaved } from '#shared/player/capture-events.js'
 import { bindingCurrent, requestAt } from '#core/binding.js'
 import { createRegistration, on } from '#core/events.js'
 import { activeVisit, routeRevisions } from '#core/routing.js'
@@ -116,6 +117,7 @@ export async function connect({ ctx, game, binding, device }, wanted) {
     const png = await feed.snap()
     if (signal.aborted) return
     const saved = await requestAt(binding, RPC_CAPTURE_IMAGE, { id: game.id, instance: game.instance, png, kind })
+    if (saved?.path) captureSaved(game.id)
     if (!signal.aborted) return saved
   }
 

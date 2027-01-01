@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 
+import { mountAudioControl } from '../../../engine/src/web-annotations/audio.js'
 import { installPlaybackHold } from '../../../page/frame/playback.js'
 import { withoutToken } from '../../../page/frame/post.js'
 
@@ -18,6 +19,154 @@ await (async () => {
     assert.equal(withoutToken('nothing to strike', '/'), 'nothing to strike')
   })
 })()
+
+function audioFixture() {
+  const source = readFileSync(new URL('../../../player/web/js/script.js', import.meta.url), 'utf8')
+  const queued = []
+  const window = new EventTarget()
+  const vm = { volume: 0.5 }
+  const output = {
+    gain: { setValueAtTime() {} },
+    destinations: new Set(),
+    connect(node) { this.destinations.add(node) },
+    disconnect(node) { this.destinations.delete(node) }
+  }
+  class AudioContext {
+    currentTime = 0
+    sampleRate = 48000
+    state = 'suspended'
+    destination = {}
+    resume() { this.state = 'running' }
+    suspend() { this.state = 'suspended' }
+    createGain() { return output }
+    createMediaStreamDestination() { return { stream: { getTracks: () => [] }, disconnect() {} } }
+    createConstantSource() { return { offset: {}, connect() {}, start() {}, stop() {}, disconnect() {} } }
+    createBuffer(channels, length) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length))
+      return { getChannelData: index => data[index] }
+    }
+    createBufferSource() {
+      return {
+        connect(node) { this.target = node },
+        start(at) { this.at = at; queued.push(this) },
+        stop() { this.stopped = true },
+        disconnect() { this.target = null }
+      }
+    }
+  }
+  const constants = source.slice(source.indexOf('const AUDIO_FRAMES'), source.indexOf('const $ = document'))
+  const runtime = source.slice(source.indexOf('function makeWasmBuffer'), source.indexOf('class Video {'))
+  const { Audio, Emulator, frames, event } = runInNewContext(constants + runtime +
+    '\n({ Audio, Emulator, frames: AUDIO_FRAMES, event: EVENT_AUDIO_BUFFER_FULL | EVENT_UNTIL_TICKS })', { window, vm, AudioContext })
+  const module = {
+    HEAP8: new Int8Array(2 * frames),
+    _get_audio_buffer_ptr: () => 0, _get_audio_buffer_capacity: () => 2 * frames,
+    _emulator_run_until_f64: () => event, _emulator_was_ext_ram_updated: () => false
+  }
+  const player = new Audio(module, 1)
+  const emulator = Object.assign(Object.create(Emulator.prototype), {
+    audio: player, e: 1, module, rewind: { isRewinding: false }
+  })
+  return { player, emulator, Audio, vm, window, output, queued, samples: player.buffer, seconds: frames / Audio.ctx.sampleRate }
+}
+
+test('a late audio block starts a fresh queue without dropping samples or duplicating the next block', () => {
+  const { player, Audio, vm, window, queued, samples, seconds } = audioFixture()
+  player.pushBuffer()
+  assert.equal(queued.length, 0)
+  window.dispatchEvent(new Event('keydown'))
+  player.pushBuffer()
+  assert.equal(queued[0].at, 0.1)
+  Audio.ctx.currentTime = 0.482
+  samples[0] = 255
+  player.pushBuffer()
+  samples[0] = 0
+  samples[1] = 255
+  player.pushBuffer()
+  const restarted = Audio.ctx.currentTime + 0.1
+  assert.deepEqual(queued.map(item => item.at), [0.1, restarted, restarted + seconds])
+  assert.equal(queued[1].buffer.getChannelData(0)[0], 0.5)
+  assert.equal(queued[2].buffer.getChannelData(1)[0], 0.5)
+  player.pause()
+  assert.equal(Audio.ctx.state, 'suspended')
+  player.resume()
+  assert.equal(Audio.ctx.state, 'running')
+  Audio.ctx.currentTime = 2
+  vm.volume = 0
+  player.pushBuffer()
+  assert.equal(queued.length, 3)
+  vm.volume = 0.5
+  player.pushBuffer()
+  assert.equal(queued[3].at, 2.1 + seconds)
+  player.destroy()
+})
+
+test('Studio queues the first block after a stall through the mounted playback and recording controls', t => {
+  const { emulator, player, Audio, vm, window, output, queued, samples, seconds } = audioFixture()
+  const controls = mountAudioControl(player, Audio.ctx, () => vm.volume)
+  t.after(() => { controls.dispose(); player.destroy() })
+  window.dispatchEvent(new Event('keydown'))
+  const capture = controls.capture()
+  assert.ok([...output.destinations].some(node => node.stream === capture.stream))
+  const push = () => emulator.runUntil(1)
+  push()
+  Audio.ctx.currentTime = 0.374
+  samples[0] = 255
+  push()
+  samples[0] = 0
+  samples[1] = 255
+  push()
+  const restart = Audio.ctx.currentTime + 0.1
+  assert.deepEqual(queued.map(node => node.at), [0.1, restart, restart + seconds])
+  assert.ok(queued.every(node => node.target === output))
+  assert.equal(queued[1].buffer.getChannelData(0)[0], 0.5)
+  assert.equal(queued[2].buffer.getChannelData(1)[0], 0.5)
+
+  controls.setMuted(true)
+  assert.ok(queued.every(node => node.stopped && !node.target))
+  push()
+  controls.setMuted(false)
+  player.pause()
+  assert.equal(Audio.ctx.state, 'running')
+  Audio.ctx.currentTime = 2
+  push()
+  player.resume()
+  emulator.rewind.isRewinding = true
+  push()
+  assert.equal(queued.length, 3)
+  emulator.rewind.isRewinding = false
+  push()
+  assert.equal(queued[3].at, 2.1)
+  player.pause()
+  capture.release()
+  assert.equal(Audio.ctx.state, 'suspended')
+})
+
+test('the standard screen presents the original RGBA pixels without a WebGL context', () => {
+  const source = readFileSync(new URL('../../../player/web/js/script.js', import.meta.url), 'utf8')
+  const Video = runInNewContext(source.slice(source.indexOf('class Video {'), source.indexOf('class Rewind {')) + '\nVideo', {
+    sgbEnabled: false, SCREEN_WIDTH: 160, SCREEN_HEIGHT: 144, vm: { canvas: { useSgbBorder: false } },
+    makeWasmBuffer: (module, ptr, size) => module.HEAP8.subarray(ptr, ptr + size)
+  })
+  const pixels = Uint8Array.from({ length: 160 * 144 * 4 }, (_, i) => i % 256)
+  const contexts = []
+  const frames = []
+  const video = new Video({
+    HEAP8: pixels, _get_frame_buffer_ptr: () => 0, _get_frame_buffer_size: () => pixels.length,
+    _get_sgb_frame_buffer_ptr: () => 0, _get_sgb_frame_buffer_size: () => 0
+  }, 0, { getContext: type => {
+    contexts.push(type)
+    return {
+      createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: (image, x, y) => frames.push([new Uint8Array(image.data), x, y])
+    }
+  } })
+  video.uploadTexture()
+  video.renderTexture()
+  video.destroy()
+  assert.deepEqual(contexts, ['2d'])
+  assert.deepEqual(frames, [[pixels, 0, 0]])
+})
 
 // --- player-gamepad ---
 await (async () => {
@@ -135,6 +284,47 @@ await (async () => {
     assert.equal(player.isPaused, true)
     assert.equal(context.state, 'suspended')
     setHeld(false)
+    assert.equal(player.isPaused, false)
+    assert.equal(context.state, 'running')
+  })
+
+  test('restarting under a nested hold resumes only the final player and refreshes the controller', t => {
+    const { context, player, start, hold } = runtime(t)
+    const events = []
+    player.gamepad = {
+      gp: { apiID: 0 },
+      releaseGamepad() { events.push('release'); this.gp.apiID = undefined },
+      checkAlreadyConnected() { events.push('check'); this.gp.apiID = 1 }
+    }
+    const resume = player.resume
+    start()
+    hold('page', true)
+    hold('save', true)
+    hold('page', false)
+    assert.deepEqual(events, ['release'])
+    hold('save', false)
+    assert.deepEqual(events, ['release', 'check'])
+    hold('page', true)
+    start()
+    assert.equal(context.state, 'suspended')
+    assert.equal(player.isPaused, true)
+    hold('page', false)
+    assert.equal(player.resume, resume)
+    assert.equal(context.state, 'running')
+    assert.equal(player.isPaused, false)
+  })
+
+  test('loss of controller access while hidden still lets the game and audio resume', t => {
+    const { context, document, player, setHeld, start } = runtime(t)
+    player.gamepad = {
+      gp: { apiID: 0 },
+      releaseGamepad() { this.gp.apiID = undefined },
+      checkAlreadyConnected() { throw new DOMException('Denied', 'SecurityError') }
+    }
+    start()
+    setHeld(true)
+    setHeld(false)
+    assert.equal(document.hermretroPlaybackHeld, false)
     assert.equal(player.isPaused, false)
     assert.equal(context.state, 'running')
   })

@@ -30,6 +30,16 @@ class RemoteProfile(unittest.TestCase):
 
 
 class StudioProfile(StudioFixture):
+    def test_only_activation_in_private_staging_defers_background_installs(self):
+        self.profile_command.return_value = SimpleNamespace(returncode=0)
+        staging = self.target.with_name(".hermretro-test")
+        for target, deferred in ((staging, True), (self.target, False)):
+            with self.subTest(target=target):
+                sp.run_hermes(target, "plugins", "enable", "hermretro")
+                self.profile_command.assert_called_with(
+                    target, "plugins", "enable", "hermretro", disable_lazy_installs=deferred
+                )
+
     def test_unexpected_skills_during_activation_block_publication(self):
         def seed(target, *args):
             if args[:2] == ("plugins", "enable"):
@@ -751,6 +761,22 @@ class StudioProfile(StudioFixture):
         self.assertFalse(flags.intersection(env), flags.intersection(env))
         self.assertEqual(options["stdin"], subprocess.DEVNULL)
         self.assertEqual(options["timeout"], 180)
+
+    def test_only_unpublished_studio_commands_defer_unrelated_plugin_downloads(self):
+        key = "HERMES_DISABLE_LAZY_INSTALLS"
+        with (
+            unittest.mock.patch.dict(os.environ, {key: "0"}),
+            unittest.mock.patch.object(sp.subprocess, "run") as run,
+        ):
+            run.return_value.returncode = 0
+            for target, expected in (
+                (self.target.with_name(".hermretro-private"), "1"),
+                (self.target, "0"),
+            ):
+                sp.run_hermes(target, "plugins", "enable", "hermretro")
+                self.assertEqual(run.call_args.kwargs["env"][key], expected)
+                self.assertEqual(run.call_args.args[0][-3:], ["plugins", "enable", "hermretro"])
+                self.assertEqual(os.environ[key], "0")
 
     def test_a_hermes_command_that_cannot_start_or_hangs_is_a_plain_error(self):
         import subprocess

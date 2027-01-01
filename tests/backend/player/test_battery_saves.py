@@ -1,10 +1,13 @@
 import base64
+import http.client
+import json
 import re
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from backend.library import games
-from backend.player import server as player_server
+from backend.player import captures_paused, server as player_server
 from backend.system import paths
 from tests.backend.player.http_client import fetch
 from tests.backend.player.test_player_server import make_export
@@ -30,10 +33,9 @@ class BatterySaves(unittest.TestCase):
         found = re.search(r'<script data-save="([A-Za-z0-9+/=]*)" data-save-revision="([0-9a-f]{64})">', body.decode())
         return found and (base64.b64decode(found.group(1)), found.group(2))
 
-    def post(self, body: bytes, revision: str, rel="codex-save", identifier=None):
-        status, _headers, answer = fetch(
-            f"{self.server.base(identifier or self.gid)}{rel}?revision={revision}", "POST", body
-        )
+    def post(self, body: bytes, revision: str, rel="codex-save", identifier=None, *, write=None):
+        url = f"{self.server.base(identifier or self.gid)}{rel}?revision={revision}"
+        status, _headers, answer = fetch(url if write is None else f"{url}&write={write}", "POST", body)
         return status, answer
 
     def saved(self) -> Path:
@@ -66,6 +68,74 @@ class BatterySaves(unittest.TestCase):
         self.assertEqual(self.opened()[0], b"\1" * 512)
         self.assertEqual([path.name for path in self.root.rglob("*.sav")], [])
 
+    def test_reply_lost_after_commit_only_acknowledges_the_exact_same_write(self):
+        revision = self.opened()[1]
+        write = "a" * 32
+        with patch.object(player_server._Handler, "_json", side_effect=BrokenPipeError):
+            with self.assertRaises(http.client.RemoteDisconnected):
+                self.post(SAVE, revision, write=write)
+
+        saved = self.saved().stat()
+        status, answer = self.post(SAVE, revision, write=write)
+        self.assertEqual(status, 200)
+        kept, current = self.opened()
+        self.assertEqual((kept, current), (SAVE, json.loads(answer)["revision"]))
+        self.assertEqual(self.saved().stat().st_ino, saved.st_ino)
+        self.assertEqual(self.post(SAVE, revision)[0], 409)
+        self.assertEqual(self.post(SAVE, f"{revision}&revision={current}", write=write)[0], 409)
+        self.assertEqual(self.post(SAVE, revision, write="b" * 32)[0], 409)
+        self.assertEqual(self.post(b"other", revision, write=write)[0], 409)
+        self.assertEqual(self.post(b"other", current, write=write)[0], 409)
+        self.assertEqual(self.post(b"next", current, write="b" * 32)[0], 200)
+        self.assertEqual(self.post(SAVE, revision, write=write)[0], 409)
+        self.assertEqual(self.saved().read_bytes(), b"next")
+
+    def test_closing_frame_can_replace_its_own_unacknowledged_write_only_while_current(self):
+        revision = self.opened()[1]
+        prior, final = "a" * 32, "b" * 32
+        self.assertEqual(self.post(SAVE, revision, write=prior)[0], 200)
+        self.assertEqual(self.post(b"wrong receipt", revision, write=final + "&after=" + "c" * 32)[0], 409)
+        self.assertEqual(self.post(b"wrong base", "0" * 64, write=final + "&after=" + prior)[0], 409)
+        closing = final + "&after=" + prior
+        self.assertEqual(self.post(b"latest", revision, write=closing)[0], 200)
+        self.assertEqual(self.post(b"latest", revision, write=closing)[0], 200)
+        self.assertEqual(self.post(SAVE, revision, write=prior)[0], 409)
+        self.assertEqual(self.opened()[0], b"latest")
+        self.assertEqual(self.post(b"another player", self.opened()[1])[0], 200)
+        self.assertEqual(self.post(b"latest", revision, write=closing)[0], 409)
+        self.assertEqual(self.saved().read_bytes(), b"another player")
+
+    def test_final_upload_can_arrive_first_even_when_ram_returned_to_the_original_bytes(self):
+        self.assertEqual(self.post(SAVE, self.opened()[1])[0], 200)
+        revision = self.opened()[1]
+        prior, final = "a" * 32, "b" * 32
+        self.assertEqual(self.post(SAVE, revision, write=final + "&after=" + prior)[0], 200)
+        self.assertEqual(self.post(b"late", revision, write=prior)[0], 409)
+        self.assertEqual(self.saved().read_bytes(), SAVE)
+
+    def test_a_retry_cannot_cross_a_reset_or_replaced_game_even_with_the_same_bytes(self):
+        revision = self.opened()[1]
+        write = "a" * 32
+        self.assertEqual(self.post(SAVE, revision, write=write)[0], 200)
+        with captures_paused(saves=True):
+            pass
+        self.assertEqual(self.post(SAVE, revision, write=write)[0], 409)
+        self.assertEqual(self.post(b"late", revision, write="c" * 32 + "&after=" + write)[0], 409)
+        revision = self.opened()[1]
+        write = "b" * 32
+        self.assertEqual(self.post(b"next", revision, write=write)[0], 200)
+        self.root.rename(self.base / "old-game")
+        make_export(self.base)
+        self.assertEqual(self.post(b"next", revision, write=write)[0], 409)
+        self.assertEqual(self.saved().read_bytes(), b"next")
+
+    def test_malformed_write_ids_do_not_start_a_save(self):
+        revision = self.opened()[1]
+        self.assertEqual(self.post(b"ram", revision + "&after=" + "a" * 32)[0], 400)
+        for write in ("", "x" * 32, "f" * 33, "a" * 32 + "&write=" + "b" * 32, "a" * 32 + "&after=" + "a" * 32):
+            self.assertEqual(self.post(b"ram", revision, write=write)[0], 400)
+        self.assertFalse(self.saved().exists())
+
     def test_only_a_library_game_keeps_a_save_not_the_demo_or_a_guest(self):
         self.assertEqual(self.opened()[0], b"")
         status, _headers, body = fetch(self.server.url("demo"))
@@ -89,8 +159,23 @@ class BatterySaves(unittest.TestCase):
         full = b"\0" * limit
         self.assertEqual(self.post(full, revision)[0], 200)
         self.assertEqual(self.saved().read_bytes(), full)
-        self.saved().write_bytes(full + b"\0")
-        self.assertEqual(self.opened()[0], b"")
+
+    def test_an_invalid_save_blocks_open_and_writes_until_it_can_be_read(self):
+        revision = self.opened()[1]
+        self.saved().parent.mkdir()
+        for invalid in (b"", b"x" * (128 * 1024 + 1)):
+            self.saved().write_bytes(invalid)
+            status, _headers, body = fetch(self.server.url(self.gid))
+            self.assertEqual(status, 503)
+            self.assertIn(b"Could not read the game save.", body)
+            self.assertIn(b"Retry", body)
+            self.assertNotIn(b"data-save", body)
+            self.assertEqual(self.post(SAVE, revision)[0], 503)
+            self.assertEqual(self.saved().read_bytes(), invalid)
+
+        self.saved().write_bytes(SAVE)
+        self.assertEqual(self.opened()[0], SAVE)
+        self.assertEqual(self.post(b"another save", revision)[0], 409)
 
     def test_a_game_removed_from_the_library_takes_its_save(self):
         self.assertEqual(self.post(SAVE, self.opened()[1])[0], 200)

@@ -22,12 +22,16 @@ const until = (video, event) => new Promise((resolve, reject) => {
 
 /** Each game pixel's colour, 5 bits a channel, from the four pixels in its middle: compression changes them least. */
 function coloursOf({ data, width }) {
-  const middle = [0, 4, 4 * width, 4 * width + 4]
-  return Uint16Array.from({ length: WIDTH * HEIGHT }, (_, at) => {
-    const corner = 4 * ((Math.floor(at / WIDTH) * SCALE + 1) * width + (at % WIDTH) * SCALE + 1)
-    const channel = shift => Math.round(middle.reduce((sum, offset) => sum + data[corner + offset + shift], 0) * 31 / 1020)
-    return channel(0) | (channel(1) << 5) | (channel(2) << 10)
-  })
+  const stride = 4 * width
+  const colours = new Uint16Array(WIDTH * HEIGHT)
+  const channel = i => Math.round((data[i] + data[i + 4] + data[i + stride] + data[i + stride + 4]) * 31 / 1020)
+  for (let y = 0; y < HEIGHT; y++) {
+    let i = (y * SCALE + 1) * stride + 4
+    for (let x = 0; x < WIDTH; x++, i += SCALE * 4) {
+      colours[y * WIDTH + x] = channel(i) | (channel(i + 1) << 5) | (channel(i + 2) << 10)
+    }
+  }
+  return colours
 }
 
 async function sample(video, from) {

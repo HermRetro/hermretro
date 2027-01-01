@@ -162,7 +162,12 @@ class VM {
   updateExtRam() {
     if (!emulator) return;
     const extram = emulator.getExtRam();
-    localStorage.setItem("extram", JSON.stringify(Array.from(extram)));
+    // Studio accepts a byte snapshot. Standalone games still use Web Storage.
+    if (typeof localStorage.setExtRam === "function") {
+      localStorage.setExtRam(extram);
+    } else {
+      localStorage.setItem("extram", JSON.stringify(Array.from(extram)));
+    }
   }
 }
 
@@ -173,7 +178,9 @@ const vm = new VM();
   webConfig = await webConfigPromise;
   let response = await fetch(webConfig.rom);
   let romBuffer = await response.arrayBuffer();
-  const extRam = new Uint8Array(JSON.parse(localStorage.getItem("extram")));
+  const extRam = typeof localStorage.getExtRam === "function"
+    ? localStorage.getExtRam()
+    : new Uint8Array(JSON.parse(localStorage.getItem("extram")));
   Emulator.start(await binjgbPromise, romBuffer, extRam);
   emulator.setBuiltinPalette(vm.palIdx);
 })();
@@ -371,6 +378,11 @@ class Emulator {
         this.frameDirty = true;
       }
       if (event & EVENT_AUDIO_BUFFER_FULL && !this.isRewinding) {
+        // Studio replaces pushBuffer for playback and recording. Start a new
+        // queue before handing it this block so a stale deadline can't drop it.
+        if (this.audio.startSec && this.audio.startSec < Audio.ctx.currentTime) {
+          this.audio.startSec = 0;
+        }
         this.audio.pushBuffer();
       }
       if (event & EVENT_UNTIL_TICKS) {
@@ -1019,37 +1031,28 @@ class Audio {
       return;
     }
     const nowSec = Audio.ctx.currentTime;
-    const nowPlusLatency = nowSec + AUDIO_LATENCY_SEC;
-    const volume = vm.volume;
-    this.startSec = this.startSec || nowPlusLatency;
-    if (this.startSec >= nowSec) {
-      const bufferSec = AUDIO_FRAMES / this.sampleRate;
-      if (volume === 0) {
-        this.startSec += bufferSec;
-        return;
-      }
-      const buffer = Audio.ctx.createBuffer(2, AUDIO_FRAMES, this.sampleRate);
-      const channel0 = buffer.getChannelData(0);
-      const channel1 = buffer.getChannelData(1);
-      for (let i = 0; i < AUDIO_FRAMES; i++) {
-        channel0[i] = (this.buffer[2 * i] * volume) / 255;
-        channel1[i] = (this.buffer[2 * i + 1] * volume) / 255;
-      }
-      const bufferSource = Audio.ctx.createBufferSource();
-      bufferSource.buffer = buffer;
-      bufferSource.connect(Audio.ctx.destination);
-      bufferSource.start(this.startSec);
-      this.startSec += bufferSec;
-    } else {
-      console.log(
-        "Resetting audio (" +
-          this.startSec.toFixed(2) +
-          " < " +
-          nowSec.toFixed(2) +
-          ")"
-      );
-      this.startSec = nowPlusLatency;
+    // After a stall restart the queue with this block, including its first samples.
+    if (!this.startSec || this.startSec < nowSec) {
+      this.startSec = nowSec + AUDIO_LATENCY_SEC;
     }
+    const volume = vm.volume;
+    const bufferSec = AUDIO_FRAMES / this.sampleRate;
+    if (volume === 0) {
+      this.startSec += bufferSec;
+      return;
+    }
+    const buffer = Audio.ctx.createBuffer(2, AUDIO_FRAMES, this.sampleRate);
+    const channel0 = buffer.getChannelData(0);
+    const channel1 = buffer.getChannelData(1);
+    for (let i = 0; i < AUDIO_FRAMES; i++) {
+      channel0[i] = (this.buffer[2 * i] * volume) / 255;
+      channel1[i] = (this.buffer[2 * i + 1] * volume) / 255;
+    }
+    const bufferSource = Audio.ctx.createBufferSource();
+    bufferSource.buffer = buffer;
+    bufferSource.connect(Audio.ctx.destination);
+    bufferSource.start(this.startSec);
+    this.startSec += bufferSec;
   }
 
   destroy() {
@@ -1078,10 +1081,9 @@ Audio.ctx = new AudioContext();
 class Video {
   constructor(module, e, el) {
     this.module = module;
-    // Both iPhone and Desktop Safari dont't upscale using image-rendering: pixelated
-    // on webgl canvases. See https://bugs.webkit.org/show_bug.cgi?id=193895.
-    // For now, default to Canvas2D.
-    if (window.navigator.userAgent.match(/iPhone|iPad|15.[0-9] Safari/)) {
+    // A single 160 x 144 image needs no GL pass. Keep the layered renderer for
+    // SGB borders, except on Safari (https://bugs.webkit.org/show_bug.cgi?id=193895).
+    if (!sgbEnabled || window.navigator.userAgent.match(/iPhone|iPad|15.[0-9] Safari/)) {
       this.renderer = new Canvas2DRenderer(el);
     } else {
       try {
@@ -1163,6 +1165,8 @@ class Canvas2DRenderer {
 class WebGLRenderer {
   constructor(el) {
     const gl = (this.gl = el.getContext("webgl", {
+      // Let the existing Canvas2D path handle software-only displays.
+      failIfMajorPerformanceCaveat: true,
       preserveDrawingBuffer: true,
     }));
     if (gl === null) {

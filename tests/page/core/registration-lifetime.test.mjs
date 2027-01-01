@@ -435,6 +435,7 @@ for (const failure of ['model switch', 'submit']) {
     scenario.byMethod['prompt.submit'] = params => {
       submissions.push(params)
       if (failure === 'submit' && submissions.length === 1) reject()
+      return { status: 'started' }
     }
     scenario.byMethod['config.set'] = reject
     scenario.byMethod['session.resume'] = {
@@ -460,9 +461,12 @@ for (const failure of ['model switch', 'submit']) {
     const items = BUILD_CHATS.get()[stored].items
     assert.deepEqual(items.filter(item => item.kind === 'user').map(item => item.text), ['previous turn', 'Jump'])
     const retry = items.find(item => item.resend)?.resend
-    assert.deepEqual(retry, { text: 'make the frog jump', shown: 'Jump', attachments })
+    const submission = items.find(item => item.text === 'Jump').submission
+    assert.ok(submission)
+    assert.deepEqual(retry, { text: 'make the frog jump', shown: 'Jump', attachments, submission })
     assert.equal(items.at(-1).status, 'error')
-    await sendBuildChat(stored, retry.text, retry.shown, retry.attachments)
+    await sendBuildChat(stored, retry.text, retry.shown, retry.attachments, { retry })
+    assert.equal(submissions.at(-1).submission_id, submission)
     assert.equal(submissions.at(-1).session_id, 'fresh')
     assert.equal(submissions.at(-1).text, 'About assets/frog.png:\nmake the frog jump')
     second()

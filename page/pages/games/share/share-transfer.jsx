@@ -27,7 +27,7 @@ function Route({ step }) {
     {step === 'creating' && <svg className="cs-share-gear" viewBox="0 0 16 16" fill="currentColor">
       <path fillRule="evenodd" d="M6 0H10V2H12V1H14V3H15V5H14V6H16V10H14V11H15V13H14V15H12V14H10V16H6V14H4V15H2V13H1V11H2V10H0V6H2V5H1V3H2V1H4V2H6ZM6 5V6H5V10H6V11H10V5Z" />
     </svg>}
-    {['publishing', 'saving'].includes(step) && ['accent', 'yellow', 'green'].map(color =>
+    {['publishing', 'packing', 'saving'].includes(step) && ['accent', 'yellow', 'green'].map(color =>
       <svg key={color} className="cs-share-file" viewBox="0 0 14 16" shapeRendering="crispEdges">
         <path d="M1 1H9L13 5V15H1Z" fill={`var(--ui-${color})`} />
         <path d="M8 1V6H13V5H9V1ZM3 8H11V9H3ZM3 11H9V12H3Z" fill="var(--ui-bg-editor)" />
@@ -39,6 +39,7 @@ const labels = {
   checking: ['Check files', 'Checking files…', 'Files checked'],
   creating: ['Create repository', 'Creating repository…', 'Repository created'],
   publishing: ['Upload game', 'Uploading…', 'Uploaded'],
+  packing: ['Save files', 'Packing…', 'Exported'],
   saving: ['Save files', 'Saving…', 'Exported'],
   submitting: ['Submit listing', 'Submitting…']
 }
@@ -46,7 +47,8 @@ const labels = {
 function Stages({ github, progress, step }) {
   const stages = ['checking']
   if (step === 'creating' || progress?.create) stages.push('creating')
-  stages.push(github ? 'publishing' : 'saving')
+  if (step === 'packing') stages.push('packing')
+  else stages.push(github ? 'publishing' : 'saving')
   // Submission has its own outcome in ShareResult, even when publishing succeeded.
   if (step === 'submitting' || (progress?.submit && step !== 'done')) stages.push('submitting')
   const active = step === 'done' ? stages.length : Math.max(0, stages.indexOf(step))
@@ -63,7 +65,7 @@ function Stages({ github, progress, step }) {
   </ol>
 }
 
-export function ShareTransfer({ game, github, job, progress, error, cancel, children }) {
+export function ShareTransfer({ game, github, job, progress, error, cancel, cancelling, children }) {
   const step = job?.result ? 'done' : job?.step
   const format = job?.result?.format || progress?.format
   const destination = github ? 'GitHub' : format === 'zip' ? 'ZIP' : format === 'folder' ? 'Folder' : 'Export'
@@ -77,9 +79,13 @@ export function ShareTransfer({ game, github, job, progress, error, cancel, chil
       <h3>{game.displayTitle || game.title} <span>→</span> {destination}</h3>
     </div>
     <Stages github={github} progress={progress} step={step} />
+    {step === 'packing' && Number.isFinite(job?.percent) && <div className="cs-share-meter">
+      <progress aria-label="Export progress" max={100} value={job.percent} />
+      <span>{job.percent}%</span>
+    </div>}
     {step !== 'done' && error && <div role="alert">{error}</div>}
-    {['starting', 'checking'].includes(step) && <div className="cs-share-actions">
-      <Button variant="outline" onClick={() => void cancel()}>Cancel</Button>
+    {['starting', 'checking', 'packing'].includes(step) && <div className="cs-share-actions">
+      <Button variant="outline" disabled={cancelling} onClick={() => void cancel()}>{cancelling ? 'Cancelling…' : 'Cancel'}</Button>
     </div>}
     {children}
   </div>

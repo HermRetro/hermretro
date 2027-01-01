@@ -6,10 +6,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from ...hermes import host
-from ...hermes.declare import on_studio_start, rpc
-from ...system import flags, paths
-from ...library.gateway import delete_rpcs, deletion, game_workers, jobs
-from .. import discover, install_git, install_github, install_locks, install_source, install_stage, install_updates
+from ...hermes.declare import rpc
+from ...system import flags
+from ...library.gateway import game_workers, jobs
+from .. import discover, install_git, install_github, install_locks, install_source, install_updates
 from ...publish import publish_github
 from ...game import game_card, layout, release, valid_id
 from . import (
@@ -275,11 +275,6 @@ def rpc_game_jobs(params: dict) -> dict:
     return {"ok": True, "jobs": jobs.status(set(ids) if ids is not None else None)}
 
 
-@on_studio_start
-def start_install_review_cleanup() -> None:
-    install_stage.start_cleanup()
-
-
 def _update_choice(params: dict) -> tuple[str | None, dict | None]:
     choice, expect = _choice(params)
     if expect is not None:
@@ -316,20 +311,7 @@ def _conflict(params: dict) -> Conflict | None:
     if not isinstance(revision, str) or not revision:
         raise InstallError("BAD_PARAMS", "Overwrite what the plan showed: its revision.")
 
-    def trash(root, step):
-        return deletion.delete(
-            holder,
-            root,
-            "everything",
-            revision,
-            registry=host.registry(),
-            workers=game_workers.BrokerWorkers(),
-            games=paths.games_dir(),
-            home_of=delete_rpcs.home_of,
-            step=step,
-        )
-
-    return Conflict("overwrite", holder, trash=trash)
+    return Conflict("overwrite", holder, revision=revision)
 
 
 def _rename_title(title) -> str | None:

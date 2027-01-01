@@ -1,4 +1,4 @@
-"""Build a single offline web page from the reviewed ROM and the verified local player."""
+"""A standalone browser game made from the checked cartridge and HermRetro's bundled player."""
 
 from __future__ import annotations
 
@@ -8,99 +8,123 @@ import html
 import json
 from pathlib import Path
 
-from ...game import cartridge, game_card, layout
+from ...game import cartridge, direct_play, layout
 from ...system import paths
 from ...toolchain import player_runtime
 from . import package
 
 
 PLAYER = paths.PLUGIN_ROOT / "player"
+WEB = PLAYER / "web"
 
 
-def _text(path: Path) -> str:
-    return path.read_text(encoding="utf-8")
+def _text(name: str) -> str:
+    return (WEB / name).read_text(encoding="utf-8")
 
 
-def _encode(data: bytes) -> str:
-    return base64.b64encode(data).decode("ascii")
-
-
-def _scripts(web: Path) -> tuple[str, str]:
-    boot = f"""{_text(PLAYER / "offline.js")}
-runHermRetroPlayer(function (Binjgb, fetch, localStorage) {{
-{_text(web / "js/script.js")}
+def _script() -> str:
+    # The runtime's serial callback needs the player's emulator in its scope.
+    # Keep game-controlled data outside this single, hash-pinned script.
+    return f"""{(PLAYER / "offline.js").read_text(encoding="utf-8")}
+runHermRetroPlayer(function (fetch, localStorage, runtime) {{
+    "use strict"
+{_text("js/binjgb.js")}
+    Binjgb = Binjgb.bind(null, {{ wasmBinary: runtime }})
+{_text("js/script.js")}
 window.addEventListener("pagehide", () => {{
     if (vm.extRamUpdated) vm.updateExtRam();
 }});
 }});"""
-    scripts = (_text(web / "js/binjgb.js"), boot)
-    hashes = " ".join(f"'sha256-{_encode(hashlib.sha256(code.encode()).digest())}'" for code in scripts)
-    return hashes, "\n".join(f"<script>{code}</script>" for code in scripts)
 
 
-def render(rom: bytes, wasm: bytes, title: str, identity: str, license_text: str) -> bytes:
-    """Only installed player code is executable. All game data stays in inert elements."""
-    web = PLAYER / "web"
-    index = _text(web / "index.html")
-    canvas = index[index.index('<div id="game">') : index.index('<script src=')]
-    config = json.loads(_text(web / "gbstudio.json"))
-    controls = json.dumps(
-        {
-            "rom": "cartridge",
-            "ramBytes": cartridge.ram_bytes(rom),
-            "customControls": config["customControls"],
-            "colorCorrection": config["colorCorrection"],
-        },
-        separators=(",", ":"),
-    ).replace("<", r"\u003c")
-    notices = [_text(web / "LICENSES" / name) for name in ("gb-studio-LICENSE.txt", "binjgb-LICENSE.txt")]
+def write(
+    target: Path,
+    rom: Path,
+    runtime: bytes,
+    title: str,
+    identity: str,
+    license_text: str,
+    *,
+    direct=None,
+    checkpoint=None,
+):
+    index = _text("index.html")
+    controls = index.split("<body>", 1)[1].split("<script", 1)[0]
+    config = json.loads(_text("gbstudio.json"))
+    config.pop("project", None)
+    background = ""
+    if direct:
+        for key in ("customControls", "colorCorrection"):
+            config[key] = direct["config"][key]
+        if direct["background"]:
+            background = "body {background:#" + direct["background"] + "}"
+    config["rom"] = "game" + rom.suffix
+    with rom.open("rb") as source:
+        config["ramBytes"] = cartridge.ram_bytes(source.read(512))
+    settings = json.dumps(config).replace("<", r"\u003c")
+    notices = [_text(f"LICENSES/{name}-LICENSE.txt") for name in ("gb-studio", "binjgb")]
     if license_text:
         notices.append(license_text)
     licenses = html.escape("\n\n".join(notices))
     save_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
-    hashes, scripts = _scripts(web)
+    script = _script()
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     policy = (
-        f"default-src 'none'; script-src {hashes} 'wasm-unsafe-eval'; "
+        f"default-src 'none'; script-src 'sha256-{digest}' 'wasm-unsafe-eval'; "
         "style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
     )
-    page = f"""<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
+    head = f"""<!doctype html>
+<html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)}</title>
-<style>{_text(web / "css/style.css")}</style>
-</head>
-<body>
-{canvas}
+<style>{_text("css/style.css")}{background}</style></head>
+<body>{controls}
 <template id="licenses">{licenses}</template>
-<script type="application/json" id="settings" data-cartridge="{save_key}">{controls}</script>
-<script type="application/octet-stream" id="cartridge">{_encode(rom)}</script>
-<script type="application/octet-stream" id="emulator">{_encode(wasm)}</script>
-{scripts}
-</body>
-</html>
-"""
-    return page.encode("utf-8")
+<script type="application/json" id="settings" data-cartridge="{save_key}">{settings}</script>
+<script type="application/octet-stream" id="runtime">{base64.b64encode(runtime).decode()}</script>
+<script type="application/octet-stream" id="cartridge">"""
+    with target.open("xb") as output, rom.open("rb") as source:
+        output.write(head.encode())
+        # Multiples of three leave no base64 padding between chunks.
+        while block := source.read(96 * 1024):
+            if checkpoint:
+                checkpoint()
+            output.write(base64.b64encode(block))
+        output.write(f"</script>\n<script>{script}</script></body></html>\n".encode())
 
 
-def stage(root: Path, copy: Path, ready: dict) -> None:
-    """Turn only a successful game-only review into a single portable index.html."""
-    files = {row["path"]: row for row in ready["manifest"]}
+def prepare(root: Path, build, copy: Path, output: Path, ready: dict, title: str, checkpoint=None):
+    # The game card and README are outside the standalone player. Keep all blockers,
+    # licence and privacy findings, but omit editorial warnings about excluded files.
+    ready["warnings"] = [item for item in ready["warnings"] if item["code"] not in ("CARD", "README_LINK")]
+    original = ready["manifest"]
     ready["manifest"] = []
-    if ready["problems"]:
+    if ready["problems"] or not ready["rom"]:
         return
     runtime = player_runtime.runtime()
-    if runtime is None:
-        ready["problems"].append(package.finding("NO_PLAYER", "", "Run setup to install the verified web player."))
+    if not runtime:
+        ready["problems"].append(package.finding("NO_PLAYER", "", "Check the emulator in Setup and try again."))
         return
-    name = ready["rom"]
-    card = game_card.load(copy)
-    title = str(card.get("title") or "Game")
-    identity = layout.game_identity(root, bounded=True) or files[name]["sha256"]
-    license_text = (copy / "LICENSE").read_text(encoding="utf-8", errors="replace") if "LICENSE" in files else ""
-    page = render((copy / name).read_bytes(), runtime, title, identity, license_text)
-    with (copy / "index.html").open("xb") as stream:
-        stream.write(page)
-    ready["manifest"] = package.manifest(copy, ["index.html"])
+    sha = next(item["sha256"] for item in original if item["path"] == ready["rom"])
+    if checkpoint:
+        checkpoint()
+    direct = direct_play.current(root, build, verify_sources=True)
+    if direct and direct["romSha256"] != sha:
+        direct = None
+    output.mkdir()
+    identity = layout.game_identity(root, bounded=True) or sha
+    license_text = ""
+    if any(item["path"] == "LICENSE" for item in original):
+        license_text = (copy / "LICENSE").read_text(encoding="utf-8", errors="replace")
+    write(
+        output / "index.html",
+        copy / ready["rom"],
+        runtime,
+        title,
+        identity,
+        license_text,
+        direct=direct,
+        checkpoint=checkpoint,
+    )
+    ready["manifest"] = package.manifest(output, ["index.html"], checkpoint)

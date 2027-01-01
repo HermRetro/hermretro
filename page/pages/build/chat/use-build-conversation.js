@@ -148,8 +148,6 @@ export function useBuildConversation({
     }
   }, [stored, chat?.lastCompleteAt, chat?.busy])
 
-  const inlinePlayer = useInlinePlayer(playerVisit, game, chat, !waitingForSelection && !elsewhere, onLibraryChanged)
-
   // Nothing that starts work in the hermretro profile runs while hermretro is updating (the update reloads it).
   const refuseWhileUpdating = () => {
     if (!isUpdating()) {
@@ -162,7 +160,7 @@ export function useBuildConversation({
   }
 
   // True once the conversation holds the idea (New Game then clears its kept draft); false leaves the draft as it is.
-  const startGame = async ({ idea, name, plan, rom }) => {
+  const startGame = async ({ idea, name, plan, rom, onProgress }) => {
     if (refuseWhileUpdating()) {
       return false
     }
@@ -179,11 +177,11 @@ export function useBuildConversation({
       // the idea is sent as the user wrote it.
       const recorded = await buildRpc({ action: 'start', stored: id, name: name.trim() || null, plan })
       const firstTurn = await playerSelection(id, recorded?.pending?.createdAt)
-      if (rom) upload = await attachRom(id, rom)
+      if (rom) upload = await attachRom(id, rom, onProgress)
       if (!current()) throw new Error('The studio connection changed.')
 
-      // Only a first message Hermes accepted starts the game: otherwise New Game keeps the idea to send again.
-      submitted = await sendBuildChat(id, idea.trim(), idea.trim(), upload ? [upload.item] : [], { mustLand: true })
+      // Keep the same conversation and ROM on a lost receipt. A definite refusal leaves the idea in New Game.
+      submitted = await sendBuildChat(id, idea.trim(), idea.trim(), upload ? [upload.item] : [], { ctx, firstMessage: true, mustLand: true })
       if (!submitted) {
         if (!isUpdating()) {
           host.notify({ kind: 'error', message: 'Could not start the conversation: Hermes did not take the first message.' })
@@ -245,6 +243,7 @@ export function useBuildConversation({
   }
 
   const builds = settledBuilds.current.value
+  const inlinePlayer = useInlinePlayer(playerVisit, game, chat, !waitingForSelection && !elsewhere, onLibraryChanged, builds.at(-1))
 
   // Bind a blank conversation to its game on the first message.
   const send = async (text, attachments = [], shown = text, options) => {
@@ -278,7 +277,7 @@ export function useBuildConversation({
       bindDraft(ctx, stored, game, target)
       setLocal(current => ({ ...current, bound: { ...current.bound, [id]: { stored: target, replaces: stored } } }))
       onLibraryChanged()
-      return await sendBuildChat(target, text, shown, attachments, options)
+      return await sendBuildChat(target, text, shown, attachments, { ...options, ctx })
     } catch (error) {
       host.notify({ kind: 'error', message: `Could not start the conversation: ${describeRequestError(error).message}` })
       return false

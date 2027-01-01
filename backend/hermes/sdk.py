@@ -72,20 +72,37 @@ class PageActivation:
         self.lock = threading.Lock()
         self.handlers = {}
 
-    def rpc(self, name):
+    def _resolve(self, handlers, name, load):
+        """Only the first use of a handler needs to check for an in-place update."""
         with self.lock:
-            if name not in self.handlers:
+            if name in handlers:
+                return handlers[name]
+            if fingerprint.activation_fingerprint() != self.revision:
+                return None
+            try:
+                handler = load()
+            except Exception:
+                # An update can replace or remove the module while it is loading.
                 if fingerprint.activation_fingerprint() != self.revision:
-                    return _restart_status if name == "status" else _reloaded
-                module, symbol = RPC_FACTORIES[name]
-                factory = getattr(import_module(f"{self.package}.{module}"), symbol)
-                if getattr(factory, "_hermretro_rpc", None) != name:
-                    raise RuntimeError(f"Invalid HermRetro RPC declaration for {name}")
-                handler = factory(self.ctx)
-                if fingerprint.activation_fingerprint() != self.revision:
-                    return _restart_status if name == "status" else _reloaded
-                self.handlers[name] = handler
-            return self.handlers[name]
+                    return None
+                raise
+            if fingerprint.activation_fingerprint() != self.revision:
+                return None
+            handlers[name] = handler
+            return handler
+
+    def rpc(self, name):
+        def load():
+            module, symbol = RPC_FACTORIES[name]
+            factory = getattr(import_module(f"{self.package}.{module}"), symbol)
+            if getattr(factory, "_hermretro_rpc", None) != name:
+                raise RuntimeError(f"Invalid HermRetro RPC declaration for {name}")
+            return factory(self.ctx)
+
+        handler = self._resolve(self.handlers, name, load)
+        if handler is None:
+            return _restart_status if name == "status" else _reloaded
+        return handler
 
 
 def _restart_status(params, **kwargs):
@@ -110,10 +127,20 @@ class Activation(PageActivation):
         # Bind the serving directory and update fingerprint now. Other page handlers
         # use the same revision-checked lazy lookup as the installer.
         self.handlers.update((name, factory(ctx)) for name, factory in declared.rpcs)
-        self.tools = {item.name: item.handler_for(ctx) for item in declared.tools}
+        self.tools = {item.name: item.handler_for(ctx) for item in declared.tools if item.load is None}
         self.hooks = {name: declared.hook(name, ctx) for name in declared.hook_names()}
+        self.middleware = {}
         self.approvals = dispatch.Approvals()
         self.actions = {item.name: item.approval_actions for item in declared.tools if item.approval_actions}
+
+    def tool(self, item):
+        if item.load is None:
+            return self.tools[item.name]
+        return self._resolve(self.tools, item.name, item.load)
+
+    def catalog(self):
+        # Model and tool middleware share one policy module for this activation.
+        return self._resolve(self.middleware, "catalog", lambda: import_module(f"{self.package}.hermes.catalog"))
 
     def guarded(self, name, args):
         from . import host
@@ -142,8 +169,11 @@ def _tool(active, item):
         refusal = scope.authorize(name, args, call.session_id, call.conversation_id)
         if refusal:
             return json.dumps({"error": refusal["message"], "code": "ENGINE_MISMATCH", "dispatched": False})
+        handler = activation.tool(item)
+        if handler is None:
+            return dispatch.changed()
         with image_access.delivering(call.session_id):
-            return activation.tools[name](
+            return handler(
                 args,
                 session_id=call.session_id,
                 conversation_id=call.conversation_id,
@@ -189,39 +219,7 @@ def _hook(active, name):
     return receive
 
 
-def _request(ctx, event):
-    from . import catalog
-
-    answer = catalog.request(
-        event.request, session_id=event.session_id, api_call_count=event.api_call_count, turn_id=event.turn_id
-    )
-    return middleware.ReplaceRequest(answer["request"])
-
-
-def _before_tool(schemas):
-    from . import catalog, deferred, guides, project_files, scope, v3_requests
-
-    def narrow(ctx, event):
-        if event.tool_name == "tool_describe":
-            args = catalog.describe_request(event.args, event.session_id, event.conversation_id, schemas)
-        elif event.tool_name == "tool_search":
-            args, _ = deferred.search_page(event.args, scope.current(event.session_id, event.conversation_id))
-        elif event.tool_name == "skill_view":
-            args = guides.request(event.args, scope.current(event.session_id, event.conversation_id))
-        elif event.tool_name in project_files.TOOLS:
-            args = project_files.request(
-                event.tool_name, event.args, scope.current(event.session_id, event.conversation_id)
-            )
-        else:
-            args = v3_requests.request(event.tool_name, event.args, event.session_id, event.conversation_id)
-        return middleware.ReplaceArgs(args) if args != event.args else None
-
-    return narrow
-
-
-def _discovery(event, next_call, schemas):
-    from . import catalog
-
+def _discovery(catalog, event, next_call, schemas):
     forwarded = None
 
     def downstream(_args):
@@ -286,14 +284,31 @@ def bind(plugin, package, features, *, studio_package=False):
 
 
 def _bind_agent(plugin, active, declared, studio_package):
-    from . import catalog, contracts, prompt
+    from . import contracts, prompt
 
-    schemas = catalog.described_here(declared.tools)
+    schemas = declare.described_here(declared.tools)
     targets = {hook.name: hook for hook in _HOOKS}
     for name in declared.hook_names():
         plugin.on(targets[name])(_hook(active, name))
-    plugin.middleware(middleware.llm_request)(_request)
-    plugin.middleware(middleware.tool_request)(_before_tool(schemas))
+
+    @plugin.middleware(middleware.llm_request)
+    def request(ctx, event):
+        catalog = active(ctx).catalog()
+        if catalog is None:
+            return middleware.BlockRequest("Restart Hermes to load the updated plugin.")
+        answer = catalog.request(
+            event.request, session_id=event.session_id, api_call_count=event.api_call_count, turn_id=event.turn_id
+        )
+        return middleware.ReplaceRequest(answer["request"])
+
+    @plugin.middleware(middleware.tool_request)
+    def narrow(ctx, event):
+        catalog = active(ctx).catalog()
+        if catalog is None:
+            # This stage can only edit arguments. Execution refuses a changed package.
+            return None
+        args = catalog.tool_request(event.tool_name, event.args, event.session_id, event.conversation_id, schemas)
+        return middleware.ReplaceArgs(args) if args != event.args else None
 
     @plugin.middleware(middleware.tool_execution)
     def execute(ctx, event, next_call):
@@ -301,7 +316,10 @@ def _bind_agent(plugin, active, declared, studio_package):
         if activation.guarded(event.tool_name, event.args):
             with activation.approvals.executing(event) as allowed:
                 return next_call() if allowed else middleware.Return(dispatch.changed())
-        return _discovery(event, next_call, schemas)
+        catalog = activation.catalog()
+        if catalog is None:
+            return middleware.Return(dispatch.changed())
+        return _discovery(catalog, event, next_call, schemas)
 
     for item in declared.tools:
         plugin.tool(_tool(active, item), toolset=contracts.TOOLSET, emoji=item.emoji, available=item.check_fn)

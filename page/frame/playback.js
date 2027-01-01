@@ -6,6 +6,12 @@ function hold(player) {
     player.windowBlur()
   }
 
+  // The runtime clears the joypad on blur, but the controller remembers
+  // which buttons it already delivered. Read it afresh on the next frame.
+  const pad = player.gamepad
+  const connected = pad?.gp?.apiID !== undefined && typeof pad.releaseGamepad === 'function' && typeof pad.checkAlreadyConnected === 'function'
+  if (connected) pad.releaseGamepad()
+
   let resumeOnRelease = !player.isPaused
 
   if (resumeOnRelease) {
@@ -20,8 +26,16 @@ function hold(player) {
     resumeOnRelease = true
   }
 
-  return () => {
+  return (restart = false) => {
     player.resume = resume
+    if (restart) return false
+    if (connected && pad.gp?.apiID === undefined) {
+      try {
+        pad.checkAlreadyConnected()
+      } catch {
+        // A revoked controller permission must not block keyboard play or audio.
+      }
+    }
 
     if (resumeOnRelease) {
       resume.call(player)
@@ -75,9 +89,11 @@ export function installPlaybackHold() {
     const start = Emulator.start
 
     Emulator.start = function (...args) {
-      const result = start.apply(this, args)
-
+      // A restart while hidden can reuse the same emulator object. Remove
+      // the old resume wrapper without waking the outgoing game.
+      release?.(true)
       release = null
+      const result = start.apply(this, args)
       player = currentPlayer()
       audioContext = context
       sync()

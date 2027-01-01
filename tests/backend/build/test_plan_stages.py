@@ -14,7 +14,7 @@ from backend.build.gateway import hooks as workflow_hooks
 from backend.build import plan_stages
 from backend.build.gateway import plan_audio, plan_documents, stage_tools
 from backend.library.gateway import rpcs as library_rpcs
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present
 from backend.build.gateway import build_rpcs
 from tests.backend.build.interview import saved_chat
 from tests.support import encode_png, isolated_home, make_project, make_rom, record_build
@@ -175,19 +175,19 @@ class PlanSession(PlanFixture, unittest.TestCase):
         )
         self.assertEqual(self.review("level", levelName="A draft")["code"], "INVALID")
         record_build(self.root)
-        self.assertEqual(self.call(library_tools.present_game_handler, {})["code"], "REVIEW_REQUIRED")
-        self.assertTrue(self.call(library_tools.present_game_handler, {"unfinished": "Try the turns."})["ok"])
+        self.assertEqual(self.call(present.present_game_handler, {})["code"], "REVIEW_REQUIRED")
+        self.assertTrue(self.call(present.present_game_handler, {"unfinished": "Try the turns."})["ok"])
         record_build(self.root, t=time.time())
         self.assertEqual(self.review("level", levelName="A newer build")["code"], "INVALID")
         self.registry.upsert(str(self.root), web_export=time.time())
-        self.assertTrue(self.call(library_tools.present_game_handler, {"unfinished": "Try the turns."})["ok"])
+        self.assertTrue(self.call(present.present_game_handler, {"unfinished": "Try the turns."})["ok"])
         self.assertTrue(self.review("level", playtest=["Can you dodge the first van?"])["ok"])
         self.withdraw()
         self.assertIsNotNone(self.blocked("chromatic_build_report"))
         self.review("level", playtest=["Can you dodge?"])
         self.assertTrue(self.approve("level", delegate=True)["ok"])
         self.assertIsNone(self.blocked("chromatic_build_report"))
-        self.assertTrue(self.call(library_tools.present_game_handler, {})["ok"])
+        self.assertTrue(self.call(present.present_game_handler, {})["ok"])
         self.assertIn("Mode: Guided", self.turn())
         self.assertIn("Apply clear requests", self.turn())
         self.assertIn("major open design choices", self.turn())
@@ -1076,7 +1076,7 @@ class PlanSession(PlanFixture, unittest.TestCase):
         self.approve("brief", rest=True)
         self.create_project()
         record_build(self.root)
-        shown = self.call(library_tools.present_game_handler, {"unfinished": "Show me the game now."})
+        shown = self.call(present.present_game_handler, {"unfinished": "Show me the game now."})
         self.assertTrue(shown["ok"], shown)
         self.assertTrue(shown["studio"]["preview"])
         self.assertEqual(shown["unfinished"]["request"], "Show me the game now.")
@@ -1084,7 +1084,7 @@ class PlanSession(PlanFixture, unittest.TestCase):
         self.assertIn("Finish this request without further reviews", self.turn())
         self.assertTrue(self.registry.get(self.game)["presented"]["preview"])
 
-        delivered = self.call(library_tools.present_game_handler, {})
+        delivered = self.call(present.present_game_handler, {})
         self.assertTrue(delivered["ok"], delivered)
         self.assertTrue(self.plan()["delivered"])
         self.assertNotIn("preview", self.registry.get(self.game)["presented"])

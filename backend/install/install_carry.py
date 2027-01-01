@@ -10,8 +10,9 @@ import os
 import unicodedata
 from pathlib import Path
 
-from ...system import capture_staging
-from ...game import game_card, layout, play
+from ..system import capture_staging, safe_io
+from ..game import game_card, layout, play
+from .install_journal import Moves
 
 # Records a change never carries: each belongs to the files it was made for (the LICENSE hermretro wrote, too).
 RECORDS = (
@@ -29,6 +30,16 @@ RECORDS = (
 # build/ entries a change never carries: the game's ROM comes with the new version, with its symbols when it has
 # them, and web/ is made again from it.
 _FRESH_BUILD = frozenset({*(name.rsplit("/", 1)[1] for name in (*layout.GAME_ROMS, *layout.DEBUG_FOLDERS)), "web"})
+
+
+def carried(root: Path, relative: Path) -> bool:
+    """Only a user's files can be the source or destination of a recovered carry."""
+    first, *rest = relative.parts
+    if first == layout.STATE_DIR:
+        return bool(rest and rest[0] != game_card.LOCK_FILE and rest[0] not in RECORDS)
+    if first == "build":
+        return bool(rest and rest[0] not in _FRESH_BUILD)
+    return layout.kind_of(root, first) == "local"
 
 
 def carry(old: Path, new: Path, moved: list, kept: list) -> None:
@@ -57,7 +68,7 @@ def undo(moved: list) -> list:
     stuck = []
     for there, here in reversed(moved):
         try:
-            os.rename(there, here)
+            move_unoccupied(there, here)
         except OSError:
             stuck.append((there, here))
     return stuck
@@ -95,8 +106,16 @@ def _free(folder: Path, path: Path) -> Path:
 
 
 def _move(source: Path, target: Path, moved: list) -> None:
-    os.rename(source, target)
+    if isinstance(moved, Moves):
+        moved.before_move(source, target)
+    move_unoccupied(source, target)
     moved.append((target, source))
+
+
+def move_unoccupied(source: Path, target: Path) -> None:
+    """A user can create another file between the name check and the actual move, including during undo."""
+    with capture_staging.open_path(source.parent) as src, capture_staging.open_path(target.parent) as dst:
+        safe_io.rename_unoccupied(source.name, target.name, source_dir=src, target_dir=dst)
 
 
 def _folder(path: Path) -> bool:

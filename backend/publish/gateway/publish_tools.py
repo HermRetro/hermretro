@@ -7,91 +7,14 @@ from pathlib import Path
 
 from ... import runs
 from ...hermes import host
-from ...hermes.declare import Tool
 from .. import publish_github
 from ...game import licence, release
-from . import publish_game, reviews, export_game
+from . import export_game, publish_game, reviews
+from .tools import ACTIONS, FIELDS, MAX_CHANGES_CHARS, NAME, SKILL
 from ...library.gateway import JobError
 from ...hermes.tool_args import tool_error, tool_project
 
 logger = host.logger
-
-NAME = "chromatic_game_publish"
-SKILL = "hermretro:hermretro-game-uploading"
-ACTIONS = ("check", "push", "preview", "export")
-APPROVAL_ACTIONS = ("push", "export")
-FIELDS = {
-    "action",
-    "repo",
-    "changes",
-    "bump",
-    "license",
-    "copyright",
-    "mode",
-    "review",
-    "destination",
-    "format",
-    "name",
-    "account",
-}
-MAX_CHANGES_CHARS = 300
-
-PUBLISH_TOOL = {
-    "name": NAME,
-    "description": (
-        f"Export a local copy or publish this game on GitHub. Load {SKILL} first. Use preview for offline folder/ZIP export or check for GitHub. "
-        "Source includes the current ROM when available. Game only requires a current ROM. "
-        "Show the reviewed files, warnings and destination. After confirmation call export or push with just the "
-        "review returned by preview or check. Push creates a missing public repository only after approval."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "action": {
-                "type": "string",
-                "enum": list(ACTIONS),
-                "description": "preview then export locally, or check then push to GitHub.",
-            },
-            "review": {"type": "string", "description": "One-use review from preview or check."},
-            "mode": {
-                "type": "string",
-                "enum": ["source", "game", "web", "pocket"],
-                "description": "Default source. Local exports also support web (index.html) and pocket (V3 game.pocket).",
-            },
-            "format": {"type": "string", "enum": ["folder", "zip"]},
-            "destination": {"type": "string"},
-            "name": {"type": "string"},
-            "account": {"type": "string"},
-            "repo": {
-                "type": "string",
-                "maxLength": 140,
-                "description": "Optional owner/name for a new repository. An update uses the recorded one.",
-            },
-            "changes": {
-                "type": "string",
-                "maxLength": MAX_CHANGES_CHARS,
-                "description": "This version's changelog line (one line, step 4). Pass it in the first check: a review needs it.",
-            },
-            "bump": {
-                "type": "string",
-                "enum": list(release.VERSION_PARTS),
-                "description": "An update's version: patch (the default: 0.0.1 to 0.0.2), minor or major.",
-            },
-            "license": {
-                "type": "string",
-                "enum": list(licence.LICENSES),
-                "description": "Only when the user chose another licence than the game's (MIT by default).",
-            },
-            "copyright": {
-                "type": "string",
-                "maxLength": publish_github.MAX_NAME_CHARS,
-                "description": "Only when the user chose another copyright name than their GitHub name.",
-            },
-        },
-        "required": ["action"],
-        "additionalProperties": False,
-    },
-}
 
 # What the agent does about each refusal, by the skill's step.
 _STEP_3 = f"Step 3 of {SKILL}: fix every finding in problems, then run check again; never publish around them."
@@ -306,7 +229,14 @@ def publish_handler(args: dict, **kwargs) -> str:
             answer = publish_game.check(Path(root), game, options, scope)
             return json.dumps({**_for_chat(answer), "nextStep": _check_step(answer, options)})
         if action == "preview":
-            return json.dumps(export_game.export(Path(root), game, args, scope))
+            answer = export_game.export(Path(root), game, args, scope)
+            files = answer["manifest"]
+            # Keep small replies compatible. A large review lists every path once
+            # without a hash and a repeated directory prefix for every asset.
+            if len(files) > 20:
+                answer["paths"] = _by_folder([item["path"] for item in answer.pop("manifest")])
+                answer["bytes"] = sum(item["size"] for item in files)
+            return json.dumps(answer)
         if set(args) - {"action", "review"}:
             raise publish_game.PublishError("INVALID_ARGUMENTS", "Use only action and the review key.")
         review = reviews.get(args.get("review"), scope, consume=True)
@@ -325,13 +255,3 @@ def publish_handler(args: dict, **kwargs) -> str:
     except Exception as error:  # a handler must never raise
         logger.exception(f"{NAME} failed")
         return tool_error(f"hermretro adapter error: {type(error).__name__}: {error}", "ADAPTER_ERROR")
-
-
-TOOLS = (
-    Tool(
-        PUBLISH_TOOL,
-        publish_handler,
-        approval_actions=APPROVAL_ACTIONS,
-        step_words=("Preparing to share", "Prepared to share"),
-    ),
-)

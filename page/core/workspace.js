@@ -1,5 +1,9 @@
+import { atom } from '#sdk'
 import { remember, stored } from '#shared/storage.js'
 import { STUDIO_PROFILE } from './ids.js'
+
+// Background listeners outlive the page. Only use the workspace confirmed for this visit.
+export const activeWorkspace = atom(null)
 
 export function studioWorkspace(binding) {
   const data = binding?.data
@@ -10,6 +14,17 @@ export function studioWorkspace(binding) {
 
 export function workspaceKey(ctx, name) {
   return ctx.workspace ? name + ':' + ctx.workspace : name
+}
+
+export function confirmWorkspace(binding) {
+  const { owner, revision, route, data } = binding
+  if (!data?.studio_route) return
+  const workspace = studioWorkspace(binding)
+  if (data.state !== 'ready' && !(data.state === 'repair' && data.profile_state === 'owned' && workspace)) return
+  const previous = activeWorkspace.get()
+  if (previous?.owner !== owner || previous.revision !== revision || previous.workspace !== workspace || previous.route !== route) {
+    activeWorkspace.set({ owner, revision, route, workspace })
+  }
 }
 
 // Previous versions had one unscoped selection and idea. Claim them only at a known destination.

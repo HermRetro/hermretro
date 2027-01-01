@@ -112,7 +112,7 @@ await runScenarios([
       scenario.requestProfileHook = (_route, method, params) => {
         if (method === 'plugin.hermretro.first_run') {
           if (!enabled) return unsupported()
-          if (params.action === 'verify') return { ok: false, code: 'RESTART_REQUIRED', error: 'Reconnect to the updated HermRetro plugin.' }
+          if (params.action === 'check_game') return { ok: false, code: 'RESTART_REQUIRED', error: 'Reconnect to the updated HermRetro plugin.' }
           if (params.action === 'install') {
             actions.push(params.action)
             polls++
@@ -121,9 +121,11 @@ await runScenarios([
           return { ...studio, state: 'installing', studio_route: true, operation: 'tools', admitted: polls > 0, provider_decision: 'skipped' }
         }
         if (method === 'plugin.hermretro.status') {
+          if (params.restart_only) return { ok: true, restart_needed: false }
           assert.deepEqual(params, { sync: false })
           return { ok: true, plugin: { id: 'hermretro' }, restart_needed: true, profile: { is_studio: true } }
         }
+        if (method === 'model.options') return { providers: [] }
         if (method === 'session.active_list') return { sessions: [] }
         if (method === 'plugins.manage') {
           assert.equal(_route, route)
@@ -147,10 +149,10 @@ await runScenarios([
       })
       await click('Repair studio profile'); await settle()
       await clock.fire()
-      await click('48%')
+      shows('48%')
       const draft = () => dom.window.document.querySelector('.cs-b-new textarea')
       const original = draft()
-      assert.ok(original && button('Pause'))
+      assert.ok(!original && button('Pause'))
       polls = 2
       await clock.fire()
       check('a timeout after a lost acknowledgement exposes recovery and hides stale controls', () => {
@@ -158,7 +160,7 @@ await runScenarios([
         shows('Status timeout')
         assert.ok(button('Check again'))
         assert.ok(!button('Pause'))
-        assert.ok(draft() === original, 'same draft during timeout')
+        assert.ok(draft() === original, 'no draft during timeout')
       })
       await click('Check again'); await settle()
       check('reconnecting restores progress and controls without another install', () => {
@@ -166,14 +168,14 @@ await runScenarios([
         shows('48%')
         assert.ok(button('Pause'))
         assert.ok(!button('Check again'))
-        assert.ok(draft() === original, 'same draft after reconnect')
+        assert.ok(draft() === original, 'no draft after reconnect')
       })
       polls = 4
       await clock.fire()
       check('a completed install exposes a verification failure and a recovery action', () => {
         shows('Reconnect to the updated HermRetro plugin.')
         assert.ok(button('Check again'))
-        assert.ok(nav())
+        assert.ok(!nav())
       })
       current = false
       enabled = false
@@ -187,7 +189,7 @@ await runScenarios([
       await settle()
       check('switching connections during disable restores the original routed plugin', () => {
         assert.deepEqual(actions.slice(-2), [false, true])
-        assert.ok(button('Setup HermRetro'))
+        assert.ok(button('Start setup'))
         assert.equal(nav(), null)
       })
     }
@@ -233,7 +235,7 @@ await runScenarios([
         shows('Downloading uv')
         hides('85%')
       })
-      await click('Downloading uv')
+      shows('Downloading uv')
       shows('3.0 MB / 12.0 MB')
       shows('1.5 MB/s')
       assert.equal(dom.window.document.querySelector('.cs-fr-install progress').value, 25)
@@ -311,14 +313,14 @@ await runScenarios([
     body: async ({ scenario, render, check, buildScenario, dom, click, mount, page, typeInto, settle, shows, holdTimers }) => {
       buildScenario()
       const clock = holdTimers()
-      const idea = 'Take a boat through a flooded city'
+      scenario.byMethod['model.options'] = { providers: [{ slug: 'test', name: 'Studio Relay', authenticated: true, models: ['chosen'] }] }
       let repair = true, completed = false
       const actions = []
       scenario.byMethod['plugin.hermretro.first_run'] = params => {
         if (params.action) actions.push(params.action)
         if (params.action === 'retry_install') repair = false
         if (params.action === 'verify') completed = true
-        return { ok: true, state: repair ? 'repair' : completed ? 'ready' : 'installing', studio_route: true, completed,
+        return { ok: true, game_checked: actions.includes('check_game'), state: repair ? 'repair' : completed ? 'ready' : 'installing', studio_route: true, completed,
           profile_state: 'owned', session: 'fresh', operation: 'one', admitted: true, provider_decision: 'skipped',
           repair_paused: true, image_decision: 'skipped', installation: 'install', snapshot: 'snapshot' }
       }
@@ -326,28 +328,29 @@ await runScenarios([
       const field = () => dom.window.document.querySelector('.cs-b-new textarea')
       const first = await mount(page)
       await settle()
-      await typeInto(field(), idea)
+      await click('Studio Relay')
+      await click('Continue')
       await first.close()
       await render()
       await settle()
-      check('reopening a paused first install restores the local draft without starting a repair', () => {
-        assert.equal(field().value, idea)
+      check('reopening a paused first install restores the model choice without starting a repair', () => {
+        assert.ok(!field())
+        shows('Chosen')
         assert.deepEqual(actions, [])
         shows('Repair needed')
       })
-      await click('Repair needed')
       await click('Resume install')
       await settle(60)
       check('explicit repair resumes verification without repeating other choices', () => {
-        assert.deepEqual(actions, ['retry_install', 'verify'])
-        assert.equal(field().value, idea)
+        assert.deepEqual(actions, ['retry_install', 'check_game', 'verify'])
+        assert.ok(field())
       })
       repair = true
       await clock.fire()
       check('maintenance on a completed studio keeps its original repair screen', () => {
         assert.ok(!field())
         shows('Resume install')
-        assert.deepEqual(actions, ['retry_install', 'verify'])
+        assert.deepEqual(actions, ['retry_install', 'check_game', 'verify'])
       })
     }
   },
@@ -371,39 +374,20 @@ await runScenarios([
       scenario.models = answered({ ...old, providers: ['old', 'chosen'].map(slug => ({
         slug, name: slug.toUpperCase(), authenticated: slug !== 'old', models: ['script']
       })) })
-      const created = []
-      scenario.byMethod['session.create'] = params => {
-        created.push(params.provider)
-        return { session_id: 'runtime', stored_session_id: 'started', info: params, messages: [] }
-      }
-      scenario.byMethod['plugin.hermretro.build'] = () => ({ ok: true })
-      scenario.byMethod['prompt.submit'] = () => ({ status: 'queued' })
+      scenario.byMethod['model.options'] = scenario.models.data
       const view = await mount(page)
       await settle()
-      const press = selector => act(async () => view.node.querySelector(selector).click())
-      assert.match(view.node.textContent, /Check setup/)
-      await typeInto(view.node.querySelector('textarea[aria-label="Your game idea"]'), 'A tower on the moon')
-      await press('.cs-b-new .cs-b-send')
-      await settle()
-      check('the first failed install read cannot route a game to an unavailable saved model', () => {
-        assert.deepEqual(created, [])
+      check('a failed install read keeps Build closed even after compiler verification', () => {
+        assert.match(view.node.textContent, /Installer unavailable/)
+        assert.ok(!view.node.querySelector('textarea, .cs-top'))
+        assert.deepEqual(scenario.storage.buildModel, old)
       })
-      await press('.cs-b-mp-chip')
-      assert.deepEqual([...view.node.querySelectorAll('.cs-b-mp-prov')].map(row => row.getAttribute('aria-label')), ['CHOSEN'])
-      await press('.cs-b-mp-row[title="script · CHOSEN"]')
-      await press('.cs-b-new .cs-b-send')
-      await settle()
-      assert.deepEqual(created, ['chosen'])
-      const selected = Object.keys(scenario.storage).find(name => name.startsWith('buildSelected:'))
-      assert.equal(scenario.storage[selected], 'pending:started')
       offline = false
       await clock.fire()
-      await settle()
-      check('status recovery leaves the newly started conversation selected', () => {
+      check('status recovery exposes the pause without opening a conversation', () => {
         assert.match(view.node.textContent, /Paused/)
-        assert.equal(scenario.storage[selected], 'pending:started')
         assert.ok(!view.node.querySelector('.cs-b-new'))
-        assert.deepEqual(created, ['chosen'])
+        assert.ok(!scenario.calls.some(call => call.includes('session.create')))
       })
       await act(async () => { scenario.gateway = 'closed' })
       const installing = scenario.firstRun
@@ -417,9 +401,9 @@ await runScenarios([
       scenario.firstRun = installing
       await clock.fire()
       await settle()
-      check('a new setup confirmation restores the conversation', () => {
-        assert.ok(view.node.querySelector('.cs-b-body'))
-        assert.equal(scenario.storage[selected], 'pending:started')
+      check('a new setup confirmation restores the pause', () => {
+        assert.match(view.node.textContent, /Paused/)
+        assert.ok(!view.node.querySelector('.cs-b-new'))
       })
       await view.close()
     }

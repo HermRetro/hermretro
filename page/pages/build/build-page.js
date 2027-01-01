@@ -1,15 +1,16 @@
 import { Slot } from '#core/slots.js'
-import { Button, jsx, jsxs, useEffect, useRef, useState, useValue } from '#sdk'
+import { routingVisit, studioConnection } from '#core/routing.js'
+import { Button, jsx, jsxs, useRef, useState, useValue } from '#sdk'
 import { Background } from '#core/background.js'
 import { AGENT } from '#core/ids.js'
 import { Working } from '#shared/ui/working.js'
-import { AssetGame } from './assets/cache.js'
+import { AssetGame, AssetIdentity } from './assets/cache.js'
 import { sendAssetChange } from './assets/changes.js'
 import { restoreProjectBuild } from './header/build-restore.js'
 import { BuildPill, BuildsMenu } from './header/builds-menu.js'
 import { CartShelf } from './new-game/cart-shelf.js'
 import { openInFullChat, reopenBuildChat, stopBuildChat } from './chat/actions.js'
-import { BUILD_HELPER_PANEL } from './chat/store.js'
+import { activeWork, BUILD_HELPER_PANEL, buildChatIdle } from './chat/store.js'
 import { useContributions } from './header/contributions.jsx'
 import { BuildComposer } from './composer/composer.js'
 import { ChatModelPicker, DraftModelPicker } from './composer/model-picker.js'
@@ -26,10 +27,10 @@ import { BuildPromptCard } from './transcript/questions.js'
 import { BuildStatus } from './transcript/status.js'
 import { Transcript } from './transcript/transcript.js'
 import { useBuildConversation } from './chat/use-build-conversation.js'
-import { AssetPopup } from './viewer/asset-popup.js'
+import { AssetPopup, useAssetPopup } from './viewer/asset-popup.js'
 import { OpenAsset } from './viewer/stage.js'
 
-export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, playerVisit, hardwareOn = false, backendReady = true, updating = false, canAttachRom = false }) {
+export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, playerVisit, hardwareOn = false, backendReady = true, updating = false, canAttachRom = false }) {
   const helperPanel = useValue(BUILD_HELPER_PANEL)
   const [helperWidth, setHelperWidth] = useHelperWidth(ctx)
   // A turn to scroll to (the Builds menu's Show).
@@ -48,9 +49,8 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
     shownChat, shownStored, startGame, startingGame, startOver, stopEditing, stored, title,
     turnBuilds, turns, unreadable, waitingForSelection
   } = conv
-  const [popup, setPopup] = useState(null)
-
-  useEffect(() => setPopup(null), [shownStored, game?.id])
+  const root = rootOf(game, shownChat?.items ?? [])
+  const [popup, setPopup] = useAssetPopup(game, shownStored, root)
 
   const switcher = jsx(BuildSwitcher, {
     entries,
@@ -71,6 +71,11 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
   latest.current = reply
   const sendFromTurn = (text, shown, attachments, options) => latest.current(text, attachments ?? [], shown ?? text, options)
   const contributions = useContributions(ctx, !elsewhere && backendReady && !updating ? game : null, shownStored, shownChat?.busy)
+  const [buildCheck, setBuildCheck] = useState(null)
+  const historyScope = JSON.stringify([routingVisit().id, studioConnection(), game?.id, game?.gameIdentity])
+  const checkKey = JSON.stringify([historyScope, shownStored, builds.at(-1)?.key, builds.at(-1)?.buildRef,
+    game?.rom?.sha256, game?.rom?.builtAt, game?.web?.sha256])
+  const checked = buildCheck?.key === checkKey ? buildCheck : null
   const header =
     selected === 'new'
       ? jsx('header', { className: 'cs-b-head', children: switcher })
@@ -79,20 +84,22 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
           children: [
             switcher,
             contributions.header,
-            plan ? plan.track : jsx(BuildPill, { builds, chat: shownChat, game }),
+            plan ? plan.track : jsx(BuildPill, { builds, chat: shownChat, game, checked }),
             plan ? null : jsx('span', { className: 'cs-grow' }),
             game && !elsewhere ? jsx(Slot, { name: 'build.gameActions', props: { ctx, game, busy: updating, conversation: conv } }) : null,
             game && !elsewhere
               ? jsx(BuildsMenu, {
-                  builds,
-                  busy: Boolean(shownChat?.busy || shownChat?.opening || shownChat?.missing || shownChat?.failure || startingGame || updating),
+                  ctx, builds, checked, checkKey, onChecked: setBuildCheck,
+                  busy: Boolean(startingGame || updating || opening || (shownChat &&
+                    (!buildChatIdle(shownChat) || shownChat.heldPick || shownChat.outbox?.rows.length || shownChat.missing || shownChat.failure))),
                   game,
                   stored: shownStored,
-                  onRestore: (snapshot, target, buildTitle) => !refuseWhileUpdating() && restoreProjectBuild(
-                    game.id, snapshot, target, buildTitle, (text, shown) => send(text, [], shown, { mustLand: true }), onLibraryChanged
+                  onRebuild: ({ text, shown, submission }) => !refuseWhileUpdating() && send(text, [], shown, { mustLand: true, rebuild: submission }),
+                  onRestore: (snapshot, target, buildTitle, rebuild) => !refuseWhileUpdating() && restoreProjectBuild(
+                    game.id, snapshot, target, buildTitle, rebuild, onLibraryChanged
                   ),
                   onShow: key => setFocusTurn({ key, stored: shownStored })
-                }, game.id)
+                }, historyScope)
               : null,
             pendingItem && !shownChat?.busy
               ? jsx(Button, { onClick: () => void discard(pendingItem), size: 'sm', variant: 'ghost', children: 'Discard' })
@@ -103,7 +110,7 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
   // Ask the oldest open request only while attached to its running turn. A detached
   // transcript can still contain unanswered cards until the next resume.
   const openPrompt = shownChat?.runtime && shownChat.busy
-    ? shownChat.items?.find(item => (item.kind === 'clarify' || item.kind === 'approval') && !item.answered)
+    ? activeWork(shownChat.items).prompt
     : null
   const emptyState = jsx('div', {
     className: 'cs-b-hello',
@@ -201,9 +208,10 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
   const composer = !waitingForSelection && jsx(BuildComposer, {
     closePlayer: playerOpen ? onClosePlayer : null,
     busy: Boolean(shownChat?.busy),
+    stopping: Boolean(shownChat?.stopping),
     game,
     disabled: Boolean(blocked || shownChat?.opening || (!fresh && !shownChat?.runtime)),
-    awaitingModel: fresh && !modelReady,
+    awaitingModel: fresh ? !modelReady : Boolean(shownChat?.pickConfirm),
     draftOnly: Boolean(!blocked && shownStored && opening && game?.session?.exists !== false),
     onSend: reply,
     onStop: () => void stopBuildChat(shownStored),
@@ -237,7 +245,7 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
             jsx(Background, { id: 'platformer' }, 'level'),
             header,
             libraryNotice,
-            jsx(BuildNewGame, { ctx, draftFocus, canAttachRom, onStart: startGame, modelReady, options: draftOptions, updating, picker: jsx(DraftModelPicker, { ctx, onPick: setDraftPick, options: draftOptions, pick: draftPick, up: false }) }, 'new'),
+            jsx(BuildNewGame, { ctx, canAttachRom, onStart: startGame, modelReady, options: draftOptions, updating, picker: jsx(DraftModelPicker, { ctx, onPick: setDraftPick, options: draftOptions, pick: draftPick, up: false }) }, 'new'),
             jsx(CartShelf, { entries, onAll: view => setSwitcherRequest(current => ({ view, seq: (current?.seq ?? 0) + 1 })), onSelect: select, others: library }, 'shelf')
           ]
         })
@@ -267,5 +275,10 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
     ? jsx(HelperPanel, { chat: shownChat, onWidth: setHelperWidth, picked: helperPanel, stored: shownStored, turns, width: helperWidth }, `helper:${shownStored}:${helperPanel.key}`)
     : null
   // The game whose images this page shows (the backend answers no other game's).
-  return jsx(AssetGame.Provider, { value: rootOf(game, shownChat?.items ?? []), children: jsx(OpenAsset.Provider, { value: setPopup, children: jsxs('div', { className: 'cs-b', 'data-helper': panel ? 'true' : undefined, style: panel ? widthStyle(helperWidth) : undefined, children: [main, panel] }) }) })
+  const identity = game?.gameIdentity ?? game?.id ?? shownStored
+  const content = jsxs('div', { className: 'cs-b', 'data-helper': panel ? 'true' : undefined, style: panel ? widthStyle(helperWidth) : undefined, children: [main, panel] })
+  return jsx(AssetGame.Provider, {
+    value: root,
+    children: jsx(AssetIdentity.Provider, { value: identity, children: jsx(OpenAsset.Provider, { value: setPopup, children: content }) })
+  })
 }

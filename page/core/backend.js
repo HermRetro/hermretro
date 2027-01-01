@@ -366,10 +366,12 @@ export function studioPlayerRequest(id, canOpenPlayer, preview) {
   }
 }
 
-export async function readGamesShelf(request = callStudio, { catalog = false } = {}) {
-  const data = await request(RPC_GAMES, catalog ? { summary: true, catalog: true } : { summary: true })
+export async function readGamesShelf(request = callStudio, { catalog = false, initial = false } = {}) {
+  const params = catalog ? { summary: true, catalog: true } : { summary: true }
+  if (catalog && initial) params.initial = true
+  const data = await request(RPC_GAMES, params)
 
-  if (data?.ok !== true || !Array.isArray(data.games)) {
+  if (data?.ok !== true || !Array.isArray(data.games) || (data.partial && !initial)) {
     throw new Error(data?.error || 'The games list could not be read.')
   }
 

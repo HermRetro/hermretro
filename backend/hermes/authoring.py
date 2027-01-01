@@ -236,8 +236,7 @@ AUTHORING[engines.HERMRETRO_V3] = replace(
         **C.hints,
         "pixel-art": "See hermretro:engine-v3 references/art.md for tiles, palettes and animation.",
         "rom-debugging": "See hermretro:engine-v3 references/play.md for named checks and evidence.",
-        "hermretro-game-uploading": 'Local exports also support mode "web" for standalone index.html '
-        '(unzip first, saves need browser storage) and mode "pocket" for Analogue Pocket. '
+        "hermretro-game-uploading": 'Local exports also support mode "pocket" for Analogue Pocket. '
         'For Pocket run chromatic_rom_build {"pocket":true} and check pocket.success. '
         "Gameplay checks cover the main ROM. Never send a .pocket file to a Chromatic.",
     },

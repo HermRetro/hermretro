@@ -104,9 +104,37 @@ await runScenarios([
         assert.match(EMULATOR_CSS.match(/\.cs-rp-stage\[data-shown\] > iframe \{[^}]*\}/)[0], /transition: opacity/)
       })
       await unseen.fire()
-      check('a document that never reports is shown by itself in the end', () => assert.equal(stage().dataset.shown, 'true'))
+      check('a silent frame stays behind a retry action until the player reports', () => {
+        assert.equal(stage().dataset.shown, undefined)
+        assert.ok(button('Retry', stage()))
+      })
       await says({ cs: 'state', paused: false })
       check('a late report leaves the shown frame as it is', () => { assert.equal(stage().dataset.shown, 'true'); assert.ok(frame() === starting) })
+      assert.ok(!button('Retry', stage()))
+      helpers.frameAnswersWait()
+      await says({ cs: 'listening', saves: true })
+      const commands = []
+      frame().contentWindow.postMessage = command => commands.push(command)
+      await unseen.fire()
+      await click('Retry', stage())
+      const flush = commands.find(command => command.type === 'flush')
+      assert.ok(flush && frame() === starting)
+      await says({ cs: 'flushed', id: flush.id, kept: false })
+      await settle()
+      check('a refused save leaves the original player and a working retry', () => {
+        assert.ok(frame() === starting)
+        assert.ok(!button('Retry', stage()).disabled)
+      })
+      await click('Retry', stage())
+      const retryId = commands.findLast(command => command.type === 'flush').id
+      assert.notEqual(retryId, flush.id)
+      await says({ cs: 'flushed', id: retryId, kept: true })
+      await settle()
+      check('retry replaces just the stalled frame, even when the server returns the same URL', () => {
+        assert.ok(frame() && frame() !== starting)
+        assert.equal(stage().dataset.shown, undefined)
+      })
+      await says({ cs: 'state' })
       delete globalThis.getComputedStyle
       const loadedFrame = frame()
       const unreadable = { ok: true, game: { ...games[0], web: null, rom: { sha256: 'native-sha' } } }
@@ -126,6 +154,17 @@ await runScenarios([
       await key('keydown', 'q', dom.window.document.body)
       check('game keys typed on the page reach the frame; other keys do not', () => {
         assert.deepEqual(posted.filter(message => message.type === 'key').map(message => [message.key, message.down]), [['ArrowLeft', true], ['ArrowLeft', false]])
+      })
+      const video = dom.window.document.createElement('video')
+      video.controls = true
+      dom.window.document.body.append(video)
+      await key('keydown', 'ArrowRight', video)
+      await key('keydown', 'ArrowUp', dom.window.document.body)
+      await act(async () => dom.window.document.dispatchEvent(new dom.window.Event('fullscreenchange')))
+      await key('keyup', 'ArrowUp', dom.window.document.body)
+      check('media controls keep their keys and fullscreen releases held keys exactly once', () => {
+        assert.deepEqual(posted.filter(message => message.type === 'key').slice(2).map(message => [message.key, message.down]),
+          [['ArrowUp', true], ['ArrowUp', false]])
       })
       const kept2 = frame()
       await tab('Games')

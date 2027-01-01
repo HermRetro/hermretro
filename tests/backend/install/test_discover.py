@@ -590,6 +590,9 @@ class Discover(DiscoverFixture):
         result = self.back(root, choice="keep_both", expect=asked["expect"])
         self.assertEqual(saves.battery_save(self.registry, game_id(root))[0], b"before")
         self.assertEqual(saves.battery_save(self.registry, game_id(result["remix"]))[0], b"after")
+        self.registry.remove(game_id(result["remix"]))
+        for data in (b"before", b"after"):
+            self.assertEqual(saves.read_backup(self.registry.directory, game_id(root), digest(data)), data)
 
     def test_game_delete_removes_its_private_backups(self):
         root = self.accept(self.preview())

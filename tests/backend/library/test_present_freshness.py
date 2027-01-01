@@ -8,7 +8,7 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.game import freshness, project
 from backend.library import games
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present
 from backend.system import paths
 from tests.support import isolated_home, make_library_game
 
@@ -23,9 +23,7 @@ class PresentFreshness(unittest.TestCase):
         self.web = self.root / "build" / "web"
 
     def present(self):
-        answer = library_tools.present_game_handler(
-            {"project": str(self.root)}, conversation_id="game-chat", session_id=""
-        )
+        answer = present.present_game_handler({"project": str(self.root)}, conversation_id="game-chat", session_id="")
         return json.loads(answer)
 
     def freshness(self):

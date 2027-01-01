@@ -3,11 +3,6 @@ import { DISPLAY, MONO } from '#shared/styles/tokens.js'
 export const DISCOVER_CSS = `
 .cs-dis { display: grid; gap: clamp(18px, 2.3cqi, 32px); grid-template-columns: minmax(0, 1fr); }
 .cs-dis-tools { display: grid; gap: 10px; grid-template-columns: minmax(140px, 1fr) repeat(2, minmax(130px, 15%)); }
-.cs-dis-tools label, .cs-dis-tools select { background: var(--ui-bg-editor); border: 1px solid var(--ui-stroke-secondary); color: var(--ui-text-primary); font: 12px/1.4 ${MONO}; min-width: 0; padding: 0 12px; height: 38px; }
-.cs-dis-tools label { align-items: center; display: flex; gap: 9px; color: var(--ui-text-tertiary); }
-.cs-dis-tools input { background: transparent; border: none; color: var(--ui-text-primary); flex: 1; font: inherit; min-width: 0; outline: none; }
-.cs-dis-tools select { cursor: pointer; }
-.cs-dis-tools label:focus-within, .cs-dis-tools select:focus-visible { border-color: var(--ui-accent); outline: 1px solid var(--ui-accent); }
 .cs-dis-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(178px, 16cqi, 280px)), 1fr)); gap: 28px clamp(14px, 1.7cqi, 26px); }
 .cs-dis-cover { all: unset; cursor: pointer; min-width: 0; display: grid; align-content: start; gap: 7px; grid-template-columns: minmax(0, 1fr); }
 .cs-dis-cover .cs-screen, .cs-dis-shots img { outline: 1px solid var(--ui-stroke-secondary); outline-offset: -1px; }

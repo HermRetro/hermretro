@@ -8,6 +8,7 @@ import os
 import re
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from .sdk_recorder import load_plugin as load_plugin
@@ -134,6 +135,107 @@ class Registration(unittest.TestCase):
             self.assertFalse(answer["ok"])
             self.assertEqual(answer["code"], "RESTART_REQUIRED")
             load.assert_not_called()
+
+    def test_studio_cleanup_keeps_install_and_benchmark_handlers_lazy_and_revision_checked(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        handlers = dict(self.recorded("hermretro").given["rpc"])
+        stale = dict(self.recorded("hermretro").given["rpc"])
+        for name, module in (("game_jobs", "install.gateway.install_rpcs"), ("benchmark", "benchmark.rpcs")):
+            with self.subTest(name=name), mock.patch.object(sdk, "import_module", wraps=sdk.import_module) as load:
+                with mock.patch.object(sdk.fingerprint, "code_fingerprint", return_value="updated"):
+                    self.assertEqual(stale[name]({})["code"], "RESTART_REQUIRED")
+                load.assert_not_called()
+                for _ in range(2):
+                    answer = handlers[name]({})
+                    if name == "benchmark":
+                        self.assertEqual(answer["code"], "FLAG_OFF")
+                    else:
+                        self.assertTrue(answer["ok"])
+                load.assert_called_once_with(f"{self.plugin.__name__}.backend.{module}")
+
+    def test_deferred_tools_keep_approvals_and_resolve_once_per_activation(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        scope = plugin_module(self.plugin, "backend.hermes.scope")
+        host = plugin_module(self.plugin, "backend.hermes.host")
+        tools = dict(self.recorded("hermretro").given["tool"])
+        another = dict(self.recorded("hermretro").given["tool"])
+        with (
+            mock.patch.object(
+                sdk.fingerprint, "activation_fingerprint", wraps=sdk.fingerprint.activation_fingerprint
+            ) as revision,
+            mock.patch.object(scope, "authorize", return_value=None),
+            mock.patch.object(host, "is_child", return_value=True),
+        ):
+            for action in ("push", "export"):
+                refused = json.loads(tools["chromatic_game_publish"]({"action": action}))
+                self.assertFalse(refused["dispatched"])
+            revision.assert_not_called()
+            for name, params, code in (
+                ("chromatic_game_publish", {"action": "check"}, "PARENT_ONLY"),
+                ("chromatic_game_contribute", {"action": "status"}, "PARENT_ONLY"),
+                ("chromatic_present_game", {}, "PARENT_ONLY"),
+                ("chromatic_playtest", {}, "PARENT_ONLY"),
+                ("chromatic_build_report", {}, "PARENT_ONLY"),
+                ("chromatic_project_script", {"script": "scratch/test.py"}, "SCRIPT_REFUSED"),
+            ):
+                with self.subTest(name=name):
+                    revision.reset_mock()
+                    for _ in range(2):
+                        self.assertEqual(json.loads(tools[name](params))["code"], code)
+                    self.assertEqual(revision.call_count, 2)
+                    self.assertEqual(json.loads(another[name](params))["code"], code)
+                    self.assertEqual(revision.call_count, 4)
+
+    def test_deferred_tool_refuses_an_update_before_or_during_its_first_import(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        scope = plugin_module(self.plugin, "backend.hermes.scope")
+        implementations = plugin_module(self.plugin, "backend.publish.gateway.publish_tools")
+        with (
+            mock.patch.object(sdk.fingerprint, "activation_fingerprint", return_value="original") as revision,
+            mock.patch.object(scope, "authorize", return_value=None),
+            mock.patch.object(implementations, "publish_handler") as publish,
+        ):
+            invoke = dict(self.recorded("hermretro").given["tool"])["chromatic_game_publish"]
+            for values in (["replaced"], ["original", "replaced"]):
+                revision.side_effect = values
+                refused = json.loads(invoke({"action": "check"}))
+                self.assertEqual(refused["code"], "TOOL_CHANGED")
+                self.assertFalse(refused["dispatched"])
+            publish.assert_not_called()
+
+    def test_model_and_discovery_share_one_checked_catalog_per_activation(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        model = SimpleNamespace(request={}, session_id="s", turn_id="t", api_call_count=0)
+        tool = SimpleNamespace(
+            tool_name="tool_describe", args={}, session_id="s", conversation_id="c", original_args={}
+        )
+        downstream = mock.Mock(return_value=SimpleNamespace(value="scoped"))
+        with mock.patch.object(sdk, "import_module", wraps=sdk.import_module) as load:
+            first = dict(self.recorded("hermretro").given["middleware"])
+            second = dict(self.recorded("hermretro").given["middleware"])
+            load.assert_not_called()
+            first["tool_request"](tool)
+            first["llm_request"](model)
+            first["tool_execution"](tool, downstream)
+            load.assert_called_once_with(self.plugin.__name__ + ".backend.hermes.catalog")
+            second["llm_request"](model)
+            self.assertEqual(load.call_count, 2)
+
+    def test_replaced_catalog_cannot_forward_an_unfiltered_model_or_tool_call(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        with mock.patch.object(sdk.fingerprint, "activation_fingerprint", return_value="old") as revision:
+            middleware = dict(self.recorded("hermretro").given["middleware"])
+            tool = SimpleNamespace(tool_name="tool_describe", args={})
+            revision.side_effect = ["old", "new", "new", "new"]
+            with (
+                mock.patch.object(sdk.middleware, "BlockRequest") as block,
+                mock.patch.object(sdk.middleware, "Return") as refuse,
+            ):
+                self.assertIs(middleware["llm_request"](SimpleNamespace()), block.return_value)
+                block.assert_called_once()
+                self.assertIsNone(middleware["tool_request"](tool))
+                self.assertIs(middleware["tool_execution"](tool, self.fail), refuse.return_value)
+                refuse.assert_called_once_with(sdk.dispatch.changed())
 
     def test_the_studio_profile_gets_everything(self):
         calls = self.register("hermretro")

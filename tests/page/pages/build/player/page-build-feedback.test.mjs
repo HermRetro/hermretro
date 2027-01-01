@@ -119,6 +119,7 @@ await runScenarios([
       await press('Works')
       await press('Next')
       await press('Other')
+      await press('Attach frame')
       await typeInto(ip().querySelector('textarea'), 'A neutral observation')
       await press('Next')
       check('a later status read keeps the build questions, including an explicit question on a pass', () => {
@@ -154,14 +155,23 @@ await runScenarios([
         assert.equal(scenario.storage.playtest, undefined)
         assert.equal(prompts.length, 0)
       })
-      scenario.byMethod[capture] = () => ({ path: '/captures/wings.png' })
+      let uploads = 0
+      scenario.byMethod[capture] = () => {
+        uploads++
+        return { path: '/captures/wings.png' }
+      }
       await press('Send feedback')
       check('one accepted submission carries the edited replies, screenshot and exact pin', () => {
         assert.equal(prompts.length, 1)
+        assert.equal(uploads, 1)
+        assert.match(prompts[0].text, /^Frame for items 1, 2: \/captures\/wings.png\n/)
+        assert.equal(prompts[0].text.split('/captures/wings.png').length, 2)
+        assert.match(prompts[0].text, /Tail movement feels right\? \[tail\]/)
+        assert.doesNotMatch(prompts[0].text, /base64/)
         assert.equal(prompts[0].session_id, 'rt-of-st-play')
         assert.match(prompts[0].text, /\/captures\/wings.png.*Frog Post.*Build #1.*1\. Can you hear the wings\?.*x=80, y=72.*Too quiet · After landing.*2\. Takeoff.*A neutral observation.*3\. Tail.*Works.*4\. Report issue.*The bird is stuck/s)
         assert.doesNotMatch(prompts[0].text, /Landing|Discard this edit/)
-        assert.deepEqual(scenario.storage.playtest[frog.id][1], { ticks: { '#tail': true }, reported: { sound: 'Sound' }, notes: { takeoff: true } })
+        assert.deepEqual(Object.values(scenario.storage.playtest)[0][0].answers, { ticks: { '#tail': true }, reported: { sound: 'Sound' }, notes: { takeoff: true } })
         assert.equal(composer().value, 'Keep this draft')
       })
       const finish = async () => {
@@ -239,7 +249,15 @@ await runScenarios([
         return { ok: true }
       }
       scenario.byMethod['plugin.hermretro.assets'] = () => ({ ok: true, assets: [{ name: 'Frog sprite', path: '/project/frog.png', kind: 'sprite' }] })
-      scenario.byMethod['prompt.submit'] = () => { throw new Error('Unavailable') }
+      const attempts = []
+      let captures = 0
+      let snapshot = ''
+      scenario.byMethod['plugin.hermretro.capture_image'] = () => ({ path: `/captures/engine-${++captures}.png` })
+      scenario.byMethod['prompt.submit'] = params => {
+        attempts.push(params)
+        if (attempts.length === 1) throw new Error('Lost acknowledgement')
+        return { ok: true }
+      }
       let view = await mount(page)
       await settle(100)
       const composer = () => view.node.querySelector('textarea[aria-label="Message Hermes"]')
@@ -263,7 +281,7 @@ await runScenarios([
         const frame = view.node.querySelector('.cs-ip iframe').contentWindow
         const post = data => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: frame, data }))
         frame.postMessage = cmd => {
-          if (cmd.type === 'snap') post({ cs: 'snap', id: cmd.id, url: '' })
+          if (cmd.type === 'snap') post({ cs: 'snap', id: cmd.id, url: snapshot })
         }
         await act(async () => { post({ cs: 'state', controls: { a: ['u'] } }) })
       }
@@ -305,8 +323,11 @@ await runScenarios([
       check('Cancel after removing the last issue leaves it removed', () => {
         assert.doesNotMatch(ip().textContent, /Review/)
       })
+      snapshot = 'data:image/png;base64,AAAA'
       await press('.cs-ip [aria-label="More"]')
       await click('Report issue', ip())
+      await settle()
+      assert.ok(ip().querySelector('.cs-pt-thumb'))
       assert.equal(ip().querySelector('textarea').value, '')
       await typeInto(ip().querySelector('textarea'), 'Engine cuts out')
       await press('.cs-pt-panel .go')
@@ -315,7 +336,8 @@ await runScenarios([
       if (!ip()) await press('.cs-b-pc-go')
       await settle()
       check('a failed first submission has one retry owner', () => {
-        assert.match(view.node.textContent, /Unavailable/)
+        assert.equal(attempts.length, 1)
+        assert.match(view.node.textContent, /Delivery unconfirmed/)
         assert.doesNotMatch(view.node.textContent, /Try again/)
         assert.match(ip().textContent, /Review \(1\)/)
       })
@@ -331,14 +353,15 @@ await runScenarios([
       await ready()
       await click('Review (1)', ip())
       assert.match(ip().textContent, /Engine cuts out/)
-      const retries = []
-      scenario.byMethod['prompt.submit'] = params => { retries.push(params); return { ok: true } }
       await press('.cs-pt-panel .go')
       await settle()
-      check('retry submits the retained report once to the new conversation', () => {
-        assert.equal(retries.length, 1)
-        assert.equal(retries[0].session_id, 'rt-of-' + stored)
-        assert.match(retries[0].text, /Engine cuts out/)
+      check('retry after a lost receipt reuses the saved screenshot and the original submission', () => {
+        assert.equal(captures, 1)
+        assert.equal(attempts.length, 2)
+        assert.ok(attempts[0].submission_id)
+        assert.deepEqual(attempts[1], attempts[0])
+        assert.equal(attempts[1].session_id, 'rt-of-' + stored)
+        assert.match(attempts[1].text, /Frame for item 1: \/captures\/engine-1\.png.*Engine cuts out/s)
       })
       delete globalThis.getComputedStyle
       await view.close()

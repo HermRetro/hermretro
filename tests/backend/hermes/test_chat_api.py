@@ -337,20 +337,6 @@ class DeleteChat(unittest.TestCase):
         self.root = isolated_home(self).base
         fake_install(self, self.root / "install")
 
-    def test_only_staged_enable_opts_out_of_unrelated_installs(self):
-        key = "HERMES_DISABLE_LAZY_INSTALLS"
-        enable = ("plugins", "enable", "hermretro")
-        with mock.patch.dict(os.environ, {key: "0"}), mock.patch.object(subprocess, "run") as run:
-            for name, args, expected in (
-                (".hermretro-new", enable, "1"),
-                ("hermretro", enable, "0"),
-                (".hermretro-new", ("plugins", "enable", "other"), "0"),
-                (".hermretro-new", ("config", "get", "key"), "0"),
-            ):
-                api.run_profile_command(self.root / "profiles" / name, *args)
-                self.assertEqual(run.call_args.kwargs["env"][key], expected)
-                self.assertEqual(os.environ[key], "0")
-
     def test_a_command_runs_the_serving_hermes_that_its_python_cannot_import(self):
         for folder in ("work", "inherited"):
             fake_command(self.root / folder, f"raise SystemExit('the {folder} folder was imported')")
@@ -360,6 +346,15 @@ class DeleteChat(unittest.TestCase):
             done = api.run_profile_command(self.root / "profiles" / "studio", "config", "get", "key")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout), [["config", "get", "key"], str(self.root / "profiles" / "studio")])
+
+    def test_only_the_requested_child_defers_lazy_installs(self):
+        key = "HERMES_DISABLE_LAZY_INSTALLS"
+        with mock.patch.dict(os.environ, {key: "0"}), mock.patch.object(api_chats.subprocess, "run") as run:
+            api.run_profile_command(self.root, "plugins", "enable", "hermretro", disable_lazy_installs=True)
+            self.assertEqual(run.call_args.kwargs["env"][key], "1")
+            self.assertEqual(os.environ[key], "0")
+            api.run_profile_command(self.root, "gateway", "attach")
+            self.assertEqual(run.call_args.kwargs["env"][key], "0")
 
     def test_default_profile_delete_cannot_follow_a_saved_active_profile(self):
         parent = {

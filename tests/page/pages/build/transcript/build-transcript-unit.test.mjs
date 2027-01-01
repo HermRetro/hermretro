@@ -5,6 +5,49 @@ import { registerAliases } from '../../../aliases.mjs'
 
 registerAliases()
 
+test('reused snapshots index compact calls once and never guess at ambiguous identifiers', async () => {
+  const { snapshotLookup, verifiedNumber } = await import('#pages/build/header/build-snapshots.js')
+  const calls = Array.from({ length: 1000 }, (_, i) => ({ id: `c${i}`, timestamp: i + 1, ref: `r${i}` }))
+  let reads = 0
+  const saved = { id: '10', buildRefs: calls.map(c => c.ref), buildCalls: calls.map(c => ({
+    ...c, get id() { reads++; return c.id }
+  })) }
+  const lookup = snapshotLookup([saved])
+  for (const resultCall of calls) assert.deepEqual(lookup({ resultCall }), { id: '10', buildRef: resultCall.ref })
+  assert.equal(reads, calls.length)
+  assert.equal(lookup({ resultCall: { ...calls[0], timestamp: 2 } }), null)
+  const duplicate = snapshotLookup([saved, { ...saved, id: '20' }])
+  assert.equal(duplicate({ resultCall: calls[0] }), null)
+  assert.equal(duplicate({ buildRef: 'r0' }), null)
+
+  const game = { rom: { sha256: 'a' }, web: { sha256: 'a' } }
+  const build = { state: 'built', buildRef: 'r0', romSha256: 'a', n: 1 }
+  const current = { ref: 'r0', sha256: 'a' }
+  assert.equal(verifiedNumber([build], game, current), 1)
+  assert.equal(verifiedNumber([build, build], game, current), null)
+  assert.equal(verifiedNumber([build], { ...game, web: { sha256: 'b' } }, current), null)
+  assert.equal(verifiedNumber([build], game, { ...current, ref: 'r1' }), null)
+})
+
+test('an identical rebuild in another chat needs the live file and matching playable ROM to be current', async () => {
+  const { historyRows } = await import('#pages/build/header/build-snapshots.js')
+  const game = { state: 'ready', rom: { sha256: 'one' }, web: { sha256: 'one' } }
+  const builds = [{ state: 'built', key: 'a', buildRef: 'a', romSha256: 'one' }]
+  const copies = [{ id: '10', reason: 'build', at: 10, buildRefs: ['a', 'b'], previews: [
+    { ref: 'b', at: 20, sha256: 'one', live: true }, { ref: 'a', at: 10, sha256: 'one', live: false }
+  ] }]
+  const [old, live] = historyRows(builds, copies, game)
+  assert.ok(old.matches && !old.current)
+  assert.ok(live.current && live.snapshot.buildRef === 'b')
+  const stale = [...copies, { id: '11', buildRefs: ['c'], reason: 'build' }]
+  const repeated = [...builds, { ...builds[0], key: 'c', buildRef: 'c' }]
+  const replaced = stale.map(copy => ({ ...copy, previews: copy.previews?.map(item => ({ ...item, live: false })) }))
+  assert.ok(!historyRows(repeated, replaced, game).some(row => row.current))
+  assert.ok(!historyRows(builds, false, game).some(row => row.current))
+  assert.ok(!historyRows(builds, copies, { ...game, web: { sha256: 'other' } }).some(row => row.current))
+  assert.ok(!historyRows(builds, copies, { ...game, state: 'changed' }).some(row => row.current))
+})
+
 test('provider markup is hidden across segments without changing ordinary chat or the original messages', async () => {
   const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
   const user = { kind: 'user', text: 'Explain <tool_call>.' }
@@ -872,3 +915,41 @@ await (async () => {
     assert.equal(stepInfo('chromatic_present_game', { ...shown, ok: false }).unfinished, null, 'a refused presentation showed nothing')
   })
 })()
+
+test('only confirmed compiler results count, in live events and restored history', async () => {
+  const { reduceChat } = await import('#pages/build/chat/reducer.js')
+  const { historyItems } = await import('#pages/build/chat/history.js')
+  const { deriveTurns, buildHistory, turnBuilt } = await import('#pages/build/transcript/turns.js')
+  const status = items => {
+    const turns = deriveTurns(items)
+    return [buildHistory(turns)[0]?.state, turnBuilt(turns[0])]
+  }
+  const start = { runtime: 'live', busy: true, items: [{ kind: 'user', text: 'game' }], turn: 'this' }
+  const tool = { name: 'chromatic_rom_build', tool_id: 'f' }
+  const active = reduceChat(start, { type: 'tool.start', payload: tool })
+  const end = (chat, payload) => reduceChat(chat, { type: 'message.complete', payload })
+  assert.equal(end(active, { turn_id: 'previous' }), active)
+  assert.deepEqual(status(end(active).items), ['unknown', false])
+  assert.deepEqual(status(end(active, { status: 'cancelled' }).items), ['unknown', false])
+  for (const [result, state] of [['Completed.', 'unknown'], [{ ok: false }, 'failed'], [{ ok: true }, 'built']]) {
+    const finished = reduceChat(active, { type: 'tool.complete', payload: { ...tool, result } })
+    assert.deepEqual(status(end(finished).items), [state, state === 'built'])
+    const history = historyItems([{ role: 'user', content: 'game', user_submission_id: 'mine' },
+      { role: 'tool', tool_call_id: 'f', name: tool.name, content: JSON.stringify(result) }])
+    assert.equal(history[0].submission, 'mine')
+    assert.deepEqual(status(history), [state, state === 'built'])
+  }
+})
+
+test('streaming reuses completed turns and builds until a source row changes', async () => {
+  const { deriveTurns, buildHistory } = await import('#pages/build/transcript/turns.js')
+  const items = [{ kind: 'user', text: 'Game' }, { kind: 'tools', tools: [{ name: 'chromatic_rom_build', state: 'done' }] }, { kind: 'end' }]
+  const before = deriveTurns(items)
+  const original = buildHistory(before)
+  const after = deriveTurns([...items, { kind: 'thought', text: 'next' }], true)
+  assert.equal(before[0], after[0])
+  assert.equal(buildHistory(after)[0], original[0])
+  const changed = deriveTurns([items[0], { kind: 'tools', tools: [{ name: 'chromatic_rom_build', state: 'failed' }] }, items[2]])
+  assert.notEqual(before[0], changed[0])
+  assert.equal(buildHistory(changed)[0].state, 'failed')
+})

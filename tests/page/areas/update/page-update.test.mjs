@@ -303,8 +303,16 @@ await runScenarios([
         assert.ok(scrim())
         assert.ok(chip().parentElement.nextElementSibling.matches('.cs-refresh'))
       })
-      await key('j')
-      check('any key dismisses it and leaves Update ready', () => { assert.ok(!scrim()); assert.ok(chip()) })
+      const first = dom.window.document.activeElement
+      await key('Tab')
+      check('Tab moves inside the offer without dismissing it', () => {
+        assert.ok(scrim()?.contains(dom.window.document.activeElement))
+        assert.ok(dom.window.document.activeElement !== first, 'Tab advances to the next control')
+      })
+      for (const name of ['Shift', 'j', 'ArrowRight', 'Enter', ' ']) await key(name)
+      check('unrelated keydowns leave the offer visible', () => assert.ok(scrim()))
+      await key('Escape')
+      check('Escape dismisses it and leaves Update ready', () => { assert.ok(!scrim()); assert.ok(chip()) })
       const dismissed = { ...scenario.storage }
       await fresh(dismissed)
       check('the same release stays dismissed on a cold start', () => assert.ok(!scrim()))
@@ -367,6 +375,8 @@ await runScenarios([
         assert.ok(!/Skins|Too new/.test(popover()))
       })
       await key('x')
+      check('typing does not dismiss the installed changes', () => assert.ok(scrim()))
+      await key('Escape')
       await fresh({ ...scenario.storage })
       check('the installed changes appear only once', () => assert.ok(!scrim()))
       const live = scenario.status
@@ -534,7 +544,11 @@ await runScenarios([
       await openChip(); await click('Update', scrim()); await settle(40)
       await act(async () => { dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
       await act(async () => { scrim().dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
-      check('while updating, neither Escape nor a click beside the dialog closes it', () => { assert.ok(scrim()); assert.match(popover(), /Updating/) })
+      check('while updating, neither Escape nor a click beside the dialog closes it', () => {
+        assert.ok(scrim())
+        assert.match(popover(), /Updating/)
+        assert.ok(scrim().contains(document.activeElement), 'focus stays inside when the actions disappear')
+      })
       check('while updating, New Game cannot start a game', () => {
         assert.ok(send(), 'the New Game composer is shown'); assert.equal(send().disabled, true)
         assert.match(send().getAttribute('title'), /hermretro is updating/)

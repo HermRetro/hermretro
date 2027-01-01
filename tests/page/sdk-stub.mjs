@@ -156,7 +156,7 @@ export const useQuery = options => {
   seenQueries.set(key, scenario[key])
   notifyChangedQueries()
 
-  scenario.queries.push({ key, queryKey: options.queryKey, enabled: options.enabled, staleTime: options.staleTime, refetchOnMount: options.refetchOnMount, refetchInterval: options.refetchInterval })
+  scenario.queries.push({ key, queryKey: options.queryKey, enabled: options.enabled, staleTime: options.staleTime, gcTime: options.gcTime, refetchOnMount: options.refetchOnMount, refetchInterval: options.refetchInterval })
   scenario.fns[key] = (context = queryContext(options.queryKey)) => options.queryFn(context)
   scenario.queryFns.set(JSON.stringify(options.queryKey), scenario.fns[key])
   const live = scenario.useQuery?.(options)
@@ -229,10 +229,10 @@ export const DialogContent = ({ className, children, onOpenAutoFocus }) => {
   useEffect(() => onOpenAutoFocus?.({ currentTarget: content.current, preventDefault() {} }), [])
   return jsx('div', { className, children, ref: content })
 }
-export const DialogHeader = props => jsx('div', props)
-export const DialogTitle = props => jsx('h2', props)
+export const DialogHeader = props => jsx('div', { ...props })
+export const DialogTitle = props => jsx('h2', { ...props })
 export const DialogFooter = props => jsx('div', { className: props.className, children: props.children })
-export const Input = ({ key: _key, ...props }) => jsx('input', props)
+export const Input = props => jsx('input', { ...props })
 export const SegmentedControl = props =>
   jsx('div', {
     'aria-label': props['aria-label'],

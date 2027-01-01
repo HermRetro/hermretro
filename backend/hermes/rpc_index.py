@@ -38,6 +38,8 @@ RPC_FACTORIES = {
     "assets": ("assets.rpcs", "rpc_assets"),
     "builds": ("history.rpcs", "rpc_builds"),
     "build_restore": ("history.rpcs", "rpc_build_restore"),
+    "build_review": ("history.rpcs", "rpc_build_review"),
+    "build_preview": ("history.rpcs", "rpc_build_preview"),
     "benchmark": ("benchmark.rpcs", "rpc_benchmark"),
     "benchmark_prompt_save": ("benchmark.rpcs", "rpc_benchmark_prompt_save"),
     "benchmark_prompt_delete": ("benchmark.rpcs", "rpc_benchmark_prompt_delete"),
@@ -64,6 +66,4 @@ RPC_FACTORIES = {
 }
 STARTUP_MODULES = {
     "setup": ["setup.rpcs", "setup.first_run_rpcs"],
-    "install": ["install.gateway.install_rpcs"],
-    "benchmark": ["benchmark.rpcs"],
 }

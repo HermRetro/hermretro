@@ -1,8 +1,7 @@
-import { ROM_BUILD_TOOL } from '#core/tools.js'
 import { helperNotice, isHelperNotice } from './helpers.js'
 import { reportOf } from './report.js'
 import { restoredRom } from './rom.js'
-import { stepArgs, stepInfo, toolFailed } from './steps.js'
+import { isCompile, stepArgs, stepInfo, stepState, toolFailed } from './steps.js'
 import { storedThought } from './thoughts.js'
 import { toolResultObject, unwrapCalls } from '#core/tool-results.js'
 
@@ -100,7 +99,7 @@ export function historyItems(messages, running = false, display = null, exchange
   // `id` is the step's display key; `gatewayId` the gateway's id for this one call (a batch member's is `id:index`),
   // so a running step's completion knows it is this exact call's.
   const addTool = (call, at, outer, occurrence, member) => {
-    const tool = { id: `history-${stepCount++}`, gatewayId: call.id, name: call.name, args: stepArgs(call.args), report: reportOf(call.name, call.args), state: call.name === ROM_BUILD_TOOL ? 'unknown' : 'done', startedAt: at }
+    const tool = { id: `history-${stepCount++}`, gatewayId: call.id, name: call.name, args: stepArgs(call.args), report: reportOf(call.name, call.args), state: isCompile(call.name) ? 'unknown' : 'done', startedAt: at }
     const last = items[items.length - 1]
 
     if (exchanges) {
@@ -152,7 +151,8 @@ export function historyItems(messages, running = false, display = null, exchange
       if (!followup) {
         closeTurn()
       }
-      items.push({ kind: 'user', ...restoredRom(text), at, followup })
+      const submission = row?.user_submission_id ?? message.user_submission_id ?? row?.submission_id ?? message.submission_id
+      items.push({ kind: 'user', ...restoredRom(text), at, followup, ...(submission ? { submission } : {}) })
     } else if (message.role === 'assistant') {
       agentSinceUser = true
 
@@ -234,8 +234,8 @@ export function historyItems(messages, running = false, display = null, exchange
           if (failureId) {
             step.state = 'failed'
             step.failureId = failureId
-          } else if (step.state === 'unknown' && (step.info?.buildRef || result?.ok === true || result?.structuredContent?.success === true)) {
-            step.state = 'done'
+          } else if (step.state === 'unknown') {
+            step.state = stepState(step.name, step.info, payload, calls.length === 1 && steps.length === 1)
           }
         }
 

@@ -1,6 +1,7 @@
 import { host, useEffect } from '#sdk'
 import { studioConnection, studioTarget } from '#core/routing.js'
 import { isUpdating, UPDATE_LOCK } from '#areas/update/index.js'
+import { restoreDelivery } from './delivery.js'
 import { sendBuildChat } from './actions.js'
 import { messageWithAttachments } from './attachments.js'
 import { automaticReplies, queueReply, restoreQueue, saveQueue } from './queue.js'
@@ -11,16 +12,20 @@ const UNCONFIRMED = 'Delivery unconfirmed. Check the conversation before retryin
 
 export function useReplyQueue(ctx, id, runtime) {
   useEffect(() => {
-    if (id && runtime) restoreQueue(ctx, id)
+    if (id && runtime) {
+      restoreDelivery(ctx, id)
+      restoreQueue(ctx, id)
+    }
   }, [id, runtime, ctx.workspace])
 
   return (text, shown, attachments, options) => {
+    options = { ...options, ctx }
     const chat = BUILD_CHATS.get()[id]
     if (isUpdating()) return false
     if (options?.now && chat?.runtime && chat.busy && !chat.lost?.length) {
       return options.mustLand ? feedbackNow(id, text, shown, attachments, options) : replyNow(ctx, id, text, attachments, options)
     }
-    if (options?.onAccepted && chat?.runtime && (nextReply(chat) || (chat.busy && !chat.lost?.length))) {
+    if (options.onAccepted && chat?.runtime && (chat.queueHeld || nextReply(chat) || (chat.busy && !chat.lost?.length))) {
       return queueReply(ctx, id, text, attachments, options.onAccepted)
     }
     if (!id) return false
@@ -50,8 +55,11 @@ async function replyNow(ctx, id, text, attachments, { first, onAccepted }) {
   }
   const item = { submission: newId(), text, attachments, uncertain: true }
   if (!saveQueue(id, [...chat.outbox.rows, item], state => ({ ...state, delivering: item }))) return false
-  if (!(await allowed(first))) {
-    finishDelivery(id, item, BUILD_CHATS.get()[id].items)
+  const withdrawn = await allowed(first)
+  const current = BUILD_CHATS.get()[id]
+  if (current?.delivering !== item) return false
+  if (!withdrawn) {
+    finishDelivery(id, item, current.items)
     return false
   }
   onAccepted?.()
@@ -91,12 +99,12 @@ function steered(chat, item, current) {
 }
 
 function ready(chat) {
-  return chat?.runtime && studioTarget() && !chat.opening && !chat.lost?.length && !chat.resuming && !chat.delivering &&
+  return chat?.runtime && studioTarget() && !chat.opening && !chat.lost?.length && !chat.resuming && !chat.stopping && !chat.queueHeld && !chat.editing && !chat.delivering &&
     chat.outbox?.connection === studioConnection() && !isUpdating()
 }
 
 export function canSendNow(chat, item) {
-  if (!chat?.outbox?.rows.includes(item) || chat.lost?.length) return false
+  if (!chat?.outbox?.rows.includes(item) || chat.lost?.length || chat.stopping || chat.queueHeld || item.paused) return false
   if (chat.busy) return !item.retry
   if (chat.heldPick || chat.queued?.length) return false
   return item.uncertain || (item.retry && nextReply(chat) === item)
@@ -123,7 +131,8 @@ async function steerQueued(id, marked) {
   if (current?.delivering !== marked) return
   if (outcome === 'sent') return finishDelivery(id, marked, steered(chat, item, current))
   if (outcome === 'missed') {
-    saveQueue(id, current.outbox.rows.map(row => row === marked ? item : row))
+    const queued = current.lastStop !== chat.lastStop ? { ...item, paused: true } : item
+    saveQueue(id, current.outbox.rows.map(row => row === marked ? queued : row))
     host.notify({ kind: 'warning', message: 'Could not send now. Message still queued.' })
   } else {
     host.notify({ kind: 'warning', message: UNCONFIRMED })
@@ -166,7 +175,7 @@ export function watchQueue() {
       if (!chat.outbox?.rows.length || chat.outbox.connection !== studioConnection()) continue
       const head = nextReply(chat)
       // Reconcile even during a restart, before Continue counts the remaining replies.
-      if (head?.retry && chat.admissions?.includes(head.submission)) {
+      if (head?.retry && (chat.admissions?.includes(head.submission) || chat.historyReceipts?.has(head.submission))) {
         finishDelivery(id, head, chat.items)
         continue
       }

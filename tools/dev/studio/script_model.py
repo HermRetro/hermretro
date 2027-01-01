@@ -182,7 +182,10 @@ class Handler(BaseHTTPRequestHandler):
             self.reply_json(404, {"error": {"message": "not found"}})
             return
         offered = {tool.get("function", {}).get("name") for tool in body.get("tools") or []}
-        model = body.get("model") if body.get("model") in MODELS else MODELS[0]
+        # Other sandbox clients may omit the model. Keep their fallback out of the
+        # routing evidence and never record an arbitrary value sent by a client.
+        requested = body.get("model") if body.get("model") in MODELS else None
+        model = requested or MODELS[0]
         try:
             step, script = next_step(body.get("messages") or [], state_files.scripts(state_files.read(self.folder)))
         except state_files.StateError as error:
@@ -193,6 +196,8 @@ class Handler(BaseHTTPRequestHandler):
             entry = {
                 "at": time.time(),
                 "script": script,
+                "named": self.path.startswith(SECOND + "/"),
+                "model": requested,
                 "say": step.get("say", ""),
                 "calls": calls,
                 "offered": sorted(offered),

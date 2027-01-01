@@ -1,13 +1,16 @@
 import { jsx, jsxs, useLayoutEffect, useRef } from '#sdk'
 import { drawSpriteFrame, paintSheet, spriteOriginX } from '#pages/build/assets/sprite.js'
+import { canvasScale, sizeCanvas } from '#pages/build/assets/images.js'
+import { PreviewFailure } from './bars.js'
 import { useImages } from './info.js'
 
-export function SceneCanvas({ scene, scale, highlight, refresh }) {
+export function SceneCanvas({ scene, scale: zoom, highlight, refresh }) {
   const paths = [...new Set([scene.background, ...(scene.actors ?? []).map(actor => actor.sprite)].filter(Boolean))]
-  const images = useImages(paths, `scene:${refresh}`)
+  const { images, retry } = useImages(paths, `scene:${refresh}`)
   const ref = useRef(null)
   const width = (Number(scene.width) || 20) * 8
   const height = (Number(scene.height) || 18) * 8
+  const scale = canvasScale(width, height, zoom)
 
   useLayoutEffect(() => {
     const canvas = ref.current
@@ -17,8 +20,7 @@ export function SceneCanvas({ scene, scale, highlight, refresh }) {
       return
     }
 
-    canvas.width = width * scale
-    canvas.height = height * scale
+    sizeCanvas(canvas, width, height, scale)
     context.imageSmoothingEnabled = false
     context.fillStyle = '#111'
     context.fillRect(0, 0, canvas.width, canvas.height)
@@ -59,7 +61,8 @@ export function SceneCanvas({ scene, scale, highlight, refresh }) {
     }
   }, [scene, images, scale, highlight, width, height])
 
-  return jsx('canvas', { className: 'cs-v-px', ref })
+  if (retry) return jsx(PreviewFailure, { message: 'Scene incomplete', retry })
+  return jsx('canvas', { className: 'cs-v-px', ref, style: { width: width * zoom, height: height * zoom } })
 }
 
 export function CoverInGame({ image, game }) {

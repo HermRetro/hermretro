@@ -131,7 +131,14 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
                 contextvars.copy_context().run, _destination, account, plan, record, options.visibility, work
             )
         ready = package.prepare(
-            root, copy, entry, options.mode == "source", plan.release(), discover=options.discover, repo=plan.repo
+            root,
+            copy,
+            entry,
+            options.mode == "source",
+            plan.release(),
+            discover=options.discover,
+            repo=plan.repo,
+            checkpoint=job.checkpoint if job else None,
         )
         blocking.extend(ready["problems"])
         if record and not blocking and record.get("source") == (options.mode == "source"):

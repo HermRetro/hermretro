@@ -1,3 +1,4 @@
+import { captureSaved } from '#shared/player/capture-events.js'
 import { tell } from '#shared/ui/notice.js'
 import { createClip } from './clip.js'
 import { encode, remember } from './encoder.js'
@@ -31,6 +32,7 @@ export function createRecordings({ ctx, game, binding, stream, changed }) {
   async function save(recorded, reason) {
     try {
       const { path, problem } = await recorded.finish()
+      if (path) captureSaved(game.id)
       const message = reason ?? problem
       tell(ctx, message ? 'warning' : 'success', message ?? 'Video saved', path)
     } catch (error) {

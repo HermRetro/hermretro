@@ -3,6 +3,8 @@
 // It signs in with a one-use link from `hermes webapp --no-open` (never a window: the browser is headless and nothing
 // is opened on the desktop). `python tools/dev ui <verb>` then posts {verb, ...} to /do with the token in
 // x-studio-token.
+import { endurance } from './endurance.mjs'
+import { stress } from './stress.mjs'
 import { timeReopen } from './time_reopen.mjs'
 import { timeSetup } from './time_setup.mjs'
 import { execFile } from 'node:child_process'
@@ -48,7 +50,29 @@ async function signIn(page) {
   return new URL(page.url()).origin
 }
 
-const browser = await chromium.launch({ headless: true, executablePath: chromiumPath() })
+const accelerated = process.argv[4] === '--gpu'
+const browser = await chromium.launch({
+  headless: true, executablePath: chromiumPath(),
+  args: accelerated ? ['--enable-gpu', '--use-angle=vulkan'] : []
+})
+
+// A Canvas2D game can have GPU compositing. Check the browser after each probe
+// so software fallback is never counted as an accelerated result.
+async function measured(result) {
+  if (!accelerated) return result
+  const session = await browser.newBrowserCDPSession()
+  try {
+    const { gpu } = await session.send('SystemInfo.getInfo')
+    const renderer = gpu.auxAttributes?.glRenderer || gpu.devices[0]?.deviceString
+    const features = gpu.featureStatus
+    if (!renderer || /swiftshader|llvmpipe|lavapipe|software/i.test(renderer) || features.gpu_compositing !== 'enabled') {
+      throw new Error(`GPU compositing ${features.gpu_compositing || 'unknown'} on ${renderer || 'unknown renderer'}`)
+    }
+    return { ...result, gpu: { renderer, compositing: features.gpu_compositing, canvas: features['2d_canvas'] } }
+  } finally {
+    await session.detach()
+  }
+}
 const context = await browser.newContext({
   viewport: VIEWPORT,
   colorScheme: 'dark',
@@ -185,6 +209,15 @@ async function shot({ name, full, target, widths, themes }) {
 const VERBS = {
   'time-setup': () => timeSetup(page, sandbox),
   'time-reopen': () => timeReopen(page),
+  endurance: async ({ seconds }) => {
+    // A terminal may disconnect during a long run. Keep the latest completed measurement
+    // in the sandbox itself, without player URLs, credentials or game data.
+    const startedAt = new Date().toISOString()
+    const result = await measured(await endurance(page, seconds))
+    writeFileSync(path.join(sandbox, 'endurance.json'), JSON.stringify({ startedAt, seconds, ...result }))
+    return result
+  },
+  stress: ({ count }) => stress(page, openStudio, count).then(measured),
   shot,
   text: async ({ target }) => ({ text: await (target ? await find(target) : page.locator('body')).ariaSnapshot() }),
   go: async ({ page: name }) => {
@@ -232,7 +265,12 @@ const VERBS = {
   say: async ({ text, wait = true, timeout = 600 }) => {
     const box = page.locator('textarea:visible').last()
     await box.fill(text)
-    await box.press('Enter')
+    // New Game can accept a draft during a model refresh. Pressing Enter then leaves it unsent.
+    if (await box.evaluate(node => Boolean(node.closest('.cs-b-new')))) {
+      await page.locator('.cs-b-new:visible .cs-b-send').click({ timeout: timeout * 1000 })
+    } else {
+      await box.press('Enter')
+    }
     if (wait) {
       await page.waitForTimeout(1500)
       await idle(timeout * 1000)

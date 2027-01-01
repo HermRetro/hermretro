@@ -47,7 +47,7 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
       ...(params.discover && { discoverPreview: { cover: 'BA==', screenshots: ['AA=='] } })
     }
   }
-  await mount(page)
+  const view = await mount(page)
   await settle()
   const doc = dom.window.document
   const panel = () => doc.querySelector('.cs-share')
@@ -64,10 +64,231 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
   }
   const finish = (result, id = calls.at(-1).requestId) => h.act(async () => h.emit({ type: 'plugin.hermretro.job',
     payload: { id, game: games[0].id, kind: 'publish', ...result } }))
-  return { calls, state, doc, panel, press, share, type, finish, clicks: () => clicks, statusReads: () => calls.filter(call => call.action === 'status').length }
+  return { calls, state, doc, panel, press, share, type, finish, view, clicks: () => clicks, statusReads: () => calls.filter(call => call.action === 'status').length }
 }
 
 await runScenarios([
+  {
+    name: 'share-rejected-after-close',
+    body: async h => {
+      const { share, panel, doc, press } = await open(h)
+      const rpc = 'plugin.hermretro.game_share'
+      const original = h.scenario.byMethod[rpc]
+      for (const reopen of [true, false]) {
+        const start = Promise.withResolvers()
+        h.scenario.byMethod[rpc] = params => params.action === 'confirm' ? start.promise : original(params)
+        await share()
+        await press('Export ZIP')
+        await h.tab('Build')
+        assert.ok(!panel())
+        if (reopen) await press('Share', doc.querySelector('.cs-b-head'))
+        await h.act(async () => start.resolve({ ok: false, code: 'REVIEW_REQUIRED', error: 'Review expired.' }))
+        await h.settle()
+        h.check(reopen ? 'the reopened dialog owns a late refusal' : 'a closed dialog reports a late refusal once', () => {
+          assert.deepEqual(h.scenario.storage.gameJobs, {})
+          assert.deepEqual(h.scenario.notices.map(item => item.message), reopen ? [] : ['Review expired.'])
+          if (reopen) assert.match(panel().textContent, /Review expired/)
+        })
+        await h.tab('Games')
+      }
+    }
+  },
+  {
+    name: 'share-keyboard-and-connection',
+    body: async h => {
+      const { share, panel, doc, calls } = await open(h)
+      await share()
+      const key = (key, altKey = false) => h.act(async () => doc.activeElement.dispatchEvent(
+        new h.dom.window.KeyboardEvent('keydown', { key, altKey, bubbles: true })))
+      await key('ArrowRight', true)
+      assert.equal(doc.activeElement.textContent, 'Export')
+      await key('End')
+      assert.equal(doc.activeElement.textContent, 'GitHub')
+      await key('Home')
+      await key('ArrowDown')
+      h.check('keyboard navigation moves focus without changing destination or reading GitHub', () => {
+        assert.equal(doc.activeElement.textContent, 'GitHub')
+        assert.equal(calls.length, 1)
+        assert.equal(calls[0].kind, 'export')
+      })
+      await h.act(async () => { h.scenario.connectionId = 'other' })
+      await h.settle()
+      h.check('a different studio cannot reuse the open review', () => assert.ok(!panel()))
+    }
+  },
+  {
+    name: 'share-replaced-cartridge',
+    body: async h => {
+      const games = [{ ...libraryGames(1000)[0], gameIdentity: 'original' }]
+      const { panel, share, press, type, calls, view } = await open(h, { games })
+      await share()
+      await type('File name', 'draft-for-first')
+      await press('Review export')
+      const refresh = async gameIdentity => {
+        const { games: shelf } = h.scenario
+        const [original] = shelf.data.games
+        h.scenario.games = h.answered({ ...shelf.data, games: [{ ...original, gameIdentity, updatedAt: 123 }] })
+        await view.rerender()
+        await h.settle()
+      }
+      await refresh('original')
+      h.check('a shelf refresh keeps the existing export review', () => {
+        assert.match(panel().textContent, /Export ZIP/)
+        assert.equal(calls.filter(call => call.action === 'review').length, 2)
+      })
+      await refresh('replacement')
+      h.check('a replacement with the same id and path cannot inherit the review', () => {
+        assert.ok(!panel())
+        assert.ok(calls.every(call => call.action !== 'confirm'))
+      })
+      await share()
+      assert.equal(panel().querySelector('[aria-label="File name"]').value, 'comet')
+    }
+  },
+  {
+    name: 'share-reopen-directly-on-build',
+    body: async h => {
+      const [game] = libraryGames(1000)
+      h.buildScenario({ selected: game.id })
+      const request = { method: 'plugin.hermretro.game_share', params: { id: game.id, kind: 'export' }, progress: { format: 'zip' } }
+      h.scenario.storage.gameJobs = { pending: request }
+      h.scenario.games = h.answered({ ok: true, games: [game], unavailable: [], pending: [] })
+      const job = { id: 'pending', game: game.id, state: 'running', kind: 'export', step: 'packing', percent: 34 }
+      h.scenario.gameJobs = h.answered({ ok: true, jobs: [job] })
+      const calls = []
+      h.scenario.byMethod['plugin.hermretro.game_share'] = params => { calls.push(params); return { ok: true } }
+      await h.mount(h.page)
+      await h.settle()
+      const doc = h.dom.window.document
+      await h.click('Share', doc.querySelector('.cs-b-head'))
+      await h.settle()
+      const panel = doc.querySelector('.cs-share')
+      h.check('Build restores the saved ZIP transfer on the first Share render', () => {
+        assert.match(panel.querySelector('h3').textContent, /ZIP/)
+        assert.equal(panel.querySelector('progress').value, 34)
+      })
+      await h.click('Cancel', panel)
+      assert.deepEqual(calls, [{ action: 'cancel', id: game.id, requestId: 'pending' }])
+    }
+  },
+  {
+    name: 'share-switch-studio',
+    body: async h => {
+      const { share, press, calls } = await open(h)
+      const readers = () => h.intervals.filter(item => item.ms === 2000)
+      await share()
+      await press('Export ZIP')
+      const { id: game, requestId: id } = calls.at(-1)
+      await h.tab('Build')
+      const first = readers().at(-1)
+      assert.ok(first)
+      const connection = h.scenario.connectionId
+      const switchTo = async target => {
+        await h.act(async () => { h.scenario.connectionId = target })
+        await h.settle()
+      }
+      const reads = []
+      h.scenario.byMethod['plugin.hermretro.game_jobs'] = params => {
+        reads.push(params)
+        return { ok: true, jobs: [{ id, game, kind: 'export', state: 'succeeded', result: { path: '/games/comet.zip' } }] }
+      }
+      await switchTo('another')
+      await h.act(async () => first.fn())
+      h.scenario.gameJobs = h.answered({ ok: true, jobs: [], askedAt: Date.now() + 1000 })
+      await h.tab('Games')
+      h.check('neither the background timer nor a different shelf can lose the transfer', () => {
+        assert.deepEqual(reads, [])
+        assert.ok(h.scenario.storage.gameJobs[id])
+        assert.deepEqual(h.scenario.notices, [])
+      })
+      await h.tab('Build')
+      await switchTo(connection)
+      await h.act(async () => readers().at(-1).fn())
+      h.check('returning to the original studio recovers the transfer exactly once', () => {
+        assert.deepEqual(reads, [{ ids: [id] }])
+        assert.deepEqual(h.scenario.notices.map(n => n.message), ['Exported comet.zip'])
+        assert.deepEqual(h.scenario.storage.gameJobs, {})
+      })
+    }
+  },
+  {
+    name: 'share-missed-event',
+    body: async h => {
+      const { share, press, calls, finish } = await open(h)
+      const readers = () => h.intervals.filter(item => item.ms === 2000)
+      const idle = readers().length
+      await share()
+      await press('Export ZIP')
+      const { id: game, requestId: id } = calls.at(-1)
+      assert.equal(readers().length, idle)
+      await h.tab('Build')
+      const reads = []
+      const terminal = { kind: 'export', state: 'succeeded', result: { path: '/games/comet.zip' } }
+      const response = Promise.withResolvers()
+      h.scenario.byMethod['plugin.hermretro.game_jobs'] = params => { reads.push(params); return response.promise }
+      const timer = readers().at(-1)
+      assert.ok(timer)
+      await h.act(async () => {
+        const pending = timer.fn()
+        await timer.fn()
+        response.resolve({ ok: true, jobs: [{ id, game, ...terminal }] })
+        await pending
+      })
+      await finish(terminal, id)
+      h.check('a missed event is recovered once and the background reader stops', () => {
+        assert.deepEqual(reads, [{ ids: [id] }])
+        assert.deepEqual(h.scenario.notices.map(n => n.message), ['Exported comet.zip'])
+        assert.deepEqual(h.scenario.storage.gameJobs, {})
+        assert.ok(!readers().includes(timer))
+      })
+    }
+  },
+  {
+    name: 'share-confirm-lost-account',
+    body: async h => {
+      const { share, press, type, panel, finish, state, statusReads } = await open(h, { published: record })
+      await share()
+      await press('Prepare update')
+      await type('Release notes', 'Faster laps')
+      await press('Review upload')
+      await press('Upload v1.0.1')
+      state.status.accounts = ['other']
+      await finish({ state: 'failed', error: { code: 'NOT_READY', error: 'Activate your account.', problems: [{ code: 'GH_INACTIVE' }] } })
+      await h.settle()
+      h.check('a changed CLI state refreshes the account picker without forcing sign-in', () => {
+        assert.equal(statusReads(), 2)
+        assert.match(panel().textContent, /other.*Activate your account.*Check again/)
+        assert.doesNotMatch(panel().textContent, /Sign in|Upload v/)
+      })
+      await press('Check again')
+      assert.equal(panel().querySelector('[aria-label="Release notes"]').value, 'Faster laps')
+    }
+  },
+  {
+    name: 'share-repeat-start-and-retry',
+    body: async h => {
+      const { calls, panel, share, type, press, finish } = await open(h)
+      await share()
+      await type('File name', 'space-flight')
+      await press('Review export')
+      const confirm = panel().querySelector('button.cs-share-primary')
+      await h.act(async () => { confirm.click(); confirm.click() })
+      await h.settle()
+      const submits = () => calls.filter(item => item.action === 'confirm')
+      assert.equal(submits().length, 1)
+      await finish({ kind: 'export', state: 'failed', error: { code: 'IO_ERROR', error: 'Disk full.' } }, submits()[0].requestId)
+      await h.settle()
+      h.check('two rapid clicks start once and retry requires a fresh review with the same name', () => {
+        assert.match(panel().textContent, /Disk full/)
+        assert.match(panel().textContent, /Review export/)
+        assert.doesNotMatch(panel().textContent, /Export ZIP/)
+        assert.equal(panel().querySelector('input[aria-label="File name"]').value, 'space-flight')
+      })
+      await press('Review export')
+      assert.equal(calls.at(-1).name, 'space-flight')
+      assert.equal(submits().length, 1)
+    }
+  },
   {
     name: 'share-update-in-four-clicks',
     body: async h => {

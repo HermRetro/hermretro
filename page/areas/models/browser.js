@@ -59,7 +59,7 @@ function listHead({ activeTab, needle }, provider, narrow, starredNote) {
   return [jsx('b', { title: provider.name, children: provider.name }, 'b'), jsx('span', { children: narrow ? `· ${count}` : `· ${count} ${count === 1 ? 'model' : 'models'}` }, 'n')]
 }
 
-function listEmpty({ activeTab, needle }, starredEmpty, failed, known) {
+function listEmpty({ activeTab, needle }, starredEmpty, failed, known, connected) {
   if (needle) {
     return 'No model matches.'
   }
@@ -68,10 +68,12 @@ function listEmpty({ activeTab, needle }, starredEmpty, failed, known) {
     return starredEmpty
   }
 
-  return failed ? 'Could not list the models.' : known ? 'No provider is connected.' : 'Loading…'
+  if (failed) return 'Could not list the models.'
+  if (connected) return 'No models available.'
+  return known ? 'No provider is connected.' : 'Loading…'
 }
 
-export function ModelBrowser({ browse, providers, marks, stars, onStar, search, picked, onChoose, onConnect, starredNote = null, starredEmpty, failed, known, narrow = false, many = false, full = false }) {
+export function ModelBrowser({ browse, providers, marks, stars, onStar, search, picked, onChoose, onConnect, starredNote = null, starredEmpty, failed, known, connected, narrow = false, many = false, full = false }) {
   const { activeTab, groups, needle, openTab, query, setQuery } = browse
   const provider = providers.find(item => item.slug === activeTab) ?? null
 
@@ -80,7 +82,7 @@ export function ModelBrowser({ browse, providers, marks, stars, onStar, search, 
     jsx(
       ModelList,
       {
-        empty: listEmpty(browse, starredEmpty, failed, known),
+        empty: listEmpty(browse, starredEmpty, failed, known, connected),
         full,
         groups,
         head: listHead(browse, provider, narrow, starredNote),

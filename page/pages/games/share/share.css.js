@@ -52,15 +52,18 @@ export const SHARE_CSS = DISCOVER_CSS + `
 .cs-share-actions { justify-content: space-between; padding: 14px var(--share-pad); border-top: 1px solid var(--ui-stroke-secondary); }
 .cs-share-actions button, .cs-share-path button { color: var(--ui-text-secondary); border: 1px solid var(--ui-stroke-secondary); background: transparent; height: 36px; padding: 0 15px; }
 .cs-share-path button { height: 32px; padding: 0 8px; }
-.cs-share-actions button:hover, .cs-share-path button:hover { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
+.cs-share-actions button:enabled:hover, .cs-share-path button:enabled:hover { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
 .cs-share-actions .cs-share-primary { font: 700 16px/1 ${DISPLAY}; letter-spacing: .015em; padding: 0 19px; background: var(--ui-accent); color: var(--ui-bg-editor); border: 0; }
-.cs-share-actions .cs-share-primary:hover { background: color-mix(in srgb, var(--ui-accent) 85%, var(--ui-text-primary)); color: var(--ui-bg-editor); }
+.cs-share-actions .cs-share-primary:enabled:hover { background: color-mix(in srgb, var(--ui-accent) 85%, var(--ui-text-primary)); color: var(--ui-bg-editor); }
 .cs-share-actions button:disabled { opacity: .5; cursor: default; pointer-events: none; }
-.cs-share :is(button, select, input, summary):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+.cs-share :is(input, textarea, select):user-invalid { border-color: var(--ui-red); }
+.cs-share :is(button, select, input, textarea, summary):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
 .cs-share-setup, .cs-share-warn, .cs-share [role=alert] { padding: 7px 0; }
 .cs-share .cs-share-warn { color: var(--ui-yellow); }
 .cs-share [role=alert] { color: var(--ui-red); }
 .cs-share-result { display: grid; gap: 16px; padding: 20px var(--share-pad); overflow: auto; overflow-wrap: anywhere; }
+.cs-share-copy { display: inline-block; min-width: 10ch; }
+.cs-share-copy[aria-busy=true] { cursor: progress; }
 .cs-share-result .cs-share-actions { padding: 14px 0 0; }
 @media (max-width: 566px), (max-height: 580px) {
   :root .cs-share-modal.cs-share[role=dialog] { --share-pad: 14px; --share-heading: 26px; }

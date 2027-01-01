@@ -16,6 +16,7 @@ from ..system import capture_staging
 __all__ = ["clone_json", "read_json", "reading", "stamp"]
 
 _active = ContextVar("shelf_reads", default=False)
+_project = ContextVar("shelf_project", default=None)
 _MAX_TEXT_BYTES = 256 * 1024
 _UNSET = object()
 
@@ -23,15 +24,35 @@ _UNSET = object()
 @contextmanager
 def reading(enabled: bool = True):
     token = _active.set(enabled)
+    project = _project.set(None)
     try:
         yield
     finally:
+        _project.reset(project)
         _active.reset(token)
 
 
 def stamp(info: os.stat_result) -> tuple[int, ...]:
     """Detect replacement, in-place edits, restored mtimes and changes in access permissions."""
     return info.st_dev, info.st_ino, info.st_mode, info.st_mtime_ns, info.st_ctime_ns, info.st_size
+
+
+def project_file(root: Path, find) -> Path | None:
+    """Title, layout and build checks ask for the same descriptor many times per shelf row.
+    Keep just that path, scoped to this read. A changed directory must be scanned again."""
+    if not _active.get():
+        return find(root)
+    try:
+        revision = stamp(root.stat())
+    except OSError:
+        return find(root)
+    previous = _project.get()
+    if previous and previous[0] == root and previous[1] == revision:
+        return previous[2]
+    found = find(root)
+    if found is not None:
+        _project.set((root, revision, found))
+    return found
 
 
 class _FileChanged(OSError):

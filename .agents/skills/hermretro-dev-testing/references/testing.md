@@ -15,14 +15,49 @@ To time a first visit in a configured Desktop development sandbox, run
 `python tools/dev studio scenario timed-setup`, then `python tools/dev ui time-setup`.
 The scenario resets the sandbox studio and removes its toolchain link. Each run downloads fresh tools.
 The browser starts at the already open gateway and reports cumulative milliseconds from opening the plugin,
-including automated choices, studio endpoint configuration, model selection, draft, enabled Send, conversation and the first
-visible Tinker Shop player with a confirmed boot. Compare the same host and network. The sandbox model is scripted, so these times
-exclude real account sign-in and model generation latency. Repeat the scenario before each measurement.
+including automated choices, studio endpoint configuration, model selection, verified New Game handoff, enabled Send, conversation and the first
+visible Tinker Shop player with a confirmed boot. From `providers` to `configured`, the fixture writes its local endpoint with five
+CLI calls. Only those calls disable background plugin installs so they don't queue extra work ahead of the first turn.
+Compare the same host and network. The sandbox model is scripted, so these times
+exclude real account sign-in and model generation latency. The check selects the second scripted model and verifies
+the first workshop request reached that endpoint and model. Repeat the scenario before each measurement.
 
 For a returning visit, leave that game open on Build and run `python tools/dev ui time-reopen`. It measures
 the navigation bar, editable conversation and attached composer (the asset button is enabled) from opening
 HermRetro, then the Tinker Shop card from
 selecting Games, in milliseconds. It reports one visit after a browser reload and four warm visits.
+
+For a longer run, use `python tools/dev studio scenario games` in a disposable sandbox. This loads the
+scenario's saved state, replacing the current sandbox session. Run `python tools/dev ui stress 100`
+(2–100 switches) with both Tinker Shop and Lantern Reef on the shelf. It alternates games, exercises
+fullscreen every tenth switch, checks hidden playback and audio, and samples the renderer after garbage
+collection. The two ten-second idle windows include the host. Compare Games with the host alone on the
+same machine. A missing CPU value means the set of renderer processes changed.
+
+Compare median, p95, maximum and counts at or above each target. The clock runs from a DOM click
+through two animation callbacks after the destination appears. Games response, tab transitions,
+cartridges and a ready player have targets of 100, 200, 500 and 2,000 ms respectively. Machine timings
+are advisory. Broken transitions, duplicate players, continued playback and page errors fail the run.
+
+Open one of those games in Emulator, then use `python tools/dev ui endurance 3600` (1–3,600 seconds).
+Leave the player visible and wait for completion before rebuilding or reloading. The result separates
+emulated speed from rendered frames per second and includes the longest gap and per-minute heap samples
+where supported. If a terminal disconnects, the sandbox slot keeps its last completed run in
+`endurance.json`. Check `startedAt` and `seconds` before using the result. These probes run only on
+request in the development browser.
+
+Leave game audio enabled. The probe waits for the mounted controls and clicks the canvas to start Web
+Audio if needed. It checks the audio clock and verifies that each buffer schedules a source. Lateness
+is measured against the end of the previous scheduled buffer, even if the player resets its queue.
+It counts saves and gaps of at least 50, 100, 250 and 500 ms. For the eight longest gaps of at least
+50 ms it reports callback intervals, drawing, saves and emulator work. Emulation, rewind, texture
+uploads and audio are measured inside the emulator run. Wall times include scheduling delays.
+The eight longest browser tasks are included where supported. These timings contain no game or save data.
+
+On a Linux machine with Vulkan, start the sandbox with `HERMRETRO_STUDIO_GPU=1 python tools/dev studio up`
+to exercise hardware compositing. Use the same prefix for any `studio scenario` that starts the browser.
+The stress and endurance commands report the detected renderer and fail on software fallback. Starting
+the sandbox without the flag returns it to the default renderer. This setting never affects the owner's Desktop.
 
 For one test or build on a shared Linux machine use `python tools/dev bounded -- COMMAND [ARG ...]`.
 It runs from the checkout root with a five-minute deadline and up to 4,000,000 KiB of physical memory
@@ -50,7 +85,7 @@ and set `HERMES_SOURCE` to its matching hermes-agent checkout (default `~/.herme
 Desktop's Electron repository probe, passes the reviewed commit to the gateway installer with enable on, verifies
 Desktop's copy of the installed bundle and runs Desktop's disk discovery and package enablement. The registered
 route renders in jsdom with stand-ins for the host services and SDK. It must request first-run status and show
-the Setup HermRetro button from the real answer. This check does not launch the Electron window or run setup.
+the Start setup button from the real answer. This check does not launch the Electron window or run setup.
 The GitHub mode uses the bare HTTPS repository URL without local Git settings or credentials.
 
 Run the fast checks before opening a pull request; CI runs the slow ones its changes select
@@ -502,8 +537,8 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   successful Apple Silicon unit and engine tests from that commit or a fresh run. The gate reads the individual
   jobs and attempts. Nightly and qualification use the same advisory audit and Hermes compatibility workflow. Both
   systems test a single Hermes revision. CLI, Desktop and upgrade use independent homes on each runner.
-  The installed studio test (`desktop_install_check.py --studio`) creates a profile, skips providers, prepares the
-  tools, verifies setup, builds and plays the scripted game with the installed plugin, and reopens it in a fresh
+  The installed studio test (`desktop_install_check.py --studio`) creates a profile, prepares the tools,
+  runs the test build and playtest, simulates model confirmation, verifies setup, builds and plays the scripted game with the installed plugin, and reopens it in a fresh
   process. It substitutes host services and a scripted chat. It does not sign into a provider or use a device.
   For a public stable release, add `--github --expected-sha SHA`. For an RC, use `--tag TAG --expected-sha SHA`
   to test the public tag through a detached checkout.
@@ -703,7 +738,15 @@ All modes write local review files only. Check the bundle before any separately 
 
 The shared `studio.yml` workflow runs the complete installed game on native Linux x64, Linux arm64 and
 Apple silicon. A release requires three individual successes, and the scheduled night runs it on dev with the
-newest Hermes. A manual Nightly dispatch with both inputs false runs the newest-Hermes checks without this
+newest Hermes. Run `gh workflow run studio.yml --ref <branch>` to test the pushed branch with CI's pinned
+Hermes on all three systems. This checks cold, preflight, existing-home and warm setup without publishing
+anything. Verify the run's commit matches the branch you intended. To investigate startup on fresh native
+runners, dispatch a separate run with `-f trace=true`. This manual option runs only the cold diagnostic.
+Alternatively, `-f paired=true` runs all four regular scenarios first and then a diagnostic in a fifth
+disposable home on each runner. Its Hermes runtime and machine caches may already be warm. Use either
+manual option alone. Reusable workflow calls always run the four uninstrumented scenarios.
+Use the regular four scenarios to qualify a build. A manual Nightly dispatch with both inputs false
+runs the newest-Hermes checks without this
 matrix or scheduled maintenance.
 `tests/integration/hermes/studio_timings.py` sets warning targets and hard ceilings in seconds for
 first contact, installer admission, profile publication, setup, reopening a saved game and tool discovery.
@@ -718,7 +761,20 @@ pass in a disposable home. Repeat that run with `--warm-welcome` to serve welcom
 process. All four cases run on each native runner and check that a verified studio repair launches no CLI.
 Preflight and welcome have separate timers. The review-to-verification clock includes both.
 For a cold diagnostic, `--trace-activation` (Python 3.12+) measures inclusive CLI and SDK phases using
-Python monitoring in the test processes. A missing phase cannot establish zero cost. Compare like modes
+Python monitoring in the test processes. The package manager timings distinguish preparing the command,
+time from CLI start to the first exchange and time exchanging requests with the worker. The exchange
+may include worker startup. Discovery covers all plugins. HermRetro entry times cover executing
+the installed entry files, and the enclosing import and registration time includes Hermes work for
+that package. Verification reports the doctor and the sample build. The playtest including launch and
+cleanup is the remaining sample-check time after the nested build. These spans overlap. Do not add
+them together. A missing phase cannot establish zero cost.
+The diagnostic also repeats the reopen without tracing in another interpreter using the same home,
+game, chat and ROM. The second process may benefit from filesystem caching. The separate
+reopen breakdown measures launch through imports, the first RPC, listing games, verifying the save and
+ROM identity, and cleanup. The outer timer also covers process exit. The first installed studio RPC
+checks that presentation, history, export and contribution implementations are still deferred.
+Use the module count together with the first call times of the game tools to check the cost of first use.
+Compare like modes
 on the same host and Hermes revision, and keep the uninstrumented command for baseline measurements. Profile publication,
 first installed studio RPC and build/play verification are distinct milestones. On Linux
 set `HERMRETRO_DESKTOP_TMP=/var/tmp` if the memory-backed temporary directory is too small.

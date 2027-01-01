@@ -2,7 +2,11 @@
 function runHermRetroPlayer(start) {
   "use strict";
   function bytes(id) {
-    const raw = atob(document.getElementById(id).textContent);
+    const node = document.getElementById(id);
+    const encoded = node.textContent;
+    node.remove();
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(encoded);
+    const raw = atob(encoded);
     const data = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
     return data;
@@ -56,5 +60,5 @@ function runHermRetroPlayer(start) {
     if (path === config.rom) return { arrayBuffer: async () => bytes("cartridge").buffer };
     throw new Error("Unknown player asset");
   }
-  start(() => Binjgb({ wasmBinary: bytes("emulator") }), asset, storage);
+  start(asset, storage, bytes("runtime"));
 }

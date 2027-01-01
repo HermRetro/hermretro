@@ -9,7 +9,7 @@ from backend.hermes import host as hermes_host
 from backend.game import freshness, game_card, game_files, layout, layout_check, release
 from backend.library import games
 from backend.system import paths
-from backend.library.gateway import tools as library_tools
+from backend.library.gateway import present
 from tests.support import isolated_home, make_library_game, make_project
 
 
@@ -235,7 +235,7 @@ class PresentLayout(unittest.TestCase):
 
     def present(self):
         return json.loads(
-            library_tools.present_game_handler({"project": str(self.root)}, conversation_id="game-chat", session_id="")
+            present.present_game_handler({"project": str(self.root)}, conversation_id="game-chat", session_id="")
         )
 
     def test_an_edited_id_is_put_back_before_the_game_is_shown(self):

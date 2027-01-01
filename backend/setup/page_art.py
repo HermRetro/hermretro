@@ -57,13 +57,12 @@ def _read_css(name: str, folder: int) -> str:
 
 
 @lru_cache(maxsize=4)
-def _cached_page_art(
+def _cached_images(
     art_root: str,
     cart_stamp: tuple[int, int, int, int, int],
     hermes_stamp: tuple[int, int, int, int, int],
-    css_stamp: tuple[int, int, int, int, int],
     logo_stamps: tuple[tuple[str, tuple[int, int, int, int, int]], ...],
-) -> tuple[str, str, str, tuple[tuple[str, str], ...]]:
+) -> tuple[str, str, tuple[tuple[str, str], ...]]:
     root = paths.Path(art_root)
     with (
         opened(str(root.parent), os.O_RDONLY | os.O_DIRECTORY) as plugin,
@@ -72,19 +71,27 @@ def _cached_page_art(
     ):
         cart = data_url("cart-hermretro.png", art)
         hermes = data_url("hermes.png", art)
-        css = _read_css("page.css", art)
         logos = tuple((name, data_url(name, providers)) for name, _stamp in logo_stamps)
-    return cart, hermes, css, logos
+    return cart, hermes, logos
 
 
-def page_art() -> dict:
+def _styles() -> dict:
+    # A damaged image or unavailable logo directory must not take down the page layout.
+    with (
+        opened(str(paths.ART_DIR.parent), os.O_RDONLY | os.O_DIRECTORY) as plugin,
+        opened(paths.ART_DIR.name, FOLDER, plugin) as art,
+    ):
+        return {"css": _read_css("page.css", art)}
+
+
+def _images() -> dict:
     with (
         opened(str(paths.ART_DIR.parent), os.O_RDONLY | os.O_DIRECTORY) as plugin,
         opened(paths.ART_DIR.name, FOLDER, plugin) as art,
         opened("providers", FOLDER, art) as providers,
     ):
         stamps = {}
-        for name in ("cart-hermretro.png", "hermes.png", "page.css"):
+        for name in ("cart-hermretro.png", "hermes.png"):
             stamp = _regular_stamp(name, art)
             if stamp is None:
                 raise FileNotFoundError(f"{name} is not a regular file")
@@ -96,11 +103,19 @@ def page_art() -> dict:
             stamp = _regular_stamp(name, providers)
             if stamp is not None:
                 logo_stamps.append((name, stamp))
-    cart, hermes, css, logos = _cached_page_art(
+    cart, hermes, logos = _cached_images(
         str(paths.ART_DIR),
         stamps["cart-hermretro.png"],
         stamps["hermes.png"],
-        stamps["page.css"],
         tuple(logo_stamps),
     )
-    return {"ok": True, "cart": cart, "hermes": hermes, "css": css, "logos": dict(logos)}
+    return {"cart": cart, "hermes": hermes, "logos": dict(logos)}
+
+
+def page_art(part=None) -> dict:
+    """Older pages ask for the combined response."""
+    if part == "styles":
+        return {"ok": True, **_styles()}
+    if part == "images":
+        return {"ok": True, **_images()}
+    return {"ok": True, **_styles(), **_images()}

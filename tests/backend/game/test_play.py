@@ -85,16 +85,16 @@ class ShellRom(unittest.TestCase):
         self.assertEqual(next_step, play.ROM_BUILD)
 
     def test_present_shows_a_game_alone_without_asking_for_a_build(self):
-        from backend.library.gateway import tools as library_tools
+        from backend.library.gateway import present
 
         identifier, root = make_installed_game(self.home, chat="c1")
         with (
             mock.patch.object(host, "chat_project", lambda *_ids: str(root)),
             mock.patch.object(
-                library_tools.player_server, "get_server", **{"return_value.play_url.return_value": "http://x/"}
+                present.player_server, "get_server", **{"return_value.play_url.return_value": "http://x/"}
             ),
         ):
-            shown = json.loads(library_tools.present_game_handler({}, conversation_id="c1", session_id="s1"))
+            shown = json.loads(present.present_game_handler({}, conversation_id="c1", session_id="s1"))
         self.assertTrue(shown["ok"], shown)
         self.assertEqual(shown["studio"]["gameId"], identifier)
 

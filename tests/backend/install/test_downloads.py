@@ -151,6 +151,14 @@ class Downloads(Base):
         self.assertFalse((root / "space-game.gbsproj").exists())
         self.assertTrue(play.verified(root))
 
+    def test_a_failed_remix_registration_keeps_the_source_and_reports_the_failure(self):
+        found = self.preview(self.files(draft=True), True)
+        game = self.accept(found, "game+source")
+        with mock.patch.object(self.registry, "upsert", return_value=None):
+            self.refused("IO_ERROR", lambda: projects.remix(game, found["commit"], self.workers, self.registry))
+        self.assertEqual(self.card(game)["id"], found["id"])
+        self.assertEqual(len(self.registry.library()), 1)
+
     def test_unbuilt_source_remix_and_go_back(self):
         for c in (True, False):
             with self.subTest(c=c):

@@ -22,13 +22,16 @@ export const FROM_FRAME = Object.freeze({
   LISTENING: 'listening',
   LOG: 'log',
   FOCUS: 'focus',
+  CAPTURED: 'captured',
+  ESCAPE: 'escape',
   KEYS: 'keys',
   SNAP: 'snap',
   NOTE: 'annotate',
   STATE: 'state',
   MARKS: 'marks',
   TAKEN: 'marks-taken',
-  FLUSHED: 'flushed'
+  FLUSHED: 'flushed',
+  SAVE_RECOVERED: 'save-recovered'
 })
 
 export const VIEWS = Object.freeze(['full', 'screen', 'device'])

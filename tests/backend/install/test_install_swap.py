@@ -4,7 +4,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
 
-from backend.install.gateway import install_carry, install_swap
+from backend.install import install_carry
+from backend.install.gateway import install_swap
 from backend.install import install_previous
 from backend.game import layout
 from backend.install.gateway.install_swap import SwapError
@@ -197,6 +198,56 @@ class FailingSteps(SwapCase):
                 self.assertEqual(json.loads((self.root / "project" / "scene.gbsres").read_text()), {"v": 2})
                 self.assertTrue((Path(failure.details["kept"]) / "previous" / "game.json").is_file())
                 self.assertEqual(files_everywhere(self.games, "plan"), 1)
+
+    def test_an_edit_written_during_a_failed_carry_is_never_replaced_by_undo(self):
+        (self.staged / "docs").mkdir()
+
+        def fail_after_carry(old, new, moved, kept):
+            install_carry.carry(old, new, moved, kept)
+            (old / "docs" / "plan.md").write_text("new work")
+            raise OSError("out of space")
+
+        with mock.patch.object(install_swap, "carry", fail_after_carry), self.assertRaises(SwapError) as failed:
+            install_swap.replace(self.root, self.staged, FakeRegistry(), slot=self.slot)
+        self.assertEqual(failed.exception.code, "RECOVERY_NEEDED")
+        incoming = Path(failed.exception.details["kept"]) / "incoming"
+        self.assertEqual((self.root / "docs" / "plan.md").read_text(), "new work")
+        self.assertEqual((incoming / "docs" / "plan.md").read_text(), "plan")
+
+    def test_a_new_file_after_the_late_carry_checks_its_name_survives(self):
+        lookup = install_carry.same_name
+
+        def create_conflict(folder, name):
+            found = lookup(folder, name)
+            if folder == self.root and name == "late.txt":
+                (folder / name).write_text("new work")
+            return found
+
+        def carry(old, new, moved, kept):
+            if new == self.root:
+                (old / "late.txt").write_text("late")
+            install_carry.carry(old, new, moved, kept)
+
+        with (
+            mock.patch.object(install_carry, "same_name", create_conflict),
+            mock.patch.object(install_swap, "carry", carry),
+            self.assertRaises(SwapError) as failed,
+        ):
+            install_swap.replace(self.root, self.staged, FakeRegistry(), slot=self.slot)
+        self.assertEqual(failed.exception.code, "RECOVERY_NEEDED")
+        previous = Path(failed.exception.details["kept"]) / "previous"
+        self.assertEqual((self.root / "late.txt").read_text(), "new work")
+        self.assertEqual((previous / "late.txt").read_text(), "late")
+
+    def test_a_registration_that_returns_no_entry_never_retires_the_previous_game(self):
+        registry = FakeRegistry()
+        registry.upsert = mock.Mock(return_value=None)
+        with self.assertRaises(SwapError) as failed:
+            install_swap.replace(self.root, self.staged, registry, slot=None)
+        self.assertEqual(failed.exception.code, "RECOVERY_NEEDED")
+        folder = Path(failed.exception.details["kept"])
+        self.assertFalse(json.loads((folder / "change.json").read_text()).get("registered"))
+        self.assertEqual(json.loads((folder / "previous" / "project" / "scene.gbsres").read_text()), {})
 
     def test_step_5_leaves_the_new_game_registered_and_names_the_old_copy(self):
         failure = self.fail("slot")

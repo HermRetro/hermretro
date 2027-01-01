@@ -1,5 +1,5 @@
 import { Codicon, useState } from '#sdk'
-import { useProjectAssets } from '#pages/build/composer/mentions.js'
+import { useSpriteSample } from '#pages/build/assets/catalog.js'
 import { AssetImage } from '#pages/build/assets/images.js'
 import { projectPiece } from '#pages/build/viewer/pieces.js'
 import { Pin } from '#pages/build/player/pin-editor.jsx'
@@ -42,11 +42,10 @@ export function Controls({ game, plan }) {
   ))
 }
 function Cast({ game, limit = 4 }) {
-  const assets = useProjectAssets(game?.id, game?.sourceDigest)
-  const sprites = assets && assets.filter((a) => a.kind === 'sprite')
-  return sprites?.length ? (
+  const sprites = useSpriteSample(game, limit)
+  return sprites.length ? (
     <div className="cs-gd-cast">
-      {sprites.slice(0, limit).map((asset) => (
+      {sprites.map((asset) => (
         <span key={asset.path}>
           <AssetImage asset={projectPiece(asset)} />
           {asset.name}

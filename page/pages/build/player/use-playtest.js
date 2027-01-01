@@ -1,14 +1,8 @@
 import { atom, host, useEffect, useRef, useState, useValue } from '#sdk'
 import { saveCapture } from '#areas/player/index.js'
-import { checklist, withNote, withReport, withTick } from './checks.js'
-import { messageFor, promptFor } from './feedback.js'
-
-const KEY = 'playtest'
-const KEPT_GAMES = 40
-const readAll = ctx => {
-  const value = ctx.storage.get(KEY, null)
-  return value && typeof value === 'object' ? value : {}
-}
+import { checklist } from './checks.js'
+import { rememberChecks, savedChecks } from './playtest-records.js'
+import { feedbackFrames, messageFor, promptFor } from './feedback.js'
 
 // A send takes the inline frame out of the transcript before the gateway replies. Keep unsent
 // notes in memory across that handoff and closing/reopening the player. Never store frames on disk as drafts.
@@ -35,25 +29,6 @@ function sessionFor(key) {
   return session
 }
 
-function remember(ctx, gameId, build, answers) {
-  const all = readAll(ctx)
-  let saved = all[gameId] ?? {}
-
-  for (const { item, outcome } of answers) {
-    if (!item) continue
-    if (!outcome) {
-      saved = withNote(saved, build, item.key)
-      continue
-    }
-    saved = outcome === 'works'
-      ? withTick(saved, build, item.key, true)
-      : withReport(saved, build, item.key, item.text)
-  }
-
-  const others = Object.entries(all).filter(([id]) => id !== gameId)
-  ctx.storage.set(KEY, Object.fromEntries([...others.slice(-(KEPT_GAMES - 1)), [gameId, saved]]))
-}
-
 export function levelReport(card) {
   const prompts = card?.playtest
   if (!prompts?.length) return null
@@ -64,17 +39,18 @@ export function levelReport(card) {
   }
 }
 
-export function playtestChecks(ctx, gameId, build, report) {
-  const saved = build ? readAll(ctx)[gameId] : undefined
+export function playtestChecks(ctx, record, report) {
+  const saved = savedChecks(ctx, record)
+  const ids = new Map(report?.checks?.map(check => ['#' + check.id.toLowerCase(), check.id]))
   // Keep past drafts in Review when a revised report reuses the same check ID.
-  const items = checklist(report, build, saved).map(item => {
+  const items = checklist(report, record.n, saved).map(item => {
     const prompt = promptFor(item, report)
-    return { ...item, prompt, draftKey: JSON.stringify([item.key, prompt]), level: report?.level }
+    return { ...item, planId: ids.get(item.key), prompt, draftKey: JSON.stringify([item.key, prompt]), level: report?.level }
   })
   return { items, pending: items.filter(item => ['fixed', 'failed', 'untested', 'review'].includes(item.state)) }
 }
 
-export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canUseBackend, frameRef }) {
+export function usePlaytest({ ctx, game, build, record, items, sessionKey, onSend, canUseBackend, frameRef }) {
   const [session] = useState(() => sessionFor(sessionKey))
   const { entries, sending } = useValue(session)
   const mounted = useRef(false)
@@ -83,7 +59,6 @@ export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canU
     return () => { mounted.current = false }
   }, [])
   const answers = entries.map(([, value]) => value).filter(value => value.text.trim())
-  const { items, pending } = playtestChecks(ctx, game.id, build, report)
   const update = (key, answer) => {
     const state = session.get()
     if (state.sending) return
@@ -98,34 +73,45 @@ export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canU
     const frame = frameRef.current
     const current = () => mounted.current && frame && frameRef.current === frame && canUseBackend()
     const attachments = []
+    // Saving again gives the frame a different path and changes the prompt. Keep successful
+    // captures with this draft until it is edited or accepted, including across a player remount.
+    const paths = new Map(session.get().paths)
     session.set({ entries, sending: true })
     try {
-      for (const [index, answer] of answers.entries()) {
-        if (!answer.image) continue
+      for (const { image, items: numbers } of feedbackFrames(answers)) {
         if (!current()) return false
-        const { path, failure } = await saveCapture(game, answer.image)
-        if (!path) {
-          host.notify({ kind: 'warning', message: 'Could not attach frame: ' + failure })
-          return false
+        if (!paths.has(image)) {
+          const { path, failure } = await saveCapture(game, image)
+          if (!path) {
+            host.notify({ kind: 'warning', message: 'Could not attach frame: ' + failure })
+            return false
+          }
+          paths.set(image, path)
         }
-        const name = 'Frame ' + (index + 1)
-        attachments.push({ path, name, image: answer.image, detail: name + ' for item ' + (index + 1) + ': ' + path })
+        const path = paths.get(image)
+        const name = 'Frame ' + numbers[0]
+        const detail = 'Frame for ' + (numbers.length > 1 ? 'items ' : 'item ') + numbers.join(', ') + ': ' + path
+        attachments.push({ path, name, image, detail })
       }
       if (!current()) return false
-      const text = messageFor(game, build, answers)
+      const text = messageFor(game, build, answers, true)
+      const shown = messageFor(game, build, answers)
       const options = { mustLand: true, retryInPlayer: true }
-      if (!await onSend(text, text, attachments, options)) return false
+      if (!await onSend(text, shown, attachments, options)) return false
       session.set({ entries: [], sending: false })
       if (build) {
         const currentKeys = new Set(items.map(item => item.draftKey))
         // Sending an answer closes the level's card, so a retry no longer finds its question listed.
-        remember(ctx, game.id, build, answers.filter(({ item }) => item?.level || currentKeys.has(item?.draftKey)))
+        const accepted = answers.filter(({ item }) => item?.level || currentKeys.has(item?.draftKey))
+        if (!rememberChecks(ctx, record, accepted)) {
+          host.notify({ kind: 'warning', message: 'Feedback sent. Could not save checkmarks.' })
+        }
       }
       return true
     } finally {
-      if (session.get().sending) session.set({ entries, sending: false })
+      if (session.get().sending) session.set({ entries, sending: false, paths })
     }
   }
 
-  return { answers, items, pending, update, drafts: new Map(entries), sending, send }
+  return { answers, update, drafts: new Map(entries), sending, send }
 }

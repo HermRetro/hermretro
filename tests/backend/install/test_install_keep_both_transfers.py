@@ -11,9 +11,10 @@ from backend.assets import fence, versions
 from backend.hermes import host
 from backend.history import rpcs, snapshots
 from backend.install.gateway import install_swap
-from backend.game import game_id, layout
+from backend.game import game_id, layout, saves
 from backend.install.gateway.install_swap import SwapError
 from backend.system.events import emit
+from backend.system.capture_lock import capture_changes
 from tests.backend.install.swap_fixture import SwapCase, install_record
 from tests.support import make_game_folder, make_rom
 
@@ -70,6 +71,23 @@ class Transfers(SwapCase):
         self.assertEqual([self.versions(remix, name).is_dir() for name in IMAGES], [True, True])
         emit("library.game_deleted", id=self.old_id, root=str(self.root), part="everything")  # Delete the download
         self.assertEqual(self.builds(remix_id), ["3000", "2000", "1000"])
+
+    def test_keep_both_skips_vacant_paths_with_unrelated_library_records_or_progress(self):
+        missing = self.games / "Space Game (edited)"
+        missing.mkdir()
+        unrelated = self.registry.upsert(str(missing))
+        missing.rename(self.home.base / "moved")
+        saved = game_id(self.games / "Space Game (edited) (1)")
+        with capture_changes():
+            saves.restore_snapshot(self.registry.directory, saved, b"unrelated")
+            saves.restore_snapshot(self.registry.directory, self.old_id, b"mine")
+        old_progress = saves.snapshot(self.registry.directory, saved)
+        remix = Path(install_swap.keep_both(self.root, self.registry, staged=self.staged)["remix"])
+        self.assertEqual(remix.name, "Space Game (edited) (2)")
+        self.assertEqual(self.registry.get(unrelated["id"]), unrelated)
+        self.assertEqual(saves.snapshot(self.registry.directory, saved), old_progress)
+        self.assertEqual(saves.battery_save(self.registry, game_id(remix))[0], b"mine")
+        self.assertEqual(self.builds(game_id(remix)), ["3000", "2000", "1000"])
 
     def test_rollback_leaves_preexisting_versions_at_the_destination(self):
         remix = self.games / "Space Game (edited)"

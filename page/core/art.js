@@ -1,6 +1,7 @@
 import { useQuery } from '#sdk'
 import { providerBrand } from '#shared/art/providers/index.js'
 import { callStudio, describeRequestError } from './backend.js'
+import { readWithin } from './deadline.js'
 import { ID } from './ids.js'
 import { RPC_PAGE_ART } from './rpc.js'
 
@@ -9,42 +10,47 @@ const PAGE_ART_QUERY = [`${ID}-session`, 'page-art']
 export function retryMissingPageArt(queryClient) {
   return queryClient.invalidateQueries({
     queryKey: PAGE_ART_QUERY,
-    exact: true,
-    predicate: query => !query.state.data?.css && query.state.fetchStatus === 'idle'
+    predicate: query => !query.state.data?.ok && query.state.fetchStatus === 'idle'
   })
 }
 
-export function usePageArtState(enabled = false) {
-  const { data, isPending, isError } = useQuery({
-    queryKey: PAGE_ART_QUERY,
+function usePart(part, enabled) {
+  const styles = part === 'styles'
+  const timeout = styles ? 2_000 : 30_000
+  return useQuery({
+    queryKey: styles ? PAGE_ART_QUERY : [...PAGE_ART_QUERY, part],
     queryFn: async () => {
       try {
-        const answer = await callStudio(RPC_PAGE_ART, {}, 30_000)
-        if (!answer?.ok) {
-          throw new Error(answer?.error ?? 'page_art unavailable')
-        }
+        const answer = await readWithin(callStudio(RPC_PAGE_ART, { part }, timeout), timeout, 'Page request timed out.')
+        if (!answer?.ok || (styles && !answer.css)) throw new Error(answer?.error ?? 'page_art unavailable')
         return answer
       } catch (error) {
-        if (describeRequestError(error).notLoaded) {
-          return { ok: false, missing: true }
-        }
+        if (describeRequestError(error).notLoaded) return { ok: false, missing: true }
         throw error
       }
     },
     enabled,
-    staleTime: query => (query.state.data?.css ? Infinity : 5_000),
+    staleTime: query => (query.state.data?.ok ? Infinity : 5_000),
     gcTime: Infinity,
-    refetchOnMount: query => !query.state.data?.css && !query.state.data?.missing,
+    refetchOnMount: query => !query.state.data?.ok && !query.state.data?.missing,
     refetchOnWindowFocus: false,
-    refetchOnReconnect: query => !query.state.data?.css,
-    retry: (count, error) => count < 2 && !describeRequestError(error).notLoaded
+    refetchOnReconnect: query => !query.state.data?.ok,
+    retry: 2
   })
+}
 
-  const art = data?.ok ? data : null
-  const pending = enabled && Boolean(isPending) && !isError && !data
-  const settled = Boolean(data) || Boolean(isError)
+export function usePageArtState(enabled = false) {
+  // Older gateways supply everything in the first reply. Only the stylesheet
+  // participates in first paint, even if every image request fails.
+  const { data, isPending, isError, failureCount } = usePart('styles', enabled)
+  const images = usePart('images', enabled && Boolean(data?.ok && !data.cart))
+  const art = data?.cart ? data : images.data?.ok ? images.data : null
+  const pending = enabled && Boolean(isPending) && !failureCount && !isError && !data
+  return { art, pending, settled: Boolean(data || failureCount || isError) }
+}
 
-  return { art, pending, settled }
+export function usePageStyles() {
+  return usePart('styles', false).data?.css
 }
 
 export function usePageArt() {

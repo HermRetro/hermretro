@@ -1,10 +1,13 @@
-import { atom } from '#sdk'
+import { atom, host } from '#sdk'
 
 // The surface running the one live player: 'page', 'side:<game id>' or null.
 export const LIVE_PLAYER = atom(null)
 
-// Each open player's save: null while its frame keeps no battery save, else whether the frame kept it (`kept`) and
-// how to let its game run on (`resume`).
+// A pending build can load again after the user recovered the live frame's progress.
+export const SAVE_RECOVERY = atom(0)
+
+// A frame without battery RAM returns null. Otherwise kept resolves to true, false or null (no reply).
+// The caller owns failure reporting. In particular a blocked install or deletion already reports its own error.
 export const savers = new Set()
 
 // Each surface's pending claim: how to drop it while the player it takes the game from saves.
@@ -32,7 +35,11 @@ export function afterSaves(change, failed = () => {}) {
         change()
       } else {
         resume()
-        failed()
+        // A responsive visible frame has recovery controls. A hidden or stalled one needs a notice.
+        const message = kept.includes(null) ? 'The player did not confirm the save.'
+          : saving.some((save, i) => !kept[i] && !save.visible()) ? 'Game progress is unsaved.' : null
+        if (message) host.notify({ kind: 'error', message })
+        failed(Boolean(message))
       }
     }
   })
@@ -71,4 +78,8 @@ export const releaseLive = surface => {
 }
 
 /** `change` takes the player away from `surface`: after its save while that surface plays. */
-export const leaveLive = (surface, change) => (LIVE_PLAYER.get() === surface ? afterSaves(change) : change())
+export const leaveLive = (surface, change, failed) => (LIVE_PLAYER.get() === surface ? afterSaves(change, failed) : change())
+
+export function saveFailed() {
+  host.notify({ kind: 'warning', message: 'Could not save progress. The game stayed open.' })
+}
