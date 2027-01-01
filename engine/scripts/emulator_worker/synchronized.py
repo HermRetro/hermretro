@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .protocol import RequestValidationError, bounded_integer
+from .protocol import MAX_V3_CHECK_STEPS, RequestValidationError, bounded_integer
 from .watch import StepWatch, create_pyboy, png_sample, read_probe
 
 # The converter budgets game ticks. Limit extra video frames for initialization
@@ -20,8 +20,8 @@ def prepare(worker, params):
     if clock["length"] != 2 or clock["signed"]:
         raise RequestValidationError("Use the unsigned 16-bit V3 tick counter")
     steps = params["sync"]
-    if not isinstance(steps, list) or not 1 <= len(steps) <= 16:
-        raise RequestValidationError("Supply one to sixteen synchronized steps")
+    if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_V3_CHECK_STEPS:
+        raise RequestValidationError(f"Supply 1 to {MAX_V3_CHECK_STEPS} synchronized steps")
     screens = params.get("screens", [])
     # A comparison can use a picture from each step. The public route
     # independently limits returned screenshots to two.

@@ -34,6 +34,7 @@ ACORN = ROOT / "tools" / "npm" / "node_modules" / "acorn" / "dist" / "acorn.mjs"
 
 # Each JavaScript limit and the worker's name for the same limit.
 SHARED = {
+    "MAX_V3_CHECK_STEPS": "MAX_V3_CHECK_STEPS",
     "MAX_EMULATOR_FRAMES": "MAX_FRAMES",
     "MAX_EMULATOR_INSPECTION_BYTES": "MAX_INSPECTION_BYTES",
     "MAX_EMULATOR_OAM_OBJECTS": "MAX_OAM_OBJECTS",
@@ -157,6 +158,7 @@ class EmulatorProtocolTests(unittest.TestCase):
         folder = ENGINE_ROOT / "examples" / "v3" / "assets" / "art" / "hermretro" / "testing"
         for file, constant, limit in (
             ("checks.py", "MAX_CHECKS", "MAX_V3_CHECKS"),
+            ("proofs.py", "MAX_STEPS", "MAX_V3_CHECK_STEPS"),
             ("inputs.py", "MAX_STEP", "MAX_EMULATOR_FRAMES"),
         ):
             tree = ast.parse((folder / file).read_text(encoding="utf-8"))

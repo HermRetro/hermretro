@@ -33,6 +33,15 @@ class Synchronized(unittest.TestCase):
             cancel_event=SimpleNamespace(is_set=lambda: False),
         )
 
+    def test_sixteen_distinct_tick_boundaries_include_the_final_screen(self):
+        sample = request()
+        sample["sync"] *= 16
+        sample["screens"] = [0, 15]
+        _, _, actions, screens, samples = synchronized.prepare(self.worker, sample)
+        self.assertEqual(len(actions), 16)
+        self.assertEqual(screens, [0, 15])
+        self.assertEqual(list(samples), list(range(1, 17)))
+
     def test_rejects_changes_and_malformed_addresses_before_creating_a_cartridge(self):
         sample = request()
         for changes in [
@@ -44,7 +53,7 @@ class Synchronized(unittest.TestCase):
             {"clock": {**sample["clock"], "signed": True}},
             {"sync": []},
             {"sync": [None]},
-            {"sync": sample["sync"] * 9},
+            {"sync": sample["sync"] * 17},
             {"sync": [{**sample["sync"][0], "probes": []}]},
             {"sync": [{**sample["sync"][0], "start": 0}]},
             {"sync": [{**sample["sync"][0], "expect": [True]}]},

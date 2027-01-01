@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1315,
  "symlink_count": 0,
- "total_bytes": 41570830,
+ "total_bytes": 41570902,
  "suffix_counts": {
   ".js": 481,
   ".py": 290,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "e28bc209f49129ccaffe115bfb3a906b765708cc65fc5549deb3c4a5481ac847",
+ "aggregate_sha256": "0108d95d3bf06eddc015c60184d541336aff5959825bf861047812986862bfbb",
  "entries": [
   {
    "path": "LICENSE",
@@ -4147,9 +4147,9 @@
   {
    "path": "scripts/emulator_worker/protocol.py",
    "type": "file",
-   "size": 12121,
+   "size": 12145,
    "mode": "0o644",
-   "sha256": "1f2926c768e26a9f6a0b2180e1ff5aa1f6c1129d08d32882f6aada9ad5d43fb4"
+   "sha256": "4b3c188e131c294022f675710df0935e715e53b41d47d1c9c908f36109ad65ad"
   },
   {
    "path": "scripts/emulator_worker/quality.py",
@@ -4175,9 +4175,9 @@
   {
    "path": "scripts/emulator_worker/synchronized.py",
    "type": "file",
-   "size": 6485,
+   "size": 6533,
    "mode": "0o644",
-   "sha256": "20b4b67c0fa123217f40f89e719d6eb25512657e7bf770bd42acfd7a912d3553"
+   "sha256": "a37753ef175939394a866e78cb43580eecb516cec96814fd581b7cd98d4c8158"
   },
   {
    "path": "scripts/emulator_worker/trials.py",

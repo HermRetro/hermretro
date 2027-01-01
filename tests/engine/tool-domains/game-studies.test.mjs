@@ -24,6 +24,12 @@ test("V3 studies accept only controller actions and named selectors, with bounde
   assert.equal(read({ ...sync, screen: true }, 3).size, 1);
   assert.equal(read({ ...sync, screen: [0] }, 3).size, 1);
   assert.throws(() => read(sync, 2));
+  for (const base of [{}, { probe: "sync" }]) {
+    const full = { ...base, steps: Array(16).fill(sync.steps[0]), screen: [0, 15] };
+    assert.equal(read(full, 48).size, 1);
+    assert.throws(() => read(full, 47));
+    assert.throws(() => read({ ...full, steps: [...full.steps, sync.steps[0]] }));
+  }
   for (const spec of [
     { ...sync, entry: 4096 },
     { ...sync, screen: [] },
@@ -31,7 +37,7 @@ test("V3 studies accept only controller actions and named selectors, with bounde
     { ...sync, screen: [0, 0] },
     { ...sync, screen: "yes" },
     { ...sync, steps: [] },
-    { ...sync, steps: Array(9).fill(sync.steps[0]) },
+    { ...sync, steps: Array(17).fill(sync.steps[0]) },
     { ...sync, steps: [{ inputs: "up+down:2", expect: { won: 1 } }] },
     { ...sync, steps: [{ inputs: "a:1", expect: { "0xc000": 1 } }] },
     { ...idle, variable: "C000:4" },
