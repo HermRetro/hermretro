@@ -29,12 +29,12 @@ STUDIO_SUFFIX = ".gbsproj"
 def is_project_name(name: str) -> bool:
     """Match a project descriptor without regard to letter case."""
     lower = name.lower()
-    return lower.endswith(STUDIO_SUFFIX) or lower == C_PROJECT_FILE or lower in engine_api.CATALOG.formats
+    return lower.endswith(STUDIO_SUFFIX) or lower == C_PROJECT_FILE or lower in engine_api.catalog().formats
 
 
 def project_format(name: str) -> str:
     lower = name.lower()
-    return engine_api.CATALOG.formats.get(lower, "gbdk" if lower == C_PROJECT_FILE else "gbstudio")
+    return engine_api.catalog().formats.get(lower, "gbdk" if lower == C_PROJECT_FILE else "gbstudio")
 
 
 def project_entries(root: Path, *, max_entries: int | None = None) -> tuple[list[str], list[str]]:

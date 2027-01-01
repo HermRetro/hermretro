@@ -16,6 +16,7 @@ from . import organization
 from . import ownership
 from . import platforms
 from . import play
+from . import portable_build
 from . import project
 from . import release
 from . import saves
@@ -55,6 +56,7 @@ __all__ = [
     "ownership",
     "platforms",
     "play",
+    "portable_build",
     "project",
     "release",
     "saves",

@@ -29,10 +29,25 @@ def contract_digest(tools: list) -> str:
 
 
 @dataclass(frozen=True)
+class PlayerPin:
+    id: str
+    version: str
+    sha256: str
+
+    def __post_init__(self):
+        if not (_NAME.fullmatch(self.id) and _VERSION.fullmatch(self.version) and _DIGEST.fullmatch(self.sha256)):
+            raise ValueError("Invalid player release")
+
+    def pin(self) -> dict:
+        return {"id": self.id, "version": self.version, "sha256": self.sha256}
+
+
+@dataclass(frozen=True)
 class Target:
     platform: str
     artifact: str
     suffix: str
+    player: PlayerPin | None = None
 
     def __post_init__(self):
         if not (
@@ -96,6 +111,8 @@ class Manifest:
     api: int = API
     descriptor: str = ""
     operations: tuple[Operation, ...] = ()
+    display_name: str = ""
+    sdk_worker: bool = False
 
     def __post_init__(self):
         if type(self.api) is not int or self.api != API or self.adapter not in (CHROMATIC, BUNDLED, PORTABLE):
@@ -170,6 +187,7 @@ class Manifest:
         return {
             "platform": target.platform,
             "type": target.artifact,
+            **({"player": target.player.pin()} if target.player else {}),
             "path": relative,
             "sha256": sha256,
             "sizeBytes": size,
@@ -245,6 +263,13 @@ V3 = _bundled()
 CATALOG = Registry(ORIGINAL, V3) if V3 else Registry(ORIGINAL)
 
 
+def catalog() -> Registry:
+    """Look up the current workspace. Brokers and gateways observe the same atomic installation."""
+    from . import extensions
+
+    return extensions.installed().engines
+
+
 def receipt(root: Path) -> Path:
     return root.with_suffix(".release.json")
 
@@ -278,7 +303,7 @@ def _inventory(release: Manifest) -> list[dict]:
 
 def resolve(pin) -> Manifest | None:
     """Recognize older V3 releases only from host receipts. Never derive a path from an ID or version."""
-    registered = CATALOG.resolve(pin)
+    registered = catalog().resolve(pin)
     if registered or not V3 or not isinstance(pin, dict) or pin.get("id") != V3.id:
         return registered
     digest = pin.get("sha256")

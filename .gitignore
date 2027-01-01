@@ -17,3 +17,7 @@ node_modules/
 .DS_Store
 # Worktrees Hermes makes for parallel work (Desktop's New worktree, /worktree new)
 /.worktrees/
+
+# Local extension development and distributable archives
+/engines/
+*.hre

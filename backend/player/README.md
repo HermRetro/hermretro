@@ -1,5 +1,7 @@
 # backend/player
 
+For a portable build, `portable.py` serves a frame tied to the verified artifact and player digests. The host frame in `player/portable/` forwards input and draws pixels. Each instance runs package code in its own worker.
+
 The loopback HTTP routes live in `server.py`. `frame.py` assembles the game or demo frame and adapts the engine player; a game installed from a link, and a game written in C (`game.play.plays_in_shell`), plays its ROM in the demo's bundled player (`shell_build`: its `gbstudio.json` and `rom/game.gb[c]` served for that game), never a web export of its own. `captures.py` owns media files, sidecars and stable capture IDs. `skins.py` reads bundled finishes and the user's skins folder.
 
 **Battery saves**: a library game's frame starts its player on the game's battery save and its revision (the shim's

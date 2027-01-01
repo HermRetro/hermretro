@@ -4,25 +4,11 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-import re
 
 from ..system import engine_api, safe_io
 from . import cartridge, project
 
-__all__ = ["artifacts", "cartridge_report", "portable_artifact"]
-
-
-def portable_artifact(root: Path, release: engine_api.Manifest, name: str) -> dict:
-    """Only a single regular output inside the sandbox's data directory can be published."""
-    if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", name):
-        raise ValueError("Invalid output name")
-    folder = root / "data"
-    if folder.resolve(strict=True) != folder:
-        raise ValueError("Invalid data folder")
-    data, info = safe_io.read_nofollow(folder / name, max_bytes=32 << 20)
-    if info.st_nlink != 1:
-        raise ValueError("Invalid output file")
-    return release.artifact(f"data/{name}", hashlib.sha256(data).hexdigest(), len(data))
+__all__ = ["artifacts", "cartridge_report"]
 
 
 def cartridge_report(root: Path, digest: str) -> dict:

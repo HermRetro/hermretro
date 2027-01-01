@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Set
 from pathlib import Path
 
-from ..system import engines, flags, paths
+from ..system import engine_api, engines, flags, paths
 from ..system.errors import CodedError
 from ..game import ownership, project
 from ..build import modes, plan_stages
@@ -193,8 +193,32 @@ def standalone_workspace(record: dict | None) -> Path | None:
         return None
 
 
+def _start_engine(kept, kind, pin, plan):
+    if kept:
+        if pin is not None and pin != kept.get("engineRelease"):
+            raise BindingError("ENGINE_MISMATCH", engines.REFUSAL)
+        return engines.snapshot(new_game_kind(kept), kept)
+    if pin is None:
+        return engines.snapshot(kind())
+    catalog = engine_api.catalog()
+    release = catalog.resolve(pin)
+    if not release or catalog.portable.get(release.id) != release:
+        raise BindingError("ENGINE_UNAVAILABLE", "Choose an installed engine and try again.")
+    if plan:
+        raise BindingError("INVALID", "This engine does not support Guided mode.")
+    return engines.snapshot(release.id, {"engineRelease": release.pin()})
+
+
 def build_start(
-    registry, stored: str, profile: str | None, name: str | None, plan: bool, kind, *, max_pending: int
+    registry,
+    stored: str,
+    profile: str | None,
+    name: str | None,
+    plan: bool,
+    kind,
+    *,
+    max_pending: int,
+    engine_release=None,
 ) -> dict:
     if not isinstance(stored, str) or not stored or len(stored) > 256:
         raise BindingError("INVALID", "A stored session id is required.")
@@ -204,11 +228,12 @@ def build_start(
         if bound == "game":
             raise BindingError("BOUND", "This conversation already belongs to a game.")
         if bound == "pending":
+            if engine_release is not None and engine_release != existing.get("engineRelease"):
+                raise BindingError("ENGINE_MISMATCH", engines.REFUSAL)
             return existing
         if plan is not None and type(plan) is not bool:
             raise BindingError("INVALID", "Choose a valid game mode.")
         kept = kept_record(data, profile, {stored})
-        selected = new_game_kind(kept) if kept else kind()
         record = {
             "mode": modes.selected(plan is True),
             "storedId": stored,
@@ -216,7 +241,7 @@ def build_start(
             "createdAt": time.time(),
             "name": _pending_name(name),
             "plan": plan is True,
-            **engines.snapshot(selected, kept),
+            **_start_engine(kept, kind, engine_release, plan),
         }
         _reserve_source(record)
         if plan is True:

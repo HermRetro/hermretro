@@ -1,0 +1,87 @@
+"""Author, verify and install experimental local engine and player packages."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+from backend.system import extensions, paths, safe_io
+from .starter import scaffold
+
+WORKSPACE = paths.PLUGIN_ROOT / "engines"
+
+
+def register(commands):
+    parser = commands.add_parser("engine", help="local engine and player development")
+    verbs = parser.add_subparsers(dest="verb", required=True)
+    create = verbs.add_parser("create")
+    create.add_argument("name")
+    create.add_argument("--workspace", type=Path, default=WORKSPACE)
+    shape = create.add_mutually_exclusive_group()
+    shape.add_argument("--player-only", action="store_true")
+    shape.add_argument("--use-player", metavar="SHA256", help="reference an installed level player")
+    for action in ("validate", "package", "install", "test"):
+        command = verbs.add_parser(action)
+        command.add_argument("source", type=Path)
+        if action == "package":
+            command.add_argument("--output", type=Path)
+        if action == "test":
+            command.add_argument("--browser", action="store_true")
+    verbs.add_parser("list")
+    for verb in verbs.choices.values():
+        verb.add_argument("--home", type=Path, help="HermRetro data directory for local packages")
+    parser.set_defaults(run=run)
+
+
+def _source(path):
+    path = path if path.exists() or path.parent != Path(".") else WORKSPACE / path
+    if path.is_dir():
+        return path, extensions.from_folder(path).encode()
+    return path, safe_io.read_nofollow(path, max_bytes=extensions.MAX_BYTES)[0]
+
+
+def _list(components):
+    for item in components:
+        kind, name, version = item.key
+        print(f"{kind}  {name}  {version}  {item.sha}")
+
+
+def _test(package, browser):
+    from .smoke import exercise
+
+    # No selected Desktop workspace or live registry is used for a smoke test.
+    with tempfile.TemporaryDirectory(prefix="hermretro-sdk-") as temp:
+        return exercise(package, Path(temp).resolve(), browser=browser)
+
+
+def run(args):
+    try:
+        if args.home:
+            os.environ["HERMRETRO_HOME"] = str(args.home.expanduser().resolve())
+        if args.verb == "create":
+            print(scaffold(args.workspace, args.name, player_only=args.player_only, use_player=args.use_player))
+            return 0
+        if args.verb == "list":
+            _list(extensions.installed().components.values())
+            return 0
+        path, raw = _source(args.source)
+        if args.verb == "install":
+            package = extensions.install(raw)
+            print(f"Installed in {paths.hermretro_home()}")
+        else:
+            package = extensions.validate(raw)
+        _list(package.components)
+        if args.verb == "package":
+            destination = args.output or path.parent / (path.name + ".hre")
+            if destination.exists():
+                raise ValueError(f"Choose a new --output file: {destination} already exists")
+            safe_io.atomic_write_bytes(destination, package.encode(), replace=False)
+            print(destination)
+        if args.verb == "test":
+            _test(package, args.browser)
+        return 0
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        print(f"FIX: {error}")
+        return 1

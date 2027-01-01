@@ -6,7 +6,7 @@ import time
 from ..broker import BrokerNotRunning, BrokerUnavailable, OtherCopyBusy
 from ..hermes import api, host
 from ..hermes.declare import rpc
-from ..system import engine_check, fingerprint, flags, host_os, node_discovery, paths
+from ..system import engine_check, engines, fingerprint, flags, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import (
     prepared_copies,
@@ -117,6 +117,7 @@ def rpc_status(ctx):
                 "private_experiments": True,
                 "flags": list(selected.enabled),
                 "default_engine": selected.engine,
+                "engine_choices": engines.choices(selected.engine),
                 "profile": studio_profile.describe(host.profile_home()),
             }
             return answer

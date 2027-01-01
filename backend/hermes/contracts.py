@@ -8,12 +8,11 @@ what they accept.
 from __future__ import annotations
 
 import copy
-import json
 import os
 import re
 from functools import lru_cache
 
-from ..system import paths
+from ..system import engine_check, paths
 
 PREFIX = "chromatic_"
 TOOLSET = "chromatic"
@@ -47,7 +46,7 @@ ENGINE_ONLY = frozenset({"emulator_smoke"})
 
 @lru_cache(maxsize=1)
 def pinned_tools() -> tuple[dict, ...]:
-    return tuple(json.loads(paths.PINNED_TOOLS.read_text())["tools"])
+    return tuple(engine_check.bundled_tools())
 
 
 def agent_tools() -> tuple[dict, ...]:

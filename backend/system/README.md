@@ -117,16 +117,18 @@ and operations with reviewed names, input fields and roles. Hermes exposes one `
 and narrows its choices to the bound release and current project state. Only the host can call the
 open operation. No worker supplies its own prompt, skills, tools or executable paths at runtime.
 
-The broker reads `<dependency cache>/engine-packages/<package SHA-256>/worker.mjs`.
-It verifies the script against the registered digest, stages those bytes read-only
-and checks the live MCP contract on each call. Bubblewrap on Linux and sandbox-exec on macOS restrict
+The [SDK](../../sdk/README.md) and host share `extensions/`. Its manifests describe an engine,
+a player or both. Packages contain named, hashed files. The workspace registry publishes exact
+versions together after checking all dependencies. Only New Game can pick an installed release.
+The broker stages verified modules read-only with the host transport and checks the live MCP
+contract on each call. The original single-file test adapter supplies its own transport. Bubblewrap on Linux and sandbox-exec on macOS restrict
 access to system runtime files, the staged worker, a private temporary folder and one game's `data/`.
 Only that data folder and temporary storage are writable. Network, hardware, the host card and other games
 are unavailable. Missing isolation stops the call. The two trusted first-party adapters still run the
 compiler, emulator and local preview using their existing host permissions. Their package verification
 and chat policies do not provide this OS sandbox.
 
-`backend/game/platforms.py` validates cartridge output and portable artifacts in the host. The Game Boy
+`backend/game/platforms.py` validates cartridge output. `backend/game/portable_build.py` verifies portable artifacts and matches the recorded player. The Game Boy
 player owns its controls, save and recording modules and demo source in `player/gb/`. Device approval
 stays in the host. The test-only story engine in `tests/backend/broker/test_portable.py` exercises
 creation, restart, inspection, building, play and stepping without a cartridge or a Game Boy tool.

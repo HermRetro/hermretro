@@ -1,0 +1,17 @@
+{
+  "api": 1,
+  "id": "example.arcade",
+  "version": "1.0.0",
+  "name": "Arcade",
+  "project": "arcade",
+  "targets": [
+    { "platform": "example.screen", "artifact": "level", "suffix": ".level", "player": "bundled" }
+  ],
+  "operations": [
+    { "role": "create", "name": "create_game", "description": "Start a game by giving it a title.", "fields": {"title": "string"} },
+    { "role": "open", "name": "open_game", "description": "Reopen the game.", "fields": {} },
+    { "role": "inspect", "name": "inspect_game", "description": "Read the title and paddle speed.", "fields": {} },
+    { "role": "edit", "name": "set_speed", "description": "Set the paddle speed in pixels per frame, from 1 to 8.", "fields": {"speed": "integer"} },
+    { "role": "build", "name": "build_game", "description": "Build a playable level.", "fields": {} }
+  ]
+}

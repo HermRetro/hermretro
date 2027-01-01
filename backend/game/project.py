@@ -153,7 +153,7 @@ def game_kind(root: Path) -> str | None:
     if found is not None:
         return project_format(found.name)
     recorded = json_object(Path(root) / "game.json").get("kind")
-    return recorded if recorded in KINDS or recorded in engine_api.CATALOG.formats.values() else None
+    return recorded if recorded in KINDS or recorded in engine_api.catalog().formats.values() else None
 
 
 def project_kind(root: Path) -> str:

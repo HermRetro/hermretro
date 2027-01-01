@@ -11,7 +11,7 @@ from ..hermes import host
 from ..hermes.declare import rpc
 from ..system import engines
 from . import captures as player_captures
-from . import clips, frame, server as player_server, skins
+from . import clips, frame, portable, server as player_server, skins
 from .preview import PreviewExport
 
 logger = host.logger
@@ -147,6 +147,9 @@ def rpc_player(ctx):
             entry = host.registry().get(identifier) or {}
             if "previewSince" in params or "previewAt" in params:
                 return _explicit_preview(params, entry, identifier, root, title)
+            playback = game.portable_build.playback(root, entry.get("lastBuild"))
+            if playback:
+                return portable.response(player_server.get_server(host.game_root), identifier, title, playback)
             direct = game.direct_play.playable(root, entry.get("lastBuild"))
             if direct is None and not game.play.plays_in_shell(root) and not game.project.has_web_export(root):
                 return {

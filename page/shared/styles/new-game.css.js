@@ -7,6 +7,8 @@ export const NEW_GAME_CSS = `
 .cs-b-new .cs-title { margin: 0; text-align: center; }
 .cs-b-new .cs-b-comp { margin: 0; max-width: none; width: 100%; }
 .cs-b-new .cs-b-comp textarea { max-height: 220px; min-height: 66px; }
+.cs-b-engine { align-items: center; color: var(--ui-text-tertiary); display: flex; font-size: 12px; gap: 8px; }
+.cs-b-engine select { background: var(--ui-bg-secondary); border: 1px solid var(--ui-stroke-secondary); border-radius: 6px; color: var(--ui-text-primary); font: inherit; min-width: 0; padding: 4px 6px; }
 .cs-b-opts { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
 @container (max-width: 560px) { .cs-b-opts { grid-template-columns: 1fr; } }
 .cs-b-opt { align-items: flex-start; background: transparent; border: 0; box-shadow: inset 0 0 0 1px var(--ui-stroke-secondary); color: inherit; cursor: pointer; display: flex; font: inherit; gap: 10px; padding: 12px 14px; text-align: left; }

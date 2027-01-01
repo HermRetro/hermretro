@@ -90,16 +90,25 @@ def of(engine: str | None) -> Engine:
         return UNCHOSEN
     if engine in PROFILES:
         return PROFILES[engine]
-    release = engine_api.CATALOG.portable.get(engine)
+    release = engine_api.catalog().portable.get(engine)
     if release:
         return Engine(
-            release.id,
+            release.display_name or release.id,
             release.project,
             frozenset({"engine_call"}),
             release=release,
             new_project="chromatic_engine_call",
         )
     return UNCHOSEN
+
+
+def choices(default: str) -> list[dict]:
+    """Only the configured studio profile and installed local engines can start a new chat."""
+    releases = engine_api.catalog().portable.values()
+    return [
+        {"name": of(default).name, "pin": None},
+        *({"name": m.display_name or m.id, "pin": m.pin()} for m in releases),
+    ]
 
 
 def for_creation(engine: str | None, kind: str) -> str | None:
@@ -557,7 +566,7 @@ HOST_TOOLS = frozenset(
 
 
 def visible(engine: str | None, name: str) -> bool:
-    if engine in engine_api.CATALOG.portable:
+    if engine in engine_api.catalog().portable:
         return name in {"chromatic_engine_call", "tool_call", "tool_search", "tool_describe", "clarify", "todo"}
     if name.startswith("chromatic_"):
         return name[10:] in of(engine).tools
@@ -565,7 +574,7 @@ def visible(engine: str | None, name: str) -> bool:
 
 
 def guide(engine: str | None, name: str) -> bool:
-    if engine in engine_api.CATALOG.portable or not name.startswith("hermretro:"):
+    if engine in engine_api.catalog().portable or not name.startswith("hermretro:"):
         return False
     skill = name.partition(":")[2]
     chosen = of(engine)

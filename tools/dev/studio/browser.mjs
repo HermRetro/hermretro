@@ -8,10 +8,10 @@ import { stress } from './stress.mjs'
 import { timeReopen } from './time_reopen.mjs'
 import { timeSetup } from './time_setup.mjs'
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
-import os from 'node:os'
+import { chromiumPath } from './chromium.mjs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
@@ -29,18 +29,6 @@ const VIEWPORT = { width: 1440, height: 900 }
 const DECISIONS = 'hermes.desktop.pluginDecisions.v2'
 const errors = []
 
-function chromiumPath() {
-  const own = chromium.executablePath()
-  if (existsSync(own)) return own
-  const cache = process.env.PLAYWRIGHT_BROWSERS_PATH || (process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright') : path.join(os.homedir(), '.cache', 'ms-playwright'))
-  const inside = process.platform === 'darwin'
-    ? ['chrome-mac-arm64', 'chrome-mac'].flatMap(folder => [`${folder}/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`, `${folder}/Chromium.app/Contents/MacOS/Chromium`])
-    : ['chrome-linux64/chrome', 'chrome-linux/chrome']
-  const folders = existsSync(cache) ? readdirSync(cache).filter(name => /^chromium-\d+$/.test(name)).sort((a, b) => Number(b.slice(9)) - Number(a.slice(9))) : []
-  for (const folder of folders) for (const file of inside) if (existsSync(path.join(cache, folder, file))) return path.join(cache, folder, file)
-  throw new Error(`no Chromium for Playwright\nFIX: cd ${desktop} && npx playwright install chromium`)
-}
-
 async function signIn(page) {
   const { stdout } = await run('hermes', ['webapp', '--no-open', '--skip-build'], { env: process.env, encoding: 'utf8' })
   const link = stdout.match(/http:\/\/127\.0\.0\.1:\d+\/webapp\/launch#\S+/)?.[0]
@@ -52,7 +40,7 @@ async function signIn(page) {
 
 const accelerated = process.argv[4] === '--gpu'
 const browser = await chromium.launch({
-  headless: true, executablePath: chromiumPath(),
+  headless: true, executablePath: chromiumPath(chromium, desktop),
   args: accelerated ? ['--enable-gpu', '--use-angle=vulkan'] : []
 })
 

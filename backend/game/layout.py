@@ -98,7 +98,7 @@ CHANGELOG_HEAD = "# Changelog\n"
 def source_folders(root: Path) -> tuple[str, ...]:
     """The folders that hold a game's source, by its kind (``project.game_kind``)."""
     kind = game_kind(root)
-    if kind in engine_api.CATALOG.formats.values():
+    if kind in engine_api.catalog().formats.values():
         return ("data",)
     return C_SOURCE_FOLDERS if kind == "gbdk" else SOURCE_FOLDERS
 

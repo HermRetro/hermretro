@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "id": "example.arcade-player",
+  "version": "1.0.0",
+  "name": "Arcade Player",
+  "formats": [{ "platform": "example.screen", "artifact": "level", "suffix": ".level" }],
+  "width": 160,
+  "height": 144,
+  "fps": 60
+}

@@ -15,6 +15,7 @@ from ..game import (
     layout_check,
     ownership,
     play,
+    portable_build,
     project,
     release,
     game_cover,
@@ -71,6 +72,11 @@ def artifacts_for(
     """The game's ROM and what its player plays (``build_output.build_artifacts``), and when it was built. A game the
     player's shell plays (installed from a link, or kept from one) has only the ROM the shell plays (``play``), never
     another file found in ``build/``: none when that ROM changed or is gone."""
+    portable = portable_build.playback(root, last)
+    if portable:
+        built = project.timestamp(last.get("t"))
+        web = {"sha256": portable.sha, "buildId": portable.identity, "builtAt": int(built)}
+        return {"rom": None, "webExport": True, "web": web}, built
     if play.plays_in_shell(root):
         artifacts = play.shell_artifacts(root, {"rom": None, "webExport": False, "web": None})
         return artifacts, (artifacts["rom"] or {}).get("builtAt")

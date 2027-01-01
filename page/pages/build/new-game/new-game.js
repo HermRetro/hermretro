@@ -4,6 +4,7 @@ import { ProviderNotice } from '#pages/build/composer/provider-notice.js'
 import { sameStudio } from '#pages/build/chat/rom.js'
 import { newGameDraft } from '#areas/models/index.js'
 import { RomChip, RomPicker } from './rom-picker.jsx'
+import { EnginePicker } from './engine-picker.jsx'
 
 // The two ways to start, as the backend tells the agent (backend/library/gateway/hooks.py build context): keep the words in step.
 const NEW_GAME_MODES = [
@@ -13,22 +14,24 @@ const NEW_GAME_MODES = [
 
 /** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
  *  the idea; only then is the draft cleared. */
-export function BuildNewGame({ ctx, onStart, modelReady = false, options, picker = null, updating = false, canAttachRom = null }) {
+export function BuildNewGame({ ctx, onStart, modelReady = false, options, picker = null, updating = false, canAttachRom = null, engineChoices = [] }) {
   const { value, attachment, starting, edit, clear } = newGameDraft(ctx)
   const draft = useValue(value)
-  const idea = draft.idea
+  const { idea, engineRelease } = draft
+  const missing = engineRelease && !engineChoices.some(item => item.pin?.sha256 === engineRelease.sha256)
   // A saved draft or default may predate the flag. Keep the preference, but only start a visible mode.
-  const guided = useFlag('guided')
+  const guided = useFlag('guided') && !engineRelease
   const mode = guided && draft.plan ? 'plan' : 'build'
   const setIdea = value => edit({ idea: value })
   const setMode = value => edit({ plan: value === 'plan' })
   const busy = useValue(starting)
   const box = useRef(null)
   const selected = useValue(attachment)
-  const allowRom = canAttachRom && mode === 'build'
-  const rom = selected && sameStudio(selected) && mode === 'build' && canAttachRom !== false ? selected : null
+  const allowRom = !engineRelease && canAttachRom && mode === 'build'
+  const rom = !engineRelease && selected && sameStudio(selected) && mode === 'build' && canAttachRom !== false ? selected : null
   const blocked = busy ? 'Starting…' : updating ? 'hermretro is updating. You can start in a moment.'
     : !onStart || (rom && !allowRom) ? 'Connecting…'
+    : missing ? 'Choose an installed engine'
     : options?.isPending || options?.isFetching ? 'Checking models…'
     : !modelReady ? 'Choose an available model' : !idea.trim() && !rom ? 'Enter a game idea' : ''
   const ready = !blocked
@@ -59,7 +62,7 @@ export function BuildNewGame({ ctx, onStart, modelReady = false, options, picker
     progress(0)
 
     try {
-      if ((await onStart({ idea, name: '', plan: mode === 'plan', rom, onProgress: progress })) === true) {
+      if ((await onStart({ idea, name: '', plan: mode === 'plan', rom, onProgress: progress, engineRelease })) === true) {
         clear(draft)
         if (attachment.get() === rom) attachment.set(null)
       } else if (rom) {
@@ -86,6 +89,10 @@ export function BuildNewGame({ ctx, onStart, modelReady = false, options, picker
       jsxs('div', {
         className: 'cs-b-comp',
         children: [
+          jsx(EnginePicker, {
+            choices: engineChoices, release: engineRelease, missing, disabled: busy || updating || Boolean(rom),
+            choose: pin => edit({ engineRelease: pin })
+          }),
           rom && jsx(RomChip, { rom, busy, ready, remove: () => attachment.set(null), retry: start }),
           jsx('textarea', {
             'aria-label': 'Your game idea',

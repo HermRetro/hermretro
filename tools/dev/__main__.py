@@ -1,5 +1,6 @@
 """python tools/dev <command>: the development loop against the Hermes on this machine.
 
+  engine VERB       create, validate, test, package, install or list local engines and players
   setup             make this checkout ready: the pinned npm tools (page and engine) and ruff (does only what
                     is missing)
   bounded -- CMD    run one local test or build in a memory-limited Linux scope, from the checkout root
@@ -469,6 +470,9 @@ def parser() -> argparse.ArgumentParser:
         prog="python tools/dev", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     commands = top.add_subparsers(dest="command", required=True)
+    from tools.dev import engine
+
+    engine.register(commands)
     commands.add_parser("setup").set_defaults(run=cmd_setup)
     bounded = commands.add_parser("bounded")
     bounded.add_argument("argv", nargs=argparse.REMAINDER, help="-- COMMAND [ARG ...]")

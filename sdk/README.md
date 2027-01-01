@@ -1,0 +1,67 @@
+# Build a HermRetro engine or player
+
+The experimental local SDK lives in a HermRetro fork. A package can supply authoring operations, a player, or both. An engine can target a new platform without adding a branch to the studio. It must be able to build its output inside the worker sandbox. To play it, include or reference a compatible player.
+
+## Try the starter
+
+Use Python 3.11+, Node.js 22+ and Bubblewrap on Linux or sandbox-exec on macOS. Run from the fork root.
+
+```sh
+python tools/dev engine create star-catcher
+python tools/dev engine validate star-catcher
+python tools/dev engine test star-catcher
+python tools/dev engine package star-catcher
+```
+
+The editable copy lives in `engines/star-catcher/`. The last command writes `engines/star-catcher.hre`. Both stay out of Git by default. Use `create NAME --workspace PATH` to work elsewhere and pass the full folder path to later commands. Choose a new `package --output PATH` to avoid overwriting a previous release.
+
+The test starts a broker in a temporary workspace and calls create, inspect, the first edit if present and build. It uses sample inputs of `"Trial"`, `2` and `true`. Keep these valid for the smoke test. On a Linux desktop use `python tools/dev bounded -- python tools/dev engine test star-catcher`. Add `--browser` for actual frame, pause and restart checks with Playwright and Chromium from a local Hermes Desktop checkout. Set `HERMES_SOURCE` if that checkout lives outside `~/.hermes/hermes-agent`.
+
+## Install a local release
+
+Only install packages from a trusted source. Hashes check integrity. They do not verify an author's identity. Installation reads data without launching a package. A selected engine can change the game's data, and its descriptions and tool results are visible to the agent.
+
+```sh
+python tools/dev engine install engines/star-catcher.hre
+python tools/dev engine list
+```
+
+Commands use the current HermRetro data directory. Pass `--home PATH` to target a particular studio workspace. Reopen New Game in that workspace, choose Star Catcher and ask for a game with a fast paddle. Play the finished build from Games. Move with the arrow keys. After losing three lives press Z to play again.
+
+Install either a folder or a packaged snapshot. Changes in a source folder never change a running game. Raise the changed component's version before installing new contents. A different player pin also changes its engine. The last installed version is offered for new games. Existing games keep their exact versions. Reinstall the same package to repair missing or changed files.
+
+## Share a player
+
+```sh
+python tools/dev engine create screen --player-only
+python tools/dev engine install screen
+python tools/dev engine list
+python tools/dev engine create another-game --use-player PLAYER_SHA256
+python tools/dev engine test another-game
+```
+
+Replace `PLAYER_SHA256` with the last field on the installed player's line. The example engine writes one byte to a `.level` file. Use a player that understands that format. The engine-only package requires the exact player at installation. For a new format, edit the declarations and implementations together.
+
+## Files and contracts
+
+| File | Responsibility |
+| --- | --- |
+| [engine.json](templates/arcade/engine.json) | Release, project format, outputs and operation schemas |
+| [engine/worker.mjs](templates/arcade/engine/worker.mjs) | Named exports for declared operations. Use relative imports for helpers. |
+| [player.json](templates/arcade/player.json) | Accepted formats, canvas width and height, frame rate |
+| [player/player.mjs](templates/arcade/player/player.mjs) | Self-contained renderer. Optional sibling `player.wasm` supplies WebAssembly bytes. |
+| [runtime/worker.mjs](runtime/worker.mjs) | Host-owned transport staged with the worker |
+
+Use API `1`, namespaced lowercase IDs and immutable version strings starting with a digit. The studio reserves `hermretro.*` and `modretro.*`. Each target has a platform, artifact type, unique lowercase suffix and player. Use `"player": "bundled"` for the included player or an object with its exact `id`, `version` and `sha256`. The player must advertise the same platform, artifact and suffix. The first returned output is the Desktop play target.
+
+An operation exports `function name(data, inputs)` or its async equivalent. All declared fields are required and have type `string`, `integer` or `boolean`. Each call starts a fresh worker. Keep state under the supplied data directory. The host owns project metadata, file selection and reopen. The worker gets temporary scratch space, no network or hardware, and 30 seconds per operation. Reserve stdout for the host transport.
+
+- `create` returns an object with a nonempty `title`.
+- `open` takes no fields. The host calls it before subsequent operations.
+- `inspect` returns the current game state. Optional `edit` changes it and invalidates the previous build.
+- `build` writes files directly under the data directory. Return `{ output: "game.level" }` or an ordered `outputs` array of file names. The host verifies each file and records its digest and player.
+- Optional `play` and `step` operations run in the authoring worker on a verified build. Desktop playback uses the separate player.
+
+Export `createPlayer(gameBytes, wasmBytes)` from the player. It receives a Uint8Array and either a Uint8Array or null. Return an object with `step(buttons)` producing one full RGBA Uint8ClampedArray in row order. Both calls may be async. Buttons are held names from `up down left right a b start select`. The worker has no DOM or Desktop bridge. Use a canvas up to 1024 by 1024 at 1–120 frames per second. Audio, persistent saves, native compilers and custom device access are outside this API.
+
+Package files must be regular, unlinked files. Each component has up to 512 files. Combined contents are limited to 20 MiB and the encoded archive to 32 MiB. Keep tests, credentials, dependency caches and source assets outside the runtime folders. The [shared validator](../backend/system/extensions/manifests.py) and [package reader](../backend/system/extensions/packages.py) define the supported fields and limits.

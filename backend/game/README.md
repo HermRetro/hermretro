@@ -1,5 +1,7 @@
 # backend/game
 
+For local engines, `portable_build.py` verifies declared build outputs and resolves the primary artifact to its exact installed player for the library and loopback server.
+
 One game on disk, as the broker, gateway and player read it: its project, card, layout, releases, playback and saves.
 The [library](../library/README.md) keeps the registry of games and the shelf; installing, publishing, building and
 Install on Chromatic keep their records in their own features' root halves. The

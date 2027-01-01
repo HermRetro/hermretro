@@ -16,7 +16,7 @@ def rpc_build(ctx):
     """The Build page's game ↔ conversation binding. Params use ``stored`` (a stored session id), never
     ``session_id``: the gateway would authorize that as a live session and refuse the whole call.
       {action: "prepare"}                        wait out an active Hermes plugin install before session creation or resume
-      {action: "start", stored, name?, plan?}     a New Game conversation, before its project exists
+      {action: "start", stored, name?, plan?, engineRelease?}   a New Game conversation, before its project exists
       {action: "bind", game, stored, replace?}    give a game its conversation (replace: the removed one's id)
       {action: "cancel", stored}                  forget a New Game conversation that made nothing
       {action: "unbind", game, stored}            stop editing: the game lets go of its conversation
@@ -46,7 +46,14 @@ def rpc_build(ctx):
             here = host.profile_identity()
             registry = host.registry()
             if action == "start":
-                record = registry.build_start(stored, here, params.get("name"), params.get("plan"), bindings.kind)
+                record = registry.build_start(
+                    stored,
+                    here,
+                    params.get("name"),
+                    params.get("plan"),
+                    bindings.kind,
+                    engine_release=params.get("engineRelease"),
+                )
                 return {"ok": True, "pending": {key: record[key] for key in ("storedId", "name", "createdAt")}}
             if action == "bind":
                 entry = registry.bind(str(params.get("game") or ""), stored, here, replace=params.get("replace"))

@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 from unittest.mock import patch
 
-from backend.broker import portable, worker_sandbox
+from backend.broker import portable_worker, worker_sandbox
 from backend.broker.lane import Denied
 from backend.game import game_card, project
 from backend.hermes import catalog, host, scope, workflow, chat_state
@@ -106,7 +106,7 @@ class Portable(BrokerCase):
             operations=OPS,
         )
         self.enterContext(patch.object(api, "CATALOG", api.Registry(api.ORIGINAL, api.V3, self.release)))
-        self.package = portable.package(self.release)
+        self.package = portable_worker.package(self.release)
         self.package.parent.mkdir(parents=True)
         self.package.write_text(script)
         self.profile = host.profile_identity()

@@ -109,7 +109,7 @@ export function PlayerStage({ game, gameError, player, visible, ready = false, r
         }, 'slow') : jsx(Starting, { game }, 'starting'),
         jsx(
           SandboxedFrame,
-          { onLoad, ref: frameRef, sandbox: 'allow-scripts allow-downloads', src: query ? `${data.url}?${query}` : data.url, title: `${game.title} in ModRetro's Chromatic player` },
+          { onLoad, ref: frameRef, sandbox: 'allow-scripts allow-downloads', src: query ? `${data.url}?${query}` : data.url, title: data.player ? `${game.title} in ${data.player.id}` : `${game.title} in ModRetro's Chromatic player` },
           frameKey
         )
       ]

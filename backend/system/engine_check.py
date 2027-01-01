@@ -9,6 +9,16 @@ from pathlib import Path
 from . import engine_tree, paths
 
 
+def bundled_tools() -> list[dict]:
+    """The legacy toolset is optional in a studio with no bundled runtime."""
+    try:
+        return json.loads(paths.PINNED_TOOLS.read_text())["tools"]
+    except FileNotFoundError:
+        if paths.ENGINE_ROOT.exists():
+            raise
+        return []
+
+
 @lru_cache(maxsize=1)
 def verify_engine() -> dict:
     return check_bundled_engine()

@@ -365,8 +365,12 @@ class Registry:
     def binding_for(self, profile: str | None, ids, *, snapshot: dict | None = None) -> tuple[str | None, dict | None]:
         return bindings.binding_for(self, profile, ids, snapshot)
 
-    def build_start(self, stored: str, profile: str | None, name=None, plan=False, kind=lambda: "gbstudio") -> dict:
-        return bindings.build_start(self, stored, profile, name, plan, kind, max_pending=MAX_PENDING)
+    def build_start(
+        self, stored: str, profile: str | None, name=None, plan=False, kind=lambda: "gbstudio", *, engine_release=None
+    ) -> dict:
+        return bindings.build_start(
+            self, stored, profile, name, plan, kind, max_pending=MAX_PENDING, engine_release=engine_release
+        )
 
     def chat_kind(self, profile: str | None, stored: str, kind) -> str | None:
         return bindings.chat_kind(self, profile, stored, kind, max_kept=MAX_CHAT_KINDS)

@@ -22,12 +22,13 @@ export function newGameDraft(ctx) {
     const saved = stored(ctx, key)
     const value = atom({
       idea: typeof saved?.idea === 'string' ? saved.idea : '',
+      ...(saved?.engineRelease?.sha256 ? { engineRelease: saved.engineRelease } : {}),
       plan: typeof saved?.plan === 'boolean' ? saved.plan : START_PLAN.get()
     })
     const edit = change => {
       const next = { ...value.get(), ...change }
       value.set(next)
-      remember(ctx, key, next.idea || next.plan !== START_PLAN.get() ? next : null)
+      remember(ctx, key, next.idea || next.engineRelease || next.plan !== START_PLAN.get() ? next : null)
     }
     const clear = sent => {
       if (value.get() === sent) edit({ idea: '', plan: START_PLAN.get() })

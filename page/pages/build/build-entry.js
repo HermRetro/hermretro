@@ -32,6 +32,7 @@ export function Build({ shell }) {
   }
   const build = jsx(BuildPage, {
     ctx: shell.ctx,
+    engineChoices: shell.status.data?.engine_choices,
     canAttachRom: shell.retainingBuild || !shell.status.data ? null : shell.status.data.default_engine === 'gbstudio',
     hardwareOn: shell.hardwareOn,
     games,

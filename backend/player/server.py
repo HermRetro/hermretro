@@ -20,7 +20,7 @@ from urllib.parse import unquote, urlsplit
 from ..toolchain import player_runtime
 from .. import game, library
 from ..system import paths
-from . import skins
+from . import portable, skins
 from .assets import ANNOTATION_FILE, ANNOTATION_VERSION, annotation_snapshot, export_file
 from .capture_upload import MAX_FORM, UploadBudget, UploadError, form_boundary, read_capture
 from .captures import (
@@ -321,6 +321,8 @@ class _Handler(GuestRoutes):
             if routed is None:
                 return
             identifier, root, rel = routed
+            if rel.startswith("portable-"):
+                return portable.serve(self, player, identifier, root, rel)
             if rel.startswith(ANNOTATION_MOUNT + "/"):
                 annotation = rel[len(ANNOTATION_MOUNT) + 1 :]
                 if not annotation.startswith("binjgb-"):

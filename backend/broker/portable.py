@@ -1,8 +1,7 @@
-"""Experimental single-file engines. The host owns the card, descriptor, lifecycle and output receipts."""
+"""Portable project operations. The host owns the card, descriptor, lifecycle and output receipts."""
 
 from __future__ import annotations
 
-import hashlib
 import os
 from pathlib import Path
 import stat
@@ -11,12 +10,8 @@ import time
 import uuid
 
 from ..system import engine_api, engines, paths, safe_io
-from .engine import EngineProcess
+from . import portable_worker
 from .lane import Denied
-
-
-def package(release: engine_api.Manifest) -> Path:
-    return paths.deps_root() / "engine-packages" / release.sha256 / "worker.mjs"
 
 
 def _check_data(folder: Path):
@@ -34,50 +29,25 @@ def _check_data(folder: Path):
 
 
 def _run(node, release, folder, op, inputs):
-    raw, _ = safe_io.read_nofollow(package(release), max_bytes=8 << 20)
-    if hashlib.sha256(raw).hexdigest() != release.sha256:
-        raise Denied("ENGINE_PIN_MISMATCH", engines.RECOVERY)
     _check_data(folder)
-    # Stage exactly the bytes checked above. Never load dependencies or a launcher from the project.
-    with tempfile.TemporaryDirectory(prefix="hermretro-worker-") as temp:
-        root = Path(temp).resolve()
-        (root / "scripts").mkdir()
-        (root / "scripts/start-mcp.mjs").write_bytes(raw)
-        scratch = root / "scratch"
-        scratch.mkdir()
-        with EngineProcess(root, node=node, sandbox=(folder, scratch), env={}) as worker:
-            live = worker.request("tools/list", {}, timeout=15)
-            if live.get("nextCursor") or engine_api.contract_digest(live.get("tools")) != release.contract:
-                raise Denied("ENGINE_PIN_MISMATCH", engines.RECOVERY)
-            if op.role != "create":
-                reopen = next(o for o in release.operations if o.role == "open")
-                _call(worker, reopen.name, {})
-            result = _call(worker, op.name, inputs)
+    result = portable_worker.run(node, release, folder, op, inputs)
     _check_data(folder)
     return result
 
 
-def _call(worker, name, inputs):
-    result = worker.call_tool(name, inputs, timeout=30)
-    data = result.get("structuredContent")
-    if result.get("isError") or not isinstance(data, dict) or data.get("success") is not True:
-        raise Denied("ENGINE_OPERATION_FAILED", "The engine did not confirm the operation.")
-    return data
-
-
 def _playable(registry, root, release):
-    from ..game import platforms
+    from ..game import portable_build
 
     build = (registry.entry_for(str(root)) or {}).get("lastBuild", {})
     if build.get("ok") and build.get("engineRelease") == release.pin():
         for record in build.get("artifacts", []):
-            if platforms.portable_artifact(root, release, Path(record["path"]).name) == record:
+            if portable_build.artifact(root, release, Path(record["path"]).name) == record:
                 return
     raise Denied("BUILD_REQUIRED", "Build this game before playing.")
 
 
 def _execute(broker, lane, access, root, arguments):
-    from ..game import game_card, platforms
+    from ..game import game_card, portable_build
 
     release = access.release
     op = release.operation(arguments)
@@ -104,10 +74,10 @@ def _execute(broker, lane, access, root, arguments):
     else:
         data = _run(broker.node, release, folder, op, inputs)
     if op.role == "build":
-        output = platforms.portable_artifact(root, release, data.get("output"))
-        build = {"ok": True, "t": time.time(), "engineRelease": release.pin(), "artifacts": [output]}
+        outputs = portable_build.outputs(root, release, data)
+        build = {"ok": True, "t": time.time(), "engineRelease": release.pin(), "artifacts": outputs}
         broker.games.upsert(str(root), build=build)
-        data["artifacts"] = [output]
+        data["artifacts"] = outputs
     elif op.role == "edit":
         broker.games.upsert(str(root), build={"ok": False, "t": time.time()})
     return {"structuredContent": data}

@@ -1,5 +1,7 @@
 # Build
 
+New Game shows the configured profile and locally installed engines in `new-game/engine-picker.jsx`. The workspace draft retains the exact local release and Build records it before sending the first prompt.
+
 **Shows:** one game, one conversation with the agent (`build-page.js`): the game switcher, the Builds menu and
 Contributions in the header (`header/`), the transcript (`transcript/`), the message box (`composer/`), the player popup
 launched from the reply (`player/`), the art popup (`viewer/`), the image cache (`assets/`), a helper's chat beside the
