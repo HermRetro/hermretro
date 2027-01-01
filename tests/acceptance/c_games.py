@@ -33,6 +33,9 @@ TESTS = [
     "tests/engine/c-real/c-pieces-data-real.test.mjs",
     "tests/engine/c-real/c-sample-game-real.test.mjs",
 ]
+# These are whole Node runs. Each cartridge test still has its own five-minute
+# deadline. CG3 builds both the source Studio cartridge and its V3 translation.
+SUITE_MINUTES = {"CG1": 15, "CG2": 35, "CG3": 40}
 ENGINE_PACKAGES = ROOT / "tools" / "npm" / "node_modules"
 
 
@@ -86,14 +89,21 @@ def _run_compiler_cases(suite, case, description, tests):
         "--test-timeout=300000",
         *tests,
     ]
-    done = subprocess.run(
-        command,
-        cwd=ROOT,
-        env={**os.environ, "GB_STUDIO_TOOLCHAIN_ROOT": str(toolchain)},
-        capture_output=True,
-        text=True,
-        timeout=900,
-    )
+    minutes = SUITE_MINUTES[case]
+    try:
+        done = subprocess.run(
+            command,
+            cwd=ROOT,
+            env={**os.environ, "GB_STUDIO_TOOLCHAIN_ROOT": str(toolchain)},
+            capture_output=True,
+            text=True,
+            timeout=minutes * 60,
+        )
+    except subprocess.TimeoutExpired as error:
+        # TimeoutExpired keeps partial output as bytes even in text mode.
+        lines = (error.stdout or b"").decode(errors="replace").splitlines()
+        recent = "\n".join(line[:300] for line in lines[-8:])
+        raise AssertionError(f"{case} exceeded {minutes} minutes. Last compiler results:\n{recent}") from error
     output = done.stdout + done.stderr
     counts = {key: int(value) for key, value in re.findall(r"^ℹ (pass|fail|skipped) (\d+)$", output, re.M)}
     suite.check(

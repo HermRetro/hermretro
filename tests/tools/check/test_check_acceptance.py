@@ -1,5 +1,6 @@
 import ast
 import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -12,7 +13,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from check import acceptance, common, dev_toolchain, impact
 from backend.system import paths
 from tests.acceptance import c_games
-from tests.acceptance.fixture import toolchain_home
+from tests.acceptance.fixture import RUN_SECONDS, toolchain_home
 from tests.support import isolated_home
 
 
@@ -29,6 +30,29 @@ class CompilerCoverage(unittest.TestCase):
         all_v3 = [p.relative_to(ROOT).as_posix() for p in ROOT.glob("tests/engine/c-real/c-v3-*.test.mjs")]
         self.assertCountEqual(runtime + studio, all_v3)
         self.assertTrue(set(original).isdisjoint(all_v3))
+
+    def test_v3_gets_more_time_without_relaxing_individual_cartridge_checks(self):
+        suite = mock.Mock(node="node")
+        result = subprocess.CompletedProcess([], 0, stdout="ℹ pass 1\nℹ fail 0\nℹ skipped 0\n", stderr="")
+        with (
+            mock.patch.object(c_games.paths, "setup_root", return_value=Path("/toolchain")),
+            mock.patch.object(c_games.subprocess, "run", return_value=result) as run,
+        ):
+            c_games.check_c_build(suite)
+        original, runtime, studio = run.call_args_list
+        self.assertEqual(original.kwargs["timeout"], 900)
+        for call in (runtime, studio):
+            self.assertGreater(call.kwargs["timeout"], original.kwargs["timeout"])
+            self.assertIn("--test-timeout=300000", call.args[0])
+
+    def test_timeout_names_the_suite_and_last_reported_cartridge(self):
+        stopped = subprocess.TimeoutExpired(["node"], 900, output=b"last completed cartridge\n")
+        with (
+            mock.patch.object(c_games.paths, "setup_root", return_value=Path("/toolchain")),
+            mock.patch.object(c_games.subprocess, "run", side_effect=stopped),
+            self.assertRaisesRegex(AssertionError, r"(?s)CG2 exceeded .*last completed cartridge"),
+        ):
+            c_games._run_compiler_cases(mock.Mock(node="node"), "CG2", "runtime", ["runtime.test.mjs"])
 
 
 class AcceptanceEnvironment(unittest.TestCase):
@@ -91,18 +115,37 @@ class AcceptanceParts(unittest.TestCase):
         (self.home.base / "toolchain").mkdir()
         for target, name, value in (
             (acceptance, "ROOT", self.home.base),
-            (acceptance, "acceptance_env", lambda paths: ({}, self.home.base / "toolchain")),
             (sys, "path", list(sys.path)),
         ):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
 
-    def suite_command(self, parts):
-        ran = mock.Mock(return_value=SimpleNamespace(returncode=0, stdout="PASS E1 one broker\n", stderr=""))
-        with mock.patch.object(acceptance, "run", ran):
+    def suite_call(self, parts, *, ci=False):
+        result = SimpleNamespace(returncode=0, stdout="PASS E1 one broker\n", stderr="")
+        env = {"GITHUB_ACTIONS": "true"} if ci else {}
+        with (
+            mock.patch.object(acceptance, "acceptance_env", return_value=(env, self.home.base / "toolchain")),
+            mock.patch.object(acceptance, "run", return_value=result) as local,
+            mock.patch.object(acceptance.subprocess, "run", return_value=result) as actions,
+        ):
             self.assertEqual(acceptance.check_acceptance(SimpleNamespace(part=parts)), "1 passed")
-        return ran.call_args.args[0]
+        return (actions if ci else local).call_args
+
+    def suite_command(self, parts):
+        return self.suite_call(parts).args[0]
+
+    def test_only_runs_including_the_compiler_get_the_longer_deadline(self):
+        for ci in (False, True):
+            for parts in ([], ["compiler"], ["play", "compiler"], ["author"], ["repeat"], ["play"]):
+                with self.subTest(ci=ci, parts=parts):
+                    timeout = self.suite_call(parts, ci=ci).kwargs["timeout"]
+                    if not parts or "compiler" in parts:
+                        self.assertEqual(timeout, (85 if ci else 40) * 60)
+                        self.assertGreaterEqual(timeout, max(c_games.SUITE_MINUTES.values()) * 60)
+                        self.assertLess(timeout, RUN_SECONDS)
+                    else:
+                        self.assertEqual(timeout, 30 * 60)
 
     def test_a_named_part_reaches_the_suite(self):
         self.assertEqual(

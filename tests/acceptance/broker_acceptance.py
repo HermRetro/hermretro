@@ -234,8 +234,8 @@ def run(parts=tuple(PARTS)) -> int:
             os.environ,
             {
                 "HERMRETRO_WRITER_HANDOFF_SECONDS": str(HANDOFF),
-                # Its checks follow each chat's one worker through the run (O1, M3, I3, R0), which takes up to 15
-                # minutes on a slow Mac: the broker reclaims none while it runs.
+                # O1, M3, I3 and R0 follow each chat's worker across the run.
+                # Keep it alive even during the compiler suites.
                 "HERMRETRO_LANE_IDLE_SECONDS": str(RUN_SECONDS),
                 "HERMRETRO_LANE_PRESSURE_SECONDS": str(RUN_SECONDS),
             },

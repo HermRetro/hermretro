@@ -17,7 +17,7 @@ from backend.system import engine_check, fingerprint, host_os, node_discovery, p
 from tests.support import home_isolation
 
 HANDOFF = 3.0
-RUN_SECONDS = 3600  # longer than a run: the broker reclaims no worker while the suite runs
+RUN_SECONDS = 2 * 60 * 60  # longer than a run: the broker reclaims no worker while the suite runs
 OWNER_A = {"profile": "s01-profile", "conversation_id": "conv-A"}
 OWNER_B = {"profile": "s01-profile", "conversation_id": "conv-B"}
 OWNER_C = {"profile": "s01-profile", "conversation_id": "conv-C"}

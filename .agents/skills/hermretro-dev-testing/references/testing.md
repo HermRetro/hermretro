@@ -202,7 +202,9 @@ These tests are not engine files: adding one changes no manifest.
 
 The compiler group runs every `tests/engine/c-real/c-v3-*.test.mjs` entry with GBDK and PyBoy.
 CG3 covers the `c-v3-studio-*` project imports and ROM comparisons. CG2 covers the other V3 entries.
-Each suite has its own timeout and reports failed and skipped cases.
+CG1 has 15 minutes, CG2 has 35 and CG3 has 40. These are limits for whole Node runs.
+Individual tests still have a five-minute default. A suite timeout names the group and
+prints the last results. A failed or skipped cartridge fails its group.
 Each entry imports related cases in `tests/engine/c-real/v3/`. Put new cases with their feature.
 The examples suite builds the shipped recipes and the complete game examples from the agent guides.
 Use `tests/engine/v3/` for converter validation and `tests/engine/project/` for project creation.
@@ -526,7 +528,9 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   schedule from `main`'s copy of the workflow, so the schedule only dispatches the night on `dev` (`nightly=true`),
   which then runs `dev`'s copy on `dev`'s code: a check added on `dev` runs that night. The
   Sunday night (`cold=true`) checks both toolchains without the cache, while other nights can reuse it.
-  Acceptance gets 30 minutes (`ACCEPTANCE_MINUTES` in `tools/check/acceptance.py`). A pull request that changes
+  Broker acceptance gets 30 minutes. The compiler group and whole suite get 40 minutes locally
+  and 85 on GitHub Actions (`tools/check/acceptance.py`). Their integration jobs allow 95 minutes
+  for setup, testing and evidence. Other jobs keep the 50-minute limit. A pull request that changes
   `nightly.yml` itself runs Nightly without the macOS unit tests. Changes to shared workflows, actions and CI
   helpers run the release rehearsal instead. A pull request touching both sets of paths runs both workflows.
   Nightly remains optional on pull requests.
