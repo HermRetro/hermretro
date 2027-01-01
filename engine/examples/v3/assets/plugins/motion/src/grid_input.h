@@ -21,7 +21,18 @@ static void grid_capture(void) {
 
 static uint8_t grid_choose(void) {
     hr_grid_input_t *input = &hr_controls.grid_input;
-    if (input->wait) return 0;
+    if (input->wait) {
+        /* A repeat pause between cells is still one continuous hold.
+           A release or new tap already cleared the timer in grid_capture. */
+#if HR_HAS_PUSH_DELAY
+        if (hr_controls.push_target && hr_controls.push_dir == input->repeat)
+            hr_controls.push_held = 1;
+#endif
+#ifdef HR_MOTION_EVENTS
+        if (motion_state == HR_MOTION_PUSH) hr_motion_push = 1;
+#endif
+        return 0;
+    }
     if (input->repeat) return input->repeat;
     uint8_t direction = input->expires ? input->next : grid_button(held);
     input->expires = 0;

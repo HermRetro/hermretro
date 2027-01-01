@@ -182,3 +182,37 @@ class PluginUpgrades(ComponentCase):
         result = self.convert()
         self.assertTrue(result["ok"], result)
         self.assertEqual(self.call("validate", names=spec)["combinedDeclared"]["tiles"], 300)
+
+    def test_changed_capacity_only_needs_review_when_the_saved_array_could_match(self):
+        self.install(
+            settings={"capacity": {"default": 4}},
+            state={
+                "count": "u8",
+                "items": {"type": "u8", "count": "capacity"},
+                "coins": "u16",
+                "bag": {"type": "u16", "count": 10},
+                "gems": {"type": "u16", "count": 4},
+            },
+        )
+        array = {"type": "u16", "count": "capacity"}
+        spec = self.publish(
+            settings={"capacity": {"default": 5, "minimum": 1, "maximum": 8}},
+            state={
+                "count": "u8",
+                "items": array,
+                "coins": array,
+                "bag": array,
+                "jewels": {**array, "save_as": {"name": "gems", "version": 1}},
+                "keys": array,
+            },
+        )
+        change = self.call("validate", names=spec)["saveChanges"]["local.wind"]
+        self.assertEqual(
+            change,
+            {
+                "kept": ["count"],
+                "removed": ["bag", "coins", "items"],
+                "initial": ["bag", "coins", "items", "keys"],
+                "review": ["jewels"],
+            },
+        )

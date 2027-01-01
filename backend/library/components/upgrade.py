@@ -16,17 +16,20 @@ def save_changes(previous, candidate, compiled):
     state_bytes(candidate, retained, saved=new)
     review = []
     if retained is not None:
-        # A changed count setting may still be overridden in the game.
-        # Match the save identity before classifying a resized or renamed array.
-        uncertain = set()
-        for slot, field in new.items():
-            spec = candidate["state"][field]
-            count = spec.get("count") if isinstance(spec, dict) else None
-            if isinstance(count, str) and count not in retained:
-                uncertain.add(slot[:2])
+        # A configurable length can only preserve an array of the same
+        # version, saved name and type. Scalars have length zero in the key.
+        arrays = {slot[:3]: slot for slot in old if slot[3]}
+        for slot, field in list(new.items()):
+            prior = arrays.get(slot[:3])
+            if not prior or not slot[3]:
+                continue
+            count = candidate["state"][field]["count"]
+            if not isinstance(count, str) or count in retained:
+                continue
+            setting = candidate["settings"][count]
+            if setting.get("minimum", 1) <= prior[3] <= setting.get("maximum", 32767):
                 review.append(field)
-        old = {slot: field for slot, field in old.items() if slot[:2] not in uncertain}
-        new = {slot: field for slot, field in new.items() if slot[:2] not in uncertain}
+                del old[prior], new[slot]
     shared = old.keys() & new.keys()
     kept = sorted(old[slot] for slot in shared if old[slot] == new[slot])
     renamed = {old[slot]: new[slot] for slot in sorted(shared) if old[slot] != new[slot]}

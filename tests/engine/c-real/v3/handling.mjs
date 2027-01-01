@@ -161,3 +161,40 @@ g.test("pose","right:2",sync=True).expect(hero={"clip":2},actors={"chest":{"x":2
 g.build()`,
   );
 });
+
+test("grid repeat keeps a held push continuous through windup and the first cell", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(pushes=0)
+g.player(at=(16,32),controller="grid",grid_delay=10,speed=2).ability("push",delay=3)
+g.crate("chest",at=(24,32))
+g.motion.on("pushStart","++pushes")
+g.test("hold","right:2",sync=True).expect(pushes=1,hero={"x":16},motion={"push_wait":1}).then(
+    "right:1",pushes=1,hero={"x":16},motion={"push_wait":0}).then(
+    "right:4",pushes=1,hero={"x":24},actors={"chest":{"x":32}}).then(
+    "right:6",pushes=1,hero={"x":24}).then(
+    "right:1",pushes=1,hero={"x":26},actors={"chest":{"x":34}})
+g.test("release","right:2 -:1 right:3",sync=True).expect(pushes=2,hero={"x":16}).then(
+    "right:1",pushes=2,hero={"x":18},actors={"chest":{"x":26}})
+g.build()`,
+  );
+});
+
+test("resting on a platformer crate idles while a side push selects the push clip", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.room("lane",["."*20]*17+["#"*20])
+g.sprite("rest",["11111111"]*8)
+g.sprite("lean",["22222222"]*8)
+p=g.player(at=(16,112),controller="platformer",sprite="rest").ability("push")
+p.animation("idle","rest").animation("push","lean")
+g.crate("base",at=(16,128))
+g.crate("side",at=(24,120))
+g.test("pose","-:24",sync=True).expect(grounded=1,hero={"y":120,"clip":1}).then(
+    "right:4",hero={"clip":2})
+g.build()`,
+  );
+});

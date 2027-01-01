@@ -148,13 +148,15 @@ uint8_t hr_begin_push(hr_actor_t *box, int8_t dx, int8_t dy) BANKED {
    new solid tile. Teleports and drops still need hr_clear's full scan. */
 static uint8_t push(hr_actor_t *box, int8_t dx, int8_t dy) {
     if (!(abilities & ABILITY_PUSH)) return 0;
+    /* A platformer's vertical probe is support, even with push enabled. */
+    if (dy && hr_mode[stage] == CONTROL_PLATFORMER) return 0;
 #if HR_HAS_PUSH_DELAY || defined(HR_MOTION_EVENTS)
     if (!hr_begin_push(box, dx, dy)) return 0;
 #endif
     if (dx) {
         if (wall(box, dx > 0 ? box->x + box->w : box->x - 1)) return 0;
     } else {
-        if (hr_mode[stage] == CONTROL_PLATFORMER || (dy > 0 && box->y + box->h >= world_height)) return 0;
+        if (dy > 0 && box->y + box->h >= world_height) return 0;
         if (floor_at(box, dy > 0 ? box->y + box->h : box->y - 1, dy)) return 0;
     }
     int16_t x = box->x + dx, y = box->y + dy;

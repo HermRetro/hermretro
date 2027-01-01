@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1315,
  "symlink_count": 0,
- "total_bytes": 41571596,
+ "total_bytes": 41572403,
  "suffix_counts": {
   ".js": 481,
   ".py": 290,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "54b99d7c3c981d9ae746b592439abf1f093591569ca4a7090f5fda24c4d6878d",
+ "aggregate_sha256": "b4f45cc134f4f0ad54e538e87fbf33bcfca795a319ceb9545beabb70570a47c2",
  "entries": [
   {
    "path": "LICENSE",
@@ -2698,9 +2698,9 @@
   {
    "path": "examples/v3/assets/plugins/bodies/src/plugin.c",
    "type": "file",
-   "size": 13133,
+   "size": 13229,
    "mode": "0o644",
-   "sha256": "a584d622301b02de30e626706b343df62502f1a7fb273afe25c043ea2b898f34"
+   "sha256": "d54dfd31d7f0427c9d043e105883b39c3c17fa00d140d0cab331c7d9bb147aef"
   },
   {
    "path": "examples/v3/assets/plugins/cable/plugin.json",
@@ -3083,16 +3083,16 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/grid.h",
    "type": "file",
-   "size": 5079,
+   "size": 5385,
    "mode": "0o644",
-   "sha256": "4d7e7c3180f9ab04803f1c0f095f69684dc9b2acc9fdbae1679acaf818c06bf7"
+   "sha256": "b52f0869a4b221580a5f5db108c97401622bfcb464a7ff06c398620b7238c485"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/grid_input.h",
    "type": "file",
-   "size": 1185,
+   "size": 1590,
    "mode": "0o644",
-   "sha256": "ff9461650c65b33caf4919125cd2450ce7edd7a77d322a53fe90ebc687e33047"
+   "sha256": "81614820e23b0652191996b62233e3445884dea88df4a1be813c35ab2896f586"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/handling.h",
@@ -3855,7 +3855,7 @@
    "type": "file",
    "size": 103618,
    "mode": "0o644",
-   "sha256": "2191256a7e2367548367eb1dfc3b6b85d9d5fe208d3defb89f9137431fe8b493"
+   "sha256": "c4a0867375564267e8eb9a16fa5353808934d1a810e737a67dacf59391bc640f"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
