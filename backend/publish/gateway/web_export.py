@@ -3,65 +3,55 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
 import json
 from pathlib import Path
 
-from ...game import direct_play
+from ...game import cartridge, direct_play, layout
 from ...system import paths
 from ...toolchain import player_runtime
 from . import package
 
-# Supply only the two reads the GB Studio player makes. file: URLs cannot fetch
-# adjacent files reliably. No server, project scripts, Desktop shim or remote URLs.
-_BOOT = """
-(() => {
-  const bytes = id => {
-    const node = document.getElementById(id)
-    const encoded = node.textContent
-    node.remove()
-    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(encoded)
-    const raw = atob(encoded)
-    const data = new Uint8Array(raw.length)
-    for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i)
-    return data
-  }
-  const key = 'hermretro:' + document.body.dataset.build
-  const storage = {
-    getItem() {
-      try {
-        const text = window.localStorage.getItem(key)
-        if (!text || text.length > 524289) return null
-        const data = JSON.parse(text)
-        if (Array.isArray(data) && data.length <= 131072 &&
-            data.every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255)) return text
-      } catch {}
-      return null
-    },
-    setItem(_, value) {
-      try { window.localStorage.setItem(key, value) } catch {}
-    }
-  }
-  const read = async path => {
-    if (path === 'gbstudio.json') return { json: () => config }
-    if (path === config.rom) return { arrayBuffer: () => bytes('cartridge').buffer }
-    throw new Error('Unknown player asset')
-  }
-"""
+
+PLAYER = paths.PLUGIN_ROOT / "player"
+WEB = PLAYER / "web"
 
 
-def _write(target: Path, rom: Path, sha: str, title: str, runtime: bytes, checkpoint, direct):
-    web = paths.PLUGIN_ROOT / "player/web"
+def _text(name: str) -> str:
+    return (WEB / name).read_text(encoding="utf-8")
 
-    def text(name):
-        return (web / name).read_text(encoding="utf-8")
 
-    # Use the exact controls and player template shipped with the plugin.
-    controls = text("index.html").split("<body>", 1)[1].split("<script", 1)[0]
-    config = json.loads(text("gbstudio.json"))
+def _script() -> str:
+    # The runtime's serial callback needs the player's emulator in its scope.
+    # Keep game-controlled data outside this single, hash-pinned script.
+    return f"""{(PLAYER / "offline.js").read_text(encoding="utf-8")}
+runHermRetroPlayer(function (fetch, localStorage, runtime) {{
+    "use strict"
+{_text("js/binjgb.js")}
+    Binjgb = Binjgb.bind(null, {{ wasmBinary: runtime }})
+{_text("js/script.js")}
+window.addEventListener("pagehide", () => {{
+    if (vm.extRamUpdated) vm.updateExtRam();
+}});
+}});"""
+
+
+def write(
+    target: Path,
+    rom: Path,
+    runtime: bytes,
+    title: str,
+    identity: str,
+    license_text: str,
+    *,
+    direct=None,
+    checkpoint=None,
+):
+    index = _text("index.html")
+    controls = index.split("<body>", 1)[1].split("<script", 1)[0]
+    config = json.loads(_text("gbstudio.json"))
     config.pop("project", None)
-    # A direct player receipt holds the keyboard map and colours used by Studio.
-    # Keep project metadata, paths and scripts out of the standalone page.
     background = ""
     if direct:
         for key in ("customControls", "colorCorrection"):
@@ -69,30 +59,31 @@ def _write(target: Path, rom: Path, sha: str, title: str, runtime: bytes, checkp
         if direct["background"]:
             background = "body {background:#" + direct["background"] + "}"
     config["rom"] = "game" + rom.suffix
-    settings = json.dumps(config).replace("<", "\\u003c")
-    notices = "\n".join(text(f"LICENSES/{name}-LICENSE.txt") for name in ("gb-studio", "binjgb"))
+    with rom.open("rb") as source:
+        config["ramBytes"] = cartridge.ram_bytes(source.read(512))
+    settings = json.dumps(config).replace("<", r"\u003c")
+    notices = [_text(f"LICENSES/{name}-LICENSE.txt") for name in ("gb-studio", "binjgb")]
+    if license_text:
+        notices.append(license_text)
+    licenses = html.escape("\n\n".join(notices))
+    save_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+    script = _script()
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    policy = (
+        f"default-src 'none'; script-src 'sha256-{digest}' 'wasm-unsafe-eval'; "
+        "style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+    )
     head = f"""<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{policy}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)}</title>
-<style>{text("css/style.css")}{background}</style></head>
-<body data-build="{sha}">{controls}
-<template id="licenses">{html.escape(notices)}</template>
+<style>{_text("css/style.css")}{background}</style></head>
+<body>{controls}
+<template id="licenses">{licenses}</template>
+<script type="application/json" id="settings" data-cartridge="{save_key}">{settings}</script>
 <script type="application/octet-stream" id="runtime">{base64.b64encode(runtime).decode()}</script>
 <script type="application/octet-stream" id="cartridge">"""
-    # The runtime's serial callback calls emulator.serialCallback in the player's scope.
-    # Keep both scripts together and pass the verified bytes to the existing factory.
-    tail = f"""</script>
-<script>{_BOOT}
-  const config = {settings}
-  ;(function (fetch, localStorage) {{
-    "use strict"
-{text("js/binjgb.js")}
-    Binjgb = Binjgb.bind(null, {{ wasmBinary: bytes('runtime') }})
-{text("js/script.js")}
-  }})(read, storage)
-}})()
-</script></body></html>
-"""
     with target.open("xb") as output, rom.open("rb") as source:
         output.write(head.encode())
         # Multiples of three leave no base64 padding between chunks.
@@ -100,7 +91,7 @@ def _write(target: Path, rom: Path, sha: str, title: str, runtime: bytes, checkp
             if checkpoint:
                 checkpoint()
             output.write(base64.b64encode(block))
-        output.write(tail.encode())
+        output.write(f"</script>\n<script>{script}</script></body></html>\n".encode())
 
 
 def prepare(root: Path, build, copy: Path, output: Path, ready: dict, title: str, checkpoint=None):
@@ -122,5 +113,18 @@ def prepare(root: Path, build, copy: Path, output: Path, ready: dict, title: str
     if direct and direct["romSha256"] != sha:
         direct = None
     output.mkdir()
-    _write(output / "index.html", copy / ready["rom"], sha, title, runtime, checkpoint, direct)
+    identity = layout.game_identity(root, bounded=True) or sha
+    license_text = ""
+    if any(item["path"] == "LICENSE" for item in original):
+        license_text = (copy / "LICENSE").read_text(encoding="utf-8", errors="replace")
+    write(
+        output / "index.html",
+        copy / ready["rom"],
+        runtime,
+        title,
+        identity,
+        license_text,
+        direct=direct,
+        checkpoint=checkpoint,
+    )
     ready["manifest"] = package.manifest(output, ["index.html"], checkpoint)

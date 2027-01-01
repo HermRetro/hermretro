@@ -1,4 +1,5 @@
-import { tryInput } from "./play-feedback.js";
+import { editableRuntime } from "../shared/runtime.js";
+import { checkProbeWindow, tryInput } from "./play-feedback.js";
 import { retireGoals } from "./game-goals.js";
 import { checkRoutes } from "./saved-routes.js";
 import { projectWarnings } from "../project/project-summary.js";
@@ -36,6 +37,7 @@ function compactRuntimeBuild(result) {
     durationMs: result.durationMs,
     incremental: result.incremental,
     budget: result.budget,
+    ...(result.pocket && { pocket: result.pocket }),
     ...(result.logPath && { logPath: result.logPath }),
     ...(result.logError && { logError: result.logError }),
     ...(result.stdoutOmittedLines && { stdoutOmittedLines: result.stdoutOmittedLines }),
@@ -44,6 +46,16 @@ function compactRuntimeBuild(result) {
     ...(result.stderr && { stderr: result.stderr }),
     ...(result.stdout && { stdout: result.stdout }),
   };
+}
+
+// A build receipt is also consumed by the player. Keep compilation success
+// separate from the verdict on the game, and put the latter first in chat.
+function verification(report) {
+  const rows = [report?.quickCheck, ...(report?.results ?? [])].filter(Boolean);
+  if (report?.status === "error" || rows.some(({ status }) => status === "error")) return "error";
+  if (rows.some(({ status }) => status === "failed")) return "failed";
+  if (!rows.length) return "untested";
+  return rows.every(({ status }) => status === "passed") ? "passed" : "inconclusive";
 }
 
 export function registerBuildTools(server, context) {
@@ -63,9 +75,16 @@ export function registerBuildTools(server, context) {
       if (project.format !== "c") {
         throw new GameStudioProjectError("PROJECT_BUSY", "The selected project changed while the build started.");
       }
-      if (input.runtimeVersion === 2) retireGoals(routePlayer);
-      const { result: build, sourcesDigest, runtimeVersion, spritePoses, checks } = await buildCGame(project, input);
-      const result = runtimeVersion === 2 && detail !== "full" ? compactRuntimeBuild(build) : build;
+      if (editableRuntime(input.runtimeVersion)) retireGoals(routePlayer);
+      const {
+        result: build,
+        sourcesDigest,
+        runtimeVersion,
+        spritePoses,
+        checks,
+        systems,
+      } = await buildCGame(project, { ...input, measureObjects: detail === "full" });
+      const result = editableRuntime(runtimeVersion) && detail !== "full" ? compactRuntimeBuild(build) : build;
       if (result.success) {
         meta["hermretro/build-sources"] = sourcesDigest;
         if (routes) {
@@ -75,8 +94,12 @@ export function registerBuildTools(server, context) {
             configuredToolchain,
             input.signal,
             quickCheck,
-            runtimeVersion === 2 ? { images, routePlayer, spritePoses, checks, detail } : undefined,
+            editableRuntime(runtimeVersion)
+              ? { images, routePlayer, spritePoses, checks, detail, runtimeVersion, systems }
+              : undefined,
           );
+          if (runtimeVersion === 3)
+            return { verification: verification(routeChecks), ...result, ...(routeChecks && { routeChecks }) };
           if (routeChecks) return { ...result, routeChecks };
         }
       }
@@ -84,6 +107,20 @@ export function registerBuildTools(server, context) {
     });
   }
   async function buildSelectedRom({ detail = "compact", quickCheck, ...input }, output, routes) {
+    checkProbeWindow(quickCheck, input.runtimeVersion);
+    if (
+      input.pocket !== undefined &&
+      (input.runtimeVersion !== 3 ||
+        input.sourcePath ||
+        input.projectPath ||
+        input.outputPath ||
+        input.colorMode ||
+        (await selectedProject()).format !== "c")
+    )
+      throw new GameStudioProjectError(
+        "INVALID_INPUT",
+        "Use pocket on the selected V3 game without path or color overrides.",
+      );
     if (quickCheck && (!routes || input.sourcePath || input.projectPath))
       throw new Error("Use quickCheck on the selected HermRetro project only.");
     if (input.sourcePath) {
@@ -196,7 +233,7 @@ export function registerBuildTools(server, context) {
           outputPath: boundedPath
             .optional()
             .describe(
-              "Optional .gb or .gbc output, relative to the selected project for project builds (a .gbc for a C game, build/game.gbc by default) or to the authorized workspace for a single C file.",
+              "Optional .gb or .gbc output, relative to the selected project for project builds (build/game.gb for monochrome and build/game.gbc for color by default) or to the authorized workspace for a single C file.",
             ),
           colorMode: z
             .enum(["dmg", "gbc", "gbc-only"])
@@ -212,6 +249,12 @@ export function registerBuildTools(server, context) {
           quickCheck: tryInput.describe(
             'HermRetro. After building, compare a tap against neutral on a fresh copy, e.g. {"button":"right","variable":"x:i16"}.',
           ),
+          pocket: z
+            .boolean()
+            .optional()
+            .describe(
+              "V3 only. Also build game.pocket for Analogue Pocket. Check pocket.success. Routes test the main ROM.",
+            ),
           detail: z
             .enum(["compact", "full"])
             .optional()

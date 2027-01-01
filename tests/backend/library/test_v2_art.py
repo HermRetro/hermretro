@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from backend.hermes import host
+from backend.library import project_scripts
 from backend.library.gateway import project_script
 from backend.system import engines, paths, script_runner
 from tests.support import isolated_home, make_library_game
@@ -36,7 +37,7 @@ class Conversion(unittest.TestCase):
     def helper(self, name="assets/art/make.py"):
         return json.loads(project_script.handle({"script": name}, session_id="owner"))
 
-    def seed(self, data=project_script.GENERATED + b"int background;"):
+    def seed(self, data=project_scripts.GENERATED + b"int background;"):
         self.old.write_bytes(data)
         index = json.loads(self.index.read_text())
         index["outputs"][self.old.name] = hashlib.sha256(data).hexdigest()

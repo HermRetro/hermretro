@@ -11,7 +11,7 @@ export function registerInputTest(server, { emulator, selectedProject, safely })
     {
       title: "Test tap response",
       description:
-        "Profile frame pacing or test tap response on a neutral C game copy. Pass profileFrames alone for joypad, vsync and render calls. Or test button + fixed WRAM variable (u8 or x:i16) against neutral or expected. Defaults: 16 offsets, hold 1, within 6. No live advance.",
+        "Test taps or profile frame pacing on a private copy of a C game. Give button and WRAM variable (u8 or x:i16). Defaults are 16 offsets, hold 1, within 6. profileFrames counts neutral joypad, vsync and render calls. V3 can do both and releases held buttons one frame before taps. No live advance.",
       inputSchema: z
         .object({
           profileFrames: z.number().int().min(1).max(600).optional(),
@@ -37,13 +37,14 @@ export function registerInputTest(server, { emulator, selectedProject, safely })
             hold = 1,
             within = Math.max(6, hold),
           } = input;
-          if (frames !== undefined) {
-            if (Object.keys(input).length !== 1) throw new Error("Pass profileFrames alone for a neutral profile.");
+          const v3 = extra._meta?.["hermretro/runtime"] === 3;
+          if (frames !== undefined && Object.keys(input).length === 1) {
             const { romSha256, frame } = await emulator.service.status({ keepSession: true });
             const hooks = await frameHooks(await selectedProject(), romSha256);
             const result = await emulator.service.inputTest({ frames, hooks });
             return { frame, romSha256, ...result };
           }
+          if (frames !== undefined && !v3) throw new Error("Pass profileFrames alone for a neutral profile.");
           if (!button || !variable) throw new Error("Use button and variable for a tap test, or profileFrames alone.");
           if (within < hold) throw new Error("within must cover the entire hold.");
           const { romSha256, frame } = await emulator.service.status({ keepSession: true });
@@ -52,6 +53,8 @@ export function registerInputTest(server, { emulator, selectedProject, safely })
           const { address, length, signed } = checks.variable(variable, expected);
           const result = await emulator.service.inputTest({
             hooks: await frameHooks(project, romSha256),
+            ...(v3 && { neutralizeHeld: true }),
+            ...(frames !== undefined && { frames }),
             button,
             probe: { address, length, signed },
             expected: expected ?? null,

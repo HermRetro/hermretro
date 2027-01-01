@@ -1,12 +1,14 @@
 """The game library: its registry, the shelf and the Build binding. The Games page, the game tools, game workers and
 Delete are its Hermes side, gateway/."""
 
-from . import bindings, workspace
+from . import bindings, project_scripts, workspace
 from .access import Access, resolve as engine_access
 from .access import compatible as compatible_engine
 from .bindings import BindingError
 from .components.catalog import ART_FILES as COMPONENT_ART_FILES
 from .components.discovery import brief_hint, opening_hint
+from .components.recipes import mechanic_hint
+from .file_guard import patch_context, project_patch
 from .games import Registry, reset_places
 from .shelf import public_session
 from .source_files import read as read_source, remove as remove_source, write as write_source
@@ -18,7 +20,11 @@ __all__ = [
     "Registry",
     "bindings",
     "brief_hint",
+    "mechanic_hint",
     "opening_hint",
+    "patch_context",
+    "project_patch",
+    "project_scripts",
     "workspace",
     "engine_access",
     "compatible_engine",

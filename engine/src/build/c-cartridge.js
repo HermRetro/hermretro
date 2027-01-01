@@ -1,4 +1,8 @@
 import { inspectRom, readRomBytes } from "./rom-header.js";
+import { sha256Hex } from "../shared/bytes.js";
+
+// GBDK's -msm83:ap cartridge marker, offset 0104 through 0133 inclusive.
+const POCKET_MARKER = "53e10b50d2cd49866f400195387605c3b611966d87020398f735ac725d3f979f";
 
 const hex = (value) => `0x${value.toString(16).toUpperCase().padStart(2, "0")}`;
 
@@ -21,8 +25,13 @@ export async function cartridgeProblems(romPath, expected) {
     return { problems: [`It could not be read as a ROM: ${error instanceof Error ? error.message : String(error)}`] };
   }
   const problems = [];
-  if (!rom.nintendoLogoValid) problems.push("The Nintendo logo in its header is wrong.");
+  if (expected.pocket) {
+    if (sha256Hex(bytes.subarray(0x104, 0x134)) !== POCKET_MARKER)
+      problems.push("The Pocket cartridge marker is wrong.");
+  } else if (!rom.nintendoLogoValid) problems.push("The Nintendo logo in its header is wrong.");
   if (!rom.headerChecksumValid) problems.push("Its header checksum does not match its header.");
+  if (expected.sgb && (bytes[0x146] !== 3 || bytes[0x14b] !== 0x33))
+    problems.push("Its header does not enable Super Game Boy commands.");
   if (globalChecksum(bytes) !== bytes.readUInt16BE(0x14e))
     problems.push("Its global checksum does not match its bytes.");
   if (rom.sizeBytes !== rom.declaredRomSizeBytes) {

@@ -48,6 +48,12 @@ Hermes's sibling and file listings. Keep common pages neutral. Put authoring pro
 the selected engine's guide. `test_guide_access.py` checks all pages against the tool policy.
 Benchmark reminders use the run's saved limit and the model call count when Hermes supplies it.
 
+### HermRetro V3
+
+An opt-in C runtime with its own authoring guide and portable game plugins. New games capture the
+selected profile. The engine enables conversions and compiled game checks only for a matching
+descriptor version and broker capability. Existing games retain their original profile.
+
 ### HermRetro V2
 
 The private development choice keeps the C format and binds a new game to the V2 guide.
@@ -110,7 +116,15 @@ File tools use the current project only, except that a Guided GB Studio chat may
 `chromatic_project_script` runs a Python helper from `scratch/` or `art/` on a temporary copy, offline, using
 bubblewrap at `/usr/bin/bwrap` with user namespaces on Linux or `/usr/bin/sandbox-exec` on macOS.
 A missing or unusable sandbox refuses the helper. After success, the gateway checks the binding, plan,
-file ownership and source contents again before publishing regular files. Deletions stay in the copy.
+file ownership and source contents again before publishing regular files. Only the game converter
+can retire obsolete, unchanged generated files. Other deletions stay in the copy.
+
+In a V3 parent chat, `chromatic_rom_build {"convert":true}` first runs the same offline
+[project converter](../../engine/examples/v3/assets/art/make.py) with no arguments. `build_options.py` validates the request before conversion.
+The broker checks the converted folder's path and identity against the selected game before compiling.
+For a type or value error, the compact reply points to the call in the script.
+Use `"detail":"full"` for the traceback. An unsuccessful conversion skips compilation. If compilation fails, the converted files remain.
+Use the separate project script tool for reviewed plugin upgrades or script arguments.
 
 ## What it adds
 

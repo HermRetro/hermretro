@@ -11,9 +11,11 @@ from pathlib import Path
 from check import dev_toolchain
 from check.common import ROOT, Skip, run, short_tmp, tail
 
-# The suite took about 17 minutes on a macOS runner before H1-H4 added about 10 builds: this leaves room inside the
-# integration job's 50 minutes.
+# Leave room for toolchain preparation and evidence collection outside the
+# broker run. Only the compiler part (also in a whole run) builds V3 cartridges.
 ACCEPTANCE_MINUTES = 30
+COMPILER_MINUTES = 40
+CI_COMPILER_MINUTES = 85
 
 
 def acceptance_env(paths) -> tuple[dict, Path]:
@@ -44,6 +46,10 @@ def check_acceptance(args) -> str:
             )
         raise Skip(f"no toolchain at {toolchain}\nFIX: {fix}")
     compiler = not args.part or "compiler" in args.part
+    actions = env.get("GITHUB_ACTIONS") == "true"
+    minutes = ACCEPTANCE_MINUTES
+    if compiler:
+        minutes = CI_COMPILER_MINUTES if actions else COMPILER_MINUTES
     if compiler or "play" in args.part:
         # Offline unit runs have no SDK. Exercise the real demo, restricted player and cached
         # compiler assembly here, with the same installed dependencies as the game builds.
@@ -51,7 +57,7 @@ def check_acceptance(args) -> str:
         checks = [[sys.executable, "-m", "unittest", "tests.backend.publish.test_discover_local"]]
         receipt = toolchain / "receipts/cli.json"
         if compiler and (
-            os.environ.get("GITHUB_ACTIONS") == "true"
+            actions
             or receipt.is_file()
             and json.loads(receipt.read_text()).get("provenance", {}).get("type") == "source-package"
         ):
@@ -84,13 +90,11 @@ def check_acceptance(args) -> str:
     rerun = f"cd {shlex.quote(str(ROOT))} && {' '.join(folders)} {shlex.join(command)}"
     (ROOT / "notes" / "evidence" / "broker-acceptance.json").unlink(missing_ok=True)
     try:
-        if env.get("GITHUB_ACTIONS") == "true":
+        if actions:
             # Forward the suite's structured progress immediately. Keep stdout for the verdict.
-            result = subprocess.run(
-                command, cwd=ROOT, text=True, stdout=subprocess.PIPE, env=env, timeout=ACCEPTANCE_MINUTES * 60
-            )
+            result = subprocess.run(command, cwd=ROOT, text=True, stdout=subprocess.PIPE, env=env, timeout=minutes * 60)
         else:
-            result = run(command, env=env, timeout=ACCEPTANCE_MINUTES * 60)
+            result = run(command, env=env, timeout=minutes * 60)
     except OSError as error:
         if env.get("GB_STUDIO_SETUP_ROOT"):
             fix = (
@@ -106,8 +110,7 @@ def check_acceptance(args) -> str:
             for output in (stopped.stdout, stopped.stderr)
         ).strip()
         raise AssertionError(
-            f"the acceptance suite did not finish in {ACCEPTANCE_MINUTES} minutes\n{printed}\nFIX: {rerun} and see "
-            "where it stops"
+            f"the acceptance suite did not finish in {minutes} minutes\n{printed}\nFIX: {rerun} and see where it stops"
         )
     passed = sum(line.startswith("PASS ") for line in result.stdout.splitlines())
     failed = [line for line in result.stdout.splitlines() if line.startswith("FAIL ")]

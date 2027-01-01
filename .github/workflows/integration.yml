@@ -38,7 +38,7 @@ jobs:
   acceptance:
     name: Broker acceptance (${{ matrix.os }}${{ matrix.part && format(', {0}', matrix.part) || '' }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    timeout-minutes: ${{ (!matrix.part || matrix.part == 'compiler') && 95 || 50 }}
     strategy:
       fail-fast: false
       matrix:

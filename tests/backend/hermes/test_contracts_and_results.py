@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from backend.hermes import contracts
-from backend.system import engine_check, fingerprint, paths
+from backend.system import engine_check, engines, fingerprint, paths
 from backend.hermes import results
 from backend.hermes import tools as hermes_tools
 
@@ -46,7 +46,7 @@ class ContractTests(unittest.TestCase):
             # engine's that hermretro fills itself.
             extra = {
                 "scene_apply": ["operationsPath"],
-                "rom_build": ["replayChecks"],
+                "rom_build": ["convert", "replayChecks"],
                 "emulator_step": ["routePath", "routeSteps"],
                 "emulator_run": ["verify"],
                 "project_create": ["foundation"],
@@ -266,3 +266,7 @@ class ResultTests(unittest.TestCase):
             out = results.encode({"ok": True, "result": raw}, "t", Path(tmp), False)
             self.assertIsInstance(out, str)
             self.assertIn("saved to the listed files", json.loads(out)["imageDelivery"])
+            answer = {"ok": True, "result": raw, "engine": engines.HERMRETRO_V3}
+            out = results.encode(answer, "chromatic_emulator_observe", Path(tmp), False)
+            self.assertIn("view:screen", json.loads(out)["imageDelivery"])
+            self.assertIn("images", json.loads(out))

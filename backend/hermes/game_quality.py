@@ -191,6 +191,13 @@ class Review:
         return result
 
 
+def _boot(rom):
+    path = rom.get("path")
+    if not isinstance(path, str) or not path or len(path) > 512:
+        return "chromatic_emulator_run with the new romPath"
+    return "chromatic_emulator_run " + json.dumps({"romPath": path}, separators=(",", ":"))
+
+
 def observe(state, tool, args, data, *, response=None):
     """Called under the chat lock. Bind every measurement to its actual ROM, including after a rebuild."""
     if (
@@ -206,6 +213,19 @@ def observe(state, tool, args, data, *, response=None):
     chosen = engines.of(state.get("engine"))
     if tool == "project_create" and args.get("template") == "c" and args.get("select"):
         state["firstPlay"] = True
+        if chosen.game_plugins:
+            start = "README.md and play-routes.json are absent. Write directly if needed. "
+            if args.get("foundation") == "bare":
+                return (
+                    start + 'Edit src/main.c. Create routes like {"idle":[["-:60",{"ready":1}]]}. '
+                    "Bare starts without art/, assets/art/ or src/baked/. See engine-v3 references/bare.md for kit:art. "
+                    "Tiles pair lo0,hi0,…,lo7,hi7, bit 7 left."
+                )
+            return (
+                start
+                + "Keep hr_run(). In assets/art/make.py use `from hermretro import Game` and g.helper for custom C. "
+                'Use game_mode, level_id and game_reset instead of reserved mode, stage and reset. Add g.check before g.build(). Run chromatic_rom_build {"convert":true}.'
+            )
         if chosen.game_checks:
             if args.get("foundation") == "bare":
                 return "Write your own src/main.c. Check the requested behavior with play-routes.json or live play."
@@ -246,10 +266,20 @@ def observe(state, tool, args, data, *, response=None):
         else:
             review.tight = tight
         warning = _space(tight)
+        live = state.get("emulator") or {}
+        if chosen.game_plugins and live.get("sha256") and live["sha256"] != sha:
+            tip = f"The emulator still has a different ROM. Before live checks use {_boot(data['rom'])}."
+            return f"{warning} {tip}" if warning else tip
         if state.pop("firstPlay", None) and data["rom"].get("path") and "quickCheck" not in args:
             if data.get("incremental") and data.get("routeChecks"):
                 return warning
-            if chosen.open_design:
+            if chosen.game_plugins:
+                tip = (
+                    f"Boot with {_boot(data['rom'])}. "
+                    'Use chromatic_emulator_inspect {"view":"symbols"} for non-static globals, {"view":"screen"} for pixels. '
+                    "Try chromatic_emulator_step with route and feedback:true for screen and audio changes."
+                )
+            elif chosen.open_design:
                 tip = 'Check the brief on the ROM with chromatic_emulator_run then chromatic_emulator_step. Idle with inputs:"-:60".'
             else:
                 tip = (

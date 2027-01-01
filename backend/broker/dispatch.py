@@ -54,6 +54,10 @@ def game_rom_arguments(root: str, arguments: dict) -> dict:
         asked = arguments.get(key)
         if asked is not None and (wanted is None or not _same_path(Path(root), asked, wanted)):
             raise Denied("ROM_PATH", f"{retry} Call chromatic_rom_build again without {key}.")
+    # The V3 Pocket option requires the engine's canonical C outputs. Injecting
+    # even the normal ROM path here would look like a caller override.
+    if "pocket" in arguments and descriptor and descriptor.name == "gbdk.json":
+        return arguments
     return {**arguments, "outputPath": rom}
 
 
@@ -83,6 +87,22 @@ def _same_path(root: Path, asked, wanted: Path) -> bool:
     return first == second or (sys.platform == "darwin" and first.lower() == second.lower())
 
 
+def _guard_conversion(lane: Lane, access, delegated: bool, expected) -> None:
+    """Only the parent can compile the same folder its converter just published to."""
+    if (
+        delegated
+        or not access
+        or not engines.of(access.engine).game_plugins
+        or not access.source_identity
+        or expected != access.source_identity
+        or not lane.selected_root
+        or Path(lane.selected_root) != access.root
+    ):
+        raise Denied(
+            "PROJECT_CHANGED", "The game changed after conversion. Inspect the selected game before rebuilding."
+        )
+
+
 def worker_options(access, contracts, tool, arguments):
     """Keep ordinary calls and private Guided builds on the same authoring profile."""
     chosen = engines.of(access.engine)
@@ -100,6 +120,10 @@ def worker_options(access, contracts, tool, arguments):
         "project_inspect",
         "rom_build",
         "c_check",
+        "emulator_run",
+        "emulator_inspect",
+        "emulator_status",
+        "emulator_observe",
         "emulator_step",
     ):
         meta["hermretro/runtime"] = chosen.runtime_version
@@ -108,7 +132,6 @@ def worker_options(access, contracts, tool, arguments):
         meta["hermretro/foundation"] = arguments.pop("foundation")
     if chosen.game_checks and tool == "emulator_run" and "verify" in arguments:
         arguments = dict(arguments)
-        meta["hermretro/runtime"] = chosen.runtime_version
         meta["hermretro/verify"] = arguments.pop("verify")
     if chosen.authoring_helpers and tool in (
         "emulator_step",
@@ -320,6 +343,8 @@ class CallDispatcher:
         if kind in ("project-write", "runtime"):
             broker.selection.guard_ownership(lane, arguments)  # only a game's own conversation changes it or runs it
         meta = None
+        if tool == "rom_build" and "converted_game" in policy:
+            _guard_conversion(lane, access, delegated, policy["converted_game"])
         if access:
             if tool == "project_discover" and "projectPath" in arguments:
                 # Workers with a project-only grant have no general discovery root.

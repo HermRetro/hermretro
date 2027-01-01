@@ -21,6 +21,133 @@ _ADAPTED = frozenset(
 )
 
 
+def composed_schema(name, advertised, policy):
+    if name in ("write_file", "patch", "read_file", "search_files"):
+        return tool_hints.file_schema(name, advertised)
+    descriptions = {
+        "search": "Find V3 mechanics by query or plan:true. Inspect suggested names. Use next as offset, namesOnly for IDs.",
+        "inspect": "Use name or batch names. Try api:g.sprite for parameters or recipe:grid for playable code.",
+        "list": "List plugins, or search files by inventory. For V3 resources use inventory:{folder:'game',query:'room:yard',references:true}.",
+        "add": "Use recipe:platformer for runtime or kit:art for bare C sprites, palette fitting and fonts. Try id@version, new:local.wind, new:meter:local.energy.",
+        "validate": "Preview a kit, recipe or plugin, or check active dependencies. Convert for hardware budgets.",
+        "save": "Save a project plugin by name to the local library at its declared version.",
+        "remove": "Remove an inactive custom plugin with a clean saved copy.",
+    }
+    action = name.removeprefix("chromatic_component_")
+    if name == "chromatic_rom_build":
+        result = runtime_schema(name, advertised, policy)
+        result["description"] = (
+            "Compile and run Game checks, play-routes.json (steps, inspect and screens or moves and expect) and optional quickCheck. "
+            "Read verification for the test verdict and routeChecks for the first miss. success covers compilation."
+        )
+        return result
+    if action not in descriptions:
+        result = runtime_schema(name, advertised, policy)
+        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+        if name == "chromatic_project_create" and "foundation" in fields:
+            fields["foundation"]["description"] = (
+                "runtime (default): edit assets/art/make.py, including C via g.helper and g.native. "
+                "bare: own src/main.c. Use kit:art for graphics. Name restarts game_reset() because GBDK declares reset()."
+            )
+        elif name == "chromatic_project_script":
+            result["description"] = (
+                "Run a saved Python helper or convert assets/art/make.py. Only successful edits return. "
+                "Save art/cover.png. Edit play-routes.json via file tools. For pixels use "
+                'chromatic_emulator_inspect {"view":"screen"}. ' + tool_hints.SCRIPT_LIMITS
+            )
+        elif name == "chromatic_project_inspect":
+            result["description"] = (
+                "Use {} for optional text file status, converted rooms, fields, checks and C sources."
+            )
+        elif name == "chromatic_emulator_run" and "verify" in fields:
+            result["description"] = (
+                "Use {} for one standard ROM or give romPath. restart:true boots fresh. Scale 1–6 requests an image. "
+                "tryInput probes a copy. Use recording:{} to record. Omit outputPath. Pair verify only with romPath."
+            )
+            if "scale" in fields:
+                fields["scale"]["description"] = "Request the boot frame at 1–6×. Omit with includeImages:false."
+            if "recording" in fields:
+                fields["recording"]["description"] = (
+                    'Use {} to record. Omit outputPath or choose a new folder directly in artifacts/playtests/.'
+                )
+            fields["verify"]["description"] = (
+                "Only with romPath. Record a named game check or file route ending in expect.variables from boot. "
+                "Use its name, never a hash. Returns finishRun on success."
+            )
+            if "debugMode" in fields:
+                fields["debugMode"].update(enum=["rom"], description="Omit for C.")
+        elif name == "chromatic_emulator_step" and "inputs" in fields:
+            if "sampleCount" in fields:
+                fields["sampleCount"]["minimum"] = 1
+            result["description"] = (
+                "Use frames, inputs or route with expect.variables inside each leg. Omit frames with inputs. Max 8 samples including final. Optional feedback:true. "
+                "Watch 16 globals or debug 32 final values, e.g. actors[2].state. Use non-static names from inspect view:symbols. "
+                "Skip images with includeImages:false. Scale 1–4, up to 6 for one frame."
+            )
+            for key, text in {
+                "frames": "Omit buttons for neutral. Use 0 with debug alone to read current values.",
+                "sampleCount": "1–8 evenly spaced frames across inputs, or a subset of route endpoints. Omit with sample:true.",
+                "route": "16 steps, 64 inputs per step, 128 inputs and 3600 frames total. until:{ready:1} stops early. expect.variables stops on a miss. Optional final debug and watch.",
+                "feedback": "Compare screens and count frames with changing audio for the step or each route leg.",
+            }.items():
+                if key in fields:
+                    fields[key]["description"] = text
+            fields["inputs"]["description"] = (
+                "Use full button names, e.g. start:2 -:30 right+a:4 select:2. Separate inputs with spaces or commas."
+            )
+            if "watch" in fields:
+                fields["watch"]["description"] = 'Changes over time, e.g. {"variableNames":["hp"]}. Up to 16 names.'
+        elif name == "chromatic_emulator_observe":
+            result["description"] = (
+                "Read one current frame and inputs with {}. For timed input use emulator_step, for memory use emulator_inspect."
+            )
+        elif name == "chromatic_emulator_inspect" and "symbol" in fields:
+            result["description"] = (
+                'Inspect OAM, VRAM or memory. Text pixels via view:screen. Add includeScanlineSummary for sprite limits. List globals with view:symbols. Read {"view":"memory","symbol":"hp"}.'
+            )
+            fields["symbol"]["description"] = (
+                "Optional substring in symbols. Exact name in memory replaces region, offset and bank. Omit length for a compiled 8/16-bit scalar. Value is unsigned."
+            )
+            if "limit" in fields and "offset" in fields:
+                fields["limit"]["description"] = (
+                    "1–40 OAM entries, symbols or top screen colors. More symbols via offset:next."
+                )
+                fields["offset"]["description"] = (
+                    "Symbols page start, OAM starting slot 0–39 (before visibleOnly), or region byte offset. Without bank, a CPU address in that region also works."
+                )
+            if "length" in fields:
+                fields["length"]["description"] = "Raw bytes 1–2048. With a symbol, 1–256."
+            if "includeScanlineSummary" in fields:
+                fields["includeScanlineSummary"]["description"] = "Sprite counts by row for oam or screen."
+            if "region" in fields:
+                fields["region"]["description"] = (
+                    "Required for raw memory. VRAM example {view:vram,offset:0,length:64}."
+                )
+        elif name == "chromatic_game_info" and "controls" in fields:
+            width = fields["controls"].get("additionalProperties", {}).get("maxLength", 160)
+            result["description"] = (
+                result.get("description", "")
+                + f" Description 40–400 characters, extra detail in about, action ≤{width}. Draw art/cover.png outside assets/, 160×144 opaque, 3–32 colors."
+            )
+            if "description" in fields:
+                fields["description"]["description"] = (
+                    "Aim for 1–3 sentences (40–400 characters). Put longer rules in about."
+                )
+            fields["controls"]["description"] = (
+                'Full verified map, e.g. {"A":"Hold to glide"}. Use {} for passive games. '
+                f"Button ≤20 characters, action ≤{width}. Include timing."
+            )
+        elif name == "chromatic_build_report":
+            result["description"] = tool_hints.report(result.get("description", ""), engines.of(policy.engine).report)
+        return result
+    result = deepcopy(advertised)
+    result["description"] = descriptions[action]
+    params = result.get("parameters", result.get("input_schema", {}))
+    if action == "save":
+        params["properties"] = {"name": {"type": "string"}}
+    return result
+
+
 def runtime_schema(name, advertised, policy):
     if name == "chromatic_build_report":
         description = advertised.get("description", "").replace(
@@ -63,7 +190,7 @@ def runtime_schema(name, advertised, policy):
             fields["savedRoute"]["description"] = "Play a passing game check or play-routes.json route from this frame."
         if "route" in fields:
             fields["route"]["description"] = (
-                "Stop on a miss. Use expect.variables. 8 steps, 64 inputs, 3600 frames total. Only image options and detail alongside."
+                "Stop on a miss. Use expect.variables inside steps, omit watch and debug. 8 steps, 64 inputs, 3600 frames total."
             )
     elif name == "chromatic_project_script":
         result = deepcopy(result)
@@ -110,7 +237,23 @@ def assisted_schema(name, advertised, policy):
     return result
 
 
+def _helper_schema(name, advertised):
+    """Older C games install source helpers and do not have a V3 resource index."""
+    result = deepcopy(advertised)
+    params = result.get("parameters", result.get("input_schema", {}))
+    fields = params.get("properties", {})
+    fields.pop("events", None)
+    if name == "chromatic_component_save" and "files" in fields:
+        params["required"] = ["name", "description", "files"]
+    if name == "chromatic_component_list" and "inventory" in fields:
+        folder = fields["inventory"]["properties"]["folder"]
+        folder["enum"] = [value for value in folder["enum"] if value != "game"]
+    return result
+
+
 def schema(name, advertised, policy):
+    if name.startswith("chromatic_component_"):
+        return _helper_schema(name, advertised)
     if name not in _ADAPTED:
         return advertised
     result = deepcopy(advertised)
@@ -154,18 +297,19 @@ def schema(name, advertised, policy):
             properties.pop(key, None)
     elif name == "chromatic_emulator_run":
         properties.pop("testStart", None)
-        parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
+        if not engines.of(policy.engine).game_plugins:
+            parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
         result["description"] = "Boot or reuse a ROM. Optional tryInput checks a global against neutral on a copy."
     else:
-        _c_checks(name, result, properties, engines.of(policy.engine).runtime_version)
+        _c_checks(name, result, properties, engines.of(policy.engine).game_checks)
     return result
 
 
-def _c_checks(name, result, fields, runtime):
+def _c_checks(name, result, fields, compiled_types):
     """Expose only the C selectors on the shared play and replay tools."""
     types = (
-        "Use fixed WRAM globals with their compiled type, e.g. hp, hero.x or actors[2].state."
-        if runtime == 2
+        "Typed WRAM globals like hp, hero.x or actors[2].state."
+        if compiled_types
         else "Fixed WRAM globals: hp (u8), speed:i8, score:u16 or x:i16."
     )
 
@@ -197,9 +341,8 @@ def _c_checks(name, result, fields, runtime):
         expectation(fields.get("bindings", {}).get("items", {}).get("properties", {}))
         return
     result["description"] = (
-        "Batch inputs (e.g. a:2 -:8 right+b:20) or use route for checks. "
-        + types
-        + " For state only set includeImages:false."
+        f"Inputs e.g. a:2 -:8 right+b:20. {types} Use watch for up to 16 per frame or debug for 32 final values. "
+        "Separate route uses expect.variables. State only with includeImages:false."
     )
     route = fields.get("route", {})
     route["description"] = (

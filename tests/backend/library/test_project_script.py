@@ -51,7 +51,7 @@ class Helpers(unittest.TestCase):
 
     def test_foreign_linked_and_unbound_files_are_refused(self):
         with patch.object(script_runner, "run") as run:
-            for bad in ("/tmp/code.py", "scratch/../art/code.py", "src/main.c"):
+            for bad in ("/tmp/code.py", str(self.script), "scratch/../art/code.py", "src/main.c"):
                 self.assertIn("error", self.helper(bad))
             self.assertIn("error", self.helper(session="other"))
             (self.root / "src/link").symlink_to(self.home.base)

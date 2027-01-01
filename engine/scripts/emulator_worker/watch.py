@@ -21,6 +21,15 @@ from .protocol import (
     rgba_digest,
 )
 
+def read_probe(memory: Any, probe: dict[str, Any], cgb: bool) -> int:
+    """Read GBDK's ordinary data regardless of the window currently selected by the cartridge."""
+    raw = bytes(
+        int(memory[(1 if address >= 0xD000 else 0, address) if cgb else address])
+        for address in range(probe["address"], probe["address"] + probe["length"])
+    )
+    return int.from_bytes(raw, "little", signed=probe["signed"])
+
+
 class StepWatch:
     OPERATIONS = {
         "eq": lambda value, number: value == number,
@@ -90,14 +99,7 @@ class StepWatch:
         return not isinstance(value, bool) and isinstance(value, int) and 0 <= value < len(self.probes)
 
     def read(self, memory: Any) -> list[int]:
-        values = []
-        for probe in self.probes:
-            raw = bytes(
-                int(memory[(1 if address >= 0xD000 else 0, address) if self.cgb else address])
-                for address in range(probe["address"], probe["address"] + probe["length"])
-            )
-            values.append(int.from_bytes(raw, "little", signed=probe["signed"]))
-        return values
+        return [read_probe(memory, probe, self.cgb) for probe in self.probes]
 
     def holds(self, terms: list[dict[str, Any]], values: list[int], before: list[int]) -> bool:
         return all(

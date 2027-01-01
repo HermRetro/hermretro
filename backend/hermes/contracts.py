@@ -114,11 +114,15 @@ def hermes_schema(tool: dict) -> dict:
             routeSteps={
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 8,
+                "maximum": parameters["properties"]["route"]["maxItems"],
                 "description": "Play only the first N steps of routePath.",
             },
         )
     if tool["name"] == "rom_build":
+        parameters["properties"]["convert"] = {
+            "type": "boolean",
+            "description": "V3 only. Run assets/art/make.py offline and publish before this build. Only with detail, timeoutMs, replayChecks or pocket.",
+        }
         parameters["properties"]["replayChecks"] = {
             "type": "boolean",
             "description": "After a successful build of this chat's game, replay bound checks on that ROM. Ends the headless emulator session. Default false. Read playtest separately from build success.",

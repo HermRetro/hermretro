@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-__all__ = ["MAX_ROM_BYTES", "configuration", "check_bytes", "check_name", "inspect"]
+__all__ = ["MAX_ROM_BYTES", "configuration", "check_bytes", "check_name", "inspect", "ram_bytes"]
 
 MIN_ROM_BYTES = 336  # a whole cartridge header
 MAX_ROM_BYTES = 8 * 1024 * 1024
@@ -103,6 +103,11 @@ def _result(problems: list[dict], size: int | None = None) -> dict:
 
 def _problem(code: str, message: str) -> dict:
     return {"code": code, "message": message}
+
+
+def ram_bytes(data: bytes) -> int:
+    """Size of a fresh browser save. Unknown or truncated headers get no seed."""
+    return RAM_SIZES.get(data[0x149], 0) if len(data) >= MIN_ROM_BYTES else 0
 
 
 def configuration(data: bytes) -> dict:

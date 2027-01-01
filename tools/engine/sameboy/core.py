@@ -7,6 +7,7 @@ import re
 import struct
 import subprocess
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 EXCLUDED = {"cheat_search", "cheats", "debugger", "rewind", "sm83_disassembler", "symbol_hash"}
@@ -15,6 +16,8 @@ FAULTS = ("vram", "oam", "palette", "dma", "lcdOff", "sramOff")
 
 BUTTONS = {name: 1 << bit for bit, name in enumerate(["right", "left", "up", "down", "a", "b", "select", "start"])}
 MAX_FRAMES = 36000
+# A new single-slot bank can need 4,103 bus writes, including the directory and markers.
+MAX_WRITES = 8192
 
 
 def controller(inputs: str) -> bytes:
@@ -43,6 +46,7 @@ class Run:
     sprites: bytes
     battery: bytes
     writes: bytes
+    pixels: tuple[int, ...] = ()
 
     def check(self, stack: int = 0xDE00) -> None:
         if any(self.stats[key] for key in FAULTS) or self.stats["minSP"] < stack:
@@ -62,6 +66,10 @@ class Run:
         if image != self.battery:
             raise ValueError("Save journal does not match the resulting SRAM.")
 
+    def changing_writes(self, initial: bytes) -> list[int]:
+        """One-based bus positions at which dropping a byte would change the image."""
+        return [i for i, (before, after) in enumerate(pairwise(self.cuts(initial)), 1) if before != after]
+
 
 class Probe:
     def __init__(self, source: Path, work: Path):
@@ -77,6 +85,7 @@ class Probe:
                 "-std=gnu11",
                 "-D_GNU_SOURCE",
                 "-DGB_INTERNAL",
+                f"-DHR_MAX_WRITES={MAX_WRITES}",
                 '-DGB_VERSION="1.0.5"',
                 '-DGB_COPYRIGHT_YEAR="2026"',
                 "-DNDEBUG",
@@ -85,6 +94,7 @@ class Probe:
                 "-I",
                 str(source),
                 str(Path(__file__).with_name("probe.c")),
+                str(Path(__file__).with_name("ports.c")),
                 *modules,
                 "-lm",
                 "-o",
@@ -94,10 +104,42 @@ class Probe:
             timeout=120,
         )
 
-    def run(self, rom: Path, keys: bytes, battery: bytes = b"", fill: int = -1) -> Run:
+    def run(
+        self,
+        rom: Path,
+        keys: bytes,
+        battery: bytes = b"",
+        fill: int = -1,
+        *,
+        render: bool = False,
+        bounce: bool = True,
+        drop_write: int = 0,
+        model: str = "cgb",
+        extra_pads: tuple[bytes, ...] = (),
+    ) -> Run:
+        if model not in ("dmg", "mgb", "cgb", "agb", "sgb", "sgb2", "pal"):
+            raise ValueError(f"Unknown Game Boy model {model}")
+        boot = self.boot.with_name(("sgb" if model == "pal" else model) + "_boot.bin")
+        if not boot.is_file():
+            raise ValueError(f"Build SameBoy's bootroms target first ({boot})")
+        if not 0 <= drop_write <= MAX_WRITES:
+            raise ValueError("Choose a recorded SRAM write or zero for a normal boot")
+        if len(extra_pads) > 3 or any(len(pad) != len(keys) for pad in extra_pads):
+            raise ValueError("Use up to three extra controllers of the same duration")
         done = subprocess.run(
-            [self.command, self.boot, rom, str(len(keys)), str(fill)],
-            input=keys + battery,
+            [
+                self.command,
+                boot,
+                rom,
+                str(len(keys)),
+                str(fill),
+                str(int(render)),
+                str(int(bounce)),
+                str(drop_write),
+                model,
+                str(1 + len(extra_pads)),
+            ],
+            input=keys + b"".join(extra_pads) + battery,
             capture_output=True,
             timeout=90,
         )
@@ -106,6 +148,11 @@ class Probe:
         header, data = done.stdout.split(b"\n", 1)
         stats = json.loads(header)
         end = 0xC0A0 + stats["sramBytes"]
-        if len(data) != end + min(stats["sramWrites"], 4096) * 3:
+        screen = end + min(stats["sramWrites"], MAX_WRITES) * 3
+        count = 256 * 224 if model in ("sgb", "sgb2", "pal") else 160 * 144
+        if len(data) != screen + (count * 4 if render else 0):
             raise ValueError("Incomplete SameBoy result")
-        return Run(stats, data[:0x8000], data[0x8000:0xC000], data[0xC000:0xC0A0], data[0xC0A0:end], data[end:])
+        pixels = struct.unpack_from(f"={count}I", data, screen) if render else ()
+        return Run(
+            stats, data[:0x8000], data[0x8000:0xC000], data[0xC000:0xC0A0], data[0xC0A0:end], data[end:screen], pixels
+        )

@@ -42,13 +42,75 @@ class GameQuality(unittest.TestCase):
     def step(self, *buttons):
         return self.call("emulator_step", {"frame": 20}, {"buttons": list(buttons), "frames": 3}).get("notice")
 
-    def test_only_v2_opens_with_game_rules_and_checks(self):
+    def test_v3_opens_with_the_selected_authoring_path(self):
+        for foundation in ("runtime", "bare"):
+            with self.subTest(foundation=foundation):
+                created = self.call(
+                    "project_create",
+                    {"format": "c"},
+                    {"template": "c", "select": True, "foundation": foundation},
+                    engine=engines.HERMRETRO_V3,
+                )
+                notice = created["notice"]
+                self.assertIn("README.md and play-routes.json are absent", notice)
+                self.assertNotIn("studio.Game", notice)
+                for tip in (
+                    "hr_run()",
+                    "g.helper",
+                    "from hermretro import Game",
+                    "g.check",
+                    "g.build()",
+                    "assets/art/make.py",
+                ):
+                    self.assertEqual(tip in notice, foundation == "runtime", notice)
+                for tip in (
+                    "src/main.c",
+                    '["-:60",{"ready":1}]',
+                    "lo0,hi0",
+                    "bit 7 left",
+                    "bare.md",
+                    "src/baked/",
+                    "kit:art",
+                ):
+                    self.assertEqual(tip in notice, foundation == "bare", notice)
+
+    def test_only_v3_gets_text_screen_guidance_once_on_first_build(self):
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+            self.call("project_create", {"format": "c"}, {"template": "c", "select": True}, engine=engine)
+            data = {
+                "builder": "gbdk",
+                "success": True,
+                "rom": {"sha256": SHA, "path": "build/game.gbc"},
+                "budget": {"fixedRemaining": 72},
+            }
+            for first in (True, False):
+                notice = self.call("rom_build", data, engine=engine)["notice"]
+                self.assertIn("72 B", notice)
+                for text in ('"view":"screen"', '"view":"symbols"', "feedback:true", '{"romPath":"build/game.gbc"}'):
+                    self.assertEqual(text in notice, first and engine == engines.HERMRETRO_V3)
+
+    def test_only_v2_opens_with_legacy_studio_game(self):
         for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):
             with self.subTest(engine=engine):
                 created = self.call("project_create", {"format": "c"}, {"template": "c", "select": True}, engine=engine)
                 notice = created.get("notice", "")
                 for tip in ("studio.Game", "g.check", "assets/art/make.py"):
                     self.assertEqual(tip in notice, engine == engines.HERMRETRO_V2, notice)
+
+    def test_changed_rom_warns_before_testing_the_previous_session_and_keeps_space_notice(self):
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+            with self.subTest(engine=engine):
+                self.call("emulator_run", {"romSha256": SHA}, engine=engine)
+                build = {"builder": "gbdk", "success": True, "budget": {"fixedRemaining": 72}}
+                for digest in (SHA, OTHER):
+                    data = {**build, "rom": {"sha256": digest, "path": "build/game.gbc"}}
+                    notice = self.call("rom_build", data, engine=engine)["notice"]
+                    self.assertIn("72 B", notice)
+                    self.assertEqual(
+                        "chromatic_emulator_run" in notice, digest == OTHER and engine == engines.HERMRETRO_V3
+                    )
+                self.call("emulator_run", {"romSha256": OTHER}, engine=engine)
+                self.assertNotIn("chromatic_emulator_run", self.call("rom_build", data, engine=engine)["notice"])
 
     def test_v2_idle_play_keeps_the_measurement_without_prescribing_controls(self):
         def send(tool, data, args=None):

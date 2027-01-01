@@ -1,0 +1,36 @@
+{
+  "id": "inventory",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Stack, sort, equip, craft, buy and sell items.",
+  "example": "g.player(health=4); g.inventory.add(\"herb\",price=6,heal=2,initial=1); g.inventory.menu()",
+  "keywords": [
+    "shop",
+    "trade",
+    "craft",
+    "recipe",
+    "armor",
+    "sword",
+    "item",
+    "bag",
+    "inventory",
+    "equipment",
+    "stack",
+    "consumable",
+    "money",
+    "gold",
+    "sort",
+    "equipped",
+    "sorting",
+    "transactions"
+  ],
+  "hooks": [
+    "init",
+    "load"
+  ],
+  "requires": [],
+  "type": "system",
+  "checks": [
+    "g.check(\"demo\", \"select:8\", dialogue=1, herb=1)"
+  ]
+}

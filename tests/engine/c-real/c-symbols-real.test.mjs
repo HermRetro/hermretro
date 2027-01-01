@@ -205,7 +205,7 @@ test("tap trials detect ignored, intermittent and spontaneous changes without mo
   await studio.write("src/main.c", cMain(
     ["volatile int16_t hit;", "volatile uint8_t count;"],
     "hit = 0; count = 0;",
-    "++count; if ((count & 1) && (joypad() & J_A)) hit = -300; if (!(count & 1)) set_bkg_tile_xy(0, 0, count);",
+    "++count; if ((count & 1) && (joypad() & J_A)) { hit = -300; set_bkg_tile_xy(1, 0, count); } if (!(count & 1)) set_bkg_tile_xy(0, 0, count);",
   ));
   const build = await studio.call("rom_build");
   await studio.call("emulator_run", { romPath: build.rom.path, recording: {} });
@@ -253,6 +253,15 @@ test("tap trials detect ignored, intermittent and spontaneous changes without mo
   await refused({profileFrames: 10});
   await refused({ within: 1, hold: 2 });
   await step(["a"]);
+  await refused({});
+  const held = await status();
+  const heldRecording = await recording();
+  const neutral = await studio.call("emulator_input_test", {profileFrames: 60});
+  // A still held on the test copy would make the odd frames draw too.
+  assert.equal(neutral.profile.render.find(r => r.routine === "set_bkg_tile_xy").calls, 30);
+  assert.equal((await status()).frame, held.frame);
+  assert.deepEqual((await status()).activeButtons, ["a"]);
+  assert.deepEqual(await recording(), heldRecording);
   await refused({});
 });
 

@@ -39,6 +39,8 @@ def background(pixels, palettes, slots, *, first=0):
     data, ids = tilemap(pixels, first)
     if not 1 <= len(palettes) <= 8:
         raise ValueError("Supply one to eight background palettes.")
+    if isinstance(slots, int):
+        raise ValueError("Supply a sequence of palette slots, one per tile in row-major order.")
     attrs = bytes(slots)
     if len(attrs) != len(ids) or any(slot >= len(palettes) for slot in attrs):
         raise ValueError("Choose one available palette per tile, row-major.")

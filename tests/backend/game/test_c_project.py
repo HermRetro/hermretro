@@ -96,12 +96,37 @@ class ProjectFileRule(unittest.TestCase):
         self.assertRule(root, ["alias.gbsproj"], "alias.gbsproj", "gbstudio")
         self.assertFalse(game.descriptors.is_project_file(root / "real.gbsproj.json"), "what a link names is not one")
 
+    def test_v3_rom_follows_verified_source_locations_and_explicit_settings(self):
+        root = make_c_game(self.base, "Ink")
+        descriptor = root / "gbdk.json"
+        index = root / "src/baked/index.json"
+        index.parent.mkdir(parents=True, exist_ok=True)
+        descriptor.write_text(json.dumps({"hermretro": 3}))
+        self.assertEqual(project.canonical_rom(root), "build/game.gbc")
+        for target, extension in (("dmg", "gb"), ("compatible", "gbc"), ("gbc", "gbc"), ("dmg", "gb")):
+            index.write_text(json.dumps({"version": 3, "profile": {"target": target}}))
+            self.assertEqual(project.canonical_rom(root), "build/game." + extension)
+        for settings in (
+            {"hermretro": 2},
+            {"hermretro": 3, "converterVersion": 2},
+            {"hermretro": 3, "colorMode": "gbc"},
+        ):
+            descriptor.write_text(json.dumps(settings))
+            self.assertEqual(project.canonical_rom(root), "build/game.gbc")
+        descriptor.write_text(json.dumps({"hermretro": 3, "colorMode": "dmg"}))
+        self.assertEqual(project.canonical_rom(root), "build/game.gb")
+        descriptor.write_text(json.dumps({"hermretro": 3}))
+        folder = root / "moved"
+        index.parent.parent.rename(folder)
+        (root / "src").symlink_to(folder, target_is_directory=True)
+        self.assertEqual(project.canonical_rom(root), "build/game.gbc")
+
     def test_a_c_games_title_is_its_gbdk_json_name(self):
         root = make_c_game(self.base, "Dot Run")
         self.assertEqual(project.project_title(root), "Dot Run")
         (root / "gbdk.json").write_text(json.dumps({"name": "  Dot Run Deluxe "}))
         self.assertEqual(project.project_title(root), "Dot Run Deluxe")
-        self.assertEqual(game.project.canonical_rom(root), "build/game.gbc", "a C game is always a colour game")
+        self.assertEqual(game.project.canonical_rom(root), "build/game.gbc", "a C game defaults to colour")
 
 
 class GameCallers(unittest.TestCase):

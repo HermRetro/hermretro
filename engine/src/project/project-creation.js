@@ -195,7 +195,7 @@ const GARDEN_FILES = [
   ["assets/sprites/marker.png", "sprout.png"],
   ["assets/sprites/marker.png.gbsres", "sprout.png.gbsres"],
 ];
-export async function starterOverrides(template, blank) {
+async function starterOverrides(template, blank) {
   const overrides = new Map();
   if (modretro()) await addGarden(template, overrides);
   if (blank) await configureBlank(template, blank, overrides);
@@ -260,4 +260,55 @@ async function configureBlank(template, configuration, overrides) {
     json({ ...inventory.settings, defaultSceneTypeId: configuration.gameType, colorMode: configuration.colorMode }),
   );
   overrides.set(scenePath, json({ ...sceneData, type: configuration.gameType }));
+}
+
+const EMPTY_GAME = `#pragma bank 255
+#include "core.h"
+
+#ifndef HR_STUDIO
+void game(void) BANKED {
+    fade(4);
+    for (;;) frame();
+}
+#endif
+`;
+
+const BARE_COLOR_GAME = `#include <gb/gb.h>
+#include <gb/cgb.h>
+
+void main(void) {
+    for (;;) vsync();
+}
+`;
+
+export async function creationTemplate(root, name, { blank, version, foundation }) {
+  // Bare projects share the starter files. V3 also includes the color API and coordinate types.
+  const folder = version ? (foundation === "bare" ? "v2-bare" : `v${version}`) : name;
+  const template = path.join(root, "examples", folder);
+  let templateDetails;
+  try {
+    templateDetails = await lstat(template);
+  } catch (error) {
+    if (isMissing(error)) {
+      throw new GameStudioProjectError(
+        "PROJECT_NOT_FOUND",
+        `The trusted ${name} template does not exist: ${template}`,
+        template,
+      );
+    }
+    throw error;
+  }
+  if (templateDetails.isSymbolicLink() || !templateDetails.isDirectory() || (await realpath(template)) !== template) {
+    throw new GameStudioProjectError(
+      "UNSAFE_SYMLINK",
+      `The trusted ${name} template must be a real directory: ${template}`,
+      template,
+    );
+  }
+  const overrides = name === "starter" ? await starterOverrides(template, blank) : new Map();
+  if (foundation === "runtime" && version === 2)
+    overrides.set(path.join(template, "src", "main.c"), { bytes: Buffer.from(EMPTY_GAME) });
+  if (foundation === "bare" && version === 3)
+    overrides.set(path.join(template, "src", "main.c"), { bytes: Buffer.from(BARE_COLOR_GAME) });
+  return { template, overrides };
 }

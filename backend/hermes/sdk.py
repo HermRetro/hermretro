@@ -9,10 +9,10 @@ from types import SimpleNamespace
 from typing import Any, ClassVar
 
 from hermes_sdk import ToolCall, ToolParams, hooks, middleware
-from pydantic import Field, create_model
+from pydantic import Field, StrictBool, create_model
 
 from ..system import fingerprint, paths, profiles
-from . import api, declare, dispatch
+from . import api, declare, deferred_forms, dispatch
 from .rpc_index import RPC_FACTORIES, STARTUP_MODULES
 
 _HOOKS = (
@@ -45,12 +45,15 @@ def _params(tool):
     definitions = {}
     for index, (name, spec) in enumerate(schema["properties"].items()):
         kind = _TYPES.get(spec.get("type"), Any)
+        # The converter runs a project helper. Never coerce a number or string into consent.
+        if tool.name == "chromatic_rom_build" and name in ("convert", "pocket"):
+            kind = StrictBool
         default = ... if name in required else None
         if default is None and kind is not Any:
             kind = kind | None
         definitions[f"arg_{index}"] = kind, Field(default, alias=name, description=spec.get("description"))
     model = create_model(tool.name, __base__=Parameters, **definitions)
-    model.wire_schema = schema
+    model.wire_schema = deferred_forms.probe(tool.name, schema)
     return model
 
 
@@ -300,13 +303,11 @@ def _bind_agent(plugin, active, declared, studio_package):
 
     @plugin.middleware(middleware.tool_request)
     def narrow(ctx, event):
-        if event.tool_name != "tool_describe":
-            return None
         catalog = active(ctx).catalog()
         if catalog is None:
             # This stage can only edit arguments. Execution refuses a changed package.
             return None
-        args = catalog.describe_request(event.args, event.session_id, event.conversation_id, schemas)
+        args = catalog.tool_request(event.tool_name, event.args, event.session_id, event.conversation_id, schemas)
         return middleware.ReplaceArgs(args) if args != event.args else None
 
     @plugin.middleware(middleware.tool_execution)

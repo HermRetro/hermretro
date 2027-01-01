@@ -17,6 +17,21 @@ MODRETRO_C = "modretro_c"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"
 HERMRETRO_V2 = "hermretro_v2"
+HERMRETRO_V3 = "hermretro_v3"
+
+
+@dataclass(frozen=True)
+class ReportLimits:
+    title: int = 48
+    summary: int = 280
+    change: int = 100
+    tested: int = 80
+    untested: int = 80
+    results: int = 6
+    notes: int = 160
+
+
+DETAILED_REPORT = ReportLimits(title=80, summary=512, change=320, tested=320, untested=320, results=8, notes=320)
 
 
 @dataclass(frozen=True)
@@ -41,7 +56,9 @@ class Engine:
     native_chat: bool = False
     authoring_helpers: bool = False
     runtime_version: int | None = None
+    route_steps: int = 8
     open_design: bool = False
+    report: ReportLimits = ReportLimits()
 
     @property
     def suggest_components(self) -> bool:
@@ -51,7 +68,12 @@ class Engine:
     @property
     def game_checks(self) -> bool:
         """The runtime can convert game rules and record checked controller routes."""
-        return self.runtime_version == 2
+        return self.runtime_version in (2, 3)
+
+    @property
+    def game_plugins(self) -> bool:
+        """Supports portable game packages and the project-local generator."""
+        return self.runtime_version == 3
 
 
 def of(engine: str | None) -> Engine:
@@ -221,8 +243,18 @@ _C_HIDDEN = _HIDDEN_PATHS | {
 }
 
 
-def _c_lacks(tool: str, options: Set[str]) -> Set[str]:
+def _v3_lacks(tool: str, options: Set[str]) -> Set[str]:
     return options & {"rom_build": {"sourcePath"}, "emulator_run": {"testStart"}}.get(tool, set())
+
+
+def _c_lacks(tool: str, options: Set[str]) -> Set[str]:
+    extra = {
+        "rom_build": {"pocket"},
+        "emulator_run": {"includeImages", "scale"},
+        "emulator_inspect": {"rect"},
+        "emulator_step": {"feedback"},
+    }
+    return _v3_lacks(tool, options) | (options & extra.get(tool, set()))
 
 
 def _scratch_lacks(tool: str, options: Set[str]) -> Set[str]:
@@ -315,6 +347,18 @@ ENGINES[HERMRETRO_V2] = replace(
 )
 
 
+ENGINES[HERMRETRO_V3] = replace(
+    ENGINES[HERMRETRO_V2],
+    name="HermRetro V3",
+    guide="engine-v3",
+    lacks=_v3_lacks,
+    runtime_version=3,
+    route_steps=16,
+    report=DETAILED_REPORT,
+    other_format=("MADE_IN_C", 'HermRetro V3 uses C with GBDK. Use chromatic_project_create, template "c".'),
+)
+
+
 # A standalone game keeps Chromatic's tools and defaults. It has no GB Studio resources
 # and never gains the tools, components or other permissions of either C workflow.
 PROFILES = {
@@ -334,9 +378,19 @@ PROFILES = {
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     chosen = of(engine)
     if (
+        tool == "emulator_inspect"
+        and not chosen.game_plugins
+        and (args.get("view") in ("symbols", "screen") or "rect" in args)
+    ):
+        return False
+    if (
         tool == "project_create"
         and "foundation" in args
         and (not chosen.open_design or args["foundation"] not in ("runtime", "bare"))
+    ):
+        return False
+    if tool == "rom_build" and any(
+        name in args and (not chosen.game_plugins or type(args[name]) is not bool) for name in ("convert", "pocket")
     ):
         return False
     if tool == "emulator_run" and "verify" in args and (not chosen.game_checks or args.keys() != {"romPath", "verify"}):

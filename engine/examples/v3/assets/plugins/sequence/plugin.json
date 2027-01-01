@@ -1,0 +1,41 @@
+{
+  "id": "sequence",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Script parallel walks, camera pans, waits and branching dialogue.",
+  "example": "g.state(gate=0); cue=g.sequence(\"open\", (\"wait\",15), (\"do\",\"gate=1\")); g.on(\"pressed & J_A\",cue)",
+  "keywords": [
+    "sequence",
+    "scene",
+    "cinematic",
+    "pan",
+    "dialog",
+    "wait",
+    "parallel",
+    "actor",
+    "move",
+    "walk",
+    "cutscene",
+    "branch",
+    "skip",
+    "interrupt",
+    "timeline",
+    "scripted",
+    "story",
+    "resumable"
+  ],
+  "hooks": [
+    "input",
+    "leave",
+    "load"
+  ],
+  "requires": [],
+  "order": -120,
+  "type": "scene",
+  "cost": {
+    "wram": 8
+  },
+  "checks": [
+    "g.check(\"demo\", \"a:30\", gate=1)"
+  ]
+}

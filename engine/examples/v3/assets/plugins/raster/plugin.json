@@ -1,0 +1,38 @@
+{
+  "id": "raster",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Scroll parallax layers, reflect water and distort scanlines.",
+  "example": "g.room(\"shore\"); g.terrain(\"c\",[[1,2]*4]*8); g.band(0, [\"c...\"]*3, parallax=4, drift=1, every=8)",
+  "keywords": [
+    "parallax",
+    "sky",
+    "clouds",
+    "raster",
+    "water",
+    "heat",
+    "ripple",
+    "reflection",
+    "scrolling",
+    "layers",
+    "drift",
+    "window"
+  ],
+  "hooks": [
+    "init",
+    "render"
+  ],
+  "requires": [],
+  "order": 120,
+  "targets": [
+    "gbc"
+  ],
+  "exclusive": [
+    "lcd.stat",
+    "map.backdrop"
+  ],
+  "type": "graphics",
+  "checks": [
+    "g.check(\"demo\", \"-:60\", overflow=0, late=0)"
+  ]
+}

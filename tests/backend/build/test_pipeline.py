@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.hermes import results
+from backend.hermes import project_feedback, results
 from backend.game import freshness, project
 from backend.build import finish_run, pipeline, plan_checks, plan_stages, playtest, playtest_run
 from backend.build.gateway import playtest_tools, report_tools
@@ -263,15 +263,15 @@ class AfterBuild(PlaytestCase):
         self.bind("T1")
         content = {"success": True, "projectRoot": str(self.root), "rom": {"sha256": ROM_SHA}}
         build = {"ok": True, "result": {"structuredContent": content}}
-        extra = hermes_host._build_extra(build, {}, "c1", "s1")
+        extra = project_feedback.after_build(build, {}, "c1", "s1")
         self.assertEqual(extra["testPlan"]["notRun"], ["T1"])
         payload = json.loads(results.encode(build, "chromatic_rom_build", None, False, None, extra))
         self.assertEqual(list(payload)[:2], ["buildRef", "testPlan"])
         (self.root / "game.gbsproj").write_text("{}")
-        self.assertIsNone(hermes_host._build_extra(build, {"sourcePath": "scratch/t.c"}, "c1", "s1"))
+        self.assertIsNone(project_feedback.after_build(build, {"sourcePath": "scratch/t.c"}, "c1", "s1"))
         failed = {"ok": True, "result": {"structuredContent": {**content, "success": False}}}
-        self.assertIsNone(hermes_host._build_extra(failed, {}, "c1", "s1"))
-        self.assertIsNone(hermes_host._build_extra({"ok": False, "error": "gone"}, {}, "c1", "s1"))
+        self.assertIsNone(project_feedback.after_build(failed, {}, "c1", "s1"))
+        self.assertIsNone(project_feedback.after_build({"ok": False, "error": "gone"}, {}, "c1", "s1"))
 
 
 class Tools(unittest.TestCase):

@@ -234,7 +234,7 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
             emulator["frame"] = _frame(structured)
         route = structured.get("route") or {}
         span = structured.get("recordingSpan")
-        if tool == "emulator_step":
+        if tool == "emulator_step" and structured.get("advancedFrames") != 0:
             emulator = state.setdefault("emulator", {})
             emulator.pop("blocked", None)
             if structured.get("unmet") or route.get("status") == "stopped":

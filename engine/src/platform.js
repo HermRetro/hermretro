@@ -19,16 +19,19 @@ const UNSAFE_SUBPROCESS_VARIABLES = new Set([
 ]);
 const TEMPORARY_VARIABLES = new Set(["TMP", "TEMP", "TMPDIR"]);
 
+export function compilerDirectories(root) {
+  return [
+    path.join(root, ".local", "vendor", "gb-studio"),
+    path.join(root, ".local", "apps", "GB Studio.app", "Contents", "Resources", "app"),
+  ];
+}
+
 export function runtimeExecutablePaths(root) {
-  const apps = path.join(root, ".local", "apps");
-  const vendorCli = path.join(root, ".local", "vendor", "gb-studio", "out", "cli", "gb-studio-cli.js");
-  const macApplication = path.join(apps, "GB Studio.app");
-  const macCli = path.join(macApplication, "Contents", "Resources", "app", "out", "cli", "gb-studio-cli.js");
   return {
     gbdkCompiler: path.join(root, ".local", "gbdk", "bin", "lcc"),
     gbdkAssetConverter: path.join(root, ".local", "gbdk", "bin", "png2asset"),
     emulatorPython: path.join(root, ".local", "pyboy-venv", "bin", "python"),
-    cliCandidates: [vendorCli, macCli],
+    cliCandidates: compilerDirectories(root).map((dir) => path.join(dir, "out", "cli", "gb-studio-cli.js")),
   };
 }
 

@@ -228,6 +228,7 @@ SKILLS = [
     "c-game-development",
     "deployment",
     "engine-v2",
+    "engine-v3",
     "from-scratch",
     "game-delivery",
     "game-design",

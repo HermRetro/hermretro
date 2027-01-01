@@ -11,7 +11,7 @@ from backend.player import captures_paused, server as player_server
 from backend.system import paths
 from tests.backend.player.http_client import fetch
 from tests.backend.player.test_player_server import make_export
-from tests.support import isolated_home, make_rom
+from tests.support import isolated_home, make_c_game, make_rom
 
 SAVE = bytes(range(256)) * 32
 
@@ -40,6 +40,21 @@ class BatterySaves(unittest.TestCase):
 
     def saved(self) -> Path:
         return paths.library_dir() / "saves" / f"{self.gid}.sav"
+
+    def test_shell_seeds_only_a_new_cartridge_without_writing_a_save(self):
+        for code, size in ((0, 0), (2, 8192), (3, 32768), (4, 131072), (5, 65536)):
+            with self.subTest(size=size):
+                self.root = make_c_game(self.base, f"Cart {code}")
+                (self.root / "build/game.gbc").write_bytes(make_rom(kind=0x1B if size else 0x19, ram=code))
+                self.gid = games.Registry(paths.library_dir()).upsert(str(self.root))["id"]
+                data, revision = self.opened()
+                self.assertEqual(len(data), size)
+                self.assertEqual(data, bytes(size))
+                self.assertFalse(self.saved().exists())
+                if size:
+                    save = bytes(range(256)) * (size // 256)
+                    self.assertEqual(self.post(save, revision)[0], 200)
+                    self.assertEqual(self.opened()[0], save)
 
     def test_what_the_player_writes_starts_the_next_frame_of_the_game(self):
         none, first = self.opened()

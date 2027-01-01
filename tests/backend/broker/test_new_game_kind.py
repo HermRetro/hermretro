@@ -205,6 +205,45 @@ class NewGameKind(BrokerCase):
                     self.assertEqual(worker.creation_meta if tool == "project_create" else worker.meta, meta, tool)
                 self.assertEqual(self.binding(chat)[1]["engine"], engine)
 
+    def test_observe_gets_the_bound_runtime_for_single_frame_scaling(self):
+        for engine, version in ((engines.HERMRETRO_V3, 3), (engines.HERMRETRO_V2, 2), (engines.SCRATCH, None)):
+            with self.subTest(engine):
+                chat = self.start(False, engine=engine)
+                self.assertTrue(self.create(chat, CREATORS["gbdk"][0])["ok"])
+                request = {
+                    "conversation": chat,
+                    "tool": "emulator_observe",
+                    "arguments": {"scale": 6 if version == 3 else 4},
+                    "_meta": {"hermretro/runtime": 2 if version == 3 else 3},
+                }
+                result = self.broker.call({**request, "origin": {"studio": True}})
+                self.assertTrue(result["ok"], result)
+                worker = self.engines[-1]
+                self.assertEqual(worker.calls[-1], ("emulator_observe", request["arguments"]))
+                self.assertEqual(worker.meta.get("hermretro/runtime"), version)
+                self.broker.call(request)
+                self.assertIsNone(worker.meta, "the page's call")
+
+    def test_converted_build_requires_the_same_v3_chat_and_directory(self):
+        chat = self.start(False, engine=engines.HERMRETRO_V3)
+        self.assertTrue(self.create(chat, CREATORS["gbdk"][0])["ok"])
+        selected = library.engine_access(self.broker.games, host.profile_identity(), [chat])
+        key = selected.source_identity
+        request = {
+            "conversation": chat,
+            "origin": {"studio": True},
+            "tool": "rom_build",
+            "arguments": {},
+        }
+        self.assertTrue(key)
+        for wrong in (None, ["/elsewhere", *key[1:]], [*key[:2], key[-1] + 1]):
+            with self.assertRaises(Denied) as refused:
+                self.broker.call({**request, "policy": {"converted_game": wrong}})
+            self.assertEqual(refused.exception.code, "PROJECT_CHANGED")
+        self.assertFalse(any(name == "rom_build" for name, _ in self.engines[-1].calls))
+        self.assertTrue(self.broker.call({**request, "policy": {"converted_game": key}})["ok"])
+        self.assertEqual(self.engines[-1].meta["hermretro/runtime"], 3)
+
     def test_foundation_is_taken_from_the_v2_request_only(self):
         chat = self.start(False, engine=engines.HERMRETRO_V2)
         folder = paths.games_dir(create=True) / chat
@@ -243,13 +282,13 @@ class NewGameKind(BrokerCase):
             expected = {"hermretro/withheld": engines.withheld(engine, self.broker.tools)}
             if engine == engines.MODRETRO:
                 expected["hermretro/modretro"] = True
-            if engine in ("hermretro", "hermretro_v2"):
+            if engine in ("hermretro", "hermretro_v2", "hermretro_v3"):
                 expected["hermretro/playtests"] = True
             for tool in ("emulator_step", "rom_build"):
                 self.broker.call({**request, "tool": tool})
                 runtime = {"hermretro/runtime": 2} if engine == "hermretro_v2" else {}
                 self.assertEqual(self.engines[-1].meta, {**expected, **runtime})
-            if engine in ("hermretro", "hermretro_v2"):
+            if engine in ("hermretro", "hermretro_v2", "hermretro_v3"):
                 self.broker.call({**request, "tool": "emulator_trials"})
                 self.assertEqual(self.engines[-1].meta, expected)
             else:

@@ -11,6 +11,8 @@ from pathlib import Path
 from stat import S_ISREG
 import threading
 
+from ..system import capture_staging
+
 __all__ = ["clone_json", "read_json", "reading", "stamp"]
 
 _active = ContextVar("shelf_reads", default=False)
@@ -194,6 +196,17 @@ def record_text(path: Path, limit: int) -> str | None:
         os.close(directory)
 
 
+def _read_record_json(path: Path, limit: int, directory: int, key=_UNSET):
+    info = _record_info(directory, path.name)
+    revision = _record_revision(path, limit, info)
+    if revision is None:
+        return None
+    if _active.get() and info.st_size <= _MAX_TEXT_BYTES:
+        parsed = _cached_json(path, limit, revision, directory)
+        return clone_json(_select_key(parsed, path, key))
+    return _select_key(json.loads(_regular_text(path, limit, revision, directory)), path, key)
+
+
 def record_json(path: Path, limit: int):
     """Read and parse a JSON provenance record relative to the game's state directory. Only absence returns None."""
     try:
@@ -201,15 +214,15 @@ def record_json(path: Path, limit: int):
     except FileNotFoundError:
         return None
     try:
-        info = _record_info(directory, path.name)
-        revision = _record_revision(path, limit, info)
-        if revision is None:
-            return None
-        if _active.get() and info.st_size <= _MAX_TEXT_BYTES:
-            return clone_json(_cached_json(path, limit, revision, directory))
-        return json.loads(_regular_text(path, limit, revision, directory))
+        return _read_record_json(path, limit, directory)
     finally:
         os.close(directory)
+
+
+def source_field(path: Path, limit: int, key: str):
+    """Read one field of a nested source record without traversing links inside the project."""
+    with capture_staging.open_path(path.parent) as directory:
+        return _read_record_json(path, limit, directory, key)
 
 
 @contextmanager

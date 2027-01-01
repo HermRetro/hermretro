@@ -35,7 +35,7 @@ def load_plugin():
         target.name = name
     modules = {
         "hermes_sdk": SimpleNamespace(hooks=hooks, middleware=Mock(), ToolCall=object, ToolParams=object),
-        "pydantic": SimpleNamespace(Field=Mock(), create_model=Mock()),
+        "pydantic": SimpleNamespace(Field=Mock(), StrictBool=bool, create_model=Mock()),
     }
     prefix = package.__name__ + ".backend"
     importlib.import_module(prefix + ".hermes")

@@ -5,6 +5,8 @@ import struct
 import zlib
 from pathlib import Path
 
+from .gbtiles import rgb8
+
 
 def _chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
@@ -12,11 +14,11 @@ def _chunk(kind, data):
 
 def png(path, pixels, colors, scale=1):
     """Opaque RGB preview. For sprite transparency, composite on a background first."""
-    if not pixels or not pixels[0] or not isinstance(scale, int) or scale < 1:
+    if not pixels or not pixels[0] or type(scale) is not int or scale < 1:
         raise ValueError("Use a nonempty grid and positive integer scale.")
     width = len(pixels[0])
-    rgb = [bytes(color) for color in colors]
-    if not rgb or any(len(color) != 3 for color in rgb):
+    rgb = [bytes(rgb8(color, index)) for index, color in enumerate(colors)]
+    if not rgb:
         raise ValueError("Use RGB triples.")
     raw = bytearray()
     for y, row in enumerate(pixels):
@@ -31,8 +33,14 @@ def png(path, pixels, colors, scale=1):
 
 def c_array(name, data):
     """Return a C definition. Choose the destination file, bank and declarations yourself."""
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) or not data:
-        raise ValueError("Use a C identifier and nonempty byte data.")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+        raise ValueError(f"Use a C identifier for the array name, got {name!r}.")
+    if isinstance(data, (list, tuple)) and all(isinstance(item, (bytes, bytearray)) for item in data):
+        data = b"".join(data)
+    if isinstance(data, int):
+        raise ValueError("Supply byte data, not a byte count.")
     data = bytes(data)
+    if not data:
+        raise ValueError(f"Empty C array {name}. Skip unused banks or use atlas.header(name).")
     rows = [", ".join(f"0x{b:02x}" for b in data[i:i + 16]) for i in range(0, len(data), 16)]
     return f"const unsigned char {name}[] = {{\n    " + ",\n    ".join(rows) + "\n};\n"

@@ -76,7 +76,7 @@ MAX_TAGS = 12
 MAX_TAG_CHARS = 24
 MAX_CONTROLS = 12
 MAX_BUTTON_CHARS = 20
-MAX_CONTROL_CHARS = 60
+MAX_CONTROL_CHARS = 160
 TEXT_FIELDS = ("title", "tagline", "description", "about")
 PLACEHOLDER = re.compile(r"\b(todo|tbd|tbc|lorem ipsum|placeholder|fill (this|me) in|coming soon)\b", re.I)
 
@@ -208,15 +208,19 @@ def _controls_problem(value) -> str | None:
         return "controls must map a button to what it does, e.g. {\"A\": \"jump\"}."
     if len(value) > MAX_CONTROLS:
         return f"At most {MAX_CONTROLS} controls."
-    if any(
-        not k.strip() or not v.strip() or len(k) > MAX_BUTTON_CHARS or len(v) > MAX_CONTROL_CHARS
-        for k, v in value.items()
-    ):
+    if any(not k.strip() or not v.strip() for k, v in value.items()):
         return (
             f"Each control is a button name (up to {MAX_BUTTON_CHARS} characters) and what it does "
             f"(up to {MAX_CONTROL_CHARS} characters)."
         )
-    return None
+    problems = []
+    for index, (button, action) in enumerate(value.items(), 1):
+        if len(button) > MAX_BUTTON_CHARS:
+            problems.append(f"Button {index} is {len(button)} characters (max {MAX_BUTTON_CHARS}).")
+        if len(action) > MAX_CONTROL_CHARS:
+            key = repr(button) if len(button) <= MAX_BUTTON_CHARS else f"button {index}"
+            problems.append(f"Action for {key} is {len(action)} characters (max {MAX_CONTROL_CHARS}).")
+    return " ".join(problems) or None
 
 
 def status(root: Path, data: dict | None = None, *, strict: bool = False, cover_candidate: bool | None = None) -> dict:

@@ -34,7 +34,28 @@ export function digestRom(validatedRom) {
     });
   }
 }
-export function stepInputs(options) {
+// Space samples across the whole sequence without splitting holds. Original input
+// indices must still identify the same buttons in watches, stops and recordings.
+function scheduleSamples(inputs, frames, requested) {
+  validateInteger(requested, "Step sample count", 1, MAX_EMULATOR_STEP_SAMPLES);
+  const count = Math.min(requested, frames);
+  let start = 0;
+  let sample = 1;
+  for (const input of inputs) {
+    const offsets = [];
+    while (sample <= count) {
+      const offset = Math.floor((sample * frames) / count) - start;
+      if (offset > input.frames) break;
+      offsets.push(offset);
+      sample++;
+    }
+    input.offsets = offsets;
+    input.samples = offsets.length;
+    start += input.frames;
+  }
+}
+
+export function stepInputs(options, sequenceSamples) {
   if (options === null || typeof options !== "object" || Array.isArray(options)) {
     throw new EmulatorError("A stepped action requires an options object");
   }
@@ -94,6 +115,16 @@ export function stepInputs(options) {
       `One stepped action advances at most ${MAX_EMULATOR_FRAMES} frames in all; continue in another call`,
     );
   }
+  if (sequenceSamples !== undefined) {
+    if (
+      !options.inputs ||
+      options.inputs.some(
+        (input, index) => input.sample === true && (sequenceSamples !== 1 || index !== inputs.length - 1),
+      )
+    )
+      throw new EmulatorError("Use sampleCount or explicit sample:true markers, not both. Nothing advanced.");
+    scheduleSamples(inputs, frames, sequenceSamples);
+  }
   if (inputs.reduce((total, input) => total + input.samples, 0) > MAX_EMULATOR_STEP_SAMPLES) {
     throw new EmulatorError(
       `One stepped action returns at most ${MAX_EMULATOR_STEP_SAMPLES} samples, the last frame included; mark fewer inputs with sample:true`,
@@ -148,6 +179,11 @@ export function checkInspection(options) {
   switch (options.view) {
     case "oam": {
       if (
+        options.offset !== undefined &&
+        (!Number.isSafeInteger(options.offset) || options.offset < 0 || options.offset >= MAX_EMULATOR_OAM_OBJECTS)
+      )
+        throw new EmulatorError(`OAM slot offsets must be integers from 0 to ${MAX_EMULATOR_OAM_OBJECTS - 1}.`);
+      if (
         options.limit !== undefined &&
         (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > MAX_EMULATOR_OAM_OBJECTS)
       ) {
@@ -162,7 +198,8 @@ export function checkInspection(options) {
     }
     case "memory":
     case "vram": {
-      if (!["vram", "wram", "oam", "hram", "sram"].includes(options.region)) {
+      const sizes = { vram: 0x2000, wram: 0x2000, oam: 0xa0, hram: 0x7f, sram: 0x2000, lcdc: 1 };
+      if (typeof options.region !== "string" || !Object.hasOwn(sizes, options.region)) {
         throw new EmulatorError("Memory inspection requires a named VRAM, WRAM, OAM, or HRAM region");
       }
       if (options.view === "vram" && options.region !== "vram") {
@@ -184,8 +221,7 @@ export function checkInspection(options) {
       if (options.workRamBank !== undefined && (options.workRamBank !== true || options.region !== "wram")) {
         throw new EmulatorError("workRamBank is true, with the wram region");
       }
-      const regionSize = { vram: 0x2000, wram: 0x2000, oam: 0xa0, hram: 0x7f, sram: 0x2000 }[options.region];
-      if (options.offset + options.length > regionSize) {
+      if (options.offset + options.length > sizes[options.region]) {
         throw new EmulatorError(`The requested byte range exceeds the ${options.region} region`);
       }
       if (options.bank !== undefined) {

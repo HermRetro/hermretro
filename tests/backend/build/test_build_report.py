@@ -10,6 +10,7 @@ from backend.hermes import host as hermes_host
 from backend.hermes import tool_args
 from backend.assets import versions as host_assets
 from backend.game import project
+from backend.system import engines
 from backend.build import plan_checks
 from backend.build.gateway import report_tools
 from backend.library.gateway import announce
@@ -52,6 +53,49 @@ class BuildReport(unittest.TestCase):
 
     def report(self, args, **kwargs):
         return json.loads(report_tools.build_report_handler(args, **{"session_id": "s1", **kwargs}))
+
+    def test_eight_detailed_results_survive_without_losing_the_end_of_a_line(self):
+        line = "x" * 319 + "🧭"
+        changes = [{"kind": "changed", "text": line}]
+        tested = [line] * 8
+        untested = "x" * 319 + "🧭"
+        notes = ["n" * 161, line, "s" * 320]
+        question = {"check": untested, "question": "Sound?", "works": "Yes", "issues": ["Quiet"]}
+        args = {
+            **GOOD,
+            "changes": changes,
+            "tested": tested,
+            "title": "x" * 79 + "🧭",
+            "summary": "x" * 511 + "🧭",
+            "untested": [untested],
+            "notes": notes,
+            "questions": [question],
+        }
+        rejected = self.report(args)["error"]
+        for limit in (48, 280, 100):
+            self.assertIn(f"at most {limit}", rejected)
+        with (
+            mock.patch.object(
+                type(hermes_host.registry()), "entry_for", return_value={"engine": engines.HERMRETRO_V3, "kind": "gbdk"}
+            ),
+            mock.patch.object(report_tools.pipeline, "gate", return_value=None),
+        ):
+            answer = self.report(args)
+            for field, limit in (("title", 80), ("summary", 512)):
+                too_long = {**args, field: args[field] + "x"}
+                self.assertIn(f"at most {limit}", self.report(too_long)["error"])
+            self.assertIn("at most 320", self.report({**args, "tested": [line + "x"]})["error"])
+            self.assertIn("at most 320", self.report({**args, "untested": [untested + "x"]})["error"])
+            self.assertIn("at most 320", self.report({**args, "notes": [line + "x"]})["error"])
+            self.assertIn("at most 3", self.report({**args, "notes": [*notes, "extra"]})["error"])
+        self.assertTrue(answer["ok"], answer)
+        for field in ("title", "summary"):
+            self.assertEqual(answer["report"][field], args[field])
+        self.assertEqual(answer["report"]["changes"], changes)
+        self.assertEqual(answer["report"]["tested"], tested)
+        self.assertEqual(answer["report"]["questions"], [question])
+        self.assertEqual(answer["report"]["untested"], [untested])
+        self.assertEqual(answer["report"]["notes"], notes)
 
     def test_a_good_report_is_trimmed_and_its_assets_resolved(self):
         answer = self.report(dict(GOOD))
@@ -244,7 +288,9 @@ class BuildReport(unittest.TestCase):
             {**GOOD, "changes": [{"kind": "added", "text": "x", "colour": "red"}]},
             {**GOOD, "changes": [{"kind": "added"}]},
             {**GOOD, "changes": [{"kind": "added", "text": "x"}] * 9},
-            {**GOOD, "tested": ["ok"] * 7},
+            {**GOOD, "tested": ["ok"] * 9},
+            {**GOOD, "tested": ["x" * 321]},
+            {**GOOD, "changes": [{"kind": "added", "text": "x" * 321}]},
             {**GOOD, "notes": ["n" * 161]},
             {**GOOD, "suggestions": ["Make it fly faster and also much higher"] * 2 + ["s" * 41]},
             {**GOOD, "suggestions": "Make it fly"},

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ...game import game_card, release
 from ...library.gateway import JobError
-from . import package, publish_copy, publish_game, reviews, web_export
+from . import package, pocket_export, publish_copy, publish_game, reviews, web_export
 
 
 def _promote(src: Path, dest: Path):
@@ -131,8 +131,8 @@ def _validate_name(name):
 def export(root, game, options, scope, review=None, job=None):
     mode = options.get("mode", "source")
     fmt = options.get("format", "folder")
-    if mode not in ("source", "game", "web") or fmt not in ("folder", "zip"):
-        raise JobError("BAD_PARAMS", "Choose Source, Game only or Web game and Folder or ZIP.")
+    if mode not in ("source", "game", "web", "pocket") or fmt not in ("folder", "zip"):
+        raise JobError("BAD_PARAMS", "Choose source, game, web or pocket and folder or zip.")
     folder = _destination(root, options.get("destination", str(Path.home() / "Downloads")))
     name = options.get("name")
     if "name" in options:
@@ -151,7 +151,10 @@ def export(root, game, options, scope, review=None, job=None):
                 root, entry.get("lastBuild"), copy, output, ready, str(card.get("title") or slug), checkpoint
             )
             copy = output
-        name = name or f"{slug}-{version}" + ("-web" if mode == "web" else "")
+        elif mode == "pocket":
+            pocket_export.stage(root, copy, ready)
+        suffix = f"-{mode}" if mode in ("web", "pocket") else ""
+        name = name or f"{slug}-{version}{suffix}"
         target = folder / (name + ".zip" if fmt == "zip" and not name.lower().endswith(".zip") else name)
         conflict = os.path.lexists(target)
         if conflict:

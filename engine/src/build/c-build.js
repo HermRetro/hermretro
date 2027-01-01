@@ -4,6 +4,7 @@ import { GameStudioProjectError } from "../project/project-error.js";
 import { isMissing } from "../project/project-creation.js";
 import { runtimeExecutablePaths } from "../platform.js";
 import { resolveToolchainRoot } from "./compiler-selection.js";
+import { stageTracker } from "./c-tracker.js";
 import { exists, resolveExistingWithinRoot, resolveOutputWithinRoot } from "./build-paths.js";
 import {
   stopDiagnostics,
@@ -12,12 +13,15 @@ import {
   writeBuildLog,
 } from "./build-diagnostics.js";
 import { sourcesDigest, stageCSources } from "./c-sources.js";
-import { expectedCartridge, linkArguments, standaloneArguments } from "./c-game-settings.js";
+import { settingsForTarget, expectedCartridge, linkArguments, standaloneArguments } from "./c-game-settings.js";
 import { cartridgeProblems } from "./c-cartridge.js";
-import { combined, compileAndLink } from "./c-commands.js";
+import { combined, compileAndLink, C_OUTPUT_BUDGET_BYTES } from "./c-commands.js";
+import { checkCallBanks } from "./c-banks.js";
 import { outsideGameDiagnostic } from "./c-dependencies.js";
 import { cOutputDiagnostics } from "./c-diagnostics.js";
 import { compilerAdvice } from "./c-advice.js";
+import { stagedSystems } from "./c-impact.js";
+import { objectFootprint } from "./c-footprint.js";
 import { checkArtwork } from "./c-art.js";
 import { compilationCache } from "./c-cache.js";
 import { typeTable } from "./c-types.js";
@@ -60,7 +64,7 @@ async function findLcc(root, configuredRoot) {
       `GBDK's lcc aborts when its folder's path is longer than ${LCC_FOLDER_MAX_BYTES} bytes, and this one is longer: ${path.dirname(lcc)}. Prepare the toolchain in a folder with a shorter path, then build again.`,
     );
   }
-  return lcc;
+  return { lcc, toolchainRoot };
 }
 
 async function commitBuild(staging, output, stagedRom, debugSha256, debugInfo) {
@@ -139,27 +143,63 @@ async function onDiskName(file) {
 
 /** Builds a C game from a staged copy of its project file, src/ and assets/: the result and the staged sources'
  * digest. */
-export function buildCGame(project, options) {
-  return runCCompiler(project, options);
+export async function buildCGame(project, options) {
+  const primary = await runCCompiler(project, options);
+  if (!options.pocket || !primary.result.success) return primary;
+  primary.result.pocket = await buildPocket(project, options, primary);
+  return primary;
+}
+
+// Keep the Game Boy build and its diagnostics usable if the second target fails.
+// Only the primary ROM goes through the player, replay and device paths.
+async function buildPocket(project, options, primary) {
+  const pairing = { primarySha256: primary.result.rom.sha256, sourcesDigest: primary.sourcesDigest };
+  const timeoutMs = (options.timeoutMs ?? DEFAULT_TIMEOUT_MS) - primary.result.durationMs;
+  try {
+    const { result } = await runCCompiler(project, { ...options, timeoutMs }, { pairing });
+    const { success, rom, durationMs, incremental, diagnostics, logPath } = result;
+    return {
+      success,
+      durationMs,
+      incremental,
+      logPath,
+      ...(success && { path: rom.path, sizeBytes: rom.sizeBytes, sha256: rom.sha256, checked: "link-and-header" }),
+      ...(diagnostics.length && { diagnostics: diagnostics.slice(0, 4) }),
+    };
+  } catch (error) {
+    return {
+      success: false,
+      diagnostics: [
+        {
+          severity: "error",
+          code: error.code ?? "POCKET_BUILD_FAILED",
+          message: error.message,
+        },
+      ],
+    };
+  }
 }
 
 export async function checkCGame(project, { files, ...options }) {
   if (project.format !== "c") throw new GameStudioProjectError("NOT_C_GAME", "Select a C project first.");
-  const { success, budget, diagnostics, diagnosticsTruncated } = await runCCompiler(project, options, { files });
+  const { success, budget, objectBytes, diagnostics, diagnosticsTruncated } = await runCCompiler(project, options, {
+    check: { files },
+  });
   return {
     success,
     checked: files ? "compile" : "link",
     ...(budget && { budget }),
+    ...(objectBytes && { objectBytes }),
     ...(diagnostics.length && { diagnostics: diagnostics.slice(0, 4) }),
     ...(diagnosticsTruncated || diagnostics.length > 4 ? { diagnosticsTruncated: true } : {}),
   };
 }
 
-async function runCCompiler(project, options, check) {
+async function runCCompiler(project, options, { check, pairing } = {}) {
   refuseOtherArguments(project, options);
   const { outputPath, timeoutMs = DEFAULT_TIMEOUT_MS, toolchainRoot, signal } = options;
   const root = await realpath(project.projectRoot);
-  const lcc = await findLcc(root, toolchainRoot);
+  const { lcc, toolchainRoot: toolchain } = await findLcc(root, toolchainRoot);
   const startedAt = performance.now();
   const deadline = startedAt + timeoutMs;
   const build = await resolveOutputWithinRoot(root, "build");
@@ -168,9 +208,31 @@ async function runCCompiler(project, options, check) {
   const staging = await realpath(await mkdtemp(path.join(build, ".c-build-")));
   try {
     const descriptor = await onDiskName(project.projectPath);
-    const { files, settings } = await stageCSources(root, staging, descriptor, options.runtimeVersion);
+    const {
+      files,
+      settings: descriptorSettings,
+      advice,
+      atlasExports,
+    } = await stageCSources(root, staging, descriptor, options.runtimeVersion, check?.files);
+    const digest = sourcesDigest(files);
+    if (
+      options.pocket &&
+      (descriptorSettings.runtimeVersion !== 3 || descriptorSettings.standaloneSource || outputPath !== undefined)
+    ) {
+      throw new GameStudioProjectError(
+        "INVALID_INPUT",
+        "Use pocket only with the selected V3 runtime and its default output.",
+      );
+    }
+    if (pairing && pairing.sourcesDigest !== digest) {
+      throw new GameStudioProjectError("SOURCES_CHANGED", "Game changed between the two builds. Rebuild both targets.");
+    }
+    const artwork = descriptorSettings.runtimeVersion
+      ? await checkArtwork(staging, files, descriptorSettings)
+      : undefined;
+    const settings = settingsForTarget(descriptorSettings, artwork?.target, artwork?.sgb);
     const standalone = Boolean(settings.standaloneSource);
-    const extension = settings.colorMode === "dmg" ? ".gb" : ".gbc";
+    const extension = pairing ? ".pocket" : settings.colorMode === "dmg" ? ".gb" : ".gbc";
     const output = check ? undefined : await outputWithinGame(root, outputPath, extension);
     const available = files.map((file) => file.path).filter((file) => /^src\/.+\.[cs]$/.test(file));
     if (standalone && !available.includes(settings.standaloneSource)) {
@@ -180,7 +242,6 @@ async function runCCompiler(project, options, check) {
         settings.standaloneSource,
       );
     }
-    const artwork = settings.v2 ? await checkArtwork(staging, files) : undefined;
     const sources = check?.files ?? (standalone ? [settings.standaloneSource] : available);
     if (
       check?.files &&
@@ -202,8 +263,14 @@ async function runCCompiler(project, options, check) {
       : standalone
         ? standaloneArguments(path.join(staging, settings.standaloneSource), stagedRom, settings.colorMode)
         : linkArguments(settings, objects, stagedRom);
+    if (linkArgs && settings.runtimeVersion === 3 && sources.includes("src/baked/game_tracker.c")) {
+      linkArgs.unshift(...(await stageTracker(toolchain, staging)));
+    }
     const roots = { staging, gbdk: path.dirname(path.dirname(lcc)) };
-    const cache = settings.v2 ? await compilationCache(roots, files, settings) : undefined;
+    const targetArgs = pairing ? ["-msm83:ap"] : [];
+    const cache = settings.runtimeVersion
+      ? await compilationCache(roots, files, { ...settings, targetArgs })
+      : undefined;
     const compiled = await compileAndLink({
       lcc,
       roots,
@@ -214,29 +281,34 @@ async function runCCompiler(project, options, check) {
       linkArgs,
       standalone,
       cache,
+      targetArgs,
     });
     const { error, stop, exitCode, stdout, stderr } = combined(compiled.outcomes);
     const ok = !error && !stop && !compiled.outside;
     const linked = ok && linkArgs !== undefined;
     const checked = linked
-      ? await cartridgeProblems(path.join(staging, stagedRom), expectedCartridge(settings))
+      ? await cartridgeProblems(path.join(staging, stagedRom), { ...expectedCartridge(settings), pocket: !!pairing })
       : undefined;
     const memory =
       linked && !standalone ? await mapReport(path.join(staging, STAGED_MAP), compiled.placed, settings) : undefined;
+    const calls =
+      linked && settings.runtimeVersion === 3
+        ? await checkCallBanks(path.join(staging, "build/game.noi"), sources, compiled.analysis, C_OUTPUT_BUDGET_BYTES)
+        : [];
     const cancelled = stop?.cancelled === true || signal?.aborted === true;
     const timedOut = stop?.timedOut === true || (ok && performance.now() > deadline);
     const ended = [
       ...stopDiagnostics({ cancelled, timedOut, outputLimit: stop?.outputLimit, cProject: true }),
       ...(compiled.outside ? [outsideGameDiagnostic(compiled.outside)] : []),
       ...(memory?.diagnostics ?? []),
+      ...calls,
       ...(checked?.problems.length
         ? [
             {
               severity: "error",
               code: "CARTRIDGE_CHECK_FAILED",
               message: `The built ROM failed its cartridge check: ${checked.problems.join(" ")}`,
-              suggestedAction:
-                "Nothing was replaced. Read the build log; a ROM that fails these checks would not run on a Chromatic.",
+              suggestedAction: "Read the build log. The previous output for this target was kept.",
             },
           ]
         : []),
@@ -255,17 +327,26 @@ async function runCCompiler(project, options, check) {
           stdout,
           stderr,
           success,
+          groupWarnings: settings.runtimeVersion === 3,
+          atlasExports,
           staged: files.map((file) => file.path),
           onDisk: (name) => exists(path.join(staging, name)),
         })),
-        ...(success && settings.v2 ? await compilerAdvice(staging, sources, objects) : []),
+        ...(success && settings.runtimeVersion ? await compilerAdvice(staging, sources, objects) : []),
+        ...advice,
       ],
     });
+    // A failed link can still identify the units to split. Only inspect
+    // successful, dependency-checked compilations. Routine builds pay no cost.
+    const measure = settings.runtimeVersion === 3 && (check || options.measureObjects || !success);
+    if (measure && !cancelled && !timedOut && !compiled.outside && sources.every((_, i) => compiled.outcomes[i]?.ok))
+      report.objectBytes = await objectFootprint(staging, sources, objects);
     if (check) return { success, budget: memory?.budget, ...report };
     const debugInfo =
-      success && settings.v2
+      success && settings.runtimeVersion
         ? {
-            runtime: 2,
+            runtime: settings.runtimeVersion,
+            ...(pairing && { target: "pocket", ...pairing }),
             types: typeTable(sources, compiled.analysis),
             wramBanks: Object.fromEntries(
               compiled.placed
@@ -281,9 +362,10 @@ async function runCCompiler(project, options, check) {
         }
       : null;
     if (success && cache) await cache.commit(sources, objects, compiled);
+    const args = [...targetArgs, ...linkArgs];
     const log = await writeBuildLog(root, output, {
       command: lcc,
-      args: linkArgs,
+      args,
       exitCode,
       stdout,
       stderr,
@@ -295,7 +377,7 @@ async function runCCompiler(project, options, check) {
         builder: "gbdk",
         ...(cache && { incremental: cache.stats }),
         command: lcc,
-        args: linkArgs,
+        args,
         exitCode,
         ...(success ? successfulBuildOutput(stdout, stderr, log.logPath !== undefined) : { stdout, stderr }),
         ...(cancelled ? { cancelled: true } : {}),
@@ -307,8 +389,9 @@ async function runCCompiler(project, options, check) {
         ...log,
         rom,
       },
-      sourcesDigest: sourcesDigest(files),
-      ...(settings.v2 && { runtimeVersion: 2, ...artwork }),
+      sourcesDigest: digest,
+      ...(settings.runtimeVersion === 3 && { systems: stagedSystems(files) }),
+      ...(settings.runtimeVersion && { runtimeVersion: settings.runtimeVersion, ...artwork }),
     };
   } finally {
     await rm(staging, { recursive: true, force: true }).catch(() => {});

@@ -130,12 +130,90 @@ class EngineScope(unittest.TestCase):
             self.assertEqual(engines.permits(engine, "emulator_trials", {}), expected)
             self.assertEqual(bool(list(catalog._tools([{"name": name}], scope.current(session)))), expected)
 
-    def test_only_v2_can_choose_a_foundation(self):
+    def test_report_capacity_tracks_the_chat_without_mutating_a_shared_schema(self):
+        tools = declare.collect("backend", FEATURES).tools
+        report = next(t for t in tools if t.name == "chromatic_build_report")
+        registered = {"name": report.name, **report.schema}
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3, engines.MODRETRO, engines.HERMRETRO_V3):
+            shown = catalog._schema(report.name, registered, catalog.Access(engine))
+            fields = shown["parameters"]["properties"]
+            expected = (320, 320, 8) if engine == engines.HERMRETRO_V3 else (100, 80, 6)
+            self.assertEqual(
+                (
+                    fields["changes"]["items"]["properties"]["text"]["maxLength"],
+                    fields["tested"]["items"]["maxLength"],
+                    fields["tested"]["maxItems"],
+                ),
+                expected,
+            )
+        self.assertEqual(registered["parameters"]["properties"]["tested"]["maxItems"], 8)
+
+    def test_short_emulator_help_gives_a_complete_symbol_read_and_matching_limits(self):
+        tools = [
+            contracts.hermes_schema(t)
+            for t in contracts.agent_tools()
+            if t["name"] in ("emulator_step", "emulator_inspect")
+        ]
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+            with self.subTest(engine=engine):
+                items = {item["name"]: item for item in catalog._tools(tools, catalog.Access(engine))}
+                inspect = items["chromatic_emulator_inspect"]["description"]
+                example = json.loads(inspect[inspect.index("{") : inspect.rindex("}") + 1])
+                expected = {"view": "memory", "symbol": "hp"}
+                if engine == engines.HERMRETRO_V2:
+                    expected["length"] = 1
+                self.assertEqual(example, expected)
+                self.assertEqual("view:symbols" in inspect, engine == engines.HERMRETRO_V3)
+                views = items["chromatic_emulator_inspect"]["parameters"]["properties"]["view"]["enum"]
+                self.assertEqual("symbols" in views, engine == engines.HERMRETRO_V3)
+                self.assertEqual("screen" in views, engine == engines.HERMRETRO_V3)
+                self.assertEqual(
+                    "rect" in items["chromatic_emulator_inspect"]["parameters"]["properties"], "screen" in views
+                )
+                self.assertEqual(engines.permits(engine, "emulator_inspect", {"view": "screen"}), "screen" in views)
+                self.assertEqual(engines.permits(engine, "emulator_inspect", {"view": "symbols"}), "symbols" in views)
+                step = items["chromatic_emulator_step"]
+                fields = step["parameters"]["properties"]
+                for kind in ("watch", "debug"):
+                    limit = fields[kind]["properties"]["variableNames"]["maxItems"]
+                    self.assertIn(f"{limit} ", step["description"])
+                self.assertIn("expect.variables", step["description"])
+
+    def test_v3_live_probes_and_frame_limits_leave_older_engines_unchanged(self):
+        tools = {
+            tool["name"]: contracts.hermes_schema(tool)
+            for tool in contracts.agent_tools()
+            if tool["name"] in ("emulator_run", "emulator_step", "emulator_observe", "rom_build")
+        }
+        for engine in (engines.HERMRETRO_V3, engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+            with self.subTest(engine=engine):
+                fields = {
+                    name: catalog._schema(tool["name"], tool, catalog.Access(engine))["parameters"]["properties"]
+                    for name, tool in tools.items()
+                }
+                steps, scale, frames = (16, 6, 240) if engine == engines.HERMRETRO_V3 else (8, 4, 60)
+                self.assertEqual(fields["emulator_step"]["route"]["maxItems"], steps)
+                self.assertEqual(fields["emulator_step"]["routeSteps"]["maximum"], steps)
+                self.assertEqual(fields["emulator_step"]["sampleCount"]["maximum"], 8)
+                run = tools["emulator_run"]
+                params = catalog._schema(run["name"], run, catalog.Access(engine))["parameters"]
+                self.assertEqual("romPath" in params.get("required", []), engine != engines.HERMRETRO_V3)
+                self.assertEqual(fields["emulator_step"]["sampleCount"]["minimum"], int(engine == engines.HERMRETRO_V3))
+                for name in ("emulator_step", "emulator_observe"):
+                    self.assertEqual(fields[name]["scale"]["maximum"], scale)
+                if engine == engines.HERMRETRO_V3:
+                    self.assertEqual(fields["emulator_run"]["scale"]["maximum"], scale)
+                else:
+                    self.assertNotIn("scale", fields["emulator_run"])
+                for name, option in (("rom_build", "quickCheck"), ("emulator_run", "tryInput")):
+                    self.assertEqual(fields[name][option]["properties"]["within"]["maximum"], frames)
+
+    def test_only_editable_runtimes_can_choose_a_foundation(self):
         tool = next(contracts.hermes_schema(t) for t in contracts.agent_tools() if t["name"] == "project_create")
         for engine in (*engines.ENGINES, None):
             with self.subTest(engine=engine):
                 schema = catalog._schema(tool["name"], tool, catalog.Access(engine))
-                expected = engine == engines.HERMRETRO_V2
+                expected = engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3)
                 self.assertEqual("foundation" in schema["parameters"]["properties"], expected)
                 for choice in ("bare", "runtime", "other", None, {}, "../v2"):
                     args = {"template": "c", "foundation": choice}
@@ -145,13 +223,13 @@ class EngineScope(unittest.TestCase):
                     self.assertFalse(engines.permits(engine, "project_create", dict(args, template="starter")))
         self.assertIn("foundation", tool["parameters"]["properties"])
 
-    def test_automated_final_recording_is_available_only_in_v2(self):
+    def test_automated_final_recording_is_available_only_in_editable_runtimes(self):
         tool = next(contracts.hermes_schema(t) for t in contracts.agent_tools() if t["name"] == "emulator_run")
         args = {"romPath": "build/game.gbc", "verify": "finish"}
         for engine in (*engines.ENGINES, None):
             with self.subTest(engine=engine):
                 schema = catalog._schema(tool["name"], tool, catalog.Access(engine))
-                expected = engine == engines.HERMRETRO_V2
+                expected = engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3)
                 self.assertEqual("verify" in schema["parameters"]["properties"], expected)
                 self.assertEqual(engines.permits(engine, "emulator_run", args), expected)
                 self.assertFalse(engines.permits(engine, "emulator_run", {**args, "initialFrames": 15}))

@@ -1,0 +1,35 @@
+{
+  "id": "palettes",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Queue background and sprite colors for VBlank.",
+  "example": "g.use(\"palettes\"); g.sprite(\"sun\", [\"1\"*8]*8); g.draw(\"sun\",40,48)",
+  "keywords": [
+    "palette",
+    "paint",
+    "CGB",
+    "VBlank",
+    "colors",
+    "buffer",
+    "swap",
+    "runtime",
+    "lighting",
+    "transition"
+  ],
+  "hooks": [
+    "init"
+  ],
+  "requires": [],
+  "order": -128,
+  "type": "graphics",
+  "exports": "api.h",
+  "exclusive": [
+    "palette.submit"
+  ],
+  "cost": {
+    "wram": 132
+  },
+  "checks": [
+    "g.check(\"demo\",\"-:24\", screen=True, overflow=0)"
+  ]
+}

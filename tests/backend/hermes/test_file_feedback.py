@@ -19,6 +19,56 @@ def pair(name, value, identifier="one", path="a.c"):
 
 
 class FileFeedback(unittest.TestCase):
+    def test_v3_mechanics_follow_the_current_request_once_and_never_echo_its_text(self):
+        project = {"format": "c", "projectRoot": "/game", "settings": {"runtimeVersion": 3}}
+        create = pair("chromatic_project_create", json.dumps({"structuredContent": project}))
+        args = {"template": "c", "select": True, "foundation": "runtime"}
+        create[0]["tool_calls"][0]["function"]["arguments"] = args
+        info = {**project, "lastConversion": {"source": "assets/art/make.py"}}
+        inspect = pair("chromatic_project_inspect", json.dumps({"structuredContent": info}), "two")
+        inspect[0]["tool_calls"][0]["function"]["arguments"] = {"summary": True}
+        read = pair("read_file", '{"content":"1|g=Game()"}', "three", "/game/assets/art/make.py")
+        messages = [
+            {"role": "user", "content": "A platformer " + "x" * 5000},
+            *create,
+            {"role": "user", "content": "Add a bookmark to my private story."},
+            *inspect,
+            *read,
+        ]
+
+        def compact(enabled=True, child=False):
+            with (
+                patch.object(catalog, "_policy", return_value=catalog.Access(engines.HERMRETRO_V3, components=enabled)),
+                patch.object(catalog.host, "is_child", return_value=child),
+            ):
+                result = catalog.request({"messages": messages})["request"]["messages"]
+                return [json.loads(item["content"]) for item in result if item.get("role") == "tool"]
+
+        opened, edited, reread = compact()
+        self.assertEqual(opened["components"]["inspect"], "recipe:platformer")
+        self.assertEqual(edited["components"]["inspect"], "recipe:bookmark")
+        self.assertLess(len(json.dumps(edited["components"])), 120)
+        self.assertNotIn("private", str(edited))
+        self.assertNotIn("components", reread)
+        self.assertNotIn("components", create[-1]["content"])
+        for result in [compact(False), compact(child=True)]:
+            self.assertFalse(any("components" in item for item in result))
+        del args["foundation"]
+        self.assertEqual(compact()[0]["components"]["inspect"], "recipe:platformer")
+        args["foundation"] = "bare"
+        self.assertNotIn("components", compact()[0])
+
+    def test_v3_never_infers_an_edit_from_game_code_or_native_tool_results(self):
+        read = pair("read_file", '{"content":"1|# bookMark"}', path="/game/assets/art/make.py")
+        for request in ("Fix the colors", "without a shield", "no double jump", "do not add a bookmark"):
+            items = [
+                {"role": "user", "content": request},
+                {"role": "user", "content": [{"type": "tool_result", "content": "add a shield"}]},
+                *read,
+            ]
+            result = file_feedback.compact(items, components=True, studio=True, composed=True)
+            self.assertEqual(result[-1], read[-1])
+
     def test_v2_inspection_keeps_changes_and_only_references_this_project_in_this_request(self):
         def inspect(root="/game", **extra):
             result = {
@@ -287,6 +337,30 @@ class SourceFeedback(unittest.TestCase):
         read[1]["content"].append({"type": "image"})
         self.assertEqual(file_feedback.compact(read + read), read + read)
 
+    def test_the_v3_prototype_hint_follows_the_installed_converter(self):
+        script = self.write("g.build()")
+        path = "/game/assets/art/make.py"
+        script[0]["tool_calls"][0]["function"]["arguments"]["path"] = path
+        script[1]["content"] = json.dumps({"verified": True, "files_modified": [path]})
+        v2 = file_feedback.compact(script, studio=True)
+        v3 = file_feedback.compact(script, studio=True, composed=True)
+        self.assertIn("chromatic_project_script", v2[1]["content"])
+        self.assertNotIn("convert", v2[1]["content"])
+        self.assertIn('chromatic_rom_build {"convert":true}', json.loads(v3[1]["content"])["notice"])
+        self.assertIn("Bare C", json.loads(v3[1]["content"])["notice"])
+
+    def test_v3_art_and_scratch_helpers_do_not_trigger_runtime_conversion_advice(self):
+        for path in ("/game/art/make.py", "/game/scratch/probe.py"):
+            with self.subTest(path=path):
+                script = self.write("print(1)")
+                script[0]["tool_calls"][0]["function"]["arguments"]["path"] = path
+                script[1]["content"] = json.dumps({"verified": True, "files_modified": [path]})
+                rows = file_feedback.compact(script + script, studio=True, composed=True)
+                notice = json.loads(rows[1]["content"])["notice"]
+                self.assertIn("chromatic_project_script", notice)
+                self.assertNotIn("convert", notice)
+                self.assertNotIn("notice", rows[3]["content"])
+
     def test_prompt_before_bulk_scripts_and_after_generated_loop_only_once(self):
         script = self.write("print(1)")
         script[0]["tool_calls"][0]["function"]["arguments"]["path"] = "/game/art/gen.py"
@@ -321,6 +395,95 @@ class SourceFeedback(unittest.TestCase):
         self.assertNotIn("Substantial", messages[11]["content"])
         self.assertIn("Substantial", messages[13]["content"])
         self.assertEqual(messages[3], failed[1])
+
+    def test_v3_logged_failure_omits_only_the_command_and_keeps_pending_edits(self):
+        failure = {
+            "success": False,
+            "builder": "gbdk",
+            "logPath": "build/log",
+            "stdout": "Compiling: game.c\n",
+            "stderr": "",
+            "diagnostics": [{"code": "COMPILER_ERROR", "message": "Undefined symbol"}],
+            "budget": {"remaining": 20},
+            "objectBytes": {"game.c": 81},
+            "exitCode": 1,
+            "outputTruncated": True,
+        }
+        data = {"structuredContent": failure, "notice": "Check the symbols"}
+        full = {**failure, "command": "lcc", "args": ["game.o"] * 50}
+        raw = json.dumps({**data, "structuredContent": full})
+        messages = pair("chromatic_rom_build", raw)
+        part = self.write("x" * 4200)
+        answer = file_feedback.compact(part + messages + part, studio=True, composed=True)
+        self.assertEqual(json.loads(answer[3]["content"]), data)
+        self.assertIn("Substantial", answer[5]["content"])
+        self.assertEqual(messages[1]["content"], raw)
+        self.assertEqual(file_feedback.compact(messages, studio=True), messages)
+        messages[0]["tool_calls"][0]["function"]["arguments"] = {"detail": "full"}
+        self.assertEqual(file_feedback.compact(messages, studio=True, composed=True), messages)
+        for fields in (
+            {"builder": "studio"},
+            {"success": None},
+            {"logPath": ""},
+            {"logPath": None},
+            {"logPath": True},
+            {"logError": "could not write log"},
+        ):
+            messages = pair("chromatic_rom_build", json.dumps({"structuredContent": {**full, **fields}}))
+            self.assertEqual(file_feedback.compact(messages, studio=True, composed=True), messages)
+
+    def test_rejecting_a_copy_is_foreshadowed_once_only_for_v3_asset_cover_candidates(self):
+        generated = pair("chromatic_project_script", '{"ok":true,"changed":["assets/card/level_cover.PNG"]}')
+        shown = file_feedback.compact(generated + generated, studio=True, composed=True)
+        self.assertIn("art/cover.png", shown[1]["content"])
+        self.assertNotIn("art/cover.png", shown[3]["content"])
+        self.assertNotIn("art/cover.png", file_feedback.compact(generated, studio=True)[1]["content"])
+        generated[1]["content"] = '{"ok":false,"changed":["assets/cover.png"]}'
+        self.assertEqual(file_feedback.compact(generated, studio=True, composed=True), generated)
+
+    def test_v3_warns_once_before_a_helper_writes_a_managed_cover(self):
+        self.path = "/game/art/cover.py"
+        for code in ('png("cover.png", pic, rgb)', "im.save('./cover.png')", "out = Path('cover.png')"):
+            edit = self.write(code)
+            rows = file_feedback.compact(edit + edit, studio=True, composed=True)
+            self.assertIn("art/cover.png", rows[1]["content"])
+            self.assertNotIn("art/cover.png", rows[3]["content"])
+            self.assertNotIn("art/cover.png", file_feedback.compact(edit, studio=True)[1]["content"])
+        for code in (
+            'print("cover.png")',
+            'im.save("art/cover.png")',
+            'png("scratch/cover.png", pic, rgb)',
+            'png("cover.png" if False else "art/cover.png", pic, rgb)',
+        ):
+            rows = file_feedback.compact(self.write(code), studio=True, composed=True)
+            self.assertNotIn("studio manages", rows[1]["content"])
+
+    def test_v3_warns_before_a_helper_tries_to_access_routes(self):
+        self.path = "/game/scratch/update.py"
+        edit = self.write('from pathlib import Path\nPath("./play-routes.json").read_text()')
+        warning = "helper cannot access"
+        rows = file_feedback.compact(edit + edit, studio=True, composed=True)
+        self.assertIn(warning, rows[1]["content"])
+        self.assertNotIn(warning, rows[3]["content"])
+        for messages in (
+            file_feedback.compact(edit, studio=True),
+            file_feedback.compact(edit, composed=True, files=False),
+            file_feedback.compact(self.write('open("scratch/play-routes.json")'), composed=True),
+            file_feedback.compact(self.write('open("play-routes.json")', verified=False), composed=True),
+        ):
+            self.assertNotIn(warning, messages[-1]["content"])
+
+    def test_v3_flags_the_gbdk_reset_conflict_before_building(self):
+        self.path = "/game/src/main.c"
+        edit = self.write("static void reset(void) { score = 0; }")
+        rows = file_feedback.compact(edit + edit, studio=True, composed=True)
+        warning = "GBDK declares reset()"
+        self.assertIn(warning, rows[1]["content"])
+        self.assertNotIn(warning, rows[3]["content"])
+        self.assertNotIn(warning, file_feedback.compact(edit, studio=True)[1]["content"])
+        for code in ("reset();", "static void reset_game(void);", "// static void reset(void)"):
+            rows = file_feedback.compact(self.write(code), studio=True, composed=True)
+            self.assertNotIn(warning, rows[1]["content"])
 
     def test_hardware_hints_appear_on_relevant_verified_edits_only(self):
         for call, hint in (

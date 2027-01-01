@@ -1,0 +1,44 @@
+{
+  "id": "tactics",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Find weighted paths and movement ranges around obstacles.",
+  "example": "g.room(\"ford\",[\".....\",\".~~~.\"]); g.tactics.board(costs={\"~\":4}); g.on(\"pressed & J_A\",g.tactics.path((0,1),(4,1)))",
+  "keywords": [
+    "turns",
+    "tactical",
+    "tactics",
+    "strategy",
+    "pathfinding",
+    "distance",
+    "range",
+    "path",
+    "grid",
+    "movement",
+    "dijkstra",
+    "actor",
+    "mutable",
+    "terrain"
+  ],
+  "hooks": [
+    "enter",
+    "update",
+    "input"
+  ],
+  "requires": [
+    "world"
+  ],
+  "order": -45,
+  "type": "world",
+  "settings": {
+    "work": {
+      "type": "integer",
+      "default": 4,
+      "minimum": 1,
+      "maximum": 16
+    }
+  },
+  "checks": [
+    "g.check(\"demo\", \"a:18\", path_status=2, path_cost=6)"
+  ]
+}

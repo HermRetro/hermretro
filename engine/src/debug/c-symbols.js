@@ -1,10 +1,11 @@
+import { editableRuntime } from "../shared/runtime.js";
 import { readFile } from "node:fs/promises";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { resolveProjectPath } from "../project/project-files.js";
-import { variablePath } from "./c-variable.js";
+import { variableBase, variablePath } from "./c-variable.js";
 
 export const C_SYMBOL_MAX_BYTES = 256;
-const DEBUG_FOLDER = "build/game.gbc.debug";
+const DEBUG_FOLDERS = ["build/game.gbc.debug", "build/game.gb.debug"];
 const REGIONS = [
   { region: "sram", name: "cartridge RAM", start: 0xa000, end: 0xbfff },
   { region: "wram", name: "work RAM", start: 0xc000, end: 0xdfff },
@@ -19,12 +20,12 @@ function refused(code, message, resourcePath) {
 }
 const hex = (address) => `0x${address.toString(16).padStart(4, "0")}`;
 
-async function debugFile(root, name) {
-  const file = await resolveProjectPath(root, `${DEBUG_FOLDER}/${name}`, { mustExist: true }).catch((error) => {
+async function debugFile(root, folder, name) {
+  const file = await resolveProjectPath(root, `${folder}/${name}`, { mustExist: true }).catch((error) => {
     if (error?.code === "RESOURCE_NOT_FOUND") {
       throw refused(
         "SYMBOLS_UNAVAILABLE",
-        `The selected game has no ${DEBUG_FOLDER}/${name}: build it with rom_build, run build/game.gbc, then read again.`,
+        `The selected game has no ${folder}/${name}. Run rom_build and start the resulting ROM.`,
       );
     }
     throw error;
@@ -55,12 +56,14 @@ function distance(left, right) {
   return previous[right.length];
 }
 
-function nearest(variables, symbol) {
+function nearest(variables, symbol, runtime) {
   return [...variables]
     .filter(([, address]) => REGIONS.some((region) => address >= region.start && address <= region.end))
-    .map(([name]) => name)
-    .sort((left, right) => distance(symbol, left) - distance(symbol, right) || left.localeCompare(right))
-    .slice(0, SUGGESTIONS);
+    .map(([name]) => ({ name, edits: distance(symbol, name) }))
+    .filter(({ edits }) => runtime !== 3 || edits <= Math.max(1, Math.floor(symbol.length / 3)))
+    .sort((left, right) => left.edits - right.edits || left.name.localeCompare(right.name))
+    .slice(0, SUGGESTIONS)
+    .map(({ name }) => name);
 }
 
 /**
@@ -68,10 +71,81 @@ function nearest(variables, symbol) {
  * unless that ROM is the build the game's symbols describe and the variable lies wholly in RAM the read can reach.
  */
 export async function cSymbolLocation(project, runningRomSha256, symbol, length) {
-  if (length > C_SYMBOL_MAX_BYTES) {
+  return (await symbolRead(project, runningRomSha256, symbol, length)).location;
+}
+
+async function symbolRead(project, digest, symbol, length, runtime) {
+  if (length !== undefined && (!Number.isInteger(length) || length < 1 || length > C_SYMBOL_MAX_BYTES)) {
     throw refused("INVALID_INPUT", `A read by symbol is 1 to ${C_SYMBOL_MAX_BYTES} bytes.`);
   }
-  return (await cSymbolTable(project, runningRomSha256))(symbol, length);
+  const table = await cSymbolTable(project, digest);
+  // This register is a single inspection, never a RAM range or a watch probe.
+  if (runtime === 3 && symbol === "LCDC_REG" && table.hasLcdc) {
+    if (length !== undefined && length !== 1)
+      throw refused("SYMBOL_NOT_READABLE", "LCDC_REG is one byte. Use length 1 or omit length.");
+    return { location: { region: "lcdc", offset: 0 }, length: 1 };
+  }
+  if (length === undefined) length = table.scalarWidth(symbol);
+  return { location: table(symbol, length), length };
+}
+
+/** List names without reading memory. Use the same ROM identity check as an actual read. */
+export async function inspectCSymbols(emulator, selectedProject, input, runtime) {
+  const { view, symbol, region, offset, bank, length } = input;
+  if (view === "symbols") {
+    if (runtime !== 3 || Object.keys(input).some((key) => !["view", "symbol", "offset", "limit"].includes(key))) {
+      throw new Error("For V3 symbols use only an optional symbol filter, offset and limit.");
+    }
+    return listCSymbols(await selectedProject(), emulator.romDigest, input);
+  }
+  if (
+    runtime === 3 &&
+    (input.visibleOnly !== undefined ||
+      input.includeScanlineSummary !== undefined ||
+      (input.limit !== undefined && input.limit !== length))
+  )
+    throw new Error("Use symbol and optional byte length. Omit limit, visibleOnly and includeScanlineSummary.");
+  if (
+    view !== "memory" ||
+    region !== undefined ||
+    (offset !== undefined && (runtime !== 3 || offset !== 0)) ||
+    (bank !== undefined && (runtime !== 3 || bank !== 0)) ||
+    (length === undefined && runtime !== 3)
+  ) {
+    throw new Error("A read by symbol is the memory view with symbol and length, and no region, offset or bank.");
+  }
+  return readCSymbol(emulator, await selectedProject(), symbol, length, bank, runtime);
+}
+
+export async function listCSymbols(project, digest, { symbol = "", offset = 0, limit = 16 }) {
+  const { symbols, types, banks, runtime } = await checkedSymbols(project, digest);
+  const query = symbol.toLowerCase();
+  const names = [...symbols]
+    .filter(
+      ([name, address]) =>
+        name.length <= 100 &&
+        name.toLowerCase().includes(query) &&
+        REGIONS.some((region) => address >= region.start && address <= region.end) &&
+        (!banks || !Object.hasOwn(banks, name) || banks[name] === 1),
+    )
+    .map(([name]) => name)
+    .sort();
+  const page = names.slice(offset, offset + limit);
+  const entries = page.map((name) => {
+    const info = runtime === 3 && types && Object.hasOwn(types, name) ? types[name] : undefined;
+    const type =
+      info && !info.dimensions?.length && /^[iu](8|16)$/.test(info.type) && info.size * 8 === Number(info.type.slice(1))
+        ? info.type
+        : "bytes";
+    return [name, type];
+  });
+  const next = offset + page.length;
+  return {
+    view: "symbols",
+    symbols: Object.fromEntries(entries),
+    total: names.length,
+    ...(next < names.length && { next }),
+  };
 }
 
 async function checkedSymbols(project, runningRomSha256) {
@@ -82,24 +156,45 @@ async function checkedSymbols(project, runningRomSha256) {
     );
   }
   if (runningRomSha256 === undefined) {
-    throw refused("EMULATOR_NOT_RUNNING", "No ROM is running: emulator_run the game's build/game.gbc first.");
-  }
-  let metadata;
-  try {
-    metadata = JSON.parse(await debugFile(project.projectRoot, "build.json"));
-  } catch (error) {
-    if (error instanceof SyntaxError) metadata = undefined;
-    else throw error;
-  }
-  const built = metadata?.romSha256;
-  if (built !== runningRomSha256) {
     throw refused(
-      "SYMBOLS_DO_NOT_MATCH",
-      `The running ROM (${runningRomSha256.slice(0, 12)}) is not the build the selected game's symbols describe (${String(built).slice(0, 12)}): build with rom_build, run build/game.gbc, then read again.`,
+      "EMULATOR_NOT_RUNNING",
+      "No ROM is running. Use emulator_run with the default .gb or .gbc build first.",
     );
   }
-  const symbols = noiVariables(await debugFile(project.projectRoot, "game.noi"));
-  return { symbols, ...(metadata.runtime === 2 && { types: metadata.types, banks: metadata.wramBanks }) };
+  // After a target change both outputs can exist. Read the table from
+  // the folder whose build record names the running bytes, regardless of age.
+  let missing;
+  const digests = [];
+  for (const folder of DEBUG_FOLDERS) {
+    let metadata;
+    try {
+      metadata = JSON.parse(await debugFile(project.projectRoot, folder, "build.json"));
+    } catch (error) {
+      if (error?.code === "SYMBOLS_UNAVAILABLE") {
+        missing ??= error;
+        continue;
+      }
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    if (metadata?.romSha256 !== runningRomSha256) {
+      digests.push(String(metadata?.romSha256).slice(0, 12));
+      continue;
+    }
+    const symbols = noiVariables(await debugFile(project.projectRoot, folder, "game.noi"));
+    return {
+      symbols,
+      ...(editableRuntime(metadata.runtime) && {
+        runtime: metadata.runtime,
+        types: metadata.types,
+        banks: metadata.wramBanks,
+      }),
+    };
+  }
+  if (!digests.length) throw missing;
+  throw refused(
+    "SYMBOLS_DO_NOT_MATCH",
+    `The running ROM (${runningRomSha256.slice(0, 12)}) is not the build the selected game's symbols describe (${digests.join(", ")}): build with rom_build and start the resulting ROM.`,
+  );
 }
 
 // Only known GBDK routines in fixed ROM. Aliases at the same address count once.
@@ -138,26 +233,61 @@ export async function frameHooks(project, digest) {
 }
 
 export async function cSymbolTable(project, runningRomSha256) {
-  const { symbols, types, banks } = await checkedSymbols(project, runningRomSha256);
+  const { symbols, types, banks, runtime } = await checkedSymbols(project, runningRomSha256);
   const describe = (name) => variablePath(types, name);
+  const hasLcdc = runtime === 3 && symbols.get("LCDC_REG") === 0xff40;
+  function checkDebugNames(names) {
+    if (runtime !== 3) return;
+    const missing = new Set(names.map(variableBase).filter((name) => name && !symbols.has(name)));
+    // Keep the nearest-name suggestion for one miss without searching for every absent name.
+    if (missing.size > 1)
+      throw refused(
+        "SYMBOL_NOT_FOUND",
+        `This build has no symbols for ${[...missing].join(", ")}. Static variables have no symbol. ` +
+          "List non-static globals with emulator_inspect view:symbols and correct debug.variableNames. Nothing advanced.",
+      );
+  }
+  function scalarWidth(symbol) {
+    // variablePath defaults an untyped global to u8 for watches. A memory
+    // read must never silently return just the first byte of a larger value.
+    if (runtime === 3 && !symbols.has(symbol)) locate(symbols, symbol, 1, runtime);
+    if (runtime !== 3 || !types || !Object.hasOwn(types, symbol)) {
+      throw refused("INVALID_INPUT", "No compiled width for " + symbol + ". Specify length in bytes.");
+    }
+    return Number(describe(symbol).type.slice(1)) / 8;
+  }
   return Object.assign(
     (symbol, length) => {
       if (banks && Object.hasOwn(banks, symbol) && banks[symbol] !== 1) {
         throw refused("SYMBOL_NOT_READABLE", symbol + " uses a switched WRAM bank. Inspect a copy in fixed WRAM.");
       }
-      return locate(symbols, symbol, length);
+      return locate(symbols, symbol, length, runtime);
     },
-    { describe },
+    {
+      describe,
+      scalarWidth,
+      checkDebugNames,
+      hasLcdc,
+      runtime,
+      checkedWorkRam: !!banks,
+      frameEntry: symbols.get("hr_frame"),
+    },
   );
 }
 
-function locate(variables, symbol, length) {
+function locate(variables, symbol, length, runtime) {
   const address = variables.get(symbol);
   if (address === undefined) {
-    const near = nearest(variables, symbol);
+    if (runtime === 3 && /^_?[A-Z][A-Z0-9_]*_REG$/.test(symbol))
+      throw refused(
+        "SYMBOL_NOT_FOUND",
+        `No global named ${symbol}. For hardware registers, inspect a non-static WRAM copy kept by the game.`,
+      );
+    const near = nearest(variables, symbol, runtime);
+    const hint = runtime === 3 ? " List non-static globals with emulator_inspect view:symbols." : "";
     throw refused(
       "SYMBOL_NOT_FOUND",
-      `The build has no variable named ${symbol} (a static one has no symbol).${near.length > 0 ? ` Nearest: ${near.join(", ")}.` : ""}`,
+      `The build has no variable named ${symbol} (a static one has no symbol).${near.length > 0 ? ` Nearest: ${near.join(", ")}.` : ""}${hint}`,
     );
   }
   if (address > 0xffff) {
@@ -217,10 +347,12 @@ function checkWorkRamBank(symbol, address, bank) {
 
 /** A C variable of the selected game, `length` bytes read by name from the build the emulator runs, and its value
  * when it is 1 or 2 bytes. */
-export async function readCSymbol(emulator, project, symbol, length) {
-  const location = await cSymbolLocation(project, emulator.romDigest, symbol, length);
+export async function readCSymbol(emulator, project, symbol, requestedLength, bank, runtime) {
+  const { location, length } = await symbolRead(project, emulator.romDigest, symbol, requestedLength, runtime);
   const cartridge = location.region === "sram";
   const switched = location.region === "wram" && location.offset + length > WORK_RAM_BANK_OFFSET;
+  if (bank !== undefined && (bank !== 0 || location.region !== "wram" || switched))
+    throw refused("INVALID_INPUT", "Only fixed work RAM can be read with bank 0. Omit bank to read by symbol.");
   const { cartridgeRam, workRamBank, ...read } = await emulator.inspect({
     view: "memory",
     region: location.region,

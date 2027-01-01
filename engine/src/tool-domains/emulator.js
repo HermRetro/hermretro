@@ -1,23 +1,32 @@
-import { spriteFrame, stepProbes, runGame, tryInput } from "./play-feedback.js";
+import { editableRuntime } from "../shared/runtime.js";
+import { spriteFrame, stepProbes, bootGame, framePng, tryInput } from "./play-feedback.js";
 import { checkLayout } from "./screen-layout.js";
 import { verifyGame } from "./game-verification.js";
 import { savedSteps } from "./saved-routes.js";
 import { playStep, stepReport, attachStepEvidence } from "./emulator-route.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
-import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js";
-import { runSceneTest } from "../build/scene-test.js";
+import { renderContactSheetPng } from "../graphics/contact-sheet.js";
 import { emptyInput, identifier, pathSchema } from "./schemas.js";
 import { registerTrials } from "./trials.js";
 import { registerInputTest } from "./input-test.js";
-import { emulatorSchemas, emulatorColorCorrection, recordingOptionsSchema } from "./emulator-schemas.js";
+import {
+  checkScale,
+  emulatorSchemas,
+  emulatorColorCorrection,
+  expectedValues,
+  frameScale,
+  inspectionOptions,
+  recordingOptionsSchema,
+} from "./emulator-schemas.js";
 import { changeSession, closeSession, readOnly, replaceSession } from "./annotations.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
 import { MAX_EMULATOR_BRANCH_ID_LENGTH, MAX_EMULATOR_OUTCOME_REASON_LENGTH } from "../emulator/emulator-limits.js";
 import { utf16Prefix } from "../shared/values.js";
 import { modretro } from "../shared/offered.js";
 import { replayVerdict } from "./replay-verdict.js";
-import { readCSymbol } from "../debug/c-symbols.js";
+import { inspectCSymbols } from "../debug/c-symbols.js";
+import { inspectScreen } from "../debug/screen.js";
 
 const boundedPath = pathSchema();
 const MAX_REPLAY_EXPECTED_VARIABLES = 8;
@@ -43,8 +52,7 @@ const replayExpectSchema = z
     scene: utf16Max(z.string().trim().min(1), 256)
       .optional()
       .describe("The scene's name or symbol where the replay ends, read in source debug mode."),
-    variables: z
-      .record(utf16Max(z.string().trim().min(1), 256), z.number().int().min(-32_768).max(65_535))
+    variables: expectedValues
       .optional()
       .describe(
         `Up to ${MAX_REPLAY_EXPECTED_VARIABLES} variable names or symbols and their values where the replay ends, read in source debug mode.`,
@@ -52,6 +60,7 @@ const replayExpectSchema = z
   })
   .strict();
 const initialFrameCount = z.number().int().min(0).max(3600);
+
 /** Said in a step's result when the emulator stopped during its debug read, so the step never reads as a plain success. */
 function lostSession(observation) {
   const recorded = observation.recordingSpan !== undefined;
@@ -66,18 +75,6 @@ function lostSession(observation) {
 
 export function registerEmulatorTools(server, context) {
   const { emulator, toolResult, errorResult, safely, selectedProject } = context;
-  async function readSymbol({ view, symbol, region, offset, bank, length }) {
-    if (
-      view !== "memory" ||
-      region !== undefined ||
-      offset !== undefined ||
-      bank !== undefined ||
-      length === undefined
-    ) {
-      throw new Error("A read by symbol is the memory view with symbol and length, and no region, offset or bank.");
-    }
-    return readCSymbol(emulator.service, await selectedProject(), symbol, length);
-  }
   server.registerTool(
     "emulator_run",
     {
@@ -107,6 +104,8 @@ export function registerEmulatorTools(server, context) {
               "On a fresh boot, omit to follow the cartridge default; false forces monochrome DMG, true requests color hardware.",
             ),
           tryInput,
+          includeImages: z.boolean().optional().describe("V3 only. Include the current frame with the boot result."),
+          scale: frameScale.describe("V3 only. Scale the boot frame 1–6× when includeImages is true."),
           initialFrames: initialFrameCount
             .optional()
             .describe(
@@ -135,21 +134,9 @@ export function registerEmulatorTools(server, context) {
       annotations: replaceSession,
     },
     async (input, extra) =>
-      extra._meta?.["hermretro/verify"] !== undefined && extra._meta?.["hermretro/runtime"] === 2
+      extra._meta?.["hermretro/verify"] !== undefined && editableRuntime(extra._meta?.["hermretro/runtime"])
         ? verifyGame(context, input, extra)
-        : safely(() => {
-            if (input.testStart) {
-              return emulator.perform(
-                (signal) => context.runProjectArtifact((project) => runSceneTest(project, emulator, input, signal)),
-                extra.signal,
-              );
-            }
-            if (!input.romPath) throw new Error("Provide the exact romPath returned by the build.");
-            // A playtest can check audio only if its recording ran with the APU enabled.
-            const audio = input.recording && extra._meta?.["hermretro/audio"] === true;
-            const options = modretro() && !audio ? { ...input, soundEmulated: false } : input;
-            return emulator.perform((signal) => runGame(emulator, selectedProject, options, signal), extra.signal);
-          }),
+        : bootGame(context, input, extra),
   );
   server.registerTool(
     "emulator_replay",
@@ -337,9 +324,6 @@ export function registerEmulatorTools(server, context) {
   function frameColors(observation, colorCorrection) {
     return colorCorrection === "chromatic" && observation.cgb === true ? "chromatic" : "none";
   }
-  function framePng(sample, colors, scale) {
-    return displayPng(Buffer.from(sample.pngBase64, "base64"), { colorCorrection: colors, magnification: scale ?? 1 });
-  }
   function observationImages(observation, imageLayout, scale, colors, signal) {
     try {
       if (imageLayout !== "contact-sheet") {
@@ -459,6 +443,11 @@ export function registerEmulatorTools(server, context) {
       try {
         return await emulator.perform(async (signal) => {
           const allowed = extra._meta?.["hermretro/playtests"] === true;
+          const version = extra._meta?.["hermretro/runtime"];
+          const v3 = version === 3;
+          checkScale(scale, imageLayout, version, options);
+          if (options.feedback && (!v3 || options.trialPath || options.find || options.savedRoute))
+            throw new EmulatorError("Use feedback with V3 live inputs or a live route.");
           let steps = options;
           let search;
           let fileRoute = false;
@@ -467,15 +456,15 @@ export function registerEmulatorTools(server, context) {
             if (result.miss) return toolResult(result.miss);
             ({ steps, search } = result);
           } else if (options.savedRoute !== undefined) {
-            fileRoute = extra._meta?.["hermretro/runtime"] === 2;
-            steps = await savedSteps(options, selectedProject, allowed, fileRoute, context);
+            fileRoute = editableRuntime(version);
+            steps = await savedSteps(options, selectedProject, allowed, fileRoute && version, context);
           }
           const { observation, liveState, watchResult, pressed } = await playStep(
             emulator,
             steps,
             signal,
             modretro() ? undefined : await stepProbes(emulator, selectedProject, allowed),
-            { perStep: fileRoute },
+            { perStep: fileRoute, v3 },
           );
           const session = liveState?.error !== undefined && !emulator.active ? lostSession(observation) : undefined;
           const result = observationResult(
@@ -502,6 +491,7 @@ export function registerEmulatorTools(server, context) {
     },
     async (options, extra) => {
       try {
+        checkScale(options.scale, options.imageLayout, extra._meta?.["hermretro/runtime"], options);
         return await emulator.perform(
           async (signal) => observationResult(await emulator.service.observe(), options, signal),
           extra.signal,
@@ -522,37 +512,16 @@ export function registerEmulatorTools(server, context) {
       inputSchema: emulatorSchemas.emulatorInspect,
       annotations: readOnly,
     },
-    async (input) =>
+    async (input, extra) =>
       safely(() =>
         emulator.perform(async () => {
-          if (input.symbol !== undefined) return readSymbol(input);
-          let inspection;
-          switch (input.view) {
-            case "oam":
-              inspection = {
-                view: "oam",
-                ...(input.visibleOnly === undefined ? {} : { visibleOnly: input.visibleOnly }),
-                ...(input.limit === undefined ? {} : { limit: input.limit }),
-                ...(input.includeScanlineSummary === undefined
-                  ? {}
-                  : { includeScanlineSummary: input.includeScanlineSummary }),
-              };
-              break;
-            case "memory":
-            case "vram":
-              if (input.region === undefined || input.offset === undefined || input.length === undefined) {
-                throw new Error("Memory inspection requires a named region, offset, and bounded byte length.");
-              }
-              inspection = {
-                view: input.view,
-                region: input.region,
-                offset: input.offset,
-                length: input.length,
-                ...(input.bank === undefined ? {} : { bank: input.bank }),
-              };
-              break;
+          if (input.view === "screen" || input.rect !== undefined) {
+            return inspectScreen(emulator.service, input, extra._meta?.["hermretro/runtime"]);
           }
-          return emulator.service.inspect(inspection);
+          if (input.symbol !== undefined || input.view === "symbols") {
+            return inspectCSymbols(emulator.service, selectedProject, input, extra._meta?.["hermretro/runtime"]);
+          }
+          return emulator.service.inspect(inspectionOptions(input, extra._meta?.["hermretro/runtime"]));
         }),
       ),
   );
@@ -576,11 +545,11 @@ export function registerEmulatorTools(server, context) {
       inputSchema: emptyInput,
       annotations: readOnly,
     },
-    async () =>
-      safely(async () => ({
-        ...(await emulator.service.status()),
-        debugMode: emulator.debugMode,
-      })),
+    async (_input, extra) =>
+      safely(async () => {
+        if (extra._meta?.["hermretro/runtime"] === 3 && !emulator.active) return { emulatorActive: false };
+        return { ...(await emulator.service.status()), debugMode: emulator.debugMode };
+      }),
   );
   server.registerTool(
     "emulator_close",

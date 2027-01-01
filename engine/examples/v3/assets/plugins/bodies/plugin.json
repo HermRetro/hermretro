@@ -1,0 +1,35 @@
+{
+  "id": "bodies",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Test swept collisions with terrain and moving platforms.",
+  "example": "g.room(\"ice\",[\"...#\"]); g.player(speed=2)",
+  "keywords": [
+    "solids",
+    "collisions",
+    "collision box",
+    "crouch",
+    "resize",
+    "slopes",
+    "platforms",
+    "crates",
+    "swept",
+    "physics",
+    "gravity",
+    "moving",
+    "conveyor belts",
+    "platform",
+    "detection",
+    "pixel",
+    "subpixel",
+    "sweep"
+  ],
+  "hooks": [],
+  "requires": [
+    "actors"
+  ],
+  "order": -75,
+  "checks": [
+    "g.test(\"wall\",\"right:32\").expect(hero={\"x\":16})"
+  ]
+}

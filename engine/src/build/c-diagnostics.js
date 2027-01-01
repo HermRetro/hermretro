@@ -36,6 +36,31 @@ async function located(line, staged, onDisk) {
   return resourcePath ? { resourcePath, line: Number(match[2]) } : {};
 }
 
+// SDCC also reports "too many parameters" when it has not seen the declaration.
+// Name a header only for known APIs and only on an implicit declaration warning.
+function warningAction(line) {
+  if (line.includes(": warning 94: comparison is always")) {
+    return "Check the comparison against the variable's range. A uint8_t counter wraps after 255. Use uint16_t to reach larger bounds.";
+  }
+  if (line.includes(": warning 126: unreachable code")) {
+    return "Check the preceding branch or loop, especially an always-true comparison. A constant feature switch can also exclude this code.";
+  }
+  const name = /: warning 112: function '([A-Za-z_]\w*)' implicit declaration$/.exec(line)?.[1];
+  if (name) {
+    if (/^(set_(bkg|sprite)_palette(_entry)?|cpu_(slow|fast)|set_default_palette|cgb_compatibility)$/.test(name)) {
+      return `Include <gb/cgb.h> before calling ${name}. Recheck the argument count after rebuilding.`;
+    }
+    if (/^(move_metasprite(_ex|_flip[xy]|_flipxy)?|hide_metasprite|hide_sprites_range)$/.test(name)) {
+      return `Include <gb/metasprites.h> before calling ${name}.`;
+    }
+    return `Declare ${name} or include its header before this call. Check the spelling.`;
+  }
+  if (line.includes(": warning 147: excess elements in array initializer")) {
+    return "The initializer has more values than the array holds. Check the declared size and remove any extra values.";
+  }
+  return "Check this line for an out-of-range value, missing return or other unintended behavior.";
+}
+
 async function warning(line, staged, onDisk) {
   const where = WARNING.test(line) ? await located(line, staged, onDisk) : {};
   return (
@@ -44,8 +69,7 @@ async function warning(line, staged, onDisk) {
       code: "COMPILER_WARNING",
       message: line,
       ...where,
-      suggestedAction:
-        "The compiler went on, but this line may not do what it says (a value that does not fit its type, a function that returns nothing): check it.",
+      suggestedAction: warningAction(line),
     }
   );
 }
@@ -95,7 +119,45 @@ function linkFailure(line) {
   return undefined;
 }
 
-async function lineDiagnostic(line, success, staged, onDisk) {
+function atlasAction(name, atlasExports) {
+  const array = /^(\w+)_(ids|attrs)$/.exec(name);
+  if (array) {
+    const [, base, kind] = array;
+    const alternate = base.endsWith("_map") ? base.slice(0, -4) : base + "_map";
+    const key = atlasExports.has(base) ? base : alternate;
+    const table = atlasExports.get(key);
+    if (table) {
+      return `${table.resourcePath} defines ${key}_${kind}. Check the spelling and make its declaration visible before use.`;
+    }
+  }
+  const size = /^(\w+)_(W|H|WIDTH|HEIGHT)$/.exec(name);
+  if (size) {
+    const base = size[1].toLowerCase();
+    const key = atlasExports.has(base) ? base : base + "_map";
+    const table = atlasExports.get(key);
+    if (!table) return;
+    const field = size[2].startsWith("W") ? "width" : "height";
+    return `${table.resourcePath} loads ${key}_ids at ${table.width}×${table.height} tiles. For that map, emit #define ${name} ${table[field]} from the atlas ${field} in your generator.`;
+  }
+}
+
+function errorAction(line, where, atlasExports) {
+  if (where.line === undefined) {
+    return "Find the source the retained compiler output names for this symbol or file, fix it, then rebuild.";
+  }
+  const spriteSize = /: error 20: Undefined identifier 'SPRITES_8X(8|16)'$/.exec(line);
+  if (spriteSize) return "Use SPRITES_8x" + spriteSize[1] + " from <gb/gb.h>. The x is lowercase.";
+  const window = /: error 20: Undefined identifier '(HIDE|SHOW)_WINDOW'$/.exec(line);
+  if (window) return `Use ${window[1]}_WIN from <gb/gb.h>.`;
+  const name = atlasExports?.size && /: error 20: Undefined identifier '(\w+)'$/.exec(line)?.[1];
+  const action = name && atlasAction(name, atlasExports);
+  if (action) return action;
+  if (line.endsWith(": error 146: two or more storage classes in declaration for 'reset'"))
+    return "GBDK declares reset() in <gb/gb.h>. Rename your restart helper and its calls to game_reset().";
+  return "Fix the named source file at that line (the retained compiler output has the rest), then rebuild.";
+}
+
+async function lineDiagnostic(line, success, staged, onDisk, atlasExports) {
   const severity = success ? "warning" : "error";
   if (CLEANUP_UNCONFIRMED.test(line)) {
     return {
@@ -111,26 +173,78 @@ async function lineDiagnostic(line, success, staged, onDisk) {
   const failure = linkFailure(line);
   if (failure) return { severity, ...failure };
   if (!ERROR.test(line)) return undefined;
+  // The line number is in SDCC's temporary assembly, not in the C file.
+  const assembly = /^build\/obj\/(src\/.+\.c)\.asm:\d+: Error: <([mp])> /.exec(line);
+  if (assembly && staged.includes(assembly[1])) {
+    return {
+      severity,
+      code: "COMPILER_ERROR",
+      message: line,
+      resourcePath: assembly[1],
+      suggestedAction:
+        assembly[2] === "m"
+          ? "Check for duplicate labels or recursive macros. Inline assembly labels like 00101$ can collide with SDCC labels. Rename the label and its jumps together."
+          : "Check the preceding assembler errors first. A duplicate label can change addresses between passes.",
+    };
+  }
   const where = await located(line, staged, onDisk);
   return {
     severity,
     code: "COMPILER_ERROR",
     message: line,
-    suggestedAction:
-      where.line === undefined
-        ? "Find the source the retained compiler output names for this symbol or file, fix it, then rebuild."
-        : "Fix the named source file at that line (the retained compiler output has the rest), then rebuild.",
+    suggestedAction: errorAction(line, where, atlasExports),
     ...where,
   };
+}
+
+// SDCC can emit one warning per statement after a single bad loop. Keep
+// distinct causes visible within the response limit. The build log stays raw.
+function groupUnreachable(items) {
+  const result = [];
+  const unreachable = (item) =>
+    item.code === "COMPILER_WARNING" && item.message.endsWith(": warning 126: unreachable code");
+  for (let i = 0; i < items.length; i++) {
+    const first = items[i];
+    const lines = [];
+    if (unreachable(first)) {
+      while (i + 1 < items.length && lines.length < 15) {
+        const next = items[i + 1];
+        if (next.resourcePath !== first.resourcePath || !unreachable(next)) break;
+        lines.push(next.line);
+        i++;
+      }
+    }
+    result.push(lines.length ? { ...first, message: first.message + " (also at " + lines.join(", ") + ")" } : first);
+  }
+  return result;
 }
 
 /** What a C build's commands printed, as diagnostics: errors, the link's refusals, and the compiler's warnings in the
  * game's files, the paths it staged (`staged`), which `onDisk` looks up in the staged copy; an error is located in
  * those files the same way. */
-export async function cOutputDiagnostics({ stdout, stderr, success, staged, onDisk }) {
+export async function cOutputDiagnostics({
+  stdout,
+  stderr,
+  success,
+  staged,
+  onDisk,
+  atlasExports,
+  groupWarnings = false,
+}) {
   const lines = `${stderr}\n${stdout}`
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-  return (await Promise.all(lines.map((line) => lineDiagnostic(line, success, staged, onDisk)))).filter(Boolean);
+  const items = (
+    await Promise.all(lines.map((line) => lineDiagnostic(line, success, staged, onDisk, atlasExports)))
+  ).filter(Boolean);
+  // Confirm the other declaration before attributing a conflict to GBDK.
+  for (const [i, item] of items.entries()) {
+    if (!item.resourcePath || item.code !== "COMPILER_ERROR") continue;
+    const name = /: error 91: extern definition for '(\w+)' mismatches with declaration\.$/.exec(item.message)?.[1];
+    if (name && /\/gbdk\/include\/gb\/gb\.h:\d+: error 177: previously defined here$/.test(items[i + 1]?.message)) {
+      item.suggestedAction = `<gb/gb.h> already declares ${name}. Rename the game's identifier and its uses, or match the header declaration.`;
+    }
+  }
+  return groupWarnings ? groupUnreachable(items) : items;
 }

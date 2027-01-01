@@ -480,6 +480,7 @@ class Recovery(unittest.TestCase):
         ):
             take("emulator_run", {"romSha256": BUILD_SHA, "frame": 10})
             take("emulator_step", {"frame": 221, **field})
+            take("emulator_step", {"frame": 221, "advancedFrames": 0, "debug": {"variables": []}})
             for status_name in ("partial", "no_path", "diverged"):
                 take("emulator_step", {"advancedFrames": 0, "exploration": {"status": status_name}})
             chat_state.compacted(session_id="s")

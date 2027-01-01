@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from pathlib import Path
 
 from .. import library
 from ..build import plan_stages
 from ..system import engines, paths
-from . import host, image_access
-from .guides import allowed as skill_allowed
+from . import host, image_access, tool_hints
+from .guides import allowed as skill_allowed, reference_hint
 
 
 def identity(session_id=None, conversation_id=None):
@@ -26,7 +27,7 @@ def current(session_id=None, conversation_id=None):
     return replace(access, child=True) if host.is_child(session_id) else access
 
 
-def _wrapped(args):
+def wrapped(args):
     calls = args.get("calls") if isinstance(args, dict) else None
     if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
         return None
@@ -46,8 +47,8 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
         names = args.get("names")
         return isinstance(names, list) and all(isinstance(n, str) and access.visible(n) for n in names)
     if name == "tool_call":
-        wrapped = _wrapped(args)
-        return bool(wrapped and wrapped[0] != "tool_call" and permitted(access, *wrapped, session_id))
+        target = wrapped(args)
+        return bool(target and target[0] != "tool_call" and permitted(access, *target, session_id))
 
     def local_image(value):
         return isinstance(value, str) and (
@@ -83,6 +84,13 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
             return "sourcePath" not in args
         if not args.get("sourcePath"):
             return False
+    if tool == "rom_build" and "pocket" in args and (access.child or not access.root):
+        return False
+    if tool == "rom_build" and "convert" in args:
+        if access.child or not access.root or not access.visible(library.project_scripts.NAME):
+            return False
+        if args["convert"] and access.refusal(library.project_scripts.NAME):
+            return False
     if access.workspace and tool == "rom_inspect":
         return access.attached_rom(args.get("romPath"))
     if access.workspace and tool == "rom_build" and "sourcePath" in args:
@@ -102,7 +110,10 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
                 continue
             if not library.workspace.allowed(access.root, engine, str(path), directory=key == "recordingPath"):
                 return False
-    if tool == "game_info" and (cover := args.get("cover")):
+    if tool == "game_info" and "cover" in args:
+        cover = args["cover"]
+        if not isinstance(cover, str) or not cover.strip():
+            return False
         source = cover.removeprefix("file://")
         if not access.root or source.startswith("~") or not local_image(str(access.root / source)):
             return False
@@ -127,16 +138,49 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
     return True
 
 
+def _v3_read_hint(access, path):
+    """Distinguish a missing relative file from a folder without listing or opening either."""
+    root = access.root
+    target = root / path
+    if not target.is_relative_to(root) or ".." in path.parts:
+        return None
+    relative = target.relative_to(root)
+    if str(relative) in ("README.md", "play-routes.json", "docs/game/TEST-PLAN.md"):
+        if str(relative) in library.workspace.optional_files(access).get("absentOptionalFiles", []):
+            return f"No readable {relative} here. Use write_file to create it if needed or chromatic_project_inspect for sources."
+        return None
+    if not relative.parts or relative.parts[0] not in ("src", "art", "scratch", "assets", "docs", "build"):
+        return None
+    if any(part.startswith(".") for part in relative.parts) or access.readable(str(target)):
+        return None
+    if library.workspace.allowed(root, access.engine, str(target), directory=True):
+        if len(str(relative)) <= 96 and permitted(access, "search_files", {"path": str(target)}):
+            query = {"path": str(relative), "target": "files", "pattern": "*", "limit": 20}
+            return "This path is a folder. List files with search_files " + json.dumps(query, separators=(",", ":"))
+        return 'This path is a folder. Choose a file with chromatic_project_inspect {"summary":true}.'
+    if relative.parts[:2] in (("src", "baked"), ("assets", "art")) and access.readable(str(root / "src/main.c")):
+        return "No readable file there. A plain C game may have no generated art. Start with read_file on src/main.c."
+    return 'No readable file there. Check spelling and sources with chromatic_project_inspect {"summary":true}.'
+
+
 def _retry(access, name, args):
     """Explain a rejected argument without inspecting external paths or naming hidden tools."""
     if name == "tool_call":
-        name, args = _wrapped(args)
+        name, args = wrapped(args)
     if access.starting_guided and not access.visible(name):
         return "New Guided game. Create the selected engine’s project with select:true first."
     if not access.visible(name):
         return engines.REFUSAL
     if reason := access.refusal(name, args):
         return reason
+    if name == "chromatic_emulator_run" and "verify" in args and engines.of(access.engine).game_plugins:
+        return "For normal play omit verify. To verify, send only romPath and verify set to a passing check name."
+    if name == "chromatic_game_info" and "cover" in args and access.root and engines.of(access.engine).game_plugins:
+        cover = args["cover"]
+        if not isinstance(cover, str) or not cover.strip():
+            return "Pass cover as a PNG path such as art/cover.png."
+        if access.root / cover.removeprefix("file://") == access.root / "cover.png":
+            return "The studio manages cover.png. Save a distinct PNG under art/ and pass its path, e.g. art/cover.png."
     if name == "chromatic_emulator_step" and access.guided_inputs and "inputs" in args:
         return 'Use inputs like "a:4 -:8 a:4" alone or with image options. Omit buttons, frames and sampleCount.'
     if name == "tool_describe":
@@ -145,6 +189,12 @@ def _retry(access, name, args):
             visible = [n for n in names if isinstance(n, str) and access.visible(n)]
             if visible:
                 return "Some tools are unavailable. Retry tool_describe with only " + ", ".join(visible) + "."
+        if (
+            names == ["chromatic_emulator_debug"]
+            and engines.of(access.engine).game_plugins
+            and access.visible("chromatic_emulator_inspect")
+        ):
+            return 'Use chromatic_emulator_inspect {"view":"symbols"} for globals or {"view":"screen"} for pixels.'
         return "Use tool_search first, then pass only available names to tool_describe."
     if access.workspace and name == "chromatic_rom_inspect":
         return "Use the exact attached/ ROM path from this conversation. Attach a .gb or .gbc in a new Build It chat."
@@ -160,7 +210,25 @@ def _retry(access, name, args):
         return "No game folder is bound. Check chromatic_session_status before using file tools."
     value = args.get("path")
     path = Path(value) if isinstance(value, str) else None
+    if (
+        name == "read_file"
+        and path
+        and engines.of(access.engine).game_plugins
+        and (hint := _v3_read_hint(access, path))
+    ):
+        return hint
     if path is None or not path.is_relative_to(root) or ".." in path.parts:
+        if path and name == "read_file" and (hint := reference_hint(path, access)):
+            return hint
+        if (
+            path
+            and name != "write_file"
+            and engines.of(access.engine).game_plugins
+            and (value.startswith("gbdk:") or "gbdk" in path.parts)
+        ):
+            return f"SDK folders are private. {tool_hints.HEADER_READS}"
+        if name == "search_files" and engines.of(access.engine).game_plugins:
+            return "Search inside the selected game. Omit path to search src/ or give a game-relative subfolder."
         retry = f"Use an absolute path inside {root} without '..'."
         source = access.studio_engine if name != "write_file" else None
         return f"{retry} GB Studio's own C is in {source}/src and {source}/include, to read only." if source else retry
@@ -183,6 +251,8 @@ def _retry(access, name, args):
         return "Write a regular source file or use scratch/ for temporary files. Avoid managed paths, links and nested games."
     if path == root or library.workspace.allowed(root, access.engine, value, directory=True):
         return "This path is a folder. Choose a file for read_file or use search_files on a readable subfolder."
+    if engines.of(access.engine).game_plugins and path == root / "README.md":
+        return 'No readable README.md here. Use chromatic_project_inspect {"summary":true} for sources and diagnostics.'
     return "Use an existing regular game file. Check spelling and avoid links and nested games."
 
 
@@ -208,12 +278,8 @@ def guard_engine(tool_name=None, args=None, session_id=None, conversation_id=Non
 
 def authorize(tool_name, args, session_id, conversation_id):
     try:
-        if tool_name == "tool_call" and not _wrapped(args):
-            return {
-                "action": "block",
-                "message": 'Nothing ran. Use one call in an array: {"calls":[{"name":"TOOL","arguments":{}}]}. '
-                'Pass calls and arguments directly, without JSON string encoding.',
-            }
+        if tool_name == "tool_call" and not wrapped(args):
+            return {"action": "block", "message": tool_hints.call_retry(args)}
         if tool_name in ("terminal", "execute_code", "process_manage"):
             return {"action": "block", "message": "Run a project helper with chromatic_project_script."}
         if (tool_name or "").removeprefix("chromatic_") in engines.UNBOUND:

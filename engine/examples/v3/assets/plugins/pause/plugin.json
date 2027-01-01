@@ -1,0 +1,55 @@
+{
+  "id": "pause",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Pause with a button, stop music or step one frame.",
+  "example": "g.pause(\"start\",step=\"select\")",
+  "keywords": [
+    "pause",
+    "step",
+    "debug",
+    "frame",
+    "slow",
+    "freeze",
+    "clock",
+    "stop",
+    "resume",
+    "menu"
+  ],
+  "hooks": [
+    "input"
+  ],
+  "requires": [],
+  "type": "controls",
+  "order": -126,
+  "settings": {
+    "button": {
+      "type": "enum",
+      "default": "start",
+      "values": [
+        "a",
+        "b",
+        "select",
+        "start"
+      ]
+    },
+    "step": {
+      "type": "enum",
+      "default": "none",
+      "values": [
+        "none",
+        "a",
+        "b",
+        "select",
+        "start"
+      ]
+    },
+    "music": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "checks": [
+    "g.check(\"demo\", \"start:6\", paused=1)"
+  ]
+}

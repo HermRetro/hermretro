@@ -1701,7 +1701,7 @@
             "maxLength": 4096
           },
           "outputPath": {
-            "description": "Optional .gb or .gbc output, relative to the selected project for project builds (a .gbc for a C game, build/game.gbc by default) or to the authorized workspace for a single C file.",
+            "description": "Optional .gb or .gbc output, relative to the selected project for project builds (build/game.gb for monochrome and build/game.gbc for color by default) or to the authorized workspace for a single C file.",
             "type": "string",
             "minLength": 1,
             "maxLength": 4096
@@ -1754,7 +1754,7 @@
               "within": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 60
+                "maximum": 240
               },
               "expected": {
                 "type": "integer",
@@ -1767,6 +1767,10 @@
               "variable"
             ],
             "additionalProperties": false
+          },
+          "pocket": {
+            "description": "V3 only. Also build game.pocket for Analogue Pocket. Check pocket.success. Routes test the main ROM.",
+            "type": "boolean"
           },
           "detail": {
             "description": "compact (default) reports the debug artifacts' folder and whether source debugging is available; full adds their files, hashes and the build identity.",
@@ -1952,7 +1956,7 @@
             "type": "boolean"
           },
           "tryInput": {
-            "description": "C only. Test a button against neutral on a booted copy. Fixed WRAM global, e.g. x:i16. Default hold 2, within 30.",
+            "description": "C only. Test a button against neutral on a booted copy. WRAM global in bank 0 or 1, e.g. x:i16. Default hold 2, within 30.",
             "type": "object",
             "properties": {
               "button": {
@@ -1981,7 +1985,7 @@
               "within": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 60
+                "maximum": 240
               },
               "expected": {
                 "type": "integer",
@@ -1994,6 +1998,16 @@
               "variable"
             ],
             "additionalProperties": false
+          },
+          "includeImages": {
+            "description": "V3 only. Include the current frame with the boot result.",
+            "type": "boolean"
+          },
+          "scale": {
+            "description": "V3 only. Scale the boot frame 1–6× when includeImages is true.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
           },
           "initialFrames": {
             "description": "Frames to advance on a fresh boot only; defaults to 120. Reusing a running ROM does not advance it.",
@@ -2368,6 +2382,11 @@
               }
             ]
           },
+          "feedback": {
+            "description": "V3 live inputs. Report screen changes and audio activity for the step or each route leg.",
+            "type": "boolean",
+            "const": true
+          },
           "find": {
             "description": "HermRetro: search a copy, play only found inputs live. Optional expect checks final globals. No other inputs.",
             "type": "object",
@@ -2419,7 +2438,7 @@
                 }
               },
               "read": {
-                "description": "Fixed WRAM globals, e.g. hp, x:i16, score:u16.",
+                "description": "WRAM globals in banks 0 or 1, e.g. hp, x:i16, score:u16.",
                 "minItems": 1,
                 "maxItems": 8,
                 "type": "array",
@@ -2649,7 +2668,7 @@
           "route": {
             "description": "Instead of other inputs, debug, until or watch. Sample each step. GB Studio source mode: stop each step early on its until condition, then verify its ending scene and up to 8 variables. A miss stops the route. 64 inputs and 3600 frames total.",
             "minItems": 1,
-            "maxItems": 8,
+            "maxItems": 16,
             "type": "array",
             "items": {
               "type": "object",
@@ -2898,7 +2917,7 @@
               },
               "variableNames": {
                 "minItems": 1,
-                "maxItems": 8,
+                "maxItems": 16,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -2920,10 +2939,10 @@
             ]
           },
           "scale": {
-            "description": "Scale images with square pixels (contact sheets default to 2×).",
+            "description": "Scale images 1–4×. V3 supports up to 6× for one individual frame.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 4
+            "maximum": 6
           },
           "colorCorrection": {
             "type": "string",
@@ -2973,10 +2992,10 @@
             ]
           },
           "scale": {
-            "description": "Scale images with square pixels (contact sheets default to 2×).",
+            "description": "Scale images 1–4×. V3 supports up to 6× for one individual frame.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 4
+            "maximum": 6
           },
           "colorCorrection": {
             "type": "string",
@@ -3052,7 +3071,7 @@
     {
       "name": "emulator_input_test",
       "title": "Test tap response",
-      "description": "Profile frame pacing or test tap response on a neutral C game copy. Pass profileFrames alone for joypad, vsync and render calls. Or test button + fixed WRAM variable (u8 or x:i16) against neutral or expected. Defaults: 16 offsets, hold 1, within 6. No live advance.",
+      "description": "Test taps or profile frame pacing on a private copy of a C game. Give button and WRAM variable (u8 or x:i16). Defaults are 16 offsets, hold 1, within 6. profileFrames counts neutral joypad, vsync and render calls. V3 can do both and releases held buttons one frame before taps. No live advance.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -3216,7 +3235,7 @@
             "maximum": 131071
           },
           "start": {
-            "description": "Temporary globals on copies only.",
+            "description": "Temporary fixed WRAM globals on copies only.",
             "type": "object",
             "propertyNames": {
               "type": "string",
@@ -3252,7 +3271,7 @@
             }
           },
           "read": {
-            "description": "Fixed WRAM globals, e.g. hp, x:i16, score:u16.",
+            "description": "WRAM globals in banks 0 or 1, e.g. hp, x:i16, score:u16.",
             "minItems": 1,
             "maxItems": 8,
             "type": "array",
@@ -3536,16 +3555,29 @@
             "enum": [
               "oam",
               "memory",
-              "vram"
+              "vram",
+              "symbols",
+              "screen"
             ],
             "description": "oam reads hardware sprite objects; memory and vram read a bounded byte range."
+          },
+          "rect": {
+            "description": "V3 screen pixels [x,y,width,height] inside 160×144. Repeat with rect:next for remaining rows. Omit for density and top colors.",
+            "minItems": 4,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 160
+            }
           },
           "visibleOnly": {
             "description": "oam only: filter out objects not visible on screen.",
             "type": "boolean"
           },
           "limit": {
-            "description": "oam only: maximum objects to return.",
+            "description": "Limit OAM entries, symbol results or top screen colors.",
             "type": "integer",
             "minimum": 1,
             "maximum": 40

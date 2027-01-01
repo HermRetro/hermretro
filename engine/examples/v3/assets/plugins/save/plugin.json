@@ -1,0 +1,65 @@
+{
+  "id": "save",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Save, preview, erase and resume progress in battery RAM with two records per slot.",
+  "example": "g.state(stars=0); g.save.enable(slots=3,version=1,autoload=True); g.on(\"pressed & J_A\",\"++stars; hr_store(0)\")",
+  "keywords": [
+    "saves",
+    "bookmark",
+    "resume",
+    "persistent",
+    "peek",
+    "delete",
+    "erase",
+    "autoload",
+    "reboot",
+    "slots",
+    "checkpoint",
+    "continue",
+    "load",
+    "persistence",
+    "migration",
+    "recovery",
+    "sram",
+    "battery",
+    "highscore",
+    "selection",
+    "confirmation",
+    "autosave",
+    "backup",
+    "power",
+    "data",
+    "restore",
+    "progress"
+  ],
+  "hooks": [
+    "events"
+  ],
+  "requires": [],
+  "order": 115,
+  "type": "data",
+  "exclusive": [
+    "sram.0"
+  ],
+  "cost": {
+    "wram": 28
+  },
+  "settings": {
+    "slots": {
+      "type": "integer",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 8
+    },
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 255
+    }
+  },
+  "checks": [
+    "g.reboot(\"restore\",\"a:80\",expect={\"stars\":1})"
+  ]
+}

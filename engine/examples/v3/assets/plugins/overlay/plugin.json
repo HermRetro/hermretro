@@ -1,0 +1,21 @@
+{
+  "id": "overlay",
+  "api": 1,
+  "version": "1.0.0",
+  "type": "interface",
+  "description": "Slide, hide and clip the hardware window at a scanline, including with parallax.",
+  "keywords": ["window", "overlay", "cutoff", "scanline", "move", "top", "status", "slide", "clip"],
+  "example": "g.hud('MAP')\ng.ui.overlay(y=8, cutoff=14)\ng.controls(a='hr_overlay_slide(16,24,8); hr_overlay_cutoff(32)')",
+  "checks": ["g.check('slide','a:4 -:20',hr_window_top=24,hr_window_left=16,hr_window_bottom=32,overflow=0)"],
+  "hooks": ["init"],
+  "requires": ["interface"],
+  "order": -109,
+  "exports": "api.h",
+  "cost": {"wram": 13},
+  "settings": {
+    "x": {"type": "integer", "minimum": 0, "maximum": 160, "default": 0},
+    "y": {"type": "integer", "minimum": 0, "maximum": 144, "default": 0},
+    "cutoff": {"type": "integer", "minimum": 0, "maximum": 144, "default": 144},
+    "messages": {"type": "boolean", "default": false}
+  }
+}

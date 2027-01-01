@@ -1,0 +1,44 @@
+{
+  "id": "battle",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Take turns using abilities, guarding and earning rewards.",
+  "example": "g.battle.hero(); g.battle.ability(\"Slash\",damage=3); g.battle.foe(\"moth\",health=5); g.on(\"pressed & J_B\",\"hr_battle(FOE_moth)\")",
+  "keywords": [
+    "battle",
+    "rpg",
+    "turn",
+    "based",
+    "enemy",
+    "action",
+    "ability",
+    "mana",
+    "flee",
+    "damage",
+    "status",
+    "poison",
+    "guard",
+    "stun",
+    "encounter",
+    "jrpg",
+    "combat",
+    "conditions",
+    "menu",
+    "order",
+    "rewards"
+  ],
+  "hooks": [
+    "leave",
+    "load"
+  ],
+  "requires": [
+    "interface"
+  ],
+  "type": "system",
+  "cost": {
+    "wram": 16
+  },
+  "checks": [
+    "g.check(\"demo\", \"b:8\", battling=1, foe_hp=5)"
+  ]
+}

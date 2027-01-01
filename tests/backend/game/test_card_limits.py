@@ -84,7 +84,7 @@ class SchemaLimits(unittest.TestCase):
         self.assertEqual(game_card.MAX_TAG_CHARS, 24)
         self.assertEqual(game_card.MAX_CONTROLS, 12)
         self.assertEqual(game_card.MAX_BUTTON_CHARS, 20)
-        self.assertEqual(game_card.MAX_CONTROL_CHARS, 60)
+        self.assertEqual(game_card.MAX_CONTROL_CHARS, 160)
         self.assertEqual(game_card.MAX_CARD_BYTES, 64 * 1024)
 
     def test_public_cover_limits(self):

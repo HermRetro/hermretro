@@ -247,6 +247,178 @@ class Discovery(unittest.TestCase):
                 db.sessions.end(session, "exit")
         print(f"ok: {phase} ModRetro GB Studio and standalone C guides and tools", flush=True)
 
+    def runtime_games(self, db, phase):
+        """A V3 lookup survives a V2 return visit, a gateway restart and the actual deferred tool bridge."""
+        from persistence.conversation.sessions import NewSession
+
+        home = Path(os.environ["HERMES_HOME"]).parents[1]
+        for version in (3, 2):
+            session = f"saved-v{version}"
+            if phase == "fresh":
+                selection = home / "hermretro-dev/dev.json"
+                selection.write_text(json.dumps({"engine": f"hermretro_v{version}", "flags": []}))
+                db.sessions.create(NewSession(session_id=session, source="cli"))
+                self.assertTrue(build("start", stored=session, plan=False)["ok"])
+                self.bind_fixture(session, "c")
+            else:
+                db.sessions.reopen(session)
+            guide = f"hermretro:engine-v{version}"
+            skill = self.lookup("skill_view", {"name": guide}, session)
+            self.assertTrue(skill.get("content"), skill.get("error"))
+            if phase == "fresh":
+                db.sessions.end(session, "exit")
+        session = "saved-v3"
+        shown, hidden = "chromatic_rom_build", "chromatic_emulator_debug"
+        sent = []
+        result = self.lookup("tool_describe", {"names": [shown, hidden]}, session, dispatched=sent)
+        self.assertEqual(sent, [{"names": [shown]}])
+        self.assertEqual(list(result["tools"]), [shown])
+        self.assertEqual(result["unavailable"], [hidden])
+        entry = self.lookup("skill_view", {"name": "plugin:engine-v3"}, session)
+        self.assertEqual(entry["name"], "hermretro:engine-v3")
+        self.assertNotIn("skill_dir", entry)
+        self.assertIn("# HermRetro V3", entry["content"])
+        self.v3_lookups(session)
+        self.image_delivery(session)
+        self.project_files(session, home / "hermretro/games" / session)
+        self.agent_requests(session)
+        print(f"ok: {phase} V3, V2 and returning V3 discovery", flush=True)
+
+    def v3_lookups(self, session):
+        names = [
+            "chromatic_project_create",
+            "chromatic_rom_build",
+            "chromatic_emulator_run",
+            "chromatic_emulator_step",
+            "chromatic_emulator_observe",
+            "chromatic_present_game",
+            "chromatic_project_inspect",
+            "chromatic_rom_inspect",
+            "chromatic_game_info",
+            "chromatic_session_status",
+        ]
+        sent = []
+        first = self.lookup("tool_search", {"queries": names, "limit": 3}, session, dispatched=sent)
+        self.assertEqual(sent, [{"queries": names[:7], "limit": 3}])
+        second = self.lookup("tool_search", first["next"], session, dispatched=sent)
+        self.assertEqual(sent[1:], [{"queries": names[7:], "limit": 3}])
+        self.assertEqual([row["query"] for row in first["results"] + second["results"]], names)
+        self.assertNotIn("next", second)
+        guessed = ["chromatic_project_files", "chromatic_project_move", "chromatic_project_rename"]
+        found = self.lookup("tool_describe", {"names": guessed}, session)
+        self.assertEqual(found["unavailable"], guessed)
+        self.assertEqual(list(found["tools"]), ["chromatic_project_inspect"])
+        cover = {"name": "hermretro:pixel-art", "file_path": "references/cover.md"}
+        entry = self.lookup("skill_view", cover, session)
+        self.assertIn("art/cover/", entry["content"])
+        self.assertNotIn("skill_dir", entry)
+
+    def agent_requests(self, session):
+        def effective(name, args, chat=session):
+            return json.loads(self.execute(name, args, chat, json.dumps))
+
+        self.assertEqual(effective("chromatic_project_inspect", {}), {"summary": True})
+        game = Path(os.environ["HERMES_HOME"]).parents[1] / "hermretro/games" / session
+        rom = str(game / "build/game.gbc")
+        for target, options, expected in (
+            ("rom_inspect", {}, {"romPath": rom}),
+            ("emulator_run", {"scale": 4}, {"romPath": rom, "scale": 4, "includeImages": True}),
+            ("emulator_run", {"recording": {}, "restart": True}, {"romPath": rom, "recording": {}, "restart": True}),
+        ):
+            name = "chromatic_" + target
+            envelope = {"calls": [{"name": name, "arguments": options}]}
+            self.assertEqual(effective(name, options), expected)
+            self.assertEqual(effective("tool_call", envelope), {"calls": [{"name": name, "arguments": expected}]})
+            self.assertEqual(effective("tool_call", envelope, "saved-v2"), envelope)
+        self.assertEqual(effective("chromatic_emulator_audio", {"view": "channels"}), {})
+        self.assertEqual(effective("chromatic_emulator_step", {"inputs": ["a:1", "-:3"]}), {"inputs": "a:1 -:3"})
+        call = {"name": "chromatic_emulator_inspect", "arguments": {"symbol": "hp"}}
+        result = effective("tool_call", {"calls": [call]})
+        self.assertEqual(result["calls"][0]["arguments"], {"symbol": "hp", "view": "memory"})
+        report = {"title": "Retry", "summary": "Retry faster.", "changes": [{"kind": "fixed", "text": "Fixed retry."}]}
+        call = {"name": "chromatic_build_report", "arguments": report}
+        result = effective("tool_call", {"calls": [call]})
+        self.assertEqual(result["calls"][0]["arguments"]["changes"], [{"kind": "changed", "text": "Fixed retry."}])
+        # Hermes probes a recognized deferred target *before* tool_request middleware.
+        for tool, args, expected in (
+            (
+                "component_add",
+                {"name": "chromatic_component_add", "arguments": {"names": ["kit:art"]}},
+                {"names": ["kit:art"]},
+            ),
+            ("emulator_step", {"inputs": "-:30", "feedback": False}, {"inputs": "-:30"}),
+            ("emulator_step", {"route": [{"inputs": "a:4"}], "expect": {}}, {"route": [{"inputs": "a:4"}]}),
+            ("graphics_analyze", {"path": "art/cover.png"}, {"assetPath": "art/cover.png"}),
+            ("project_script", {"path": "art/draw.py"}, {"script": "art/draw.py"}),
+            ("emulator_inspect", {"sprites": True}, {"view": "oam"}),
+            ("emulator_inspect", {"symbol": "hp"}, {"view": "memory", "symbol": "hp"}),
+            (
+                "emulator_step",
+                {"route": [{"inputs": "-:180", "until": {"ready": 1}}]},
+                {"route": [{"inputs": "-:180", "until": {"variable": "ready", "equals": 1}}]},
+            ),
+        ):
+            name = "chromatic_" + tool
+            with self.subTest(probe=name):
+                self.assertEqual(effective(name, args), expected)
+                self.assertEqual(effective(name, args, "saved-v2"), args)
+                # Without V3 normalization the final SDK model or the studio guard must refuse.
+                for form in (args, expected):
+                    call = {"name": name, "arguments": form}
+                    refused = bridge("tool_call", {"calls": [call]}, "probe-only")
+                    self.assertRegex(
+                        refused.get("error", ""), "Invalid final tool arguments|unavailable for the selected engine"
+                    )
+        call = {"name": "chromatic_project_script", "arguments": {"path": "art/absent.py"}}
+        missing = bridge("tool_call", {"calls": [call]}, session)
+        self.assertIn("not an editable file", missing.get("error", ""), missing)
+        call = {"name": "chromatic_emulator_step", "arguments": {"inputs": "a:2 -:57", "includeImages": False}}
+        args = {"calls": json.dumps([call]) + "}"}
+        seen = []
+        self.execute("tool_call", args, session, lambda payload: seen.append(payload) or "{}")
+        self.assertEqual(seen, [{"calls": [call]}])
+        self.assertEqual(effective("tool_call", args, "saved-v2"), args)
+
+    def project_files(self, session, root):
+        def call(name, args):
+            def dispatch(effective):
+                return json.dumps(bridge(name, effective, session, restricted=True))
+
+            return json.loads(self.execute(name, args, session, dispatch))
+
+        path = f"scratch/{os.environ['HERMRETRO_DISCOVERY_PHASE']}.py"
+        target = root / path
+        written = call("write_file", {"path": path, "content": "value = 1\n"})
+        self.assertEqual(written.get("script"), path, written)
+        self.assertEqual(target.read_text(), "value = 1\n")
+        edited = call("patch", {"path": path, "old_string": "value = 1", "new_string": "value = 2"})
+        self.assertEqual(edited.get("files_modified"), [str(target)], edited)
+        self.assertIn("value = 2", call("read_file", {"path": path})["content"])
+        body = f"*** Begin Patch\n*** Update File: {path}\n@@\n-value = 2\n+value = 3\n*** End Patch"
+        result = call("patch", {"patch": body})
+        self.assertEqual(result.get("files_modified"), [str(target)], result)
+        self.assertEqual(target.read_text().strip(), "value = 3")
+        moved = target.with_name("renamed-" + target.name)
+        change = (
+            f"*** Begin Patch\n*** Update File: {path}\n*** Move to: {moved}\n@@\n-value = 3\n+value = 4\n*** End Patch"
+        )
+        result = call("patch", {"patch": change})
+        self.assertNotIn("error", result)
+        self.assertFalse(target.exists())
+        self.assertEqual(moved.read_text().strip(), "value = 4")
+        descriptor = call("read_file", {"path": str(root)})
+        self.assertIn(session, descriptor["content"])
+        self.assertIn("src/main.c", descriptor["entryFiles"])
+        header = call("read_file", {"path": "gbdk:gb.h", "limit": 2})
+        self.assertIn("joypad", header["content"])
+        result = call("search_files", {"path": "gbdk:hardware.h", "pattern": "VBK_REG"})
+        self.assertIn("VBK_REG", json.dumps(result.get("matches", result)))
+        self.assertTrue(result["resolvedPath"].endswith("/gb/hardware.h"))
+        for args in ({"pattern": "main"}, {"path": str(root), "target": "files", "pattern": "*.c"}):
+            result = call("search_files", args)
+            self.assertEqual(result["resolvedPath"], str(root / "src"))
+            self.assertIn("main.c", json.dumps(result))
+
     def image_delivery(self, session):
         """The SDK turns a dictionary into JSON before the outer tool middleware sees it."""
         name = "chromatic_emulator_step"
@@ -267,6 +439,8 @@ class Discovery(unittest.TestCase):
 
         self.assertEqual(deliver(json.dumps(envelope)), envelope)
         self.assertEqual(deliver(text), text)
+        wrapped = {"calls": [{"name": name, "arguments": args}]}
+        self.assertEqual(self.execute("tool_call", wrapped, session, lambda _: json.dumps(envelope)), envelope)
 
     def bind_fixture(self, session, template):
         # Record the same project creation the broker would report, without starting a worker.
@@ -278,7 +452,7 @@ class Discovery(unittest.TestCase):
         studio = home.parents[1] / "hermretro"
         games = studio / "games"
         if template == "c":
-            root = make_c_game(games, session, built=False)
+            root = make_c_game(games, session, built=session == "saved-v3")
         else:
             root = make_project(games, session, built=False, web=False, card=False)
         entry = Registry(studio / "library").observe(
@@ -507,6 +681,7 @@ class Discovery(unittest.TestCase):
             answer = bridge("tool_call", {"calls": [call]})
             self.assertEqual(answer.get("code"), "WAITING", answer)
         self.modretro_games(db, phase)
+        self.runtime_games(db, phase)
         plan = build("plan", stored=CHAT)["plan"]
         self.assertEqual(plan["shown"], "brief", plan)
         self.assertEqual(plan["review"], 5, plan)
@@ -606,6 +781,10 @@ def main():
         home = Path(tmp).resolve() / ".hermes/profiles/hermretro"
         (home / "plugins").mkdir(parents=True)
         (home / "plugins/hermretro").symlink_to(ROOT, target_is_directory=True)
+        headers = home.parents[1] / "hermretro/.cache/toolchain/toolchain/.local/gbdk/include/gb"
+        headers.mkdir(parents=True)
+        (headers / "gb.h").write_text("uint8_t joypad(void);\n")
+        (headers / "hardware.h").write_text("#define VBK_REG 0xff4f\n")
         (home / "config.yaml").write_text("plugins:\n  enabled: [hermretro]\nagent:\n  max_turns: 300\n")
         for phase in ("fresh", "resume"):
             print(f"Checking {phase} Studio discovery", flush=True)

@@ -5,8 +5,9 @@ import test from "node:test";
 
 import { cChecks } from "../../../engine/src/debug/c-checks.js";
 import { compileStepWatch } from "../../../engine/src/debug/step-watch.js";
-import { playRoute } from "../../../engine/src/tool-domains/emulator-route.js";
-import { cSymbolLocation, noiVariables, readCSymbol } from "../../../engine/src/debug/c-symbols.js";
+import { playRoute, playStep } from "../../../engine/src/tool-domains/emulator-route.js";
+import { emulatorSchemas } from "../../../engine/src/tool-domains/emulator-schemas.js";
+import { cSymbolLocation, inspectCSymbols, noiVariables, readCSymbol } from "../../../engine/src/debug/c-symbols.js";
 import { checkInspection } from "../../../engine/src/emulator/emulator-validation.js";
 import { discoverProject } from "../../../engine/src/project/project.js";
 import { DESCRIPTOR, cGame, engineServer } from "../c-game-fixture.mjs";
@@ -48,6 +49,88 @@ async function refusal(promise, code, said) {
   });
 }
 
+test("V3 pages the running ROM's RAM globals and marks only known scalar widths", async (t) => {
+  const types = {frames:{type:"u16",size:2}, small:{type:"i8",size:1}, buffer:{type:"u8",dimensions:[2],size:2}};
+  const { project } = await built(t, {"build.json":JSON.stringify({romSha256:ROM, runtime:3, types, wramBanks:{stack_top:2}})});
+  const list = (args = {}, runtime = 3, romDigest = ROM) =>
+    inspectCSymbols({romDigest}, () => project, {view:"symbols", ...args}, runtime);
+  const first = await list({limit:3});
+  assert.deepEqual(first, {view:"symbols",symbols:{_current_bank:"bytes",buffer:"bytes",fast:"bytes"},total:6,next:3});
+  assert.deepEqual(await list({offset:first.next}), {view:"symbols",symbols:{frames:"u16",saved:"bytes",small:"i8"},total:6});
+  assert.deepEqual((await list({symbol:"RaM"})).symbols, {frames:"u16"});
+  assert.deepEqual((await list({symbol:"missing"})).symbols, {});
+  await assert.rejects(list({length:1}), /V3 symbols/);
+  await assert.rejects(list({},2), /V3 symbols/);
+  await refusal(list({},3,"b".repeat(64)), "SYMBOLS_DO_NOT_MATCH");
+  await assert.rejects(list({view:"memory",symbol:"frams"}), /frames/);
+  await refusal(list({ view: "memory", symbol: "job", length: 1 }), "SYMBOL_NOT_FOUND", /non-static.*view:symbols/);
+  await refusal(list({ view: "memory", symbol: "_LCDC_REG" }), "SYMBOL_NOT_FOUND", /hardware registers.*WRAM/);
+  await refusal(list({ view: "memory", symbol: "LCDC_REG", length: 24 }), "SYMBOL_NOT_FOUND", /hardware registers/);
+});
+
+test("only an exact V3 LCDC_REG inspection can request the private one-byte register read", async (t) => {
+  const build = async (runtime, address = "0xFF40") => (await built(t, {
+    "game.noi": NOI + `DEF _LCDC_REG ${address}\nDEF _alias 0xFF40\nDEF _STAT_REG 0xFF41\n`,
+    "build.json": JSON.stringify({ romSha256: ROM, runtime }),
+  })).project;
+  const project = await build(3);
+  const reads = [];
+  const inspect = async (query) => {
+    checkInspection(query);
+    reads.push(query);
+    return { ...query, address: "0xff40", frame: 123, hex: "83" };
+  };
+  const run = (args, runtime = 3, selected = project, romDigest = ROM) =>
+    inspectCSymbols({ inspect, romDigest }, () => selected, { view: "memory", symbol: "LCDC_REG", ...args }, runtime);
+  const read = { view: "memory", region: "lcdc", offset: 0, length: 1 };
+  assert.equal(emulatorSchemas.emulatorInspect.safeParse(read).success, false);
+  for (const args of [{ offset: 1 }, { length: 2 }, { view: "vram" }, { bank: 0 }])
+    assert.throws(() => checkInspection({ ...read, ...args }));
+  assert.equal((await run({ length: 1 })).value, 0x83);
+  assert.equal((await run({})).value, 0x83);
+  await refusal(run({ length: 2 }), "SYMBOL_NOT_READABLE", /one byte/);
+  await refusal(run({ length: 1, bank: 0 }), "INVALID_INPUT");
+  await refusal(run({ length: 1 }, 2), "SYMBOL_NOT_READABLE");
+  await refusal(run({ length: 1 }, 3, await build(2)), "SYMBOL_NOT_READABLE");
+  await refusal(run({ length: 1 }, 3, await build(3, "0xFF41")), "SYMBOL_NOT_READABLE");
+  await refusal(run({ length: 1 }, 3, project, "b".repeat(64)), "SYMBOLS_DO_NOT_MATCH");
+  for (const symbol of ["alias", "STAT_REG"]) await refusal(run({ symbol, length: 1 }), "SYMBOL_NOT_READABLE");
+  const checks = await cChecks(project, ROM);
+  assert.throws(() => checks.variable("LCDC_REG"), { code: "SYMBOL_NOT_READABLE" });
+  assert.deepEqual(reads, [read, read]);
+});
+
+test("V3 reports missing debug globals together before playing any live step or route", async (t) => {
+  const { project } = await built(t, { "build.json": JSON.stringify({ romSha256: ROM, runtime: 3, types: {} }) });
+  const checks = await cChecks(project, ROM);
+  const emulator = { stepSymbols: async () => checks, service: { playStep: () => assert.fail("advanced") } };
+  const run = (request, variableNames) =>
+    playStep(emulator, { ...request, debug: { variableNames } }, undefined, undefined, { v3: true });
+  const names = ["frames", "banner_kind", "banner_kind:u8", "small", "hud_dirty", "actors[2].state"];
+  for (const request of [{ frames: 0 }, { frames: 1 }, { route: [{ inputs: "a:1" }] }])
+    await refusal(run(request, names), "SYMBOL_NOT_FOUND", /banner_kind, hud_dirty, actors\. Static.*view:symbols.*Nothing advanced/);
+  await refusal(run({ frames: 1 }, ["small", "frams"]), "SYMBOL_NOT_FOUND", /Nearest: frames/);
+  await refusal(run({ frames: 1 }, ["saved", "small"]), "SYMBOL_NOT_READABLE");
+});
+
+test("V3 symbol reads accept zero offset and bank only when consistent with the resolved address", async (t) => {
+  const { project } = await built(t);
+  const reads = [];
+  const emulator = { romDigest: ROM, inspect: async (options) => { reads.push(options); return { hex: "0100" }; } };
+  const read = (args, runtime = 3) =>
+    inspectCSymbols(emulator, () => project, { view: "memory", symbol: "frames", length: 2, ...args }, runtime);
+  assert.equal((await read({ bank: 0 })).value, 1);
+  assert.equal((await read({ offset: 0 })).value, 1);
+  for (const mixed of [{ offset: 1 }, { bank: 1 }, { region: "wram" }]) await assert.rejects(read(mixed));
+  for (const mixed of [{ limit: 1 }, { visibleOnly: true }, { includeScanlineSummary: true }])
+    await assert.rejects(read(mixed), /symbol and optional byte length/);
+  for (const symbol of ["stack_top", "saved", "_current_bank"])
+    await assert.rejects(read({ bank: 0, symbol }), /fixed work RAM/);
+  await assert.rejects(read({ bank: 0 }, 2));
+  await assert.rejects(read({ offset: 0 }, 2));
+  assert.deepEqual(reads, Array(2).fill({ view: "memory", region: "wram", offset: 0xb1, length: 2 }));
+});
+
 test("game.noi's C variables are read by their C name, banked ones above 0xFFFF", () => {
   const variables = noiVariables(NOI);
   assert.deepEqual(
@@ -81,6 +164,18 @@ test("a variable of the running build is placed in work RAM, high RAM or cartrid
   ]) {
     assert.deepEqual(await cSymbolLocation(project, ROM, symbol, length), location, symbol);
   }
+});
+
+test("the running ROM selects matching monochrome or color symbols across target changes", async (t) => {
+  const { project, root } = await built(t);
+  const mono = "d".repeat(64);
+  const folder = path.join(root, "build/game.gb.debug");
+  await mkdir(folder);
+  await writeFile(path.join(folder, "build.json"), JSON.stringify({ romSha256: mono }));
+  await writeFile(path.join(folder, "game.noi"), "DEF _frames 0xC234\n");
+  assert.equal((await cSymbolLocation(project, mono, "frames", 1)).address, "0xc234");
+  assert.equal((await cSymbolLocation(project, ROM, "frames", 1)).address, "0xc0b1");
+  await refusal(cSymbolLocation(project, "b".repeat(64), "frames", 1), "SYMBOLS_DO_NOT_MATCH");
 });
 
 test("a read by name is refused with why: another ROM, stale or missing symbols, a missing, banked or ROM symbol", async (t) => {
@@ -189,6 +284,44 @@ test("a variable reaching work RAM's window at 0xd000 is read only while the gam
   assert.throws(() => checkInspection({ ...wram, workRamBank: 1 }), /workRamBank is true/);
 });
 
+test("implicit memory widths need a matched V3 scalar and retain all explicit read bounds", async (t) => {
+  const types = {
+    frames: { type: "u16", size: 2 },
+    small: { type: "i8", size: 1 },
+    buffer: { type: "u8", dimensions: [2], size: 2 },
+    fast: { type: "u16", size: 2 },
+  };
+  const build = (runtime) => built(t, { "build.json": JSON.stringify({ romSha256: ROM, runtime, types }) });
+  const { project } = await build(3);
+  const asked = [];
+  const service = {
+    romDigest: ROM,
+    inspect: async ({ length }) => {
+      asked.push(length);
+      return { length, hex: "ff01".slice(0, length * 2) };
+    },
+  };
+  const read = (name, length) => readCSymbol(service, project, name, length);
+  assert.equal((await read("frames")).value, 511);
+  assert.equal((await read("small")).value, 255);
+  assert.equal((await read("frames", 1)).value, 255);
+  await refusal(read("buffer"), "SYMBOL_NOT_READABLE", /buffer\[0\].*0 to 1/);
+  await refusal(read("fast"), "SYMBOL_NOT_READABLE");
+  await refusal(read("saved"), "INVALID_INPUT", /length/);
+  for (const length of [0, -1, 257, 1.5]) await refusal(read("frames", length), "INVALID_INPUT");
+  await refusal(readCSymbol(service, (await build(2)).project, "frames"), "INVALID_INPUT");
+  service.romDigest = "b".repeat(64);
+  await refusal(read("frames"), "SYMBOLS_DO_NOT_MATCH");
+  assert.deepEqual(asked, [2, 1, 1]);
+});
+
+test("V3 can check for an inactive emulator without pretending RAM is readable", async (t) => {
+  const game = await built(t);
+  const call = await engineServer(t, game.root, game.toolchainRoot, {"hermretro/runtime":3});
+  assert.deepEqual((await call("emulator_status")).structuredContent, {emulatorActive:false});
+  assert.equal((await call("emulator_inspect", {view:"symbols"})).structuredContent.code, "EMULATOR_NOT_RUNNING");
+});
+
 test("emulator_inspect takes symbol with length alone, and needs a running build", async (t) => {
   const game = await built(t);
   const call = await engineServer(t, path.join(game.root, "gbdk.json"), game.toolchainRoot);
@@ -240,4 +373,24 @@ test("typed C checks use fixed WRAM, preflight every route step and reject stale
   await refusal(playRoute(emulator,[{inputs},{inputs,until:{variable:"small",equals:333}}]),"INVALID_INPUT");
   await refusal(playRoute(emulator,[{inputs},{inputs,expect:{variables:{unknown:1}}}]),"SYMBOL_NOT_FOUND");
   await assert.rejects(playRoute(emulator,[{inputs,expect:{}}]),{ message:"A route expectation needs 1–8 named variables." });
+});
+
+test("only checked layouts may cross into bank 1, and an explicitly switched global stays unreadable", async (t) => {
+  const { project } = await built(t, {
+    "game.noi": NOI + "DEF _seam 0xCFFF\nDEF _overlay 0xD010\nDEF _ordinary 0xD020\n",
+    "build.json": JSON.stringify({ romSha256: ROM, runtime: 3, wramBanks: { overlay: 2 } }),
+  });
+  const checks = await cChecks(project, ROM);
+  assert.throws(() => checks.variable("overlay"), { code: "SYMBOL_NOT_READABLE" });
+  const service = {
+    inspect: async ({ offset, bank, workRamBank }) => {
+      if (workRamBank) return { frame: 12, workRamBank: 2, hex: offset === 4095 ? "ab00" : "00" };
+      assert.equal(bank, 1);
+      return { frame: 12, bank, hex: offset === 0 ? "cd" : "ff" };
+    },
+  };
+  const result = await checks.read(service, ["seam:u16", "ordinary:i8"]);
+  assert.deepEqual(result.variables.map(item => item.value), [0xcdab, -1]);
+  const moved = { inspect: async (args) => ({ ...await service.inspect(args), frame: args.bank ? 13 : 12 }) };
+  await assert.rejects(checks.read(moved, ["seam:u16"]), /bank changed during inspection/);
 });

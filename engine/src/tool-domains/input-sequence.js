@@ -10,6 +10,26 @@ export function expandInputs(step) {
   return { ...step, inputs };
 }
 
+// A bounded step may end in the middle of a chord. Controls and delivery
+// must use the same prefix, including neutral input, as the passing run.
+export function playedSteps(steps, reached) {
+  if (!reached?.length) return steps;
+  const result = steps.slice();
+  for (const { step, frames } of reached) {
+    const inputs = [];
+    let left = frames;
+    for (const input of expandInputs(steps[step]).inputs) {
+      const duration = Math.min(left, input.frames);
+      inputs.push({ ...input, frames: duration });
+      left -= duration;
+      if (!left) break;
+    }
+    if (!Number.isInteger(frames) || frames < 1 || left) throw new EmulatorError("Invalid transition time.");
+    result[step] = { ...steps[step], inputs };
+  }
+  return result;
+}
+
 export function parseInput(part, location) {
   const match = /^(-|[a-z]+(?:\+[a-z]+)*):([1-9]\d{0,3})$/u.exec(part);
   if (!match) {

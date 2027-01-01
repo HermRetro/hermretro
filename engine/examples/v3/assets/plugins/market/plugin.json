@@ -1,0 +1,38 @@
+{
+  "id": "market",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Manage stock, prices, supply chains and production.",
+  "example": "g.inventory.add(\"flour\"); g.market.stall(\"mill\",\"flour\",stock=4,price=3); g.market.producer(\"grind\",{\"mill\":1},every=300)",
+  "keywords": [
+    "trading",
+    "economy",
+    "money",
+    "gold",
+    "inventory",
+    "shops",
+    "markets",
+    "supply",
+    "demand",
+    "production",
+    "buy",
+    "sell",
+    "stock",
+    "craft",
+    "finite",
+    "wallet"
+  ],
+  "hooks": [
+    "update",
+    "load",
+    "restart"
+  ],
+  "requires": [
+    "inventory"
+  ],
+  "order": 10,
+  "type": "system",
+  "checks": [
+    "g.check(\"demo\", \"-:8\", stock_mill=4)"
+  ]
+}

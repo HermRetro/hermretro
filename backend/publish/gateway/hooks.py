@@ -38,7 +38,7 @@ def approve_publish(tool_name=None, args=None, **kwargs):
         host.logger.debug("hermretro: could not read the publish for its approval", exc_info=True)
         planned = {}
     title = (bound or {}).get("title") or "this chat's game"
-    contents = {"game": "Game only", "web": "Web game"}.get(planned.get("mode"), "Source")
+    contents = {"game": "Game only", "web": "Web game", "pocket": "Pocket"}.get(planned.get("mode"), "Source")
     message = (
         f"Publish {title} ({contents}) to GitHub, as public files anyone can read. "
         f"Account: {planned.get('login')}. Create repository: {bool(planned.get('create'))}. "

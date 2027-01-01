@@ -1,21 +1,23 @@
 """Schema and shared validation limits for the build report tool."""
 
+from ...system import engines
 from .. import pipeline, plan_checks
 
+# Register the widest contract. Each chat advertises and enforces its own limits.
 REPORT_LIMITS = {
-    "title": 48,
-    "summary": 280,
-    "change": 100,
-    "tested": 80,
-    "untested": 80,
-    "notes": 160,
+    "title": engines.DETAILED_REPORT.title,
+    "summary": engines.DETAILED_REPORT.summary,
+    "change": engines.DETAILED_REPORT.change,
+    "tested": engines.DETAILED_REPORT.tested,
+    "untested": engines.DETAILED_REPORT.untested,
+    "notes": engines.DETAILED_REPORT.notes,
     "suggestions": 40,
     "check": 80,
     "difficulty": 200,
 }
 REPORT_COUNTS = {
     "changes": 8,
-    "tested": 6,
+    "tested": engines.DETAILED_REPORT.results,
     "untested": 6,
     "notes": 3,
     "suggestions": 4,
@@ -103,7 +105,7 @@ BUILD_REPORT_TOOL = {
                     "additionalProperties": False,
                     "required": ["check", "question", "works", "issues"],
                     "properties": {
-                        "check": {"type": "string", "minLength": 1, "maxLength": 80},
+                        "check": {"type": "string", "minLength": 1, "maxLength": REPORT_LIMITS["untested"]},
                         "question": {"type": "string", "minLength": 1, "maxLength": 140},
                         "works": {"type": "string", "minLength": 1, "maxLength": 32},
                         "issues": {

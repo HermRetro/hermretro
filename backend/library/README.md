@@ -20,7 +20,7 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
   (`new_project` in `backend/system/engines.py`), and the current stage of a Guided game (it also notes the user's answer
   there); `post_compaction` — a conversation that moved into a new session keeps its game or New Game record and its
   kept kind there (`note_alias`), before that session's first turn; `pre_tool_call` — blocks Hermes's `write_file` and
-  `patch` (`gateway/file_guard.py`) from writing into a game's `.hermretro/` (wherever a link takes it), into a library
+  `patch` (`file_guard.py` parses the request and `write_guard.py` checks each destination) from writing into a game's `.hermretro/` (wherever a link takes it), into a library
   game's folder from any chat but that game's own conversation, and into a game without its source
   (`ownership.editable`: an install without its source). The game is the deepest library folder holding the path,
   matched by file-system identity (`backend/game/ownership.py`); `..` is read both by spelling and through links; a
@@ -42,7 +42,7 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
 
 The library owns game operations, RPCs, tools and the `library.*` events. `backend.library` exports the registry
 (`Registry`, and `reset_places`: the library's thumbnails, saves and update cache, for the factory
-reset), the component hints (`brief_hint`, `opening_hint`), the Build binding (`bindings`, with its own `__all__`,
+reset), the component hints (`brief_hint`, `opening_hint`, `mechanic_hint`), the Build binding (`bindings`, with its own `__all__`,
 `BindingError`, `public_session`), engine access (`Access`, `engine_access`, `compatible_engine`, `workspace`),
 pinned file operations (`read_source`, `write_source`, `remove_source`) and the
 art toolkit's owned paths (`COMPONENT_ART_FILES`) for benchmark measurements.
@@ -70,6 +70,7 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
   - `addedAt`: when the library first recorded the game. Never changes.
   - `updatedAt`: the last time the library recorded something about the game: the broker saw it created or selected (`project_create`, `project_create_blank`, `project_select`), built (`rom_build`) or exported (`web_preview` open), or `chromatic_present_game` showed it (`Registry.upsert` and `Registry.present`; each `games` RPC also adds projects the running broker has selected that the library lacks, setting it only for those). Binding a conversation, editing the game card or a thumbnail does not change it. The Games page lists games newest `updatedAt` first: this is what "recent" means. Nothing records when the user opened a game.
   - `chat`: `{conversationId, sessionId, profile}` of the chat that last selected, created (with `select`), built, exported or presented it (the seeded entries carry only `sessionId`).
+  - V3 also keeps a bounded summary of recorded check names and their outcomes under `lastBuild.verification`. Project inspection compares the ROM, source and route hashes before showing previous outcomes. Delivery still requires its own evidence.
   - `lastBuild`: the last `rom_build` the broker saw: `{t, ok, rom (path or null), sha256 (or null), error (`games.ERROR_CHARS`, 240, characters at most, or null), sources?}` (`sources`: after a successful build, `freshness.source_digest` of the sources the broker took before it started, kept only when they are the same when it ends; for a game written in C, the digest the engine reports of the files it compiled, `BUILD_SOURCES`, which the broker takes off the result; `pipeline.rom_state` compares it with the current one and never passes a build without it).
     With the live-player preference on, a successful build using the supported stock GB Studio compiler also
     records a private `directPlayer` receipt when its effective settings are supported. It binds the selected
@@ -225,3 +226,13 @@ place: the game's folder moves last, so its card stays and Delete runs again. If
 marked, Delete returns `IO_ERROR` before moving the game. If the reviews cannot be removed after the moves, Delete
 names them in `DELETE_UNFINISHED` and the cache retries their removal after the game's folder is gone.
 
+
+### V3 plugins
+
+`components/packages.py` reads project, built-in and local game packages. Discovery uses
+`components/guidance.py` and reads metadata only. The studio's `components/plugin_contract.py` and
+the portable converter both read the rules in `engine/examples/v3/assets/art/hermretro/compiler/api.json`.
+The studio always uses its installed copy. `components/plugin_plan.py` resolves dependencies and
+checks conflicts without writing. `components/game_plugins.py` checks the project's lock against
+the last conversion and applies authorized changes with rollback. The explicit project script generates C and the lock in a staging area. The game includes
+the source of every installed package. A build needs no personal catalog.

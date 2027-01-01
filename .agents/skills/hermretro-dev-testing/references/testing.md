@@ -198,6 +198,23 @@ the acceptance run's stage CG1 (`tests/acceptance/c_games.py`, in its `compiler`
 toolchain and the engine's packages from `tools/npm` (without them its fix line is `python tools/dev setup`).
 These tests are not engine files: adding one changes no manifest.
 
+## HermRetro V3
+
+The compiler group runs every `tests/engine/c-real/c-v3-*.test.mjs` entry with GBDK and PyBoy.
+CG3 covers the `c-v3-studio-*` project imports and ROM comparisons. CG2 covers the other V3 entries.
+CG1 has 15 minutes. CG2 and CG3 have 35 and 40 minutes locally, 50 and 45 on Actions.
+These are ceilings for individual Node runs within the shared broker deadline.
+The V3 fixtures create a fresh game directory for every case. A worker can reuse the same
+path once the previous game is gone so the compilers can reuse unchanged objects.
+Simultaneous games have separate paths. Each case still links and tests its own ROM.
+Individual tests still have a five-minute default. A suite timeout names the group and
+prints the last results. A failed or skipped cartridge fails its group.
+Each entry imports related cases in `tests/engine/c-real/v3/`. Put new cases with their feature.
+The examples suite builds the shipped recipes and the complete game examples from the agent guides.
+Use `tests/engine/v3/` for converter validation and `tests/engine/project/` for project creation.
+To isolate one game, set `GB_STUDIO_TOOLCHAIN_ROOT` to the prepared toolchain directory and run
+`node --import ./tests/engine/register.mjs --test --test-name-pattern='pattern' tests/engine/c-real/c-v3-*.test.mjs`.
+
 ## HermRetro V2
 
 CG1 includes the V2 compiler and emulator cases. In `c-studio-real.test.mjs`, both generated and
@@ -216,14 +233,27 @@ additional account is involved.
 ```sh
 python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT"
 python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --all-cuts
+python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --v3 --all-cuts
+python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --models
 python -B tools/engine/sameboy --source "$SAMEBOY" --rom "$ROM" --inputs='-:120 right+a:24 -:30'
 ```
+
+The V3 command builds the six games under `tests/engine/fixtures/v3/showcases/`.
+It replays a winning route or simulation checkpoint in each with settled controller contacts,
+then repeats the bus, stack and capacity checks with SameBoy button bounce enabled.
+The V3 command also checks rendered pixels for illustration palettes, parallax, reflection and water effects.
+The separate `--models` run needs SameBoy's `bootroms` target. It checks one cartridge on DMG,
+MGB, CGB, AGB, NTSC and PAL SGB, and SGB2. It checks the packet intervals, palette assignments,
+color regions, border pixels and an intentionally mistimed display shutdown.
+It also builds three versions of a game with a saved buffer, a game variable and plugin state.
+It checks interrupted transactions, sequence wrap, rollback after corruption of each byte in the newest
+record, a renamed field and refusal of an unsupported schema.
 
 The first command checks display updates, scrolling, camera jumps and edits at the widest and tallest map
 edges, a full sprite list, movement, sound, compiler regressions and selected interrupted saves.
 An unsafe ROM must trip every bus counter. The second
 reboots after every byte prefix of each save transaction, including the first commit, overwrites
-and sequence wrap. The third checks one ROM and prints the minimum observed work RAM stack pointer,
+and sequence wrap. The last command checks one ROM and prints the minimum observed work RAM stack pointer,
 blocked access counts and the first fault location. Use `--frames N` for idle instead of `--inputs`.
 Input counts start after the boot ROM. The timing differs from PyBoy, so verify checkpoints separately.
 The stack check covers the execution path observed. Physical Chromatic checks still require a device
@@ -232,12 +262,18 @@ and approval for the specific action.
 ### Compare builds and games
 
 Run `node --import ./tests/engine/register.mjs tools/engine/compare_builds.mjs` with
-`GB_STUDIO_TOOLCHAIN_ROOT` set. The defaults measure an unchanged starter and two small edits.
+`GB_STUDIO_TOOLCHAIN_ROOT` set. The defaults measure an unchanged V2 starter and two small edits.
+Pass `--v3` for an unchanged V3 game and edits to its checks, art, map, rules, settings and plugin.
+CG2 checks the same cases. The V3 examples use the toolchain's Python in a temporary copy.
 An optional JSON file argument takes a list of objects with `id`, `before` and `after` project folders
-using V2 descriptors. Add `"ordinary":true` to include the existing C builder for compatible sources.
+using matching V2 or V3 descriptors. Add `"ordinary":true` to include the existing C builder for compatible sources.
 The harness stages copies, alternates execution order and asserts identical ROMs. It also compares the
-clean and warm V2 debug data and diagnostic codes. Build durations exclude model time and staging the
+clean and warm runtime debug data and diagnostic codes. Build durations exclude model time and staging the
 comparison copies.
+
+For a fixed prompt use `python -B tools/engine/compare_games.py brief yard`. Choose a case in
+`tools/engine/authoring_briefs.json`. Freeze each maker’s work before passing them the output
+of the same command with `--change`. Keep the V2 creative requests below for open-ended trials.
 
 For independent local blind trials keep all source, keys and reports in ignored notes. Use the same
 unseen request, model, effort and time allowance for each engine within a group. Freeze the versions
@@ -247,7 +283,7 @@ including reasoning, and the distinct challenges verified in play. Leave unmeasu
 
 `python -B tools/engine/compare_games.py prepare MANIFEST FOLDER` takes a JSON list of groups.
 Each has `request`, `model`, `effort` and `games`. Use keys `modretro`, `hermretro`, `hermretro_v2` in
-`games`, each with a `rom` path relative to the manifest and a short neutral `controls` string. Inspect
+`games`, or use the pair `hermretro_v2`, `hermretro_v3` for every request, each with a `rom` path relative to the manifest and a short neutral `controls` string. Inspect
 the controls, titles and games for identifying details. The command creates a new folder with a private
 key and two directories, `one` and `two`, in opposite play order. Give each judge access to just their
 own directory and an identical offline player. The scripts do not launch agents or use a provider.
@@ -257,7 +293,12 @@ code. Each vote has `seen`, `best`, `weakest`, an independent integer `overall` 
 (1–10 integers for `looks`, `motion`, `play`, `content`, `clarity`, `sound`, `solidity`, `originality`).
 Record controller evidence and any defects alongside the vote. After both votes, optionally add
 `measurements.json` beside the private key, keyed by ROM SHA-256 with `outputTokens`, `elapsedSeconds`,
-`firstPlayableSeconds` and `verifiedChallenges`. Run `python -B tools/engine/compare_games.py score FOLDER`.
+`firstPlayableSeconds` and `verifiedChallenges`. Optional fields are `inputTokens`, `editSeconds`,
+`buildAttempts`, `buildFailures`, `checkFailures`, `sourceTokens` and `nativeFileBytes`.
+Count failed compilations separately from builds with failing checks. Measure each build at most once.
+Record the tokenizer and exclusions for file measurements. Filter template files and generated output,
+include hand-authored checks and generators, and state how you counted inline C. Leave actual model
+token usage absent when the harness cannot supply it. Run `python -B tools/engine/compare_games.py score FOLDER`.
 The report checks the ROMs and orders again, requires both complete ballots and omits incomplete
 measures from every mean. Compare like requests within a group. Preserve dissent and gaps in coverage
 when reporting a small pilot.
@@ -414,9 +455,9 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   proof for the maintainer; `dev`'s run after the merge is. The patch is kept 30 days, as long as a failed job can
   be run again.
 - **Integration** (`integration.yml`): toolchain install (cached), the engine's pinned packages (`tools/npm`,
-  for the engine test CG1 runs) and the selected Linux acceptance groups. A version-line-only pull
+  for the engine tests in CG1, CG2 and CG3) and the selected Linux acceptance groups. A version-line-only pull
   request skips acceptance. A sequential comparison always needs all four groups. Each selected group
-  has a job of its own. The night runs the suite whole on each system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1 install Node test packages.
+  has a job of its own. The night runs the suite whole on each system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1, CG2 and CG3 install Node test packages.
   The toolchain action keys the installed tree by platform, Python and Node ABI, installer inputs and engine
   contract. Only trusted dev and main runs save it. The digest covers files, links and modes, and detects corruption.
   A bad restore uses a separate clean directory. The installer still checks readiness. Main warms missing Mac
@@ -491,7 +532,9 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   schedule from `main`'s copy of the workflow, so the schedule only dispatches the night on `dev` (`nightly=true`),
   which then runs `dev`'s copy on `dev`'s code: a check added on `dev` runs that night. The
   Sunday night (`cold=true`) checks both toolchains without the cache, while other nights can reuse it.
-  Acceptance gets 30 minutes (`ACCEPTANCE_MINUTES` in `tools/check/acceptance.py`). A pull request that changes
+  Broker acceptance gets 30 minutes. The compiler group and whole suite get 40 minutes locally
+  and 85 on GitHub Actions (`tools/check/acceptance.py`). Their integration jobs allow 95 minutes
+  for setup, testing and evidence. Other jobs keep the 50-minute limit. A pull request that changes
   `nightly.yml` itself runs Nightly without the macOS unit tests. Changes to shared workflows, actions and CI
   helpers run the release rehearsal instead. A pull request touching both sets of paths runs both workflows.
   Nightly remains optional on pull requests.

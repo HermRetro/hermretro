@@ -1,0 +1,36 @@
+{
+  "id": "illustration",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Show color stills with four palettes per 8-pixel row.",
+  "example": "from PIL import Image\ncover=g.illustration(\"cover\", Image.new(\"RGB\",(160,144),\"indigo\")); g.on(\"pressed & J_SELECT\",cover)",
+  "keywords": [
+    "picture",
+    "high",
+    "color",
+    "portrait",
+    "still",
+    "artwork",
+    "title",
+    "illustration",
+    "scanline",
+    "gallery",
+    "return"
+  ],
+  "hooks": [],
+  "requires": [],
+  "type": "graphics",
+  "exclusive": [
+    "lcd.stat",
+    "picture"
+  ],
+  "targets": [
+    "gbc"
+  ],
+  "cost": {
+    "wram": 1304
+  },
+  "checks": [
+    "g.check(\"demo\", \"select:18\", picture=1)"
+  ]
+}

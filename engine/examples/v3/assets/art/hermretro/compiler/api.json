@@ -1,0 +1,162 @@
+{
+  "api": 1,
+  "phases": [
+    "init",
+    "enter",
+    "input",
+    "update",
+    "before_movement",
+    "after_collision",
+    "events",
+    "animate",
+    "camera",
+    "audio",
+    "render",
+    "leave",
+    "restart",
+    "save",
+    "load"
+  ],
+  "limits": {
+    "sprites": 40,
+    "scanline": 10,
+    "palettes": 8,
+    "sprite_palettes": 8,
+    "tiles": 256,
+    "sprite_tiles": 128,
+    "transfers": 4,
+    "audio_channels": 4,
+    "wram": 7168,
+    "sram": 8192,
+    "rom": 8388608
+  },
+  "types": {
+    "bool": "uint8_t",
+    "u8": "uint8_t",
+    "i8": "int8_t",
+    "u16": "uint16_t",
+    "i16": "int16_t"
+  },
+  "width": {
+    "bool": 1,
+    "u8": 1,
+    "i8": 1,
+    "u16": 2,
+    "i16": 2
+  },
+  "fields": [
+    "api",
+    "checks",
+    "conflicts",
+    "cost",
+    "data",
+    "defaults",
+    "description",
+    "events",
+    "example",
+    "exclusive",
+    "exports",
+    "hooks",
+    "id",
+    "keywords",
+    "license",
+    "order",
+    "provides",
+    "requires",
+    "save_version",
+    "settings",
+    "state",
+    "targets",
+    "type",
+    "version"
+  ],
+  "targets": [
+    "gbc",
+    "compatible",
+    "dmg"
+  ],
+  "lists": [
+    "requires",
+    "conflicts",
+    "provides",
+    "exclusive",
+    "keywords",
+    "hooks",
+    "targets"
+  ],
+  "hook": "\\bvoid\\s+HR\\(\\s*([A-Za-z_]\\w*)\\s*\\)\\s*\\(\\s*void\\s*\\)\\s*BANKED\\s*\\{",
+  "text": {
+    "description": 512,
+    "example": 512,
+    "license": 128,
+    "type": 64
+  },
+  "files": {
+    "name": "[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}",
+    "binary": "assets/(?:[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}/){0,3}[A-Za-z0-9_][A-Za-z0-9_.-]{0,59}[.]bin",
+    "suffixes": [
+      ".c",
+      ".h",
+      ".json",
+      ".txt",
+      ".md",
+      ".png",
+      ".bin",
+      ".csv",
+      ".song",
+      ".s",
+      ".asm"
+    ],
+    "depth": 5,
+    "count": 64,
+    "bytes": 2097152,
+    "manifest": 32768
+  },
+  "stateRange": {
+    "bool": [
+      0,
+      1
+    ],
+    "i8": [
+      -128,
+      127
+    ],
+    "u8": [
+      0,
+      255
+    ],
+    "i16": [
+      -32768,
+      32767
+    ],
+    "u16": [
+      0,
+      65535
+    ]
+  },
+  "event": {
+    "limit": 32,
+    "parameters": 8,
+    "reserved": "auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while bool true false NULL TRUE FALSE BANKED NONBANKED uint8_t int8_t uint16_t int16_t uint32_t int32_t",
+    "stub": "#error Implement ",
+    "types": {
+      "field": "int16_t *",
+      "i16": "int16_t",
+      "u16": "uint16_t",
+      "u8": "uint8_t",
+      "i8": "int8_t",
+      "bool": "uint8_t",
+      "actor": "uint8_t",
+      "dialogue": "uint8_t",
+      "room": "uint8_t",
+      "task": "uint8_t"
+    },
+    "comments": "(?s:/\\*.*?\\*/)|//[^\\n]*|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'",
+    "lexemes": "[a-zA-Z0-9_]+|[^\\s]"
+  },
+  "stateFlags": [
+    "save",
+    "rewind",
+    "restart"
+  ]
+}

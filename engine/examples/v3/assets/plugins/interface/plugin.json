@@ -1,0 +1,57 @@
+{
+  "id": "interface",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Draw hearts, HUD meters, portraits, dialogue, inventory grids and menus.",
+  "example": "g.state(seeds=2); g.hud(\"SEEDS {seeds}/3\"); g.menu(\"gear\",{\"Plant\":\"--seeds\",\"Exit\":\"\"},button=\"start\")",
+  "keywords": [
+    "ui",
+    "frame",
+    "translation",
+    "language",
+    "nonmodal",
+    "menu",
+    "dialog",
+    "dialogue",
+    "hud",
+    "text",
+    "messages",
+    "choices",
+    "health",
+    "pause",
+    "score",
+    "counters",
+    "clock",
+    "timer",
+    "font",
+    "portrait",
+    "hearts",
+    "status",
+    "toolbar",
+    "switches",
+    "settings",
+    "bar",
+    "healthbar",
+    "speech",
+    "typewriter",
+    "screen",
+    "load",
+    "slots",
+    "branching"
+  ],
+  "hooks": [
+    "init",
+    "input",
+    "render",
+    "leave"
+  ],
+  "requires": [],
+  "order": -110,
+  "type": "interface",
+  "exclusive": [
+    "window"
+  ],
+  "checks": [
+    "g.check(\"demo\", \"start:8\", dialogue=1)"
+  ]
+}

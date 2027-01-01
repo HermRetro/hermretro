@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from . import frame_profile, input_test, inspect_hw, media, quality, trials
-from .replay_audio import AudioWindow
+from .replay_audio import AudioWindow, StepSignal
 from .protocol import (
     BUTTONS,
     FRAME_DOTS,
@@ -137,7 +137,8 @@ class EmulatorWorker:
             raise ValueError(f"Frame counts must be between {minimum} and {MAX_FRAMES}")
         return value
 
-    def advance(self, frames: int, *, initial: bool = False, on_frame: Any = None, until: Any = None, audio: AudioWindow | None = None) -> None:
+    def advance(self, frames: int, *, initial: bool = False, on_frame: Any = None, until: Any = None,
+                audio: AudioWindow | StepSignal | None = None) -> None:
         """`on_frame(frame, pixels)` sees each frame with its RGBA SHA-256; True stops after it."""
         if frames == 0:
             return
@@ -471,14 +472,16 @@ class EmulatorWorker:
 
     @staticmethod
     def step_inputs(params: object) -> list[dict[str, Any]]:
-        if not isinstance(params, dict) or "inputs" not in params or set(params) - {"inputs", "watch", "joypad", "monitor"}:
+        if not isinstance(params, dict) or "inputs" not in params or set(params) - {"inputs", "watch", "joypad", "monitor", "audioProof"}:
             raise RequestValidationError("A play step accepts only an ordered inputs list and a watch")
+        if "audioProof" in params and params["audioProof"] is not True:
+            raise RequestValidationError("Use audioProof=true to compare the game mix")
         inputs = params["inputs"]
         if not isinstance(inputs, list) or not 1 <= len(inputs) <= MAX_STEP_INPUTS:
             raise RequestValidationError(f"A play step requires 1 to {MAX_STEP_INPUTS} inputs")
         validated = []
         for index, item in enumerate(inputs):
-            if not isinstance(item, dict) or set(item) != {"buttons", "frames", "samples"}:
+            if not isinstance(item, dict) or set(item) - {"offsets"} != {"buttons", "frames", "samples"}:
                 raise RequestValidationError(f"Play step input {index} requires buttons, frames, and samples")
             buttons = item["buttons"]
             if (not isinstance(buttons, list) or len(buttons) > len(BUTTONS)
@@ -490,16 +493,26 @@ class EmulatorWorker:
                 samples = bounded_integer(item["samples"], f"play step input {index} samples", 0, MAX_STEP_SAMPLES)
             except ValueError as error:
                 raise RequestValidationError(str(error)) from error
-            validated.append({"buttons": set(buttons), "frames": frames, "samples": min(samples, frames)})
+            count = min(samples, frames)
+            offsets = item.get("offsets", [n * frames // count for n in range(1, count + 1)])
+            if (not isinstance(offsets, list) or len(offsets) != count
+                    or any(type(n) is not int or not 1 <= n <= frames for n in offsets)
+                    or offsets != sorted(set(offsets))):
+                raise RequestValidationError(f"Play step input {index} requires increasing frame offsets")
+            validated.append({"buttons": set(buttons), "frames": frames, "offsets": offsets})
         if sum(item["frames"] for item in validated) > MAX_FRAMES:
             raise RequestValidationError(f"A play step may advance at most {MAX_FRAMES} frames in all")
-        if validated[-1]["samples"] < 1 or sum(item["samples"] for item in validated) > MAX_STEP_SAMPLES:
+        if (validated[-1]["offsets"][-1:] != [validated[-1]["frames"]]
+                or sum(len(item["offsets"]) for item in validated) > MAX_STEP_SAMPLES):
             raise RequestValidationError(f"A play step samples its last frame and at most {MAX_STEP_SAMPLES} frames in all")
         return validated
 
     def play_step(self, params: dict[str, Any]) -> dict[str, Any]:
         # The whole request is checked before any event, tick, encoding or journal write; unknown fields never play.
         inputs = self.step_inputs(params)
+        audio = StepSignal(self.frame) if params.get("audioProof") else None
+        if audio and not self.runtime.get("soundEmulated"):
+            raise RequestValidationError("Audio checks require sound emulation")
         monitor = quality.Monitor(params["monitor"], self.frame) if "monitor" in params else None
         if "joypad" in params:
             frame_profile.validate(1, {"joypad": params["joypad"]})
@@ -534,12 +547,13 @@ class EmulatorWorker:
                 self.set_buttons(item["buttons"])
                 applied_buttons = set(self.active_buttons)
                 input_start = self.frame
-                count = item["samples"]
-                # Strictly increasing offsets include the exact endpoint; no sample is borrowed from another call.
-                targets = [input_start + index * item["frames"] // count for index in range(1, count + 1)]
-                for target in targets or [input_start + item["frames"]]:
-                    self.advance(target - self.frame, until=observe_frame if monitor else watched)
-                    if count or (watch is not None and watch.stopped is not None):
+                offsets = item["offsets"]
+                # A sample before the end of this hold must not shorten the input.
+                targets = offsets if offsets and offsets[-1] == item["frames"] else [*offsets, item["frames"]]
+                for offset in targets:
+                    target = input_start + offset
+                    self.advance(target - self.frame, until=observe_frame if monitor else watched, audio=audio)
+                    if offset in offsets or (watch is not None and watch.stopped is not None):
                         samples.append({**self.frame_sample(), "inputIndex": input_index})
                     if watch is not None and watch.stopped is not None:
                         break
@@ -577,6 +591,7 @@ class EmulatorWorker:
         return {**self.state(), "startFrame": start_frame,
                 "advancedFrames": self.frame - start_frame,
                 "appliedButtons": sorted(inputs[input_index]["buttons"]), "samples": samples,
+                **({"audioProof": audio.report()} if audio else {}),
                 **(monitor.result(self, snapshot, inputs) if monitor else
                    frame_profile.step_gaps(self, snapshot, inputs, start_frame, params.get("joypad"))),
                 **({"watch": watch.result()} if watch is not None else {})}

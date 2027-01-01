@@ -14,6 +14,7 @@ SKILL_DESCRIPTIONS = {
     "from-scratch": "Write a standalone game in C with GBDK from scratch.",
     "c-game-development": "Build and edit C games using GBDK and gbdk.json.",
     "engine-v2": "Build games with the editable HermRetro V2 runtime.",
+    "engine-v3": "Build V3 games, test ROMs and write native game plugins.",
     "deployment": "Discover, stream and flash a Chromatic.",
     "game-design": "Design mechanics, controls, levels and progression.",
     "game-delivery": "Present a tested game, update its card and report changes.",

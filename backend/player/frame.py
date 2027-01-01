@@ -154,6 +154,7 @@ def shell_build(root: Path) -> dict:
         "rom": Path(root) / found["relative"],
         "romPath": shell_rom_path(found["relative"]),
         "romSha256": found["sha256"],
+        "ramBytes": game.cartridge.ram_bytes(found["bytes"]),
         "runtimeSha256": player_runtime.WASM_SHA,
         "sourceRevision": "hermes-rom-" + found["sha256"][:16],
         "shell": True,
@@ -286,7 +287,12 @@ def frame_document(
         raise PlayerError("This web build does not use the official GB Studio browser player.")
     html = html[: player.start()] + engine_bootstrap(build["runtimeSha256"], annotation_path) + html[player.start() :]
     guest = capture_generation is None
-    kept = "" if save is None else f' data-save="{base64.b64encode(save[0]).decode()}" data-save-revision="{save[1]}"'
+    kept = ""
+    if save is not None:
+        # binjgb randomizes uninitialized RAM. Use erased memory on first boot so a
+        # cartridge can distinguish it from a damaged or incompatible save.
+        ram = save[0] or bytes(build.get("ramBytes", 0))
+        kept = f' data-save="{base64.b64encode(ram).decode()}" data-save-revision="{save[1]}"'
     shim = ("<script data-guest>" if guest else f"<script{kept}>") + frame_shim() + "</script>\n"
     head = re.search(r"<head\b[^>]*>", html, re.IGNORECASE)
     html = html[: head.end()] + "\n" + shim + html[head.end() :] if head else shim + html

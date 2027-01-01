@@ -49,6 +49,7 @@ from tests.acceptance import (
     replay,
     tool_friction,
     update,
+    v3_studio,
     watches,
 )
 from tests.acceptance.fixture import HANDOFF, RUN_SECONDS, BrokerRun
@@ -168,6 +169,7 @@ def compiler(suite, run):
     c_game_playtest.check(suite)
     c_game_publish.check(suite, run.client_b)
     new_game_kind.check(suite)
+    v3_studio.check(suite, run.client_b)
     benchmark_run.check(suite)
 
 
@@ -232,8 +234,8 @@ def run(parts=tuple(PARTS)) -> int:
             os.environ,
             {
                 "HERMRETRO_WRITER_HANDOFF_SECONDS": str(HANDOFF),
-                # Its checks follow each chat's one worker through the run (O1, M3, I3, R0), which takes up to 15
-                # minutes on a slow Mac: the broker reclaims none while it runs.
+                # O1, M3, I3 and R0 follow each chat's worker across the run.
+                # Keep it alive even during the compiler suites.
                 "HERMRETRO_LANE_IDLE_SECONDS": str(RUN_SECONDS),
                 "HERMRETRO_LANE_PRESSURE_SECONDS": str(RUN_SECONDS),
             },

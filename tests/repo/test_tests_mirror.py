@@ -24,6 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ENGINE_FOLDERS = {
+    "v3": "engine/examples/v3/: the portable authoring package",
     "scripts": "engine/scripts/: setup, the doctor and the emulator worker",
     "contract": "engine/contract/: the tool contracts",
     "c-real": "the C games the real toolchain builds and plays, one suite (tests/acceptance/c_games.py)",

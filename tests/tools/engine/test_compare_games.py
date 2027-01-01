@@ -44,6 +44,15 @@ class Comparison(unittest.TestCase):
             games.write(self.folder / judge / "ballot.json", votes)
         return key["games"]
 
+    def test_matched_runtime_pair_keeps_separate_blind_aliases(self):
+        for group in self.requests:
+            entries = group["games"]
+            group["games"] = {"hermretro_v2": entries["hermretro_v2"], "hermretro_v3": entries["hermretro"]}
+        games.write(self.manifest, self.requests)
+        rows = self.pack()
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(set(games.score(self.folder)["means"]), set(games.RUNTIME_PAIR))
+
     def test_distinct_aliases_opposite_orders_and_symmetric_coverage(self):
         key = self.pack()
         codes = set()
@@ -66,6 +75,32 @@ class Comparison(unittest.TestCase):
         for mean in result["means"].values():
             self.assertEqual(mean, dict(overall=75.5, elapsedSeconds=150, verifiedChallenges=0))
         self.assertEqual(result["incomplete"], ["outputTokens", "firstPlayableSeconds"])
+
+    def test_paired_requests_keep_followup_changes_out_of_the_first_trial(self):
+        library = games.read(Path(games.__file__).with_name("authoring_briefs.json"))
+        self.assertEqual(len({row["category"] for row in library.values()}), 10)
+        for name, row in library.items():
+            self.assertEqual(games.brief(name), row["request"])
+            self.assertEqual(games.brief(name, change=True), row["change"])
+            self.assertNotIn(row["change"], row["request"])
+            self.assertIsNone(games.IDENTITY.search(row["request"]))
+        with self.assertRaisesRegex(ValueError, "Choose a brief"):
+            games.brief("../private")
+
+    def test_file_sizes_do_not_substitute_for_actual_model_costs(self):
+        keys = self.pack()
+        records = {
+            game["sha256"]: dict(sourceTokens=450, nativeFileBytes=0, buildAttempts=3, checkFailures=1) for game in keys
+        }
+        records[keys[0]["sha256"]]["inputTokens"] = 8500
+        games.write(self.folder / "measurements.json", records)
+        result = games.score(self.folder)
+        self.assertIn("inputTokens", result["incomplete"])
+        self.assertIn("outputTokens", result["incomplete"])
+        for mean in result["means"].values():
+            self.assertEqual(mean["sourceTokens"], 450)
+            self.assertNotIn("outputTokens", mean)
+            self.assertEqual(mean["nativeFileBytes"], 0)
 
     def test_incomplete_or_identifying_request_and_repeated_rom(self):
         for bad in ("missing", "title", "repeat", "checksum"):
@@ -122,6 +157,11 @@ class Comparison(unittest.TestCase):
         for readings in (
             {"missing": {}},
             {sha: {"outputTokens": 0}},
+            {sha: {"buildAttempts": 2, "buildFailures": 1, "checkFailures": 2}},
+            {sha: {"nativeFileBytes": 0.1}},
+            {sha: {"sourceTokens": 0}},
+            {sha: {"inputTokens": True}},
+            {sha: {"editSeconds": -4}},
             {sha: {"verifiedChallenges": 1.5}},
             {sha: {"firstPlayableSeconds": 150, "elapsedSeconds": 90}},
         ):

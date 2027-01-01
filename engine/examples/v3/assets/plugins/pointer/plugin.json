@@ -1,0 +1,15 @@
+{
+  "id": "pointer",
+  "api": 1,
+  "version": "1.0.0",
+  "type": "scene",
+  "description": "Point and click with a cursor, overlapping hotspots, actor targets, hover events and focus cycling.",
+  "keywords": ["pointer", "point and click", "hotspot", "mouse", "cursor", "focus", "hover", "click", "inspect", "select"],
+  "example": "g.state(found=0)\ng.pointer(at=(8,40))\ng.hotspot('map','++found',at=(24,40),size=(16,8))",
+  "checks": ["g.test('find','select:3 -:4 a:8').expect(focus='map',found=1,overflow=0)"],
+  "hooks": ["enter", "leave"],
+  "requires": ["motion"],
+  "exports": "api.h",
+  "order": -45,
+  "cost": {"wram": 2}
+}

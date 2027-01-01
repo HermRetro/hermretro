@@ -219,7 +219,7 @@ class Broker:
         direct_receipt=None,
         build_sources=None,
     ) -> None:
-        if tool not in SELECTORS and tool not in ("rom_build", "web_preview"):
+        if tool not in SELECTORS and tool not in ("rom_build", "web_preview", "project_inspect"):
             return
         try:
             self.games.observe(

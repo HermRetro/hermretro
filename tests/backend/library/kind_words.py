@@ -24,8 +24,15 @@ C_ONLY = (
     "symbol",
     "hermretro:c-game-development",
     "hermretro:engine-v2",
+    "hermretro:engine-v3",
 )
-FOREIGN = {"hermretro": GB_STUDIO_ONLY, "hermretro_v2": GB_STUDIO_ONLY, "gbdk": GB_STUDIO_ONLY, "gbstudio": C_ONLY}
+FOREIGN = {
+    "hermretro": GB_STUDIO_ONLY,
+    "hermretro_v2": GB_STUDIO_ONLY,
+    "hermretro_v3": GB_STUDIO_ONLY,
+    "gbdk": GB_STUDIO_ONLY,
+    "gbstudio": C_ONLY,
+}
 
 
 def foreign(kind: str, text: str) -> list[str]:

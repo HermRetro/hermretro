@@ -1,0 +1,50 @@
+{
+  "id": "contact",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Handle pickups, exits, damage, checkpoints and retry.",
+  "example": "g.player(); g.pickup(\"key\",at=(24,0)); g.door(\"gate\",at=(56,0),requires={\"key\":1})",
+  "keywords": [
+    "item",
+    "quest",
+    "trigger",
+    "contact",
+    "checkpoints",
+    "death",
+    "puzzle",
+    "keys",
+    "door",
+    "collect",
+    "inventory",
+    "picked",
+    "locked",
+    "unlock",
+    "collectable",
+    "collectibles",
+    "finish",
+    "exit",
+    "hazard",
+    "hurt",
+    "zone",
+    "respawn",
+    "retry",
+    "interaction",
+    "facing",
+    "reach",
+    "overlap",
+    "priority",
+    "enter",
+    "leave",
+    "damage"
+  ],
+  "hooks": [
+    "after_collision"
+  ],
+  "requires": [
+    "actors"
+  ],
+  "order": 0,
+  "checks": [
+    "g.check(\"demo\", \"right:36\", key=1, won=1)"
+  ]
+}

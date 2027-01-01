@@ -147,7 +147,7 @@ class Probe(unittest.TestCase):
 
         sys.path.insert(0, str(ROOT))
         from backend.features import FEATURES
-        from backend.hermes import api, declare
+        from backend.hermes import api, declare, deferred_forms
 
         mode = os.environ["PROBE_MODE"]
         status = rpc("status")
@@ -198,9 +198,15 @@ class Probe(unittest.TestCase):
             self.check_durations(next(item for item in declared.tools if item.name == "chromatic_play"))
             for item in declared.tools:
                 entry = registry.get_entry(item.name)
-                # SDK registration stores the name separately and materializes empty required lists.
-                expected = {**item.schema, "parameters": {"required": [], **item.schema["parameters"]}}
-                self.assertEqual({"name": entry.name, **entry.schema}, expected, item.name)
+                # Hermes probes deferred tools before a chat is known. Verify the registered
+                # alternatives and the narrower schema restored for the conversation.
+                actual = {"name": entry.name, **entry.schema}
+                params = item.schema["parameters"]
+                probe = deferred_forms.probe(item.name, params)
+                wire = {**item.schema, "parameters": {"required": [], **probe}}
+                self.assertEqual(actual, wire, item.name)
+                expected = {**item.schema, "parameters": {"required": [], **params}}
+                self.assertEqual(deferred_forms.canonical(item.name, actual), expected, item.name)
         finally:
             reset_hermes_home_override(token)
         self.assertEqual((studio / "SOUL.md").read_text(), personal)

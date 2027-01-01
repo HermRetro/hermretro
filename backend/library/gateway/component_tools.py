@@ -9,24 +9,32 @@ from ...hermes import host
 from ...hermes.declare import Tool
 from ...hermes.tool_args import tool_error
 from ...system import engines
-from .. import access, workspace
+from .. import access, source_files, workspace
+from ..components.game_plugins import inspect_plugins, project_action
+from ..components.packages import Packages
 from ..components.catalog import Catalog, key, names
 from ..components.inventory import FOLDERS, inventory
+from ..components.resource_index import lookup
 from ..components.discovery import from_plan, search
 from ..components.shipped import SHIPPED
 from ..components.project import Project, locked
-from . import file_guard
+from .. import write_guard
 
 PREFIX = "chromatic_component_"
 STRING = {"type": "string"}
 ARRAY = {"type": "array", "items": STRING, "maxItems": 16}
+EVENTS = {
+    "type": "object",
+    "description": 'For one new: plugin, e.g. {"charge":["balance:field","price:u8"]}.',
+    "additionalProperties": {"type": "array", "items": STRING},
+}
 NAME = {"name": STRING}
 OFFSET = {"type": "integer", "minimum": 0}
 INVENTORY = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
-        "folder": {"type": "string", "enum": list(FOLDERS)},
+        "folder": {"type": "string", "enum": [*FOLDERS, "game"]},
         "query": STRING,
         "references": {"type": "boolean"},
         "offset": OFFSET,
@@ -72,29 +80,57 @@ def dispatch(action, args, session_id, conversation_id):
     if "component_search" not in engines.of(scope.engine).tools or not scope.components:
         raise ValueError(engines.REFUSAL)
     local = None if runs.destination(ids) else host.data_dir() / "components"
-    catalog = Catalog(local)
+    listing = action == "list" and "inventory" in args
+    if listing and not isinstance(args["inventory"], dict):
+        raise ValueError("Use inventory with a query or folder.")
+    resources = listing and args["inventory"].get("folder") == "game"
+    plugins = engines.of(scope.engine).game_plugins and (not listing or resources)
+    if plugins and scope.root:
+        descriptor = json.loads(source_files.read(scope.root / "gbdk.json", 65536))
+        if not isinstance(descriptor, dict) or descriptor.get("hermretro") != engines.of(scope.engine).runtime_version:
+            raise ValueError("Select a matching V3 project first.")
+        if descriptor.get("converterVersion") == 2:
+            # A migrated copy still owns its V2 C API. Offer helpers it can
+            # actually compile instead of installing inactive V3 packages.
+            if action == "save":
+                raise ValueError(
+                    "This copy uses the V2 converter. Keep custom C in src/ or save a V3 plugin from a composed game."
+                )
+            plugins = False
+    if "events" in args:
+        if not plugins or action not in ("add", "validate") or "names" not in args:
+            raise ValueError("Use events with one new: plugin in a composed V3 game.")
+        if args["events"] is None:
+            raise ValueError('Declare events by name, e.g. {"charge":["balance:field","price:u8"]}.')
+    catalog = Packages(scope.root, local) if plugins else Catalog(local)
     if action == "search" and "plan" not in args:
         return search(catalog, **args)
     if action == "inspect":
-        return inspect_many(catalog, args)
+        return inspect_plugins(catalog, args) if plugins else inspect_many(catalog, args)
     if not scope.root:
         raise ValueError("Select or create a game first.")
     if action == "save" and local is None:
         raise ValueError("Personal components are unavailable in benchmarks.")
 
-    def authorize(files):
+    def authorize(files, *, removed=()):
         if access.resolve(registry, profile, ids) != scope:
             raise ValueError("Game selection changed.")
         _, bound = registry.binding_for(profile, ids)
         if reason := plan_stages.refusal(plan_stages.own(bound, profile), PREFIX + action):
             raise ValueError(reason)
-        targets = [(str(scope.root / p), action == "remove") for p in files]
+        targets = [(str(scope.root / p), action == "remove" or p in removed) for p in files]
         if not all(workspace.allowed(scope.root, scope.engine, p, write=True) for p, _ in targets):
             raise ValueError("Use editable source files in this game.")
-        if reason := file_guard.refusal(targets, registry, profile, ids):
+        if reason := write_guard.refusal(targets, registry, profile, ids):
             raise ValueError(reason)
 
     with locked(scope.root):
+        if resources:
+            if not plugins:
+                raise ValueError("Select a composed V3 game for its resource index.")
+            return lookup(scope.root, **args["inventory"])
+        if plugins and action != "search":
+            return project_action(catalog, action, args, authorize)
         game = Project(scope.root, catalog, authorize)
         if action == "search":
             return from_plan(game, **args)
@@ -135,17 +171,25 @@ def tool(action, description, fields, required=()):
     return Tool(schema, partial(handle, action))
 
 
+# Registration accepts the union of project formats. Each chat advertises its
+# own format, and dispatch checks it against the selected game before writing.
 TOOLS = (
     tool(
         "search",
         "Rank by mechanic or plan:true for saved brief. namesOnly for short lists. Pass next as offset.",
-        {"query": STRING, "namesOnly": {"type": "boolean"}, "offset": OFFSET, "plan": {"type": "boolean"}},
+        {
+            "query": STRING,
+            "namesOnly": {"type": "boolean"},
+            "offset": OFFSET,
+            "limit": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Cap this page of results."},
+            "plan": {"type": "boolean"},
+        },
     ),
     tool("inspect", "Use name for details or names for batch usage and costs.", {**NAME, "names": ARRAY}),
     tool(
         "add",
         "Copy components and dependencies into src/ or art/. Edit freely. Existing files stay intact.",
-        {"names": ARRAY},
+        {"names": ARRAY, "events": EVENTS},
         ["names"],
     ),
     tool(
@@ -156,13 +200,13 @@ TOOLS = (
     tool(
         "validate",
         "Check installed files and settings. Pass names to preview additions.",
-        {"names": ARRAY},
+        {"names": ARRAY, "events": EVENTS},
     ),
     tool("remove", "Remove an unchanged, unused copy. Keeps dependencies.", NAME, ["name"]),
     tool(
         "save",
         "Save reusable src/*.c and .h files locally under a new name. No publishing.",
         {**NAME, "description": {**STRING, "maxLength": 120}, "files": ARRAY, "dependencies": ARRAY},
-        ["name", "description", "files"],
+        ["name"],
     ),
 )

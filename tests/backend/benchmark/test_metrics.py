@@ -223,6 +223,23 @@ class Measurements(unittest.TestCase):
         check()
         self.assertEqual(self.data()["first"], {"build": 1, "mechanic": 7, "playable": None, "review": None})
 
+    def test_only_a_passing_button_comparison_on_the_build_marks_input_response(self):
+        def route(comparisons, status="passed", rom=ROM):
+            row = {"status": status, "comparisons": comparisons}
+            data = {"success": True, "rom": {"sha256": rom}, "routeChecks": {"results": [row]}}
+            self.call("chromatic_rom_build", {"structuredContent": data})
+
+        proof = [{"step": 1, "without": "a", "field": "private_field", "pixels": 64}]
+        route([])
+        route([{"nonblank": 2}, {"sameAs": 0}, {"without": "a"}, None])
+        route(proof, "failed")
+        route(proof, rom=None)
+        self.assertNotIn("mechanic", self.data()["first"])
+        route(proof)
+        route(proof)
+        self.assertEqual(self.data()["first"], {"build": 1, "mechanic": 9, "playable": None, "review": None})
+        self.assertNotIn("private_field", json.dumps(self.events))
+
     def test_mechanic_is_separate_from_recorded_verification(self):
         self.build()
 

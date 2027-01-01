@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 from .. import build, library
 from ..system import engines
@@ -13,8 +14,10 @@ _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", re.MULTILINE)
 
 
 def after_edit(raw, session_id, conversation_id, *, script=False):
-    """Check only the actual plan of the active game, after a successful file tool."""
-    if not isinstance(raw, str) or not any(name in raw for name in ("TEST-PLAN.md", "GAME-BRIEF.md", "FIRST-BUILD.md")):
+    """Add plan or script feedback only for verified changes in the active game."""
+    if not isinstance(raw, str) or not any(
+        name in raw for name in ("TEST-PLAN.md", "GAME-BRIEF.md", "FIRST-BUILD.md", ".py")
+    ):
         return raw
     try:
         result = json.loads(raw)
@@ -29,6 +32,17 @@ def after_edit(raw, session_id, conversation_id, *, script=False):
         path = access.root / "docs/game/TEST-PLAN.md"
         target = str(path.relative_to(access.root)) if script else str(path)
         extra = {}
+        if (
+            not script
+            and engines.of(access.engine).game_plugins
+            and len(files) == 1
+            and isinstance(files[0], str)
+            and files[0].endswith(".py")
+            and library.workspace.allowed(access.root, access.engine, files[0])
+        ):
+            helper = str(Path(files[0]).relative_to(access.root))
+            if helper.startswith(("scratch/", "art/")):
+                extra["script"] = helper
         if (
             target in files
             and library.workspace.allowed(access.root, access.engine, str(path))
@@ -64,7 +78,7 @@ def _patch(data: dict) -> dict | None:
 
 
 def _edit(name, options, data, source):
-    path = options["path"]
+    path = data.get("resolvedPath", options["path"])
     if data.get("files_modified") != [path]:
         return None
     if name == "patch":
@@ -81,6 +95,7 @@ def _edit(name, options, data, source):
         del short["resolved_path"]
     # The exact path is visible in the corresponding call.
     short.pop("files_modified")
+    short.pop("resolvedPath", None)
     short["modified"] = True
     tip = source.edit(path, text, written=name == "write_file")
     if tip:
@@ -96,7 +111,7 @@ def _read(options, data, raw, seen, source):
         or data.get("not_found")
     ):
         return None
-    path = options["path"]
+    path = data.get("resolvedPath", options["path"])
     # Only the most recent version may stand in for a repeated read. A revert must remain visible.
     previous = seen.get(path)
     seen[path] = (options, raw)
@@ -177,6 +192,8 @@ def _shorter(call, raw, seen, source, intent, files):
             if not source.studio or options != {"summary": True}:
                 return raw
             short = result_hints.studio_project(data, seen)
+        elif name == "chromatic_project_create" and source.composed:
+            short = None
         elif name == "chromatic_project_create":
             project = data.get("structuredContent")
             if (
@@ -216,8 +233,10 @@ def _shorter(call, raw, seen, source, intent, files):
         elif name == "read_file":
             short = _read(options, data, raw, seen, source)
         else:
-            seen.pop(options["path"], None)
+            seen.pop(data.get("resolvedPath", options["path"]), None)
             short = _edit(name, options, data, source)
+        if source.composed and files and (tip := source_context.mechanic(name, options, data, intent, seen)):
+            return json.dumps({**(short or data), "components": tip}, separators=(",", ":"))
         if short:
             compact = json.dumps(short, ensure_ascii=False, separators=(",", ":"))
             if len(compact) < len(raw) or "notice" in short and "notice" not in data:
@@ -283,12 +302,25 @@ def _user_text(content):
                 yield text
 
 
-def compact(messages: list, *, files=True, components=False, studio=False) -> list:
+def _build_with_images(call, blocks):
+    """Hermes can attach a sequence of screenshots after the build's JSON text."""
+    return (
+        call
+        and call[0] == "chromatic_rom_build"
+        and blocks[0].get("type") in ("text", "input_text")
+        and all(
+            isinstance(block, dict) and block.get("type") in ("image", "input_image", "image_url")
+            for block in blocks[1:]
+        )
+    )
+
+
+def compact(messages: list, *, files=True, components=False, studio=False, composed=False) -> list:
     """Match calls to results in chat, Responses and native content-block formats. Never cache across requests."""
     intent = ""
     calls = {}
     seen = {}
-    source = source_context.SourceContext(hints=files, studio=studio)
+    source = source_context.SourceContext(hints=files, studio=studio, composed=composed)
 
     def remember(identifier, function):
         if isinstance(identifier, str) and identifier and isinstance(function, dict):
@@ -301,10 +333,13 @@ def compact(messages: list, *, files=True, components=False, studio=False) -> li
         if call and call[0] == "chromatic_rom_build":
             source.offered = True
         raw = item.get(field)
-        if isinstance(raw, list) and len(raw) == 1 and isinstance(raw[0], dict) and raw[0].get("type") == "text":
+        if isinstance(raw, list) and raw and isinstance(raw[0], dict):
             block = raw[0]
+            single = len(raw) == 1 and block.get("type") == "text"
+            if not single and not (files and studio and _build_with_images(call, raw)):
+                return item
             text = _shorter(call, block.get("text"), seen, source, intent, files)
-            return item if text is block.get("text") else {**item, field: [{**block, "text": text}]}
+            return item if text is block.get("text") else {**item, field: [{**block, "text": text}, *raw[1:]]}
         result = _shorter(call, raw, seen, source, intent, files)
         return item if result is raw else {**item, field: result}
 
@@ -312,8 +347,13 @@ def compact(messages: list, *, files=True, components=False, studio=False) -> li
         nonlocal intent
         if not isinstance(item, dict):
             return item
-        if components and item.get("role") == "user" and len(intent) < 4096:
-            for text in _user_text(item.get("content")):
+        if components and item.get("role") == "user":
+            # Tool-result-only user blocks do not replace the request. An edit
+            # in a later turn should have its own suggestion even after a long brief.
+            parts = list(_user_text(item.get("content")))
+            if composed and parts:
+                intent = ""
+            for text in parts:
                 intent = (intent + " " + text[:4096])[:4096]
                 if len(intent) == 4096:
                     break

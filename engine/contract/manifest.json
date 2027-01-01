@@ -2,18 +2,18 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 829,
+ "file_count": 1315,
  "symlink_count": 0,
- "total_bytes": 39614061,
+ "total_bytes": 41573657,
  "suffix_counts": {
-  ".js": 458,
-  ".c": 67,
-  ".h": 66,
-  ".json": 50,
-  ".py": 35,
+  ".js": 481,
+  ".py": 290,
+  ".c": 145,
+  ".h": 138,
+  ".json": 106,
   ".gbsres": 29,
-  ".md": 23,
-  ".png": 21,
+  ".md": 24,
+  ".png": 22,
   ".mjs": 17,
   "(none)": 15,
   ".s": 11,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "22d435bf5136937c65d91007d7eeedb1c8f1b94a905ae94d9a5909b93b54ec6e",
+ "aggregate_sha256": "ad85d7a1a412d2c4cee2233023f6b9f19f806207542dfe35e39aca67db6d902a",
  "entries": [
   {
    "path": "LICENSE",
@@ -48,6 +48,13 @@
    "size": 4067,
    "mode": "0o644",
    "sha256": "04ba87fecbad962a80e230e82900bee436f164ce624e31d3d48eda52a2d9d4a2"
+  },
+  {
+   "path": "V3.md",
+   "type": "file",
+   "size": 28395,
+   "mode": "0o644",
+   "sha256": "799a473768233e2d4fea20f4af1f213955076113abfe6043c2b80026e4605644"
   },
   {
    "path": "assets/music/README.md",
@@ -87,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2000032,
+   "size": 2068518,
    "mode": "0o644",
-   "sha256": "4672276e113851b54281b9b26c43f1c3ce3203a24486680a1c61ad4c9b8ea2ea"
+   "sha256": "e0e0fbab1f1180912a6837e1dcd5e74936c3ebd46f164b0e455278234dc8212b"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -701,6 +708,3219 @@
    "sha256": "610846c44762ce39a37df874dfd881a85a51a689ce6b5112d39bb63639c14b5f"
   },
   {
+   "path": "examples/v3/assets/art/hermretro/__init__.py",
+   "type": "file",
+   "size": 289,
+   "mode": "0o644",
+   "sha256": "02ce50687825cf8fc43e508d135864ebe0b3dcec26bceff314469b298c4948af"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/__init__.py",
+   "type": "file",
+   "size": 65,
+   "mode": "0o644",
+   "sha256": "33a2af3ca00b4c4031c96e262905d4e4f20194f404dea536e4a09d7708fd6941"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/actors.h",
+   "type": "file",
+   "size": 5434,
+   "mode": "0o644",
+   "sha256": "6e88362c68bc4d213463c072e15aae323423a01b6afef1c0c06b47ae435f4237"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/animation.py",
+   "type": "file",
+   "size": 7479,
+   "mode": "0o644",
+   "sha256": "b867ba38972baf7050d2d43495a6bea66302e0c55ca5d7c553b1773df984d0b7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/authoring.py",
+   "type": "file",
+   "size": 10318,
+   "mode": "0o644",
+   "sha256": "2a9b37caeba2b99fc3add7f2bb0ca3f41e91aebfcd5934415da0cb870196944c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/behavior.py",
+   "type": "file",
+   "size": 2601,
+   "mode": "0o644",
+   "sha256": "1f2b8d01d411ba5bcbf3addbd263b835693f5ac84631ade93be055a94fa3d368"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/camera.py",
+   "type": "file",
+   "size": 7015,
+   "mode": "0o644",
+   "sha256": "c8f06337b835fc2a7e9821efc5e238cb556c62e5a87a8e46c6ee78c2e0ba509b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/clips.py",
+   "type": "file",
+   "size": 2685,
+   "mode": "0o644",
+   "sha256": "1f038fdfe432937e8e06d48169ab29253a3ea86d581b8a5b4710168d7abb0d87"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/combat.py",
+   "type": "file",
+   "size": 9315,
+   "mode": "0o644",
+   "sha256": "3e4c534334e2ff7e6daa3ae1016064e35b5edb2683b1918cbf3234487d4f6cb9"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/controls.h",
+   "type": "file",
+   "size": 2179,
+   "mode": "0o644",
+   "sha256": "2530b3b86bb17e47c1e609bd6ff1b6337266ffcb8af8aed940719cb1ec0bb980"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/doors.h",
+   "type": "file",
+   "size": 755,
+   "mode": "0o644",
+   "sha256": "0e79a4cc4b0fecd1528319e6dc90dd50f9b523f5293840e70834c878f7e8e2cb"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/handling.py",
+   "type": "file",
+   "size": 6181,
+   "mode": "0o644",
+   "sha256": "e1877105a49fca6e7be1be9cfa8d3a3a5d86170337850ab451b48ffb4af5cd03"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/hitboxes.py",
+   "type": "file",
+   "size": 3656,
+   "mode": "0o644",
+   "sha256": "b532e1993c22b07c67e4f483d2ef553f695d7f9a9b3902c0df51f00a9b2ca8bc"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/interactions.py",
+   "type": "file",
+   "size": 5200,
+   "mode": "0o644",
+   "sha256": "cc4933a6b258d048d836d20093990ab5156a7cfab265dfaadc682df9d86a6b6c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/layers.py",
+   "type": "file",
+   "size": 2374,
+   "mode": "0o644",
+   "sha256": "072ecacfb285631c17829d94a2330074ed4eb99b9b6f63058ea9123847168cf1"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/movement.py",
+   "type": "file",
+   "size": 10535,
+   "mode": "0o644",
+   "sha256": "c34f481d0a5154b039e6ec4e17c4ff766e306b00a39fa2e5248317f81419ce95"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/origins.py",
+   "type": "file",
+   "size": 1905,
+   "mode": "0o644",
+   "sha256": "7406b3bad34829f18475ce30bea8a179c107c0a87e64f79d37e26196ca527a1f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/pickups.h",
+   "type": "file",
+   "size": 401,
+   "mode": "0o644",
+   "sha256": "d6ed853ea3c264a0e9cc666eaa313938de8055b56e8b931657bbe06a0db7b47d"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/place.h",
+   "type": "file",
+   "size": 2146,
+   "mode": "0o644",
+   "sha256": "778cc3fd0e011aab5e534ac963496afbc15d81cccbe47706844dab9960029a42"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/placements.py",
+   "type": "file",
+   "size": 7926,
+   "mode": "0o644",
+   "sha256": "9b295893aa1f09166e4033d6c58642029e380a52cbdba10f23f539674652cd91"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/playback.py",
+   "type": "file",
+   "size": 4064,
+   "mode": "0o644",
+   "sha256": "f33e584175a0cefe282863ebbe94ecffefa9ca20edfd0ec906287e5d9aa93c6e"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/pointer.py",
+   "type": "file",
+   "size": 4560,
+   "mode": "0o644",
+   "sha256": "e2408fcc32decb3ba318d8d371257d9dfc0aa3b208064d20bf1d92238b31c14a"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/prefabs.py",
+   "type": "file",
+   "size": 9766,
+   "mode": "0o644",
+   "sha256": "4d8167e3ad9d604c18519bf4443f1bec3cc938c6015cce586f2c32cab7194a16"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/projectiles.py",
+   "type": "file",
+   "size": 10753,
+   "mode": "0o644",
+   "sha256": "918d0a11478f6b80ed091591de68f16a57fa593e8d5be8c4cfed4e9c3d4115a8"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/reactions.py",
+   "type": "file",
+   "size": 5881,
+   "mode": "0o644",
+   "sha256": "cf48583032defa46439da66d32a9853dd50c1094feb466c7b8ae005fab18f10b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/receivers.py",
+   "type": "file",
+   "size": 3584,
+   "mode": "0o644",
+   "sha256": "c5a35d3c6e4f90300082fd669342de16d0df820860d9e05fae4362a259f2b4fc"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/records.py",
+   "type": "file",
+   "size": 3489,
+   "mode": "0o644",
+   "sha256": "c55a5bdb10d168b66ae9bf1264f5dff721ebc92423ad91e7a44c8e81d3486258"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/rectangles.py",
+   "type": "file",
+   "size": 956,
+   "mode": "0o644",
+   "sha256": "4b798de658919de3a500b8835455b1de5f1d99007e4d0bf5b877c260742436ae"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/rules.py",
+   "type": "file",
+   "size": 1894,
+   "mode": "0o644",
+   "sha256": "fd446786f7c012d1366780abc1343946be45c9118beda0d37d53b1a0aa7e2d6a"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/slots.py",
+   "type": "file",
+   "size": 1618,
+   "mode": "0o644",
+   "sha256": "fd435246383f17fe753636cd24311b454514d935d947aef0986c0008233d2826"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/spawn.py",
+   "type": "file",
+   "size": 9102,
+   "mode": "0o644",
+   "sha256": "f34126c4a1014ba42cdcad183ef6c203833d889c2c38f51b1890d2bce3917ce4"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/state_events.py",
+   "type": "file",
+   "size": 5438,
+   "mode": "0o644",
+   "sha256": "23eba3c7be5b29498f1937d017e466421121320b8e78a84d0b226a2a9f2ebd9e"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/trackmap.py",
+   "type": "file",
+   "size": 1859,
+   "mode": "0o644",
+   "sha256": "d7bd4ebc2c89e5f8a353deed792c840f86b7e1f71cfe7209f0f1b7eec3b7a472"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/tuning.py",
+   "type": "file",
+   "size": 6103,
+   "mode": "0o644",
+   "sha256": "2e513680f231f681e166c56c70c7626e6b62c8a3b2b9e7d5d884dbdbb9354600"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/waves.py",
+   "type": "file",
+   "size": 2706,
+   "mode": "0o644",
+   "sha256": "d9aff16acf91b230c79aba669ec864b3520a7b63b65e9cf4ca614af331da1b9c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/actors/zones.py",
+   "type": "file",
+   "size": 3213,
+   "mode": "0o644",
+   "sha256": "83125471e9b774ef3574e2402d13be4af349670b1603d3c64c167f744438928b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/__init__.py",
+   "type": "file",
+   "size": 88,
+   "mode": "0o644",
+   "sha256": "1a8a3f888fe197c78a9cdba423d314b7051ceadab4beb5e71445e47a3ab9cec7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/audio.h",
+   "type": "file",
+   "size": 1735,
+   "mode": "0o644",
+   "sha256": "23acc85afc4eb54833e7f7a4fc210cba65cace609b958c8b9f1631297d165210"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/authoring.py",
+   "type": "file",
+   "size": 12607,
+   "mode": "0o644",
+   "sha256": "c845d3806d9991ece9d36e4d10d6d5c5ca2cf5e94c373c9d68743fbc4251b52d"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/banks.py",
+   "type": "file",
+   "size": 5650,
+   "mode": "0o644",
+   "sha256": "b8e2117204a300220c1d475e8cf8876d402ec570fdea3b3a45c53f73c977bb83"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/effects.py",
+   "type": "file",
+   "size": 6542,
+   "mode": "0o644",
+   "sha256": "0b30c4396d7af3dbb8528f226739a9a79152b1a900c4ca5cf6cf22762df61fbf"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/encoding.py",
+   "type": "file",
+   "size": 4641,
+   "mode": "0o644",
+   "sha256": "b2127385275dfe95421f1bda6f766292721156b29eb804a956e4212ae7f2c080"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/footsteps.h",
+   "type": "file",
+   "size": 1191,
+   "mode": "0o644",
+   "sha256": "5995141724e4375be27e3e17eb7566825927f435e607928629561fead342118c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/imports.py",
+   "type": "file",
+   "size": 6166,
+   "mode": "0o644",
+   "sha256": "eeb4e2d593a5d9620819f7c6d835cf39f436da8289892f3fd965a93231d12b32"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/instruments.py",
+   "type": "file",
+   "size": 7303,
+   "mode": "0o644",
+   "sha256": "bfdf726b0ec7dcfe2c5b154751f3724bbbe1753afe415517e1b6dbf3ffdb0f9f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/samples.py",
+   "type": "file",
+   "size": 1955,
+   "mode": "0o644",
+   "sha256": "e5c71b7489d69fb005410ae00b135c128bb93e8d2a33ab72e1317cab0e4ea65f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/score.py",
+   "type": "file",
+   "size": 15674,
+   "mode": "0o644",
+   "sha256": "df6921e1afbb6fcc6c419917ccf9cfea3351c94b95e89137bc8f05e250073afe"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/streams.py",
+   "type": "file",
+   "size": 6966,
+   "mode": "0o644",
+   "sha256": "7e6524c32bdba5ce983a3ae4d8602d7dd0115ecb8882bb4c21b58245bc911dd6"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/tracker/__init__.py",
+   "type": "file",
+   "size": 1015,
+   "mode": "0o644",
+   "sha256": "0ac176a3742fe423a3f08ca50276c5126b47c83869f47aaa01605a4e2ea90bf3"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/tracker/data.py",
+   "type": "file",
+   "size": 2141,
+   "mode": "0o644",
+   "sha256": "5a6f3895d5ef85d300f68039c29f268e9590b6d245d42cf0141747ac57e40322"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/tracker/format.h",
+   "type": "file",
+   "size": 772,
+   "mode": "0o644",
+   "sha256": "19488724751c747a469061f4f1d8c6f116f13ac36fdeb1c3943e9138395daa6c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/tracker/gbt.py",
+   "type": "file",
+   "size": 2468,
+   "mode": "0o644",
+   "sha256": "b6b3b27daaa741c7fa3d287d2ba8d605dc1b2ca83f73296e424dd0aac1378de8"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/tracker/mod.py",
+   "type": "file",
+   "size": 5616,
+   "mode": "0o644",
+   "sha256": "8964d2a9ab54c568c3e508fa8d0a5b7c36e929d68e56e0b7ff1ba7c7113f7d82"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/tracker/pack.py",
+   "type": "file",
+   "size": 4367,
+   "mode": "0o644",
+   "sha256": "09b618b3c9213cebd893208487a7513afc744625fd440d50ace121bf3b3dafda"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/tracker/player.c",
+   "type": "file",
+   "size": 2901,
+   "mode": "0o644",
+   "sha256": "7a9ff5884fb3bfc7656f309c663afdb12eff9c5dc05ac6f2ac13d3f311f2b2bd"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/tracker/uge.py",
+   "type": "file",
+   "size": 4696,
+   "mode": "0o644",
+   "sha256": "08dc237056369610cbcbbffab78feaf1f88ece83c4896bd639f5222c43a1e4a7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/vgm.py",
+   "type": "file",
+   "size": 4799,
+   "mode": "0o644",
+   "sha256": "e92308426489d516f973e47bf3c525763288971202a7d8acdec385a67319e91e"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/__init__.py",
+   "type": "file",
+   "size": 69,
+   "mode": "0o644",
+   "sha256": "80e92536d7015b0204acdb76be6002c14ee2a1b2ed10d211778a51ee8f4714b4"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/gbvm/__init__.py",
+   "type": "file",
+   "size": 5499,
+   "mode": "0o644",
+   "sha256": "7a78d8bfe5f6f4a6df0409e72270a0ef7f553290ccabfe597f127e815704af32"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/gbvm/assembly.py",
+   "type": "file",
+   "size": 4563,
+   "mode": "0o644",
+   "sha256": "eb0fc3d4364ef28cbe68080c5ee462906dbfd3b37bc19660fbefc05a7dee6c00"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/gbvm/expression.py",
+   "type": "file",
+   "size": 3083,
+   "mode": "0o644",
+   "sha256": "5c9f7288d9691a17b3315a6c6ad197effcbb0809377d88f05f6a4534e2163858"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/gbvm/lower.py",
+   "type": "file",
+   "size": 14060,
+   "mode": "0o644",
+   "sha256": "e9799e57302c5e25ce0d283e15abee76a1062b9af3eab0e9884460dd8e311de0"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/gbvm/saves.py",
+   "type": "file",
+   "size": 3988,
+   "mode": "0o644",
+   "sha256": "b5aa34ec13296b19342022ef90496a99069cb929031dd31cf966d0c8d3a94b7b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/gbvm/slots.py",
+   "type": "file",
+   "size": 3851,
+   "mode": "0o644",
+   "sha256": "10893ec17ee1f78310be517a2a216845cdb21508d06344acf94c746c3348117e"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/__init__.py",
+   "type": "file",
+   "size": 6927,
+   "mode": "0o644",
+   "sha256": "4ad8d48af86ec0bf7b0bc4b3b6007df83a7fa037fde5fc71c57bd3761afcf23c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/actor_events.py",
+   "type": "file",
+   "size": 8449,
+   "mode": "0o644",
+   "sha256": "5ccfb0ddd0be4b48faca11c35a23b7e63304f67833e2d13fb74e1e035830738d"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/arithmetic.py",
+   "type": "file",
+   "size": 3140,
+   "mode": "0o644",
+   "sha256": "2446f7150db16c76df7336fb6cfbb93537d7ad76a3e2913bdcdb9a38d47c4a5b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/auto_colors.py",
+   "type": "file",
+   "size": 6298,
+   "mode": "0o644",
+   "sha256": "35019d0b31163b5f3f01ecbb9f20a5783619a30c35742b2196fefeffe721211f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/camera.py",
+   "type": "file",
+   "size": 4578,
+   "mode": "0o644",
+   "sha256": "acbbaa5b8c5be02da265b1b55ed118acdffeaed1879150cd95d5bbc6e487efe6"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/catalog.py",
+   "type": "file",
+   "size": 9285,
+   "mode": "0o644",
+   "sha256": "97b9ff0fe4bd53e274a76725b39c2876c2e88ca59e0656ce5fc1f75555d74d7f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/controller_animations.py",
+   "type": "file",
+   "size": 3117,
+   "mode": "0o644",
+   "sha256": "a2288a2fc786c2057d54a972dca846e122330458ee2f1e08a30470b5c8d3b861"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/controller_options.py",
+   "type": "file",
+   "size": 9115,
+   "mode": "0o644",
+   "sha256": "297b78dda44fd9b97666f6e15b23e1181ef3f67a56c2c35504cc8b2c3daed56f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/dialogue.py",
+   "type": "file",
+   "size": 7897,
+   "mode": "0o644",
+   "sha256": "99153102de3749ba4d1bfdf453495ec1e4006a57a0445e5cb9f65217412faf25"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/effects.py",
+   "type": "file",
+   "size": 3668,
+   "mode": "0o644",
+   "sha256": "c91710ba5ecb1392da20c255c4791588b5c9433b0f16d40d09f6e4a66d4c520d"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/engine_fields.py",
+   "type": "file",
+   "size": 6592,
+   "mode": "0o644",
+   "sha256": "70a5604739e472d6b692bf7ba1f375598e412622b1093adc4a7afd192d1f547f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/expressions.py",
+   "type": "file",
+   "size": 4130,
+   "mode": "0o644",
+   "sha256": "1a695636660a359ccf32bc6b2390ff9ee015a1f7f04cd4247b67265ee21059ff"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/extensions.py",
+   "type": "file",
+   "size": 6348,
+   "mode": "0o644",
+   "sha256": "3931e306ddff2529be37f5af0e38444c0d83caf834bc3dcfc47664e11868ae2b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/field_table.py",
+   "type": "file",
+   "size": 4255,
+   "mode": "0o644",
+   "sha256": "a1bbe734e9db7e4c040cbc24a507075a866286751314070737278a7286042893"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/files.py",
+   "type": "file",
+   "size": 6137,
+   "mode": "0o644",
+   "sha256": "4f124a8c9426b846598b74144cc2dc2e88f52cbdfa4faa92cca4ca5c1ac884ba"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/flow.py",
+   "type": "file",
+   "size": 3146,
+   "mode": "0o644",
+   "sha256": "47bb5c56351799a7f09ad9c8cf34e963b0374b32190214ccbdb5ca5a25b497b7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/fonts.py",
+   "type": "file",
+   "size": 1690,
+   "mode": "0o644",
+   "sha256": "00d27063f03c5d240b817f4b4f565da59d21f712642f19e09213382b88b67367"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/legacy.py",
+   "type": "file",
+   "size": 2806,
+   "mode": "0o644",
+   "sha256": "c7c6506c9531b84ac25fe0f3ff1c6434da8d1278f4fa154ee6e371708892c977"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/link.py",
+   "type": "file",
+   "size": 2441,
+   "mode": "0o644",
+   "sha256": "05cbe1f5b441a755c094973b498e7f11dd78b30cd488ac3eb02fe4a66dcae9bc"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/listeners.py",
+   "type": "file",
+   "size": 2266,
+   "mode": "0o644",
+   "sha256": "35f113555c33322fe2383ad1c966782df03a9c9b51ece448d8865a58d3d7b8af"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/looks.py",
+   "type": "file",
+   "size": 9164,
+   "mode": "0o644",
+   "sha256": "03685d485a5ae8dad63b5a9b3f3d37a4fd979c1e28769133ff5d33926bb0b4f2"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/maps.py",
+   "type": "file",
+   "size": 10583,
+   "mode": "0o644",
+   "sha256": "efa44b404d9895262ca641e2eb980b78c6c45855a911c8b9df288250026dfa0e"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/motion.py",
+   "type": "file",
+   "size": 2242,
+   "mode": "0o644",
+   "sha256": "76a5a9891823a84f7c34f670ae741985ada45b309e3f1f9146ae68acc6eb1e3b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/music.py",
+   "type": "file",
+   "size": 3362,
+   "mode": "0o644",
+   "sha256": "289c98ec27c3a94ba393117c884c6533dd6f52ae7be299d97a4dd1c114f53e3b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/palettes.py",
+   "type": "file",
+   "size": 6355,
+   "mode": "0o644",
+   "sha256": "03b356a2eb49c02465f2ca2a8d15f506c4bdd1d1d56b542f3c6f902d39fa1c2a"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/paper.py",
+   "type": "file",
+   "size": 905,
+   "mode": "0o644",
+   "sha256": "b64d6cce09d015f0fbbe45dc70533c5a905b0009d7f4acadd1b0295fd5df7866"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/paths.py",
+   "type": "file",
+   "size": 4181,
+   "mode": "0o644",
+   "sha256": "3f111427d9f4c7311a2a54db17597e1a55f743381a4b5d9991bc9da74ded3192"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/presentation.py",
+   "type": "file",
+   "size": 3868,
+   "mode": "0o644",
+   "sha256": "2dfe1a3724e7c5413766e5dd7a4b4149b37f6e0bbb581058099d954ae1275f2f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/project_options.py",
+   "type": "file",
+   "size": 3305,
+   "mode": "0o644",
+   "sha256": "65f1e653f887e999ddb826a3b09cf4b4c8d62206e2d5d10e7b000f6e14196e7a"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/projectiles.py",
+   "type": "file",
+   "size": 8035,
+   "mode": "0o644",
+   "sha256": "9a1fab8c0d33929f6ec8df78848a6459aefcd21f50361a5920aea5a9ab94c653"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/registers.py",
+   "type": "file",
+   "size": 3955,
+   "mode": "0o644",
+   "sha256": "13295d56b23253dae46199dc660f4cebb59fe2b8f78ec5181ccecbccc10a17b8"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/repairs.py",
+   "type": "file",
+   "size": 2833,
+   "mode": "0o644",
+   "sha256": "3493041e9a1dd0db8df2b310779d376d408769286a49237422f9181a860ce1d1"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/reveal.py",
+   "type": "file",
+   "size": 1825,
+   "mode": "0o644",
+   "sha256": "6e9d54819bb5b1d488c2d9cef4fc17eea1f375cfe21578845fdda4add8f6c3a8"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/revisions.py",
+   "type": "file",
+   "size": 4682,
+   "mode": "0o644",
+   "sha256": "14783062f311b8149fa54e42ecae73382507fc7918287f5cd3822904d1df93c0"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/scenes.py",
+   "type": "file",
+   "size": 12163,
+   "mode": "0o644",
+   "sha256": "f1449b78810a92c61997bedc4e8e711f8905cc831446aaedc9db393b1d6f7b2e"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/scripts.py",
+   "type": "file",
+   "size": 15239,
+   "mode": "0o644",
+   "sha256": "149c85125f3f42095ef04027a87f13ca56bbe3f232188b672010852dd4d5a690"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/sound.py",
+   "type": "file",
+   "size": 3542,
+   "mode": "0o644",
+   "sha256": "c25d2e53031eaf0d56918e1f6f9213ba4fb2fe214504d980ebd8218a23925502"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/source_events.py",
+   "type": "file",
+   "size": 3295,
+   "mode": "0o644",
+   "sha256": "250ee4f84f81b1c01fdb7b0c2287eb3287116c51c57ccac074ca978678c52279"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/speeds.py",
+   "type": "file",
+   "size": 2302,
+   "mode": "0o644",
+   "sha256": "db7e44c04605ee29bd9dde3e1b6a33bd8ec624e82aa468d25bbadeb25d4f124a"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/sprite_slots.py",
+   "type": "file",
+   "size": 2190,
+   "mode": "0o644",
+   "sha256": "4cf3d587a3183481a2d0a93c25dd2bd6009401733ea8363d0c621633b6162aac"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/sprites.py",
+   "type": "file",
+   "size": 6766,
+   "mode": "0o644",
+   "sha256": "6cf5012b3b9a501f1939c8b9d3321c173fe81db578e83be19371a1aeb8d68956"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/support.py",
+   "type": "file",
+   "size": 5564,
+   "mode": "0o644",
+   "sha256": "3857e75a073265420bca557092f785e11bbaad3944fa0f9dbe16e6191e4ab111"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/targets.py",
+   "type": "file",
+   "size": 4992,
+   "mode": "0o644",
+   "sha256": "665f050ca692d03a37984a83c87568426f310ccb7258c0ab65b8b313e9687533"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/text_controls.py",
+   "type": "file",
+   "size": 1544,
+   "mode": "0o644",
+   "sha256": "0bc6c7bc7652ec56600dc212be1fc9a45e9d9c64f5c4cdc195e8e18e9971ca87"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/tiles.py",
+   "type": "file",
+   "size": 2551,
+   "mode": "0o644",
+   "sha256": "6b1228898e1e6c037252c32c3356dbeaa219d28120772d544b346e6b003e8632"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/timing.py",
+   "type": "file",
+   "size": 1778,
+   "mode": "0o644",
+   "sha256": "1361e04f275033428e12165ad8f3001b34425d64ddd8fd491cb550e8f0683c7b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/travel.py",
+   "type": "file",
+   "size": 2028,
+   "mode": "0o644",
+   "sha256": "27f226f0be452c1889e363c445ab5b2a92e14f32ad46e1816af4e017616c7094"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/values.py",
+   "type": "file",
+   "size": 13132,
+   "mode": "0o644",
+   "sha256": "f62d584216f016cf3cf03a38161805898ccee7f4d44852af82fe0b74488f89e5"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/__init__.py",
+   "type": "file",
+   "size": 83,
+   "mode": "0o644",
+   "sha256": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/api.json",
+   "type": "file",
+   "size": 2992,
+   "mode": "0o644",
+   "sha256": "31b06362f7f15a972543ea30d48929a66dc00443d97b72f2c33df439093c9d55"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/budgets.py",
+   "type": "file",
+   "size": 2123,
+   "mode": "0o644",
+   "sha256": "510a01a76cfc9a7f00c2aafa5e02b82a71a381cb07c1836aa35791d373ea7d24"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/compose.py",
+   "type": "file",
+   "size": 5340,
+   "mode": "0o644",
+   "sha256": "67ceb6e9a45ccc69cd21ddec33871669343e29f3bab072cd6671b40c096b6643"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/contract.py",
+   "type": "file",
+   "size": 3513,
+   "mode": "0o644",
+   "sha256": "4a2eea72edae47f772828664bb13712ab4472c548aa4edcb7205ed778aaddff2"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/data.c",
+   "type": "file",
+   "size": 1242,
+   "mode": "0o644",
+   "sha256": "098693e9016633bf5fe2bcae8fe60f809de9b72dc4369ed97fba00032391d97b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/data.h",
+   "type": "file",
+   "size": 381,
+   "mode": "0o644",
+   "sha256": "8484c356367baaf811cd865c99588872f0d4ac3d7c20723293aebc9fb6b832f7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/data.py",
+   "type": "file",
+   "size": 5597,
+   "mode": "0o644",
+   "sha256": "52e4a78f426319a9f00432cf88bf4aeaaeacbf8025ccd3e1235f1ec5be9a57c8"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/emit.py",
+   "type": "file",
+   "size": 6162,
+   "mode": "0o644",
+   "sha256": "d67d72708a6e72b3e02cfe3f2826d075764edd5719485016b4521ac500662c07"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/flow.py",
+   "type": "file",
+   "size": 3945,
+   "mode": "0o644",
+   "sha256": "49075e3d3b3b82e6127fa09715e9477bae05a11853aea5463cac1b3785750955"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/helpers.py",
+   "type": "file",
+   "size": 2132,
+   "mode": "0o644",
+   "sha256": "8d484e1f584952e049da9fe52a14aa2c0059227d0dde385dcf6d9b14d4efa6ee"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/ownership.py",
+   "type": "file",
+   "size": 3321,
+   "mode": "0o644",
+   "sha256": "e215ed1101d899ea92ef9ce5283c6b5a129d8181bad0491d4f29dd9e2921d24d"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/package.py",
+   "type": "file",
+   "size": 6964,
+   "mode": "0o644",
+   "sha256": "d422bf846d8416349d3d169aeaf80ded3455a35b439869518bb47eb12dc8a8b4"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/placement_costs.py",
+   "type": "file",
+   "size": 2638,
+   "mode": "0o644",
+   "sha256": "c0c3b43a4bd612b12710e5e14156e5291c2c562edd4db8c9cadc124a7bd29271"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/plan.py",
+   "type": "file",
+   "size": 4860,
+   "mode": "0o644",
+   "sha256": "73311acba0c2f673af8ed84dbfbd84dd1de82bca5e203f4e95ced89ba676b413"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/plugin_sources.py",
+   "type": "file",
+   "size": 3961,
+   "mode": "0o644",
+   "sha256": "dbb7d8937feec97c497bdbd63a461e881f8e9b034554026e052b9df336731afa"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/plugin_state.py",
+   "type": "file",
+   "size": 2885,
+   "mode": "0o644",
+   "sha256": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/publish.py",
+   "type": "file",
+   "size": 3505,
+   "mode": "0o644",
+   "sha256": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
+   "type": "file",
+   "size": 16967,
+   "mode": "0o644",
+   "sha256": "a47993f63ffb60c8578accbb20307458fbb8bf21e38981fdcd6024421482c72b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/report.py",
+   "type": "file",
+   "size": 2271,
+   "mode": "0o644",
+   "sha256": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compiler/symbols.py",
+   "type": "file",
+   "size": 3932,
+   "mode": "0o644",
+   "sha256": "369b18a5415359bdc9056e273dca7277393b1f75c9820c5fdcc70494e2db97ad"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/devices/__init__.py",
+   "type": "file",
+   "size": 51,
+   "mode": "0o644",
+   "sha256": "7fab427447a388353486babf0dad1e95686b233aba03e2310b1ce5ebceb24ae2"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/devices/cable.py",
+   "type": "file",
+   "size": 2998,
+   "mode": "0o644",
+   "sha256": "a5f6242fe2380b4f2eaefcf73f41de453578ebbeeb2630645a9b6ffd81082a63"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/events/__init__.py",
+   "type": "file",
+   "size": 83,
+   "mode": "0o644",
+   "sha256": "c89b55bf5e5a33bd3d13e53d51f446941eed3a5cd108896f37dbe0f70f4065bd"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/events/arguments.py",
+   "type": "file",
+   "size": 3507,
+   "mode": "0o644",
+   "sha256": "71f21b9f716cdd89b1067a69591f6e921d1168dc1ab3ebd87a97302b5f4f79a6"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/events/authoring.py",
+   "type": "file",
+   "size": 3272,
+   "mode": "0o644",
+   "sha256": "76907cc1a351102a14ec8589f6cf8546eca2d11e4376a84e056598ec19ce432c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/events/program.py",
+   "type": "file",
+   "size": 3314,
+   "mode": "0o644",
+   "sha256": "a90aea3d0a9803b99c855ff9f7c0a663fe53a43e8562115626808ba3daadf447"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/events/signature.py",
+   "type": "file",
+   "size": 3014,
+   "mode": "0o644",
+   "sha256": "4a15b0274245b6d06632421c5b9d5415ec29c9d8bfbdfeaf6f9700de16563be5"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/game.py",
+   "type": "file",
+   "size": 17022,
+   "mode": "0o644",
+   "sha256": "7fd1c32fba7fc6a960e6e30af6050726dd28196541e2b467672b30044540067d"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/__init__.py",
+   "type": "file",
+   "size": 52,
+   "mode": "0o644",
+   "sha256": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/animation.py",
+   "type": "file",
+   "size": 2711,
+   "mode": "0o644",
+   "sha256": "d9b9536c7516fc0e7090657a30c87d579565f8d3edede7f34ec49796591efddb"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/art.py",
+   "type": "file",
+   "size": 10687,
+   "mode": "0o644",
+   "sha256": "47f1b60aa47eaffec1f2eee339be02402eb35354c08f05a020decc95ad747d3b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/aseprite.py",
+   "type": "file",
+   "size": 7320,
+   "mode": "0o644",
+   "sha256": "121490e130df794bd87035f16972c3ca6268bd8d0307f67772dd34a0f74029a0"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/background.py",
+   "type": "file",
+   "size": 6844,
+   "mode": "0o644",
+   "sha256": "26a0e25fb0a9c9b79ae313f74ae6a631d34f061cf087458ae8438af5a3bac9b7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/cache.py",
+   "type": "file",
+   "size": 3914,
+   "mode": "0o644",
+   "sha256": "2938f1dfbcd7233be473ec6d28d7823d12fe550c41416f522e3777c59778e2e5"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/canvas.py",
+   "type": "file",
+   "size": 5871,
+   "mode": "0o644",
+   "sha256": "97a32ca25ff6980625273934040f3d35c305d4a75160c6be18b24fca4cb06e5e"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/codec.py",
+   "type": "file",
+   "size": 3410,
+   "mode": "0o644",
+   "sha256": "867b91c92ad2d45e897a7910d1174d07433b59dbb805b119130e98631b03557c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/composite.py",
+   "type": "file",
+   "size": 2807,
+   "mode": "0o644",
+   "sha256": "ab2b773073ce5dd583e34bf1e43857171f8aac6298e70e9d98ab72543a03f9a7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/illustrations.py",
+   "type": "file",
+   "size": 2878,
+   "mode": "0o644",
+   "sha256": "6da92770b7c6cd407c17d80967428d485ed34a6222b1edbc96671d9e4cc94466"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/indexed.py",
+   "type": "file",
+   "size": 4331,
+   "mode": "0o644",
+   "sha256": "e253595397d469565f65364b52776378bc65248933a20d0267d331da730af724"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/lighting.py",
+   "type": "file",
+   "size": 5199,
+   "mode": "0o644",
+   "sha256": "c9bafa99925e7b55f1ca658381a4fa2276fa778b0f7ef5a583e3e7bb36cffaf2"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/metasprites.py",
+   "type": "file",
+   "size": 4721,
+   "mode": "0o644",
+   "sha256": "2166750b2eb1f8a324c9458487c3ddffb3d69ccfa65147d50acd939cbf9dc6e5"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/particles.py",
+   "type": "file",
+   "size": 3170,
+   "mode": "0o644",
+   "sha256": "c1a0cb6caa886b378d0e1230991cc7a7a0f548246c82988e802e655f5e7300cf"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/pixels.py",
+   "type": "file",
+   "size": 3022,
+   "mode": "0o644",
+   "sha256": "5caec5ec5be3f9fb7c702c27ed962354746f876d48ed55a3b0b6b896714ff70c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/poses.py",
+   "type": "file",
+   "size": 4775,
+   "mode": "0o644",
+   "sha256": "c495005e4a6bebfca36c440c9175f75c6c719baa006711b1432451676d99d21b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/printer.py",
+   "type": "file",
+   "size": 3295,
+   "mode": "0o644",
+   "sha256": "b6651e14f30369297abf45f770e9d61970a52e2dadb1f4fb88eb5b43b4201d21"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/quantize.py",
+   "type": "file",
+   "size": 7719,
+   "mode": "0o644",
+   "sha256": "a887f903b23a66f6a6a3366eccb108b1056458fde022ddc460bc32c0c4aeb38f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/raster.py",
+   "type": "file",
+   "size": 4843,
+   "mode": "0o644",
+   "sha256": "a19393cdc6438f1915c4a299fc81c886d52659a1468c3570f745a5cd3c22d4e0"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/recolor.py",
+   "type": "file",
+   "size": 4146,
+   "mode": "0o644",
+   "sha256": "0944e9fb6baaf608a9bba16f5536183472ab441c2a2f7abba8cc12f02f0b5d96"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/scene_banks.py",
+   "type": "file",
+   "size": 4450,
+   "mode": "0o644",
+   "sha256": "89fa083bfb938db54debc7eb7f49032e16ca104985174da27608f9d0be3385c9"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/scene_strip.c",
+   "type": "file",
+   "size": 1253,
+   "mode": "0o644",
+   "sha256": "b876c33f5bdaae4df814af9d0b683c4176288581909d5ab3a06ea2c599a8f6d7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/scenery.py",
+   "type": "file",
+   "size": 5535,
+   "mode": "0o644",
+   "sha256": "875247f3365a6e4719f42a97db8fd7cf96d4f5d2df45dc34bc7977c8908c6cb0"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/sgb_border.py",
+   "type": "file",
+   "size": 5167,
+   "mode": "0o644",
+   "sha256": "b59a03a025a046b328057b764e0954c9328806f2ccac045378c4a9de921f8b95"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/sgb_runtime.h",
+   "type": "file",
+   "size": 4302,
+   "mode": "0o644",
+   "sha256": "5e0ccd356bf2ec3ad0f421f6d24372144fc50eb11c6c361e771e86ad380cce54"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/sheets.py",
+   "type": "file",
+   "size": 3484,
+   "mode": "0o644",
+   "sha256": "081d22550ee6979a40f681c613172fd6827c923030a31ee121f260acbf8c1920"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/supergb.py",
+   "type": "file",
+   "size": 7167,
+   "mode": "0o644",
+   "sha256": "7df03cdd4cef5233cb5fa063b8bd2060713c9e0770d217ee0731918f206314e8"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/tile_swap.py",
+   "type": "file",
+   "size": 2200,
+   "mode": "0o644",
+   "sha256": "76909b1a98d860680b1e1a8a808ae8d61a7bf3013f5a2a4ef3bf6cffccf83992"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/transfers.py",
+   "type": "file",
+   "size": 2309,
+   "mode": "0o644",
+   "sha256": "7b0e7c9939ca32cceac870fd4eb3b3134ef607256f3473705db53442dacc6e9c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/weather.py",
+   "type": "file",
+   "size": 2937,
+   "mode": "0o644",
+   "sha256": "27c402ad0579d8ddede4bd32b6ec28f465ca49fedf757b32b5b29d24691f3ba6"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/__init__.py",
+   "type": "file",
+   "size": 69,
+   "mode": "0o644",
+   "sha256": "476e6fd84c96a0e73975a4db5b4b882da1d1ab6c72cac8fe5b91ccc4ad1917ef"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/atlas.py",
+   "type": "file",
+   "size": 1947,
+   "mode": "0o644",
+   "sha256": "ebc39ce471395c9757720414e931b3753d512a1023a28f3870bfded89b41b3a2"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/authoring.py",
+   "type": "file",
+   "size": 10951,
+   "mode": "0o644",
+   "sha256": "6b0955bf76ea48a49a6e0dc6d955c5d4752cc53141d0a6b333cb160274e875f7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/boxes.py",
+   "type": "file",
+   "size": 5249,
+   "mode": "0o644",
+   "sha256": "f5a1393b4e1c2f3535333adb56492d7e6d301d730d17be6702b44c6779bbedd3"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/characters.py",
+   "type": "file",
+   "size": 2149,
+   "mode": "0o644",
+   "sha256": "8d87285b6db5f87942d80d3bad8a7cdf17268273478a8a4a7394d57087e7b86b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/cues.py",
+   "type": "file",
+   "size": 3904,
+   "mode": "0o644",
+   "sha256": "be7cc025118a906257aab8cccb7050b7dd41d4c358509d53a865364797a04e9f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/dialogue.py",
+   "type": "file",
+   "size": 8087,
+   "mode": "0o644",
+   "sha256": "1e9e62b47d1bfa43aae84d4ddc5a48fa63a96fd0c735a2b2d3ec66f204d5a93e"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/font.py",
+   "type": "file",
+   "size": 3142,
+   "mode": "0o644",
+   "sha256": "dca7e1f3d80c1fcf83a7f65a6c35f6cc569b36b218a585305cc380eafa8c54ef"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/formatting.py",
+   "type": "file",
+   "size": 3631,
+   "mode": "0o644",
+   "sha256": "76f58523b33d70bb9c4dd608dee383c3ad958256f94cb1a281c2bb4bf38d899b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/frames.py",
+   "type": "file",
+   "size": 2586,
+   "mode": "0o644",
+   "sha256": "ec78f5850d8fbf046b226cd8addccac73b63cab053b5f424533c41d37270a19a"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/layout.py",
+   "type": "file",
+   "size": 10977,
+   "mode": "0o644",
+   "sha256": "a106f1184b8d1ca1a97dfc7dbd27862a9b52cdb4ed96dddca0fb24a5bd6246c6"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/pacing.py",
+   "type": "file",
+   "size": 4450,
+   "mode": "0o644",
+   "sha256": "7fd42d2b2ce27e986ac16d8108609a938f41ce51c6df8c822c986ee23bb34afe"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/positions.py",
+   "type": "file",
+   "size": 3743,
+   "mode": "0o644",
+   "sha256": "0fd873926d5a1822655c6794b034182184afffdce4e81f63fd0ff89b2e7015f9"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/runs.py",
+   "type": "file",
+   "size": 1211,
+   "mode": "0o644",
+   "sha256": "8cea75645211560619fc8d297b98dd6d2649bf7fc4670d6a8394e53575d016bd"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/stamps.c",
+   "type": "file",
+   "size": 2284,
+   "mode": "0o644",
+   "sha256": "2902c69a22e31cd3937e37f7993a9995735c7f5444c906cd44e3bf88bdef5bb2"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/stamps.py",
+   "type": "file",
+   "size": 5050,
+   "mode": "0o644",
+   "sha256": "51a4965755809a7a04fb6614d8b9544bfa4633eccc81ea881b3862c20bd49441"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/text.py",
+   "type": "file",
+   "size": 7216,
+   "mode": "0o644",
+   "sha256": "149f92ed9231b62d21ee89f071d1a2cf3ea490ce24d901f4d1f1f7c37f2b0a38"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/typefaces.py",
+   "type": "file",
+   "size": 4469,
+   "mode": "0o644",
+   "sha256": "208a765b930d8513c2996d191c61cad8340de5c377043b7ae0336295b2a41e79"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/widgets.py",
+   "type": "file",
+   "size": 1437,
+   "mode": "0o644",
+   "sha256": "cb3fec2e691685e41667de1ab44ea13e2c01fbe1d590c7cbd98e73ad6ebca9e3"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/racing/__init__.py",
+   "type": "file",
+   "size": 50,
+   "mode": "0o644",
+   "sha256": "0bf2dcfd8aa7a59e578948d85d224731152ee3ea4caca0bb51ab269e72a7a005"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/racing/cars.py",
+   "type": "file",
+   "size": 1995,
+   "mode": "0o644",
+   "sha256": "d9c82a9484087716e6cf91bb2e9e8340f6429801c50ec0df9fbe361b5f96965c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/racing/race.py",
+   "type": "file",
+   "size": 6588,
+   "mode": "0o644",
+   "sha256": "b02912da1b8e90bd335f74f4aafa796833a04da275dfac21bf03f93b68e63b92"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/racing/track.py",
+   "type": "file",
+   "size": 4273,
+   "mode": "0o644",
+   "sha256": "dedcd46f0dae801649e8960414ffd07ebdfe86eec86f2d1234948bbd544587e4"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/resources/__init__.py",
+   "type": "file",
+   "size": 76,
+   "mode": "0o644",
+   "sha256": "608773a27281e78c42854fa1b9122e699976c66b4be4d159791c27878d112a3a"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/resources/catalog.py",
+   "type": "file",
+   "size": 7201,
+   "mode": "0o644",
+   "sha256": "410b31c09ebc348894caf6275a25c19ac2ade63ac86737907505f18138762aa6"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/resources/edits.py",
+   "type": "file",
+   "size": 6781,
+   "mode": "0o644",
+   "sha256": "9ee0587d9704dacaadc5f5159d08450dcee4e60ac4476f686aeb0828f89d96a7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/resources/image_edits.py",
+   "type": "file",
+   "size": 3641,
+   "mode": "0o644",
+   "sha256": "0d9d234f74ddda0b926c6585a16e3d7af3904172c06e37da3ebeb0ac796cca71"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/resources/impact.py",
+   "type": "file",
+   "size": 5695,
+   "mode": "0o644",
+   "sha256": "50d43219a03af419cd17f24b270b923448889f8ceee58d8e78c345ac52b5486f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/resources/references.py",
+   "type": "file",
+   "size": 7084,
+   "mode": "0o644",
+   "sha256": "0801bd2f7b9fbf004545b6b474f75c52b77a3a02d096527907f294838ae07eeb"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/resources/regions.py",
+   "type": "file",
+   "size": 2344,
+   "mode": "0o644",
+   "sha256": "80f01fa4d75758c84845b32ee5e3c945da26e14e47f09d25b9006a4ce8927b60"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/resources/review.py",
+   "type": "file",
+   "size": 4520,
+   "mode": "0o644",
+   "sha256": "d14ee30442526b3f993683a8950a4ae0d5ef245e79d16b961c66b72540e0475f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/rpg/__init__.py",
+   "type": "file",
+   "size": 69,
+   "mode": "0o644",
+   "sha256": "f7612c9d2b462e1f54de19ec83473441a4ff6fb01b8e3f61f4c7b2c8d14ef754"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/rpg/battle.py",
+   "type": "file",
+   "size": 4920,
+   "mode": "0o644",
+   "sha256": "b1488c1ed550fd12ba5a4634630d82e1633b2e03ea545110e55bda8b8e4bfb0b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/rpg/inventory.py",
+   "type": "file",
+   "size": 4673,
+   "mode": "0o644",
+   "sha256": "eee3969fa9c30e7df003ea6df6601b7b7ff6594eecbc37136692abef88f23cd7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/rpg/items.py",
+   "type": "file",
+   "size": 3887,
+   "mode": "0o644",
+   "sha256": "4ff949fad5f14724a6913dbb983a1c9a3bb086e33ca9a1cfb10e7cbfbee3d05d"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/rpg/market.py",
+   "type": "file",
+   "size": 5006,
+   "mode": "0o644",
+   "sha256": "6382d9e0a01ebf9e85e4bafc54f6404d8cacf43b7db349ce6e9500fa4384fa89"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/rpg/progression.py",
+   "type": "file",
+   "size": 4126,
+   "mode": "0o644",
+   "sha256": "2e8c81d6255729761bef9e355b71563e0ba0d6371a24dcc3f36b44fa65d10b4d"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/rpg/rewards.py",
+   "type": "file",
+   "size": 1434,
+   "mode": "0o644",
+   "sha256": "f893c59ead657e809fa8b83c9e8a301d35ec8c945d8ba16389bb32b255375e86"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/rpg/town.py",
+   "type": "file",
+   "size": 3893,
+   "mode": "0o644",
+   "sha256": "e91eea9845937477b33c9b3542b89e66d08f2a78c23fac1ef2ff983d872a1ec6"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/rpg/travel.py",
+   "type": "file",
+   "size": 2684,
+   "mode": "0o644",
+   "sha256": "ce663364e67c9b2c3cf3ce1081fcc7ad0e721a90cf808e22c8c6d2172aac235a"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/saves/__init__.py",
+   "type": "file",
+   "size": 81,
+   "mode": "0o644",
+   "sha256": "38e094f3217694b1e28d863b3635fd91d2d0dde3607d30535861102e61be19f3"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/saves/fields.py",
+   "type": "file",
+   "size": 3657,
+   "mode": "0o644",
+   "sha256": "af38a1ab9e35730dd96367747a2c2ecdcdf99eaed1fba867a887efa83f6db344"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/saves/schema.py",
+   "type": "file",
+   "size": 7826,
+   "mode": "0o644",
+   "sha256": "42fe1a731cd64cdec5b82ed5d01c58d22fdff77f897161fc880720755dc4710f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/__init__.py",
+   "type": "file",
+   "size": 73,
+   "mode": "0o644",
+   "sha256": "a7269704f31eb441c5c32ea6022bfc46cf7db6302da7e2b1527eb8e6aa1054e9"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/authoring.py",
+   "type": "file",
+   "size": 3097,
+   "mode": "0o644",
+   "sha256": "e10581b5eb5a55bc8d8a116d0350ce16d9ae6e02b1101877252f146203315b58"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/bookmarks.py",
+   "type": "file",
+   "size": 2624,
+   "mode": "0o644",
+   "sha256": "4e7953c72141b2e5bc990acab0b2e9ececf152c830b4d1feb76a98f48a78b6f0"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/destinations.py",
+   "type": "file",
+   "size": 2953,
+   "mode": "0o644",
+   "sha256": "65e53e8c60431a9399380937c71e835f65b7831eaf17314acb2a3f578338bb5a"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/listeners.py",
+   "type": "file",
+   "size": 4187,
+   "mode": "0o644",
+   "sha256": "a763bd661ea2042a1fbbd78067cb17691e38ffae779914d14744d25a507bd822"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/scheduling.py",
+   "type": "file",
+   "size": 3552,
+   "mode": "0o644",
+   "sha256": "cef8ce953ba9f5659022bc9f9f13f70402abf50a627e7b4cc4a69d9952445516"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/steps.py",
+   "type": "file",
+   "size": 7260,
+   "mode": "0o644",
+   "sha256": "781d328b24bf30e18996c96dfe07112b85cc82c1cb07ab2a747681252d050829"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/task_steps.py",
+   "type": "file",
+   "size": 5370,
+   "mode": "0o644",
+   "sha256": "760c943e88ffde27dff1ac1665cb5a600a88210de2a60fb81e0ceee916cc9f34"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/tasks.h",
+   "type": "file",
+   "size": 2691,
+   "mode": "0o644",
+   "sha256": "0e60000707e1805eda6db18f0655877bb256621e4b66c2923187443032d12045"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/tasks.py",
+   "type": "file",
+   "size": 6221,
+   "mode": "0o644",
+   "sha256": "54cfa6cf4b038ab4918ba6abbf853e9a80f230821fb13c5086c8e5f35caaefd0"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/visuals.py",
+   "type": "file",
+   "size": 4441,
+   "mode": "0o644",
+   "sha256": "69f09b7db981b3876f3f5246cd5cbb60482c640e833c11ec43d7ae896a6df994"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/strategy/__init__.py",
+   "type": "file",
+   "size": 43,
+   "mode": "0o644",
+   "sha256": "fe9eb605fbb743d6d110812714bbc054c979eb9f92e2fbf5877d7845f573dc72"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/strategy/cards.h",
+   "type": "file",
+   "size": 772,
+   "mode": "0o644",
+   "sha256": "6c9784adc56281d46145230c3bd509facd12c7277a2375aabdaeadf6637d950f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/strategy/cards.py",
+   "type": "file",
+   "size": 3905,
+   "mode": "0o644",
+   "sha256": "e1b16e9c9b7eb0a2699f6cd7c891e42b55895b97f557efcc57a6cc215d0cd322"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/strategy/tactics.py",
+   "type": "file",
+   "size": 4515,
+   "mode": "0o644",
+   "sha256": "600e31754ce9b40501f0f5d5910d68d7231c421e6671aafc08403299fbd137ae"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/testing/__init__.py",
+   "type": "file",
+   "size": 59,
+   "mode": "0o644",
+   "sha256": "0bb9128a0e752285105d60d9f0a8ffa9f2f2bf9e4284008ab742a05af42ef0c2"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/testing/assertions.py",
+   "type": "file",
+   "size": 10706,
+   "mode": "0o644",
+   "sha256": "68c0f7c51f52c76c166098e25c1c4f2b37043b89aef47f60843f4773c25edb82"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/testing/checks.py",
+   "type": "file",
+   "size": 6281,
+   "mode": "0o644",
+   "sha256": "917d06fb6c8afc7c80c8b568b221a2894d9a9ffb3037c79435e8b370ad9a9f37"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/testing/inputs.py",
+   "type": "file",
+   "size": 4436,
+   "mode": "0o644",
+   "sha256": "fba748e4226eb1ce44f62e161040e56e5328e86188c99352af60a3a4d5c995fb"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/testing/milestones.py",
+   "type": "file",
+   "size": 1757,
+   "mode": "0o644",
+   "sha256": "41aa52c29e70441d4569d773fdb9b292135531a011c4b8a30aae340b5a63a421"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/testing/plugin_routes.py",
+   "type": "file",
+   "size": 3299,
+   "mode": "0o644",
+   "sha256": "67afc6d3cef0ca1af0471349c63b06576c7a5c03052156b816b7cf572dbd846b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/testing/proofs.py",
+   "type": "file",
+   "size": 6009,
+   "mode": "0o644",
+   "sha256": "0d4a2880d1e2eed944846dcf9a598eed9255ae573237ca2a3c68bbe4af769d90"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/testing/studies.py",
+   "type": "file",
+   "size": 6534,
+   "mode": "0o644",
+   "sha256": "0179956de3d50fdead65eb4a61b2eeefcc1fd38ce18af725af766e2a093529a0"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/testing/views.py",
+   "type": "file",
+   "size": 3307,
+   "mode": "0o644",
+   "sha256": "629c446d87d11abf3815cedb1b783172f13564e7836617e6c6d4d0bd4bfc705a"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/timeline/__init__.py",
+   "type": "file",
+   "size": 69,
+   "mode": "0o644",
+   "sha256": "2bb42313593b1317cbc2019c385091c8342c71005a9ad0fa0cc40f8e214f0307"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/timeline/controls.py",
+   "type": "file",
+   "size": 6227,
+   "mode": "0o644",
+   "sha256": "32b7c42809f5aef2520b90bef8422594f0c321326fd49eba1a430c9764b53424"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/timeline/cursor.py",
+   "type": "file",
+   "size": 2533,
+   "mode": "0o644",
+   "sha256": "65c15e985fc73bb5bd2e5f4e365f5f1a8573f425aba59e4969a13354870321ec"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/timeline/ghost.py",
+   "type": "file",
+   "size": 2613,
+   "mode": "0o644",
+   "sha256": "1b91c70204b09f8f9e4adb2b6002a28c5636ce1bf60ea56c35149567ec480a75"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/timeline/grid.py",
+   "type": "file",
+   "size": 1891,
+   "mode": "0o644",
+   "sha256": "b8f4f683006e58f6218ad2968e290c850758addcf3704ffdc12f038684e27d55"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/timeline/rewind.py",
+   "type": "file",
+   "size": 3957,
+   "mode": "0o644",
+   "sha256": "72afe333b75a8d13e8f724a1166e778b4bca27d176efac1f64d1e7ea7d00d4e1"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/timeline/rounds.py",
+   "type": "file",
+   "size": 849,
+   "mode": "0o644",
+   "sha256": "0688986060bde96418fc701e95575b85aa749a5b5ee04c5e6e91eb2ef89ebfb5"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/timeline/states.py",
+   "type": "file",
+   "size": 1816,
+   "mode": "0o644",
+   "sha256": "dcc7d6e6a2a1ef5f97493f64254df4477d1fd1a477d157d4bfd0a0083c1a432f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/timeline/timers.py",
+   "type": "file",
+   "size": 4260,
+   "mode": "0o644",
+   "sha256": "efb91458b05347911a7aec3e6d582d397c16e2cfe44e1c4c673f30bcb1b834eb"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/timeline/undo.py",
+   "type": "file",
+   "size": 2139,
+   "mode": "0o644",
+   "sha256": "3c49b32183af1cf02ba9e3bf788d0d80bd32e6edfa4bf2fc88d322573a8e5848"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/__init__.py",
+   "type": "file",
+   "size": 54,
+   "mode": "0o644",
+   "sha256": "8064dc744c1b051f17544d68adb522d5ed10facf02456539dc052646dfaa5243"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/buffers.py",
+   "type": "file",
+   "size": 2339,
+   "mode": "0o644",
+   "sha256": "2f3529d5ae453612921c5318adeb34fbb710a18c9dd5fa578e8a36dfccd1d691"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/importers.py",
+   "type": "file",
+   "size": 1971,
+   "mode": "0o644",
+   "sha256": "31d78c0bfdd0efc1c0c088cb6a5bea8d813791474f7fb896ebe287cf7ae178df"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/inspect.py",
+   "type": "file",
+   "size": 8514,
+   "mode": "0o644",
+   "sha256": "948aa8c50dbe575445b31848ae0b47452d33ff58c2644abc990dc51bf6fbe462"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/layers.py",
+   "type": "file",
+   "size": 6652,
+   "mode": "0o644",
+   "sha256": "f439a20a64c3f74b9c28fbafc8a3bc563c026bffa1b027ddd06f72c0e677c3c5"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/layout.py",
+   "type": "file",
+   "size": 6327,
+   "mode": "0o644",
+   "sha256": "8b7b8c3ca209e49f39f95672f2516f9169e423adc0b909c2c1c990312db4c57c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/machinery.py",
+   "type": "file",
+   "size": 5784,
+   "mode": "0o644",
+   "sha256": "5bd679bcba9a0d36db3f9f90fbb40ddf8802f7e486e08b2c9bef0e5ed9c0ebca"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/map_files.py",
+   "type": "file",
+   "size": 6446,
+   "mode": "0o644",
+   "sha256": "c77a42f2af23f370a22871e0fbf5038ab681c09e25ded0db3c6d4779f125810b"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/maps.py",
+   "type": "file",
+   "size": 18553,
+   "mode": "0o644",
+   "sha256": "9d88ea449662cefdcc15da92d19a5f1d67d3365434cfd10d630b4979f943f42a"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/materials.py",
+   "type": "file",
+   "size": 5843,
+   "mode": "0o644",
+   "sha256": "78638742a1d954308e37dfb089c4b5ef6bbb4c3476f4a47aa201488f31f4d987"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/paths.py",
+   "type": "file",
+   "size": 5753,
+   "mode": "0o644",
+   "sha256": "7827e1412ddab5f5b63e2fe87f227d9fcd9448b23eec8a8c895dc4dd83860aca"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/platforms.py",
+   "type": "file",
+   "size": 3853,
+   "mode": "0o644",
+   "sha256": "218f5c8b995eaebf558cc1e6ee80cccd064bc0504e77949a1eaaedbd586f6d06"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/progress.h",
+   "type": "file",
+   "size": 732,
+   "mode": "0o644",
+   "sha256": "15f4e33d6dfde244a2b32335fc96eda4c326a118b6b7b68d57da469639ca5cc1"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/push_history.py",
+   "type": "file",
+   "size": 3925,
+   "mode": "0o644",
+   "sha256": "881a6927ab322a6ae5c7996f9af48e4c469db5e7d7288d0323edacdd2bd2502f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/puzzle.py",
+   "type": "file",
+   "size": 7510,
+   "mode": "0o644",
+   "sha256": "f3a409718489a3d032bb2634ebc7803e09080ce2884cf1ae05420b20557cac9f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/regions.py",
+   "type": "file",
+   "size": 4805,
+   "mode": "0o644",
+   "sha256": "731cc4498a323509fb9e4105df9ddfbd857a2fb8155521dd681bf7aedc7c87e6"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/room.py",
+   "type": "file",
+   "size": 5952,
+   "mode": "0o644",
+   "sha256": "a9ffb92d971516b0161c8b32fa95260c4759b49b4dd66b59e3c030030edb9063"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/screens.py",
+   "type": "file",
+   "size": 2736,
+   "mode": "0o644",
+   "sha256": "ff2a4bf70e90194a88ac178600251d57d176f80ab42c4a3eb1b4f7ef1c2fee71"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/signals.py",
+   "type": "file",
+   "size": 1774,
+   "mode": "0o644",
+   "sha256": "eac98acbe0e9348ed05b16b631e209de8f8af2b10d1ac463db376f97193be1a7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/terrain.py",
+   "type": "file",
+   "size": 3403,
+   "mode": "0o644",
+   "sha256": "1c24c5c1ff67b3712d9ab6f11f4059c2d3839bfa737d74135388e4f25d02bf5c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/tiles.py",
+   "type": "file",
+   "size": 1010,
+   "mode": "0o644",
+   "sha256": "401c9d0baa9a261167005cc617e0b4d5f27eda01bf001787537ed67015e3bccd"
+  },
+  {
+   "path": "examples/v3/assets/art/make.py",
+   "type": "file",
+   "size": 305,
+   "mode": "0o644",
+   "sha256": "915637467ad52b0cc58120f207d2f65f3fd2281840099343e1af8638a681b97c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/actors/plugin.json",
+   "type": "file",
+   "size": 699,
+   "mode": "0o644",
+   "sha256": "6a27d2052f69a2f661fbf798a6c00268c87fdc8cf2a1e3048193d829056e7213"
+  },
+  {
+   "path": "examples/v3/assets/plugins/actors/src/animation.h",
+   "type": "file",
+   "size": 2271,
+   "mode": "0o644",
+   "sha256": "b25d5ec6083f88b426dda01e1bc63396166f655a9291f0b26fc6411807efbe00"
+  },
+  {
+   "path": "examples/v3/assets/plugins/actors/src/plugin.c",
+   "type": "file",
+   "size": 7320,
+   "mode": "0o644",
+   "sha256": "4c1e89467d09b6e96900dbe46a07913fd14472ef48e4f3ac004d39fb29108676"
+  },
+  {
+   "path": "examples/v3/assets/plugins/animation/plugin.json",
+   "type": "file",
+   "size": 726,
+   "mode": "0o644",
+   "sha256": "2fb1b62b9dca0416df3c6d6a5b1ac8fb43394ab9b6efb682c54632f15ec4f621"
+  },
+  {
+   "path": "examples/v3/assets/plugins/animation/src/plugin.c",
+   "type": "file",
+   "size": 237,
+   "mode": "0o644",
+   "sha256": "9c4574f435ac2eb168ead329e3f787249a507c82a733e42c4e0755235af86cf5"
+  },
+  {
+   "path": "examples/v3/assets/plugins/audio/plugin.json",
+   "type": "file",
+   "size": 943,
+   "mode": "0o644",
+   "sha256": "f9c8e0b64184e49a3bcdb78f38d54ae17f5a01d865d8f546abc7a82de9c6458b"
+  },
+  {
+   "path": "examples/v3/assets/plugins/audio/src/clock.c",
+   "type": "file",
+   "size": 4212,
+   "mode": "0o644",
+   "sha256": "ff6173ce8aa4b6f1f0f767141dbf7a170e0768d51dbbe0c9c384baf5407e6156"
+  },
+  {
+   "path": "examples/v3/assets/plugins/audio/src/driver.h",
+   "type": "file",
+   "size": 790,
+   "mode": "0o644",
+   "sha256": "764a7e3765b41227639143f3f73202390a6fb1d696586d093d5f84a5d54bf37d"
+  },
+  {
+   "path": "examples/v3/assets/plugins/audio/src/mixer.c",
+   "type": "file",
+   "size": 5185,
+   "mode": "0o644",
+   "sha256": "724726655fdb6cab2a54680a9c7a1e5f21b4179460112732fd946c7cc6567c83"
+  },
+  {
+   "path": "examples/v3/assets/plugins/audio/src/plugin.c",
+   "type": "file",
+   "size": 1636,
+   "mode": "0o644",
+   "sha256": "0749eec7f74272272bd6131cd4986406ae0b97bfe72922c45508182fdd50731e"
+  },
+  {
+   "path": "examples/v3/assets/plugins/audio/src/streams.c",
+   "type": "file",
+   "size": 4749,
+   "mode": "0o644",
+   "sha256": "1a5e29e6828dffd545fbfd30e008f34c0248b1c6ce7eb08a21e78ba8c476a03a"
+  },
+  {
+   "path": "examples/v3/assets/plugins/battle/plugin.json",
+   "type": "file",
+   "size": 794,
+   "mode": "0o644",
+   "sha256": "e9993f2e5f58bf3061aa6f7f492d6dbb992f4770b19da2cad2285162d773c5b5"
+  },
+  {
+   "path": "examples/v3/assets/plugins/battle/src/plugin.c",
+   "type": "file",
+   "size": 2963,
+   "mode": "0o644",
+   "sha256": "8da35b82d2609f4e75298dbec01878b0325df0f856e05557bfea42906f1dfdc9"
+  },
+  {
+   "path": "examples/v3/assets/plugins/bodies/plugin.json",
+   "type": "file",
+   "size": 638,
+   "mode": "0o644",
+   "sha256": "88390d8118146aab14326cbe648240a69d2d7246f707b8b10a90d0c2b6df87a7"
+  },
+  {
+   "path": "examples/v3/assets/plugins/bodies/src/plugin.c",
+   "type": "file",
+   "size": 13365,
+   "mode": "0o644",
+   "sha256": "c3db0e26ff3f9e10e57b0f6483348d09f367279d3296714bba7e756f248e55e1"
+  },
+  {
+   "path": "examples/v3/assets/plugins/cable/plugin.json",
+   "type": "file",
+   "size": 717,
+   "mode": "0o644",
+   "sha256": "41390b61e4108e77f3a53215fe38d2d594ea6b9db87e90cd291bdb16204d6f11"
+  },
+  {
+   "path": "examples/v3/assets/plugins/cable/src/api.h",
+   "type": "file",
+   "size": 331,
+   "mode": "0o644",
+   "sha256": "ae7d1b149ce1e5e4a8cf9522460a6551caa5f28693301f558de57f75b734cc6f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/cable/src/plugin.c",
+   "type": "file",
+   "size": 3526,
+   "mode": "0o644",
+   "sha256": "89a8eaed83552b9ae6444b8bf7345d33601bd0fa450aaff9fb17d2026dfcd78e"
+  },
+  {
+   "path": "examples/v3/assets/plugins/camera/plugin.json",
+   "type": "file",
+   "size": 1059,
+   "mode": "0o644",
+   "sha256": "803a8ccc7affe3b658dba9c94c4ea5a093e3b00221d146338bf1b7c159c57438"
+  },
+  {
+   "path": "examples/v3/assets/plugins/camera/src/plugin.c",
+   "type": "file",
+   "size": 5953,
+   "mode": "0o644",
+   "sha256": "27bff3afdc45b4479363c8d779a7db946be6ef011a42828edd26b7b2b2f3966b"
+  },
+  {
+   "path": "examples/v3/assets/plugins/camera/src/tracking.h",
+   "type": "file",
+   "size": 1020,
+   "mode": "0o644",
+   "sha256": "a4d99653273a32141f0ee45c7bf1601d857c9de2146948cc4d93de362f5fbdc6"
+  },
+  {
+   "path": "examples/v3/assets/plugins/camera/src/view.h",
+   "type": "file",
+   "size": 2486,
+   "mode": "0o644",
+   "sha256": "aa18bf6bae79fbddde425d7a4a25276832e01e30cb6e0232ec28015536a1f5ec"
+  },
+  {
+   "path": "examples/v3/assets/plugins/cards/plugin.json",
+   "type": "file",
+   "size": 697,
+   "mode": "0o644",
+   "sha256": "21767a71a46e0c4fded3fcdc00f2968b06584ac1d06bba964dcad4a89754099c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/cards/src/plugin.c",
+   "type": "file",
+   "size": 4802,
+   "mode": "0o644",
+   "sha256": "1e2cccfd064b4f0a835073ac9606e979f41da39a1e106ecc72f30594a62fcd58"
+  },
+  {
+   "path": "examples/v3/assets/plugins/combat/plugin.json",
+   "type": "file",
+   "size": 1128,
+   "mode": "0o644",
+   "sha256": "1a5f7c8aab38ee6b09330e37b9a99900bbc3217ebe62b56149ec3c351442493f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/combat/src/combat.h",
+   "type": "file",
+   "size": 325,
+   "mode": "0o644",
+   "sha256": "827d2830eed9e5361096d3852826b0d51d07df99ac54ae748b18249a6b3410ed"
+  },
+  {
+   "path": "examples/v3/assets/plugins/combat/src/hits.c",
+   "type": "file",
+   "size": 2045,
+   "mode": "0o644",
+   "sha256": "bd29af034ad62d9957170747a9d201ee307d62eeadf2dfa088ee5dc81cc2eafc"
+  },
+  {
+   "path": "examples/v3/assets/plugins/combat/src/plugin.c",
+   "type": "file",
+   "size": 3850,
+   "mode": "0o644",
+   "sha256": "e88042e9e54475da7103be4f9fe0d897a85aaa9cdb3b773ab45d6fddb4bca02d"
+  },
+  {
+   "path": "examples/v3/assets/plugins/combat/src/projectiles.c",
+   "type": "file",
+   "size": 4659,
+   "mode": "0o644",
+   "sha256": "70b5b19653ece59889dc98bb43e7d657bf4d3f2fb8e34c109c2cfd2b193408bd"
+  },
+  {
+   "path": "examples/v3/assets/plugins/combat/src/straight.h",
+   "type": "file",
+   "size": 2553,
+   "mode": "0o644",
+   "sha256": "a7eeeb8fd6c66bd84bae98623be03601719f579ba37ae8c4ebfc2b033bfd37f3"
+  },
+  {
+   "path": "examples/v3/assets/plugins/contact/plugin.json",
+   "type": "file",
+   "size": 861,
+   "mode": "0o644",
+   "sha256": "83d2820769c1cd99ee020b2cc7c042d06bed74787ff9740ecfb624654565422a"
+  },
+  {
+   "path": "examples/v3/assets/plugins/contact/src/geometry.c",
+   "type": "file",
+   "size": 3801,
+   "mode": "0o644",
+   "sha256": "a0ad35215785feac53e11ca22ea3ea1df6b3bbf21362597d5075221ee3e3abdc"
+  },
+  {
+   "path": "examples/v3/assets/plugins/contact/src/interactions.h",
+   "type": "file",
+   "size": 3670,
+   "mode": "0o644",
+   "sha256": "3df6d34a1fdbd86e1c7d3f160b4cd2e1c4380dbc4a71f564ce9e0268fea66dd3"
+  },
+  {
+   "path": "examples/v3/assets/plugins/contact/src/plugin.c",
+   "type": "file",
+   "size": 5644,
+   "mode": "0o644",
+   "sha256": "443f42bc0846c691ca01bce5a8741fcac9a4ec3e9cfaa75f63d8a94ab3d3c7db"
+  },
+  {
+   "path": "examples/v3/assets/plugins/contact/src/zones.h",
+   "type": "file",
+   "size": 1359,
+   "mode": "0o644",
+   "sha256": "19fd30a4be9e125c190fa062361dde145a15055cf88fdbaa1aed0108f45e0c95"
+  },
+  {
+   "path": "examples/v3/assets/plugins/drift/plugin.json",
+   "type": "file",
+   "size": 706,
+   "mode": "0o644",
+   "sha256": "e52138c3fb6e4df0f528116379eadb3d315f55bccc13bb6c5a76c9c9327dd063"
+  },
+  {
+   "path": "examples/v3/assets/plugins/drift/src/plugin.c",
+   "type": "file",
+   "size": 457,
+   "mode": "0o644",
+   "sha256": "e1a13531cdfb8ab1ef0d102e9cc1b2234bb9da3704047b899f68ef3f977dcfce"
+  },
+  {
+   "path": "examples/v3/assets/plugins/encounters/plugin.json",
+   "type": "file",
+   "size": 1563,
+   "mode": "0o644",
+   "sha256": "25e27080e37c78925f393a26887b96aa39ecfb751d0a07a70831e39669ddc2ef"
+  },
+  {
+   "path": "examples/v3/assets/plugins/encounters/src/navigation.h",
+   "type": "file",
+   "size": 3544,
+   "mode": "0o644",
+   "sha256": "6978bacf13b2dc06de2703cef6f90c876ec1c5cd80c1a3b0b0053452efe448c2"
+  },
+  {
+   "path": "examples/v3/assets/plugins/encounters/src/plugin.c",
+   "type": "file",
+   "size": 8301,
+   "mode": "0o644",
+   "sha256": "0106a18bc5efc7d5aef3262cc819d6a27206fce53d7a52486a52b29a80b8e4f4"
+  },
+  {
+   "path": "examples/v3/assets/plugins/ghost/plugin.json",
+   "type": "file",
+   "size": 918,
+   "mode": "0o644",
+   "sha256": "cf35aa674366bca8957b9aac47d762ec9374ea861ce38cae1b6128c3c403676f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/ghost/src/plugin.c",
+   "type": "file",
+   "size": 2134,
+   "mode": "0o644",
+   "sha256": "2660a9894cc628fe0e54dee4363630affc3101f93220e17aa757a977e1806fda"
+  },
+  {
+   "path": "examples/v3/assets/plugins/illustration/plugin.json",
+   "type": "file",
+   "size": 705,
+   "mode": "0o644",
+   "sha256": "11ff6d893aeb5b3b52a310fabf08d9b9825227c18fa3be8fe931e251d92bcc5a"
+  },
+  {
+   "path": "examples/v3/assets/plugins/illustration/src/plugin.c",
+   "type": "file",
+   "size": 2001,
+   "mode": "0o644",
+   "sha256": "e8fedec5987318bb931edd2da020ae23e441c4ff39c9dac30fdabf20b1f466cc"
+  },
+  {
+   "path": "examples/v3/assets/plugins/infrared/plugin.json",
+   "type": "file",
+   "size": 709,
+   "mode": "0o644",
+   "sha256": "f0cbb4df8fdafea64d8a9c4196388481e6134fbc1849b74eaffacb78d8656e40"
+  },
+  {
+   "path": "examples/v3/assets/plugins/infrared/src/api.h",
+   "type": "file",
+   "size": 185,
+   "mode": "0o644",
+   "sha256": "880b8300c4c1aabc54bbb4f70b71a6eaa578634a6fec08ddbd272e7fb3e8accd"
+  },
+  {
+   "path": "examples/v3/assets/plugins/infrared/src/plugin.c",
+   "type": "file",
+   "size": 1819,
+   "mode": "0o644",
+   "sha256": "8497e42acb47de4c5cb287d1666e605b57ea8d8691261ba21c4920f889704d21"
+  },
+  {
+   "path": "examples/v3/assets/plugins/interface/plugin.json",
+   "type": "file",
+   "size": 1006,
+   "mode": "0o644",
+   "sha256": "100d8f70e49346e8d72f421ca8927ab2157c15cd239231c12c4dc22438d46357"
+  },
+  {
+   "path": "examples/v3/assets/plugins/interface/src/cues.h",
+   "type": "file",
+   "size": 1992,
+   "mode": "0o644",
+   "sha256": "7797d922ad864669012fcad6e121bca9acd2f1b86d9a3355a04085e0cdf31159"
+  },
+  {
+   "path": "examples/v3/assets/plugins/interface/src/pacing.h",
+   "type": "file",
+   "size": 2715,
+   "mode": "0o644",
+   "sha256": "bf12e88f2c3b72269d9337402558eae8e466f6736ba3b6b397b221c1680d647c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/interface/src/plugin.c",
+   "type": "file",
+   "size": 8846,
+   "mode": "0o644",
+   "sha256": "a5f2978a6579be7a3ddc1fd357c8f2ff8a6abbe4e4f29d443b07da875628e0fd"
+  },
+  {
+   "path": "examples/v3/assets/plugins/interface/src/retention.h",
+   "type": "file",
+   "size": 1026,
+   "mode": "0o644",
+   "sha256": "80489b320eb1cd17ef399dcfac4b2d7ed13736ab81e3df45513e0f2e33b91690"
+  },
+  {
+   "path": "examples/v3/assets/plugins/interface/src/widgets.c",
+   "type": "file",
+   "size": 3785,
+   "mode": "0o644",
+   "sha256": "dc3c1b068c3b6598f5255a57f62b1915bf8e324e6e56cfbf517f03ce2fe140c2"
+  },
+  {
+   "path": "examples/v3/assets/plugins/inventory/plugin.json",
+   "type": "file",
+   "size": 662,
+   "mode": "0o644",
+   "sha256": "126f0824d1fe0595c952e4568e6f48490d8c2ce6090c7a08b4623ff441b19156"
+  },
+  {
+   "path": "examples/v3/assets/plugins/inventory/src/plugin.c",
+   "type": "file",
+   "size": 5094,
+   "mode": "0o644",
+   "sha256": "058f34385f92bfe09c64e2d15222826c6310154b974a8c6924dab5a83b683a80"
+  },
+  {
+   "path": "examples/v3/assets/plugins/lighting/plugin.json",
+   "type": "file",
+   "size": 765,
+   "mode": "0o644",
+   "sha256": "95b5e239218733413119d027728e03cf6b5fd8878b52263f7120dc29947dcef8"
+  },
+  {
+   "path": "examples/v3/assets/plugins/lighting/src/plugin.c",
+   "type": "file",
+   "size": 1695,
+   "mode": "0o644",
+   "sha256": "4ff03f31e7502961bde219f3af724baea6ffc7a7bb6f3774ff25f2f4c9653879"
+  },
+  {
+   "path": "examples/v3/assets/plugins/link/plugin.json",
+   "type": "file",
+   "size": 857,
+   "mode": "0o644",
+   "sha256": "2848a8ec2e6944832ac07c3a25eabf3b7c8c9857963b6ebde44d815c992a59ff"
+  },
+  {
+   "path": "examples/v3/assets/plugins/link/src/api.h",
+   "type": "file",
+   "size": 340,
+   "mode": "0o644",
+   "sha256": "d14e5e6b5646ddf8d7500e66fde981f37a23770c0468f0aed8baa2dc71385e5e"
+  },
+  {
+   "path": "examples/v3/assets/plugins/link/src/plugin.c",
+   "type": "file",
+   "size": 1975,
+   "mode": "0o644",
+   "sha256": "00cc43e1ff2d08f60c3436de275e72092679c09c5d3f82b20cabe429bdf79e45"
+  },
+  {
+   "path": "examples/v3/assets/plugins/machine/plugin.json",
+   "type": "file",
+   "size": 730,
+   "mode": "0o644",
+   "sha256": "9a87fd7f1dec8167d745ff8efe3fb45cd81a55907994cb0cc364204b7f4714d3"
+  },
+  {
+   "path": "examples/v3/assets/plugins/machine/src/plugin.c",
+   "type": "file",
+   "size": 1224,
+   "mode": "0o644",
+   "sha256": "162b10437fd7ea669f1015a92926ca3d4bc88457570c316738f3d13660aa31d2"
+  },
+  {
+   "path": "examples/v3/assets/plugins/market/plugin.json",
+   "type": "file",
+   "size": 714,
+   "mode": "0o644",
+   "sha256": "f3d97e64940017c8b05b17512a62ee9022152e5a9df6e547db299f9d977dcde5"
+  },
+  {
+   "path": "examples/v3/assets/plugins/market/src/plugin.c",
+   "type": "file",
+   "size": 3590,
+   "mode": "0o644",
+   "sha256": "bfef0a81e4c67578c4598eea1d4cec3abef0fb6a79176134ec9de41e95bd2066"
+  },
+  {
+   "path": "examples/v3/assets/plugins/materials/plugin.json",
+   "type": "file",
+   "size": 943,
+   "mode": "0o644",
+   "sha256": "28098cabd6ee4075ebddc095283eb46347d45edbfd0a9199599e155e2e5a4b29"
+  },
+  {
+   "path": "examples/v3/assets/plugins/materials/src/plugin.c",
+   "type": "file",
+   "size": 3273,
+   "mode": "0o644",
+   "sha256": "71215c7d872bd6f9dfc5cd36aa76a54cf3fc8c37e6589112c3e40bdd5dd9a52d"
+  },
+  {
+   "path": "examples/v3/assets/plugins/materials/src/reactions.h",
+   "type": "file",
+   "size": 3002,
+   "mode": "0o644",
+   "sha256": "fc7bdd58757bcaee9ea3c33665bfde629171e36f9e5ed2f692cd61a2bcdad746"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/plugin.json",
+   "type": "file",
+   "size": 1207,
+   "mode": "0o644",
+   "sha256": "e2b550f374e88e9628cd297048777627e818f1934c7e9d2f5ae63fbe801e918b"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/controls.h",
+   "type": "file",
+   "size": 992,
+   "mode": "0o644",
+   "sha256": "766e206303a0a2711b12d16231496bba7d6e92aa68f9295ea60f51fe25d721b8"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/grid.h",
+   "type": "file",
+   "size": 5079,
+   "mode": "0o644",
+   "sha256": "4d7e7c3180f9ab04803f1c0f095f69684dc9b2acc9fdbae1679acaf818c06bf7"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/grid_input.h",
+   "type": "file",
+   "size": 2834,
+   "mode": "0o644",
+   "sha256": "8c8355756e4b1ba08425e7d931702d4e73ef031d58fde4500127ce6bddbd1131"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/handling.h",
+   "type": "file",
+   "size": 6403,
+   "mode": "0o644",
+   "sha256": "5640968a0d139ad928f7d080ff23e813705129c9a9c72e1618e0d4b62101a700"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/objects.c",
+   "type": "file",
+   "size": 2689,
+   "mode": "0o644",
+   "sha256": "fa67874d19920ad2ea5c8e2e6b796c5a2b93ddf2cb0b4d0864789f678a71a4a7"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/platform.c",
+   "type": "file",
+   "size": 7929,
+   "mode": "0o644",
+   "sha256": "5955e5551a14c257e9cc1b6d3225697020abbe3ef6e1ee1fad95a0582a2e6b65"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/plugin.c",
+   "type": "file",
+   "size": 9472,
+   "mode": "0o644",
+   "sha256": "531deddd1fb35e71ead3b8607e6f6e79c501cbba0e56563d97a332de2ddc7da8"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/poses.h",
+   "type": "file",
+   "size": 2932,
+   "mode": "0o644",
+   "sha256": "8c11e51e148c28d3440ff70b743397bd25c7a3c72891459d4700d10a855721cb"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/states.h",
+   "type": "file",
+   "size": 4507,
+   "mode": "0o644",
+   "sha256": "62c4b1b2615cdc17a5bbba3905ee0cd22933f3bb5fc385138046efcad0e67467"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/steering.c",
+   "type": "file",
+   "size": 2523,
+   "mode": "0o644",
+   "sha256": "40046457c79bee769a8097f868e0c1ec1ea2820743f74ce92a4a120823434858"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/studio_air.h",
+   "type": "file",
+   "size": 1663,
+   "mode": "0o644",
+   "sha256": "c964c789fac5b8d941d81794f0fb78447995efe7e55820879f85e298e617a5eb"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/studio_dash.h",
+   "type": "file",
+   "size": 1524,
+   "mode": "0o644",
+   "sha256": "9463eb5e2e70bd871c25413835c573d3e74b47b03ed588cc77f1ebbfecd68bf7"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/studio_jump.h",
+   "type": "file",
+   "size": 3676,
+   "mode": "0o644",
+   "sha256": "d61cf3f9e49f50cb6c81f98d33404e6190692c6df32b899c8cf657c69fe23062"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/studio_step.h",
+   "type": "file",
+   "size": 2852,
+   "mode": "0o644",
+   "sha256": "149de696aa573076d9b6c9b7c74e4fab8a7b67120d2c969ea21c1a1322db002f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/motion/src/studio_walk.h",
+   "type": "file",
+   "size": 4599,
+   "mode": "0o644",
+   "sha256": "eb6373011eb0e6da44ae52d2933824f6469a79b674f1eccc5e97b2407df43a65"
+  },
+  {
+   "path": "examples/v3/assets/plugins/numbers/plugin.json",
+   "type": "file",
+   "size": 672,
+   "mode": "0o644",
+   "sha256": "34f80a2e06fa44cfdac736f383d57c1914ebdf5a145b5126b83a6b26f355a965"
+  },
+  {
+   "path": "examples/v3/assets/plugins/numbers/src/api.h",
+   "type": "file",
+   "size": 450,
+   "mode": "0o644",
+   "sha256": "716eff6277d1fbcc6f6e0c4b50a03b5c10a82c09e04c3bed4251db332b89d8e9"
+  },
+  {
+   "path": "examples/v3/assets/plugins/numbers/src/plugin.c",
+   "type": "file",
+   "size": 2932,
+   "mode": "0o644",
+   "sha256": "211f440a5adb3dc51f8e8b67b29e6c687400c12e9c3869b5cda23e9c394cf328"
+  },
+  {
+   "path": "examples/v3/assets/plugins/overlay/plugin.json",
+   "type": "file",
+   "size": 934,
+   "mode": "0o644",
+   "sha256": "ba13e85798f77aba2c3c6a35bb7930747b654292487d88274c08e9869ed85ddd"
+  },
+  {
+   "path": "examples/v3/assets/plugins/overlay/src/api.h",
+   "type": "file",
+   "size": 489,
+   "mode": "0o644",
+   "sha256": "911aef016c678973c636b2a5abb5467a703417ac04ee379e04693484b468498b"
+  },
+  {
+   "path": "examples/v3/assets/plugins/overlay/src/plugin.c",
+   "type": "file",
+   "size": 4523,
+   "mode": "0o644",
+   "sha256": "c0950728506f695acac84cbc4451be1df454878be63cf52e988b869d70328736"
+  },
+  {
+   "path": "examples/v3/assets/plugins/palettes/plugin.json",
+   "type": "file",
+   "size": 638,
+   "mode": "0o644",
+   "sha256": "c0c8dd455d80f1011d9628adb6ca12ccf3da383c779f2329c7a4d67e001211b3"
+  },
+  {
+   "path": "examples/v3/assets/plugins/palettes/src/api.h",
+   "type": "file",
+   "size": 120,
+   "mode": "0o644",
+   "sha256": "44288130cfe611d939dbb15d18363745aec855a35fd1cf4de4f267195a395375"
+  },
+  {
+   "path": "examples/v3/assets/plugins/palettes/src/plugin.c",
+   "type": "file",
+   "size": 2975,
+   "mode": "0o644",
+   "sha256": "e91845785574538b34318dd057e41724828615120c8ce035cefa18fa1a119313"
+  },
+  {
+   "path": "examples/v3/assets/plugins/particles/plugin.json",
+   "type": "file",
+   "size": 695,
+   "mode": "0o644",
+   "sha256": "877c77aa08278b33cee51b22500851f11c7147f37d7e68abd4699c563c1a5eee"
+  },
+  {
+   "path": "examples/v3/assets/plugins/particles/src/plugin.c",
+   "type": "file",
+   "size": 2605,
+   "mode": "0o644",
+   "sha256": "da438e99a24b8b2739a5caaf58bcf40aed88f1b0a4189b4d999efd61448380d7"
+  },
+  {
+   "path": "examples/v3/assets/plugins/pause/plugin.json",
+   "type": "file",
+   "size": 893,
+   "mode": "0o644",
+   "sha256": "67f2508c29189fb3a12393f4885f67626cd29b36f581feeb64260b8051f7bf87"
+  },
+  {
+   "path": "examples/v3/assets/plugins/pause/src/plugin.c",
+   "type": "file",
+   "size": 612,
+   "mode": "0o644",
+   "sha256": "6cded73e2941c98007ca1e8991198e1ec3aa540a93cb002917414bb7e0f192f3"
+  },
+  {
+   "path": "examples/v3/assets/plugins/pointer/plugin.json",
+   "type": "file",
+   "size": 633,
+   "mode": "0o644",
+   "sha256": "95b9399557cf0d655afe50cfa6325f6cabc21f5abc6d8d9d30fd57a5e9beeebe"
+  },
+  {
+   "path": "examples/v3/assets/plugins/pointer/src/api.h",
+   "type": "file",
+   "size": 287,
+   "mode": "0o644",
+   "sha256": "f92926a99f0553b0c4605e9f4b919708fcca77db9a15015eb82931cbba94f2ac"
+  },
+  {
+   "path": "examples/v3/assets/plugins/pointer/src/plugin.c",
+   "type": "file",
+   "size": 5047,
+   "mode": "0o644",
+   "sha256": "57db2f287166f83eb08c61ca2c444592b7a2e8dce9b28eb14b4ce3815d8bc38c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/printer/plugin.json",
+   "type": "file",
+   "size": 706,
+   "mode": "0o644",
+   "sha256": "9a7ac19cb0adc2be90e7c6395b999094cb983e1d34280eb34fcda35ac1eddd68"
+  },
+  {
+   "path": "examples/v3/assets/plugins/printer/src/api.h",
+   "type": "file",
+   "size": 288,
+   "mode": "0o644",
+   "sha256": "a96c0829ec1e476b3be829f82e55f2413a306b833495f97e2415fcaa46cb8e0d"
+  },
+  {
+   "path": "examples/v3/assets/plugins/printer/src/plugin.c",
+   "type": "file",
+   "size": 3881,
+   "mode": "0o644",
+   "sha256": "948c824a4d234cef2e734043d4d1c1a814f7f15a1bff43f1dfb4ab9983d47b15"
+  },
+  {
+   "path": "examples/v3/assets/plugins/printer/src/screen.h",
+   "type": "file",
+   "size": 2143,
+   "mode": "0o644",
+   "sha256": "b68c969c6a75ccf08ed491d09d8a22463b8bda3f7ac3457eca2188b9db6385d1"
+  },
+  {
+   "path": "examples/v3/assets/plugins/progression/plugin.json",
+   "type": "file",
+   "size": 707,
+   "mode": "0o644",
+   "sha256": "53a620123c47362e005fe938303f25636fa5ed5a6901d4d28ecc1ef107325122"
+  },
+  {
+   "path": "examples/v3/assets/plugins/progression/src/plugin.c",
+   "type": "file",
+   "size": 353,
+   "mode": "0o644",
+   "sha256": "fd2c3b7f06d552d6f7d211dcefe7e2caf8a0ccbc634c827e3afe99c74c735361"
+  },
+  {
+   "path": "examples/v3/assets/plugins/projectiles/plugin.json",
+   "type": "file",
+   "size": 1179,
+   "mode": "0o644",
+   "sha256": "7fedbf4880231315c004a28c79bb163bdd73f4719783fd9cacbc36de47b1f95e"
+  },
+  {
+   "path": "examples/v3/assets/plugins/projectiles/src/flight.h",
+   "type": "file",
+   "size": 3630,
+   "mode": "0o644",
+   "sha256": "32ffe05a7a83b798ca41156b5c5c1a6c18834db62f674a6d7c519aa66d829348"
+  },
+  {
+   "path": "examples/v3/assets/plugins/projectiles/src/impacts.h",
+   "type": "file",
+   "size": 4327,
+   "mode": "0o644",
+   "sha256": "d718d5eda694115c7dce0f004c6e7b15b5bc4eb7b12eb2ff105c1ad2b37c517a"
+  },
+  {
+   "path": "examples/v3/assets/plugins/projectiles/src/plugin.c",
+   "type": "file",
+   "size": 2693,
+   "mode": "0o644",
+   "sha256": "8ff72d788f06da071ef5e3e4798d9e8c06e06a5d9db05a570373e334f324082c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/push_history/plugin.json",
+   "type": "file",
+   "size": 1030,
+   "mode": "0o644",
+   "sha256": "299a6c5377f4716d364e2a90fbfe99366e8bf0a8e071e520dbf8dec88fedcf5e"
+  },
+  {
+   "path": "examples/v3/assets/plugins/push_history/src/plugin.c",
+   "type": "file",
+   "size": 2780,
+   "mode": "0o644",
+   "sha256": "faeb3a0460dc74511bf63f4e5d016bc12a9ea73f42b3d13636a836c9c281087f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/puzzle/plugin.json",
+   "type": "file",
+   "size": 699,
+   "mode": "0o644",
+   "sha256": "28d3949ec7f856f5dc8ed54aa21befd84597ef1d39ab2e638539f94592d86c0f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/puzzle/src/plugin.c",
+   "type": "file",
+   "size": 2346,
+   "mode": "0o644",
+   "sha256": "d1a5f57ec792eec1eb22acdf3657404af69b2ee02e4dc85934c5ffec028e091f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/race/plugin.json",
+   "type": "file",
+   "size": 656,
+   "mode": "0o644",
+   "sha256": "31eb2776419c34be7c352e5b77b24e6f822f63360d42f176f9b010a35117da3c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/race/src/plugin.c",
+   "type": "file",
+   "size": 5703,
+   "mode": "0o644",
+   "sha256": "df1655f05965e077be4b0626bf92808f7e540bf6728a9faf6c07e9390dc7ae54"
+  },
+  {
+   "path": "examples/v3/assets/plugins/raster/plugin.json",
+   "type": "file",
+   "size": 704,
+   "mode": "0o644",
+   "sha256": "d94f45fc6df7d2d90507f2e7da0da3f1bf2747a61dca3c8f0d51119bbed28b50"
+  },
+  {
+   "path": "examples/v3/assets/plugins/raster/src/plugin.c",
+   "type": "file",
+   "size": 3538,
+   "mode": "0o644",
+   "sha256": "9e186890f00c4e0ab8286a2083eaf4aa29136b1072fdece59a7354d5e7fb6992"
+  },
+  {
+   "path": "examples/v3/assets/plugins/rewind/plugin.json",
+   "type": "file",
+   "size": 1152,
+   "mode": "0o644",
+   "sha256": "093cf4366e9b41ee5ae0317f326581bb9c6198d0b2da9b123eb07148d53ef22a"
+  },
+  {
+   "path": "examples/v3/assets/plugins/rewind/src/plugin.c",
+   "type": "file",
+   "size": 2310,
+   "mode": "0o644",
+   "sha256": "e2aaa2ebd46c46f6c035f1c01e9461199abdb10300ff20ec5e38075d7d6b5e02"
+  },
+  {
+   "path": "examples/v3/assets/plugins/save/plugin.json",
+   "type": "file",
+   "size": 1178,
+   "mode": "0o644",
+   "sha256": "40675981abe67cae72d0d0b0eb0224fd5d2442b6c80c3a5901af36b92a959b96"
+  },
+  {
+   "path": "examples/v3/assets/plugins/save/src/journal.c",
+   "type": "file",
+   "size": 9370,
+   "mode": "0o644",
+   "sha256": "ca97a0ddef89afe36068bf43b103bbd35c68f537893ee7a9d2b401629c93a809"
+  },
+  {
+   "path": "examples/v3/assets/plugins/save/src/journal.h",
+   "type": "file",
+   "size": 498,
+   "mode": "0o644",
+   "sha256": "c3b05aa66d0e1fa63958d268ae3f000c2c0305cea59d9a3e5c2c495115a2186b"
+  },
+  {
+   "path": "examples/v3/assets/plugins/save/src/plugin.c",
+   "type": "file",
+   "size": 3493,
+   "mode": "0o644",
+   "sha256": "2441b83b6c88f47c1117b588ac2cfa62fd2040fb13c448160a25ecb74a9179e2"
+  },
+  {
+   "path": "examples/v3/assets/plugins/scoring/plugin.json",
+   "type": "file",
+   "size": 999,
+   "mode": "0o644",
+   "sha256": "0bd614ec4c8e4803238d64b79435b1c0bb42a1d5b87027fe47018e4e836ac80c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/scoring/src/api.h",
+   "type": "file",
+   "size": 73,
+   "mode": "0o644",
+   "sha256": "f8ecaf1feeee4e72fce897356356959107656a5d5c2c1df670295a2e5334b973"
+  },
+  {
+   "path": "examples/v3/assets/plugins/scoring/src/plugin.c",
+   "type": "file",
+   "size": 679,
+   "mode": "0o644",
+   "sha256": "3df21966658639e2883d45840a71e1ea9840224daf7d1d70c6beb0d4d88ea893"
+  },
+  {
+   "path": "examples/v3/assets/plugins/sequence/plugin.json",
+   "type": "file",
+   "size": 744,
+   "mode": "0o644",
+   "sha256": "ef395887cd698d415fa990f8b6844a9e3a9d9636779f32af0520176526112d3b"
+  },
+  {
+   "path": "examples/v3/assets/plugins/sequence/src/motion.c",
+   "type": "file",
+   "size": 1693,
+   "mode": "0o644",
+   "sha256": "ed3914958dc5dd9ee6120134bdb87ea2d9d57a4702643430444459f5b7a1d187"
+  },
+  {
+   "path": "examples/v3/assets/plugins/sequence/src/plugin.c",
+   "type": "file",
+   "size": 1915,
+   "mode": "0o644",
+   "sha256": "69530e0da86de311d808d215fe1e9a0ea69fb4496626376bd86f231fcc49a9a5"
+  },
+  {
+   "path": "examples/v3/assets/plugins/shooter/plugin.json",
+   "type": "file",
+   "size": 1351,
+   "mode": "0o644",
+   "sha256": "ffce3fb350e31d772f07b1d07e330e616d06a9271111f947eaedeab5dc55490e"
+  },
+  {
+   "path": "examples/v3/assets/plugins/shooter/src/api.h",
+   "type": "file",
+   "size": 382,
+   "mode": "0o644",
+   "sha256": "792b30162ed161150c26e80b77504351a53562b9c96106b520126aa3cf5c2617"
+  },
+  {
+   "path": "examples/v3/assets/plugins/shooter/src/plugin.c",
+   "type": "file",
+   "size": 5371,
+   "mode": "0o644",
+   "sha256": "b3e91e77b98e48a0e34b0606602d82ee59e2e26f7718c139b229165a155a0135"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tactics/plugin.json",
+   "type": "file",
+   "size": 835,
+   "mode": "0o644",
+   "sha256": "a8aaf86d0a030cf131b19414acf5f1446212b687fe93e1c32b923c73951ee43c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tactics/src/plugin.c",
+   "type": "file",
+   "size": 4788,
+   "mode": "0o644",
+   "sha256": "46b97214c1831ec9f4320a6ae8d8e51088badeeba88eb01a84def946ea717a7c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tasks/plugin.json",
+   "type": "file",
+   "size": 753,
+   "mode": "0o644",
+   "sha256": "8177556be3c8eb0b922863f9bee11f834cdaf17a161af9aec2f7220ae2876f82"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tasks/src/fine.h",
+   "type": "file",
+   "size": 944,
+   "mode": "0o644",
+   "sha256": "48274c7a2357fe562757a0dd80e75d7feca3bdbd063117348552275553384b6c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tasks/src/gates.h",
+   "type": "file",
+   "size": 1624,
+   "mode": "0o644",
+   "sha256": "d588b895b0983fc58243314544ae6313e29dfe28204c3bec1f02eee845b31072"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tasks/src/listeners.h",
+   "type": "file",
+   "size": 2111,
+   "mode": "0o644",
+   "sha256": "237cd7d6b4712cd9d7fbe4680a6877e9997db7ad01d1069febc42efe83edb3c1"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tasks/src/motion.c",
+   "type": "file",
+   "size": 4189,
+   "mode": "0o644",
+   "sha256": "943e2b831c1820c7d7276427d76c17190c05d32b5eb83fc4f3f35851b1180ead"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tasks/src/paths.h",
+   "type": "file",
+   "size": 6979,
+   "mode": "0o644",
+   "sha256": "68cebc430b9f3e669b03f3ad783a09b47271b7b7275a98be5a35839437066784"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tasks/src/plugin.c",
+   "type": "file",
+   "size": 6423,
+   "mode": "0o644",
+   "sha256": "8d5732feba2069c43080790c0884fba1106e21a06ff3283af31e4e633d374e8c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tile_stream/plugin.json",
+   "type": "file",
+   "size": 650,
+   "mode": "0o644",
+   "sha256": "ebb6a10f30c8169ff2a3bdeb5078eb68f8a4d74f7725b3ad8731c7ed99ee661c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tile_stream/src/api.h",
+   "type": "file",
+   "size": 796,
+   "mode": "0o644",
+   "sha256": "0ed383ae4f01659cda977260b7b07a8481688ab73efe7fdddbed1e059b77a0ec"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tile_stream/src/map.c",
+   "type": "file",
+   "size": 2025,
+   "mode": "0o644",
+   "sha256": "6907ccece00aaf485f8d92fbf7f13874ca23529cdad6def5be153829989a2bb7"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tile_stream/src/plugin.c",
+   "type": "file",
+   "size": 1994,
+   "mode": "0o644",
+   "sha256": "78ea14ea5f1bd840224b37a0d960f06fec1db3db9a77a566f619c96c7c208253"
+  },
+  {
+   "path": "examples/v3/assets/plugins/tile_stream/src/swap.c",
+   "type": "file",
+   "size": 1658,
+   "mode": "0o644",
+   "sha256": "2cfa4f70df9666a77c0cb9347c021ca1e2b39083a5c549a149929e263982599f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/timers/plugin.json",
+   "type": "file",
+   "size": 720,
+   "mode": "0o644",
+   "sha256": "3f33a5cb84d2f9b1808556ef1a758b84e1b6db0e9e0a6eef48c067e995d6eb80"
+  },
+  {
+   "path": "examples/v3/assets/plugins/timers/src/plugin.c",
+   "type": "file",
+   "size": 101,
+   "mode": "0o644",
+   "sha256": "1a61fb8c01fece6075eaedcadc3ecadd1fa1cdbd1a0d054534795871f7353d51"
+  },
+  {
+   "path": "examples/v3/assets/plugins/town/plugin.json",
+   "type": "file",
+   "size": 672,
+   "mode": "0o644",
+   "sha256": "c8c5d93b27519f41ac9d5b7a35fccff55a3be282ff74cd0a08263462967282e2"
+  },
+  {
+   "path": "examples/v3/assets/plugins/town/src/plugin.c",
+   "type": "file",
+   "size": 697,
+   "mode": "0o644",
+   "sha256": "4dcba6c2491269e8a5eabc9fd714790226e1345eade15a4a8c16b0af91cd9764"
+  },
+  {
+   "path": "examples/v3/assets/plugins/transition/plugin.json",
+   "type": "file",
+   "size": 1220,
+   "mode": "0o644",
+   "sha256": "a7754dd674d6b0f99f14f25add01eda34ba7fb7ed702fd50dbefcebcb1039798"
+  },
+  {
+   "path": "examples/v3/assets/plugins/transition/src/api.h",
+   "type": "file",
+   "size": 529,
+   "mode": "0o644",
+   "sha256": "3f99a116c17b81c9b275ae982a319fbc4190e581635723abc4c542f038f0c8e1"
+  },
+  {
+   "path": "examples/v3/assets/plugins/transition/src/fades.h",
+   "type": "file",
+   "size": 1873,
+   "mode": "0o644",
+   "sha256": "64df5750e0092f54e7fc34d865a52f190994bdc1b6a482c85044d8374a9eb25e"
+  },
+  {
+   "path": "examples/v3/assets/plugins/transition/src/plugin.c",
+   "type": "file",
+   "size": 3370,
+   "mode": "0o644",
+   "sha256": "8b064471afa7f42768eaa186299d8995110528da126460c869a6aad09e04991e"
+  },
+  {
+   "path": "examples/v3/assets/plugins/travel/plugin.json",
+   "type": "file",
+   "size": 581,
+   "mode": "0o644",
+   "sha256": "f06baebd74edc6bfcca8e984d705b1523ad2e04d8390ae2ac1a61c20258dd782"
+  },
+  {
+   "path": "examples/v3/assets/plugins/travel/src/plugin.c",
+   "type": "file",
+   "size": 459,
+   "mode": "0o644",
+   "sha256": "d962619633867898998f3bf059853ba4bf392e5e47f05a551a093724aa904a28"
+  },
+  {
+   "path": "examples/v3/assets/plugins/undo/plugin.json",
+   "type": "file",
+   "size": 675,
+   "mode": "0o644",
+   "sha256": "9b697b69ed002e2a4775e9b648b0633a64aed201b9caf8236689110bba4fd24f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/undo/src/plugin.c",
+   "type": "file",
+   "size": 1063,
+   "mode": "0o644",
+   "sha256": "d2ce295b4be1e18aaa5e70418b93e282b1771ddbebf39dc2a82e2afc1621e6a3"
+  },
+  {
+   "path": "examples/v3/assets/plugins/waves/plugin.json",
+   "type": "file",
+   "size": 772,
+   "mode": "0o644",
+   "sha256": "8434f1c78a44aa729038b339d93ab9746032c5994b06f06d4f8e9d48ffcc9e0f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/waves/src/plugin.c",
+   "type": "file",
+   "size": 104,
+   "mode": "0o644",
+   "sha256": "5ea8049872a40ccedeed1f6c4a83bfa91c5bf4ebbbfff5aae3f3cc997292e839"
+  },
+  {
+   "path": "examples/v3/assets/plugins/weather/plugin.json",
+   "type": "file",
+   "size": 528,
+   "mode": "0o644",
+   "sha256": "d2d4bb788d6a4d6a32cc04b1674350cd689035f544d59743bfd07531d99e3c0c"
+  },
+  {
+   "path": "examples/v3/assets/plugins/weather/src/plugin.c",
+   "type": "file",
+   "size": 1875,
+   "mode": "0o644",
+   "sha256": "d5d2754100e5885c65cbd6c6b6112bc8f8152a48a3fbe1c32f46d11412644496"
+  },
+  {
+   "path": "examples/v3/assets/plugins/world/plugin.json",
+   "type": "file",
+   "size": 1117,
+   "mode": "0o644",
+   "sha256": "af8f2c7e9e1a3d63bffbb23f5a040f0116a15b66427879aaaf5f78f01016e708"
+  },
+  {
+   "path": "examples/v3/assets/plugins/world/src/arrival.h",
+   "type": "file",
+   "size": 1160,
+   "mode": "0o644",
+   "sha256": "10e11f25da4841857013803a6e50ffc64c688a4a7201586d5bfbcf40922d613a"
+  },
+  {
+   "path": "examples/v3/assets/plugins/world/src/changes.h",
+   "type": "file",
+   "size": 2937,
+   "mode": "0o644",
+   "sha256": "66b8405264cac96ed11e9e807fa47ea574b755e4b8939c8a8067d26500bd475f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/world/src/direct.h",
+   "type": "file",
+   "size": 815,
+   "mode": "0o644",
+   "sha256": "ef67c1af61ee41080e560dd8bcc6f1cde08aadc945f7c83693af1fc84750bcbd"
+  },
+  {
+   "path": "examples/v3/assets/plugins/world/src/plugin.c",
+   "type": "file",
+   "size": 4661,
+   "mode": "0o644",
+   "sha256": "ee03354ad748cfad3f5e8fe3165094c3ce8e0b3e7667d3ef4d9c0a1cf86ea732"
+  },
+  {
+   "path": "examples/v3/assets/plugins/world/src/stream.h",
+   "type": "file",
+   "size": 5374,
+   "mode": "0o644",
+   "sha256": "2000d6831d6922b17778289b58b34ff1d970116b8ff3ff4efcd007324c43bd25"
+  },
+  {
+   "path": "examples/v3/assets/plugins/world/src/terrain.h",
+   "type": "file",
+   "size": 6561,
+   "mode": "0o644",
+   "sha256": "f445b61c0c93daaf67e45d8e4175768a272c7859dae001fe3a8a82e4d34dd4a6"
+  },
+  {
+   "path": "examples/v3/assets/plugins.lock.json",
+   "type": "file",
+   "size": 280,
+   "mode": "0o644",
+   "sha256": "e7d50205ab354534749d319da2fa3fbb5caf81e0966ba0a899e052e90f603131"
+  },
+  {
+   "path": "examples/v3/assets/preview.png",
+   "type": "file",
+   "size": 416,
+   "mode": "0o644",
+   "sha256": "0afdc9e38d76618d0a0955fe4b02e6b8539052327653283b31247ca24016c3a1"
+  },
+  {
+   "path": "examples/v3/gbdk.json",
+   "type": "file",
+   "size": 75,
+   "mode": "0o644",
+   "sha256": "799d0a4bdb39282a49de32b63757dd78aece2a966ff047804f3dfc35afcc3d1b"
+  },
+  {
+   "path": "examples/v3/src/baked/art.c",
+   "type": "file",
+   "size": 375,
+   "mode": "0o644",
+   "sha256": "21d6a01cf54db3649578b4437c79a708dae9eabb13c230ad25228cbad80b43bd"
+  },
+  {
+   "path": "examples/v3/src/baked/art.h",
+   "type": "file",
+   "size": 89,
+   "mode": "0o644",
+   "sha256": "a2cc2041d04de5bac34ab56dafe78eda4fa6eebc8a3c1ee3e8e0cf2a5eb961d4"
+  },
+  {
+   "path": "examples/v3/src/baked/art_single.c",
+   "type": "file",
+   "size": 96,
+   "mode": "0o644",
+   "sha256": "fe0ae5166b9f956682348edc05e8559c3e044885079c4b75446d063a585852ba"
+  },
+  {
+   "path": "examples/v3/src/baked/art_tiles.c",
+   "type": "file",
+   "size": 781,
+   "mode": "0o644",
+   "sha256": "7c09ec2f87331221f43911aafbcc0be5ce1275c3fa6660093e53f2c57167f3ea"
+  },
+  {
+   "path": "examples/v3/src/baked/game_fields.h",
+   "type": "file",
+   "size": 86,
+   "mode": "0o644",
+   "sha256": "7254b45f44c4b161a2fc831ecbd96b4cfbc10dd5561f5336c347e79b9ebaeebc"
+  },
+  {
+   "path": "examples/v3/src/baked/game_input.h",
+   "type": "file",
+   "size": 59,
+   "mode": "0o644",
+   "sha256": "f9c782d96104e753d36272c3e14ed6f763d88af9e5dffcb0bce1cd84c9e7c4e9"
+  },
+  {
+   "path": "examples/v3/src/baked/game_runtime.h",
+   "type": "file",
+   "size": 611,
+   "mode": "0o644",
+   "sha256": "0df3e1f7163d2c43342d7354c392d84ee97e9f1b78b8af3bf00b8620e8207174"
+  },
+  {
+   "path": "examples/v3/src/baked/index.json",
+   "type": "file",
+   "size": 103618,
+   "mode": "0o644",
+   "sha256": "bf71e29f051368473830128b3427653fe7c537e0152c71eae4d3b95e92a0efb5"
+  },
+  {
+   "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
+   "type": "file",
+   "size": 658,
+   "mode": "0o644",
+   "sha256": "0e3405b87ce3bae65a04f13e4f131aba182882ba8b4e4881ea88d16567b36138"
+  },
+  {
+   "path": "examples/v3/src/coordinates.h",
+   "type": "file",
+   "size": 659,
+   "mode": "0o644",
+   "sha256": "201194c300817f3c5a1baa1e5510d867359d0e519d41c2945c521da33a086e6e"
+  },
+  {
+   "path": "examples/v3/src/core.c",
+   "type": "file",
+   "size": 6991,
+   "mode": "0o644",
+   "sha256": "9c5a54c8aba589d34cfe4c8dafc979db18f34751cbb6e4233c3860cccfad07c7"
+  },
+  {
+   "path": "examples/v3/src/core.h",
+   "type": "file",
+   "size": 2482,
+   "mode": "0o644",
+   "sha256": "7362d945843501218ad1034fdbac12e8480be0bb66e2a41bf3741abdf2050622"
+  },
+  {
+   "path": "examples/v3/src/joypads.h",
+   "type": "file",
+   "size": 1381,
+   "mode": "0o644",
+   "sha256": "6fd70e72c77fbf0b94b6735bd415f3693b60520c24f9aa1f02e69672083e158e"
+  },
+  {
+   "path": "examples/v3/src/main.c",
+   "type": "file",
+   "size": 58,
+   "mode": "0o644",
+   "sha256": "24e59cc2c103d39b2b62c9bb6069fda2d1d2ac4e70f2521f4b90c505394aafd4"
+  },
+  {
+   "path": "examples/v3/src/pose_draw.h",
+   "type": "file",
+   "size": 680,
+   "mode": "0o644",
+   "sha256": "3d9727fa26b5372e7cbade359f9bc5c8e4bf4cd58e43c43cea393968009aba0d"
+  },
+  {
+   "path": "examples/v3/src/pose_groups.h",
+   "type": "file",
+   "size": 2148,
+   "mode": "0o644",
+   "sha256": "9506f5ba76bb90516802f05d4180686766aed74ace63854d8ac0983b9d0a62e1"
+  },
+  {
+   "path": "examples/v3/src/transfers.c",
+   "type": "file",
+   "size": 1962,
+   "mode": "0o644",
+   "sha256": "820c5abbbc4c16d6da962f934b26702089e119de74c5ed2dc4d6345d1f29194b"
+  },
+  {
    "path": "licenses/GBDK-GPL-2.0-linking-exception.txt",
    "type": "file",
    "size": 18563,
@@ -892,16 +4112,23 @@
   {
    "path": "scripts/emulator_worker/input_test.py",
    "type": "file",
-   "size": 5926,
+   "size": 7079,
    "mode": "0o644",
-   "sha256": "090473953dccf85cf40d3fc3ba3f16fdf84e184c0c3db1bd92ed3576d68faf19"
+   "sha256": "e9b8f969b0c4f74a9a6e8e06348ef8850f6ac4952e5e67bc468c5ab5eecc6b11"
   },
   {
    "path": "scripts/emulator_worker/inspect_hw.py",
    "type": "file",
-   "size": 9198,
+   "size": 9732,
    "mode": "0o644",
-   "sha256": "53a086d7280a0bebb71e66e35695f6c769671d4f85f949884e9f423e490c5568"
+   "sha256": "fc065937238795f653f2092d0d25b096be50ca0edabfb0ab572d0501bc3aa62c"
+  },
+  {
+   "path": "scripts/emulator_worker/measurements.py",
+   "type": "file",
+   "size": 5175,
+   "mode": "0o644",
+   "sha256": "330d3c019564d3d71973ce2b9638b1a566f18772b3d73f430a240f7b66aa99df"
   },
   {
    "path": "scripts/emulator_worker/media.py",
@@ -911,11 +4138,18 @@
    "sha256": "4a4b1ac12692586b6f21dbf3d8f93277189bd09644af5e66781de0e1e776c70b"
   },
   {
+   "path": "scripts/emulator_worker/milestones.py",
+   "type": "file",
+   "size": 5230,
+   "mode": "0o644",
+   "sha256": "07c53bd31dc44b60d093777b6c3271958ce1d69f3a8e78b84bcad55baec83a64"
+  },
+  {
    "path": "scripts/emulator_worker/protocol.py",
    "type": "file",
-   "size": 12096,
+   "size": 12169,
    "mode": "0o644",
-   "sha256": "f31a96010bb08413c932977f42842a88e75f5c0f20fa9b0c3a55031aa788d012"
+   "sha256": "c89483d8ce0be1308df0367ab91eb54da3b71431bca08792d6c7226ad3ea135a"
   },
   {
    "path": "scripts/emulator_worker/quality.py",
@@ -934,30 +4168,37 @@
   {
    "path": "scripts/emulator_worker/replay_audio.py",
    "type": "file",
-   "size": 1539,
+   "size": 2468,
    "mode": "0o644",
-   "sha256": "c019bb3ca25a0e9a76ec165301a119c9b427f27ccd086d0b54c1756d9f154738"
+   "sha256": "927bc28e0509797c0c1fd1cde69e2e56b21cb14ea9f7ad68932fe8feb968b915"
+  },
+  {
+   "path": "scripts/emulator_worker/synchronized.py",
+   "type": "file",
+   "size": 6584,
+   "mode": "0o644",
+   "sha256": "9aebddfb0fb40384e8a421ebf43eb301a56849ac52623040a771dee2669470c8"
   },
   {
    "path": "scripts/emulator_worker/trials.py",
    "type": "file",
-   "size": 7744,
+   "size": 10697,
    "mode": "0o644",
-   "sha256": "a01f4c29d72e3cbbdf5ed5a96e93a94c0daaecec217f5fd35e398b0192bcc607"
+   "sha256": "c1cffdddbc65f585859ce236ebec5a11eb21c1ceff3001a05da587e098af04e0"
   },
   {
    "path": "scripts/emulator_worker/watch.py",
    "type": "file",
-   "size": 14418,
+   "size": 14537,
    "mode": "0o644",
-   "sha256": "3ae49772fb939b9e68d57e5efe508b16e958940c76fbd8a4dc8ef6efd31068c6"
+   "sha256": "f48998478ed3c8fc7c8e94f82f8a41b77237652b47ffee53a0330f3b694cf325"
   },
   {
    "path": "scripts/emulator_worker/worker.py",
    "type": "file",
-   "size": 64998,
+   "size": 66027,
    "mode": "0o644",
-   "sha256": "5cad03af5b0bb21c76f03161121c15814bda363c95cd047bacc65dd946570ac7"
+   "sha256": "9eb86932d1825a760ff3eb67011d76b421fa52f23511689991eafe8a8b131423"
   },
   {
    "path": "scripts/emulator_worker.py",
@@ -1340,16 +4581,23 @@
   {
    "path": "src/build/c-art.js",
    "type": "file",
-   "size": 2767,
+   "size": 6822,
    "mode": "0o644",
-   "sha256": "d3cfbfe7ef29946da975a5a9064da4dae03d85b3e95cdc693571d4a7d79fbcd4"
+   "sha256": "aabc2046b2295b0d1cb4c835c7b3c9ea7274c3dec347f4161fad2516bd6a434c"
+  },
+  {
+   "path": "src/build/c-banks.js",
+   "type": "file",
+   "size": 3720,
+   "mode": "0o644",
+   "sha256": "5c0781e9bea4bc9de2f8eedc278d8b5de1da34eed19229443027874c2485ab47"
   },
   {
    "path": "src/build/c-build.js",
    "type": "file",
-   "size": 13055,
+   "size": 16759,
    "mode": "0o644",
-   "sha256": "5518fc3dcc0c877f9cbd491df3f1898215773c7ecc1404dbed5b080347dd8ac6"
+   "sha256": "31f1414619892e0127272593874a1fbf9d00dda93c45d172591674f00bdfb65e"
   },
   {
    "path": "src/build/c-cache.js",
@@ -1361,16 +4609,23 @@
   {
    "path": "src/build/c-cartridge.js",
    "type": "file",
-   "size": 1812,
+   "size": 2329,
    "mode": "0o644",
-   "sha256": "61c60f44ead3b5be061ea3616b0b8cf1eecfd9482fa3070cfc0ea2def77e68c6"
+   "sha256": "6c8ac381ceb32b2591af68be6db4e330328205b415fcf318d1e01f0319c8f809"
   },
   {
    "path": "src/build/c-commands.js",
    "type": "file",
-   "size": 10632,
+   "size": 10846,
    "mode": "0o644",
-   "sha256": "2f40dd332dbff8bc5c417591b5d05b44ce783df73fea7ce3586a2f25ab45e0e6"
+   "sha256": "365b2421346ef2abf3f409fde3fe06003a33132884e37117ae485d615f6521a1"
+  },
+  {
+   "path": "src/build/c-coordinates.js",
+   "type": "file",
+   "size": 2662,
+   "mode": "0o644",
+   "sha256": "112c70d546d71240b433bd6579c0b57d93d5e67ac7b20a8615e648b0e95c7d4a"
   },
   {
    "path": "src/build/c-dependencies.js",
@@ -1382,37 +4637,72 @@
   {
    "path": "src/build/c-diagnostics.js",
    "type": "file",
-   "size": 6727,
+   "size": 12139,
    "mode": "0o644",
-   "sha256": "cd3df5b8b19ba06275265757d4d1e82e2256984859bd72786de9d21baf67642d"
+   "sha256": "801534a984de26f60a3ed4caae6cd5fdb0ea5d90b240b1899f038a674f50a778"
+  },
+  {
+   "path": "src/build/c-footprint.js",
+   "type": "file",
+   "size": 3327,
+   "mode": "0o644",
+   "sha256": "98421247d77d40acba28146120dd56462967e7743d6a0be6b560d930eb785af4"
   },
   {
    "path": "src/build/c-game-settings.js",
    "type": "file",
-   "size": 5881,
+   "size": 7137,
    "mode": "0o644",
-   "sha256": "1214ecc32a70453c2198a2a8f2c6d0d607c6915e0cc606074bc97f5712d37d67"
+   "sha256": "9811f049243334e53e9742b799330211dfded48b363bf2bf2bfb0d2b9e0c023c"
+  },
+  {
+   "path": "src/build/c-hardware.js",
+   "type": "file",
+   "size": 4118,
+   "mode": "0o644",
+   "sha256": "19fc98f620a2ccb00bd3ab7f11024ec058b5199f2f96f4ccb68af89da3877601"
+  },
+  {
+   "path": "src/build/c-impact.js",
+   "type": "file",
+   "size": 1792,
+   "mode": "0o644",
+   "sha256": "b4df41e9b0d1c6e9c20bf837dfe720bbdefd4cb367e9670e17e94981464a997d"
   },
   {
    "path": "src/build/c-memory.js",
    "type": "file",
-   "size": 9051,
+   "size": 9063,
    "mode": "0o644",
-   "sha256": "b92b39a4b0f7b3d8665b823328fe55265302fe5bb6d4d5148b399e5800bf7a93"
+   "sha256": "1fe965d87ea81bd7f9a99b760630513c76c0ca865d4378ef30824d48b3490482"
+  },
+  {
+   "path": "src/build/c-native.js",
+   "type": "file",
+   "size": 4729,
+   "mode": "0o644",
+   "sha256": "0082c5d92fb9c627e824a5df6b5f596986f4b58170907ab71919e86dede366f1"
   },
   {
    "path": "src/build/c-placed.js",
    "type": "file",
-   "size": 3349,
+   "size": 3483,
    "mode": "0o644",
-   "sha256": "8724e9a75877d06afc865d9b05285b4f3cf0848e0b8ed889e5a69452ec91af7a"
+   "sha256": "dc36568a79def8086a49fcd9fba5551c255b99fba00309b50ed1d0658b0e1ddb"
   },
   {
    "path": "src/build/c-sources.js",
    "type": "file",
-   "size": 5852,
+   "size": 6114,
    "mode": "0o644",
-   "sha256": "909ccd9a75d789b05a33568e390c70aea615466571d30b0454ad1af2b32643b9"
+   "sha256": "dad614e49cbb807bd28e3c813304e785a3e51cb9a4c1e1fe618fac03dda6449c"
+  },
+  {
+   "path": "src/build/c-tracker.js",
+   "type": "file",
+   "size": 1188,
+   "mode": "0o644",
+   "sha256": "aa03c7118dcd897523121b889cbefb209ab77dc21f4694b14c548d2d6a933a5d"
   },
   {
    "path": "src/build/c-types.js",
@@ -1420,6 +4710,13 @@
    "size": 3224,
    "mode": "0o644",
    "sha256": "b62bdb319da1f53fc3cdd928d6f60b36917aacc766f80583f1efa22707c2c2e0"
+  },
+  {
+   "path": "src/build/c-units.js",
+   "type": "file",
+   "size": 1112,
+   "mode": "0o644",
+   "sha256": "538d4c4247aec19e30f784a75ef53cbd887ccbcb6d81fa233bd9d40142e271a9"
   },
   {
    "path": "src/build/c-wram.js",
@@ -1515,23 +4812,23 @@
   {
    "path": "src/debug/c-checks.js",
    "type": "file",
-   "size": 2447,
+   "size": 2997,
    "mode": "0o644",
-   "sha256": "aa2cdb50dffc81d15faf761097316c990dec9387bedf01c762a2e00757b6f1a6"
+   "sha256": "fc0a56355f4e2dd5237b619fc73e0950d8f00b6745e55b357c0def09b96cc932"
   },
   {
    "path": "src/debug/c-symbols.js",
    "type": "file",
-   "size": 9701,
+   "size": 15530,
    "mode": "0o644",
-   "sha256": "b6258c548f5e00751dcbbf40bd495876d58ddc14e9e0e2ef1b75c44566ab28ab"
+   "sha256": "a75b9f4c42fb68ba183bec21e83e81474b3fc819c7d13ca59e4022e86afa5ec5"
   },
   {
    "path": "src/debug/c-variable.js",
    "type": "file",
-   "size": 2587,
+   "size": 2816,
    "mode": "0o644",
-   "sha256": "e4370fb6d79abe2600ace8c7b5d69a206e1fd27ae6185f70b46338145e1745c8"
+   "sha256": "98a67c306bd35ef96748d318b2b341f485c2fb1952117612402c29264c090981"
   },
   {
    "path": "src/debug/debug-symbols.js",
@@ -1541,11 +4838,32 @@
    "sha256": "5fcb642fbed45ed3be9ef9196562b24d3920dd03031e86be8152eca555a3aa75"
   },
   {
+   "path": "src/debug/frame-memory.js",
+   "type": "file",
+   "size": 2622,
+   "mode": "0o644",
+   "sha256": "39444e025c54a550e0e60113f1efe6a3a39631f164c41c62a28e57dc8715ceef"
+  },
+  {
    "path": "src/debug/live-state.js",
    "type": "file",
    "size": 12469,
    "mode": "0o644",
    "sha256": "7dfc09f9835287be52a5ead452c6d0b5adef9a121aed3c3fa382ab35b39bc5e4"
+  },
+  {
+   "path": "src/debug/overlay.js",
+   "type": "file",
+   "size": 3121,
+   "mode": "0o644",
+   "sha256": "e5b738223f765fbb4ef53cdb305a37fc93e5effa702a0442644b4efb61d9e64b"
+  },
+  {
+   "path": "src/debug/screen.js",
+   "type": "file",
+   "size": 3747,
+   "mode": "0o644",
+   "sha256": "b257d905555959069234f88eb7b9b43fde643997e0606327c6e64503009893a6"
   },
   {
    "path": "src/debug/source-debug-artifacts.js",
@@ -1578,9 +4896,16 @@
   {
    "path": "src/debug/step-watch.js",
    "type": "file",
-   "size": 6081,
+   "size": 6471,
    "mode": "0o644",
-   "sha256": "9be53968ecc2905be4954b112ebe8670e3bfd3b95edcc30bbb9abcdf635c76a7"
+   "sha256": "064b8fc81a069e2a14050b91ffaee0e7fbf5cbe87805236179e8fe71f4a23bfc"
+  },
+  {
+   "path": "src/debug/terrain-plane.js",
+   "type": "file",
+   "size": 2147,
+   "mode": "0o644",
+   "sha256": "47ec6cbe77502a289ac54674affd79968ad71afc499562a418754156362bb3eb"
   },
   {
    "path": "src/device/chromatic-devices.js",
@@ -1928,9 +5253,9 @@
   {
    "path": "src/emulator/emulator-answers.js",
    "type": "file",
-   "size": 11889,
+   "size": 11921,
    "mode": "0o644",
-   "sha256": "45651f840a7c7eaed4fceae61d154eb26d357929e64b717f4998037146385130"
+   "sha256": "2e6d78cb3611535b2892420e8d69ef564172fecc6ad544f1e503cae1ca3494c0"
   },
   {
    "path": "src/emulator/emulator-errors.js",
@@ -1942,9 +5267,9 @@
   {
    "path": "src/emulator/emulator-limits.js",
    "type": "file",
-   "size": 1333,
+   "size": 1740,
    "mode": "0o644",
-   "sha256": "db5d8f1feca5d93090ec811750908cf2bf675d88ab967edb9e2f24295a17934b"
+   "sha256": "505dd72851b0276949e625c6fc07af2eec9f76a19a45ef231c3ffda6f3488da0"
   },
   {
    "path": "src/emulator/emulator-paths.js",
@@ -1977,16 +5302,16 @@
   {
    "path": "src/emulator/emulator-session.js",
    "type": "file",
-   "size": 14499,
+   "size": 14516,
    "mode": "0o644",
-   "sha256": "50b76870ee5ee416978312767a6e5f994d7353b2438c595cec39f49641375022"
+   "sha256": "6e6bbf4e9fb31f2947e2820786ad161fc990d75b202b400fb846417f028922c8"
   },
   {
    "path": "src/emulator/emulator-validation.js",
    "type": "file",
-   "size": 15805,
+   "size": 17232,
    "mode": "0o644",
-   "sha256": "5672eb4ab86d177fa8a9468837f6b10e69936c032240202b79bd09936d8a6053"
+   "sha256": "b45778bd87c1c6cce9836fe5763978857e2b0040d14d51e7b7c68a65ea50a534"
   },
   {
    "path": "src/emulator/emulator-worker.js",
@@ -1998,9 +5323,9 @@
   {
    "path": "src/emulator/emulator.js",
    "type": "file",
-   "size": 22945,
+   "size": 22979,
    "mode": "0o644",
-   "sha256": "614cec4bd48e33797371efd0f652ec4e67b8263a60277a1352d8dc7017e06e64"
+   "sha256": "27c9a6a91df8c9a67eb5489a42fb90d4706e4f0abf02747363495957c3112025"
   },
   {
    "path": "src/emulator/playtest-errors.js",
@@ -2222,9 +5547,9 @@
   {
    "path": "src/platform.js",
    "type": "file",
-   "size": 2778,
+   "size": 2729,
    "mode": "0o644",
-   "sha256": "b5cf7551e905695790a273e3f230b3d56048eb63508222b8aa7a1308aa5caa8a"
+   "sha256": "e2664ee9fb3234b22252874f9353be6bb2a1af3c587f7da24a57fa3897038ead"
   },
   {
    "path": "src/preview/browser-files.js",
@@ -2339,6 +5664,13 @@
    "sha256": "73bf6be685970f07489aad2dcae74dd3ad6a4e0db140ec68a930930c519d27f8"
   },
   {
+   "path": "src/project/c-conversion.js",
+   "type": "file",
+   "size": 7510,
+   "mode": "0o644",
+   "sha256": "91fc6936dbb7184dc8332a3459cf6ad25380bc9fbbf90f22f53d8e2fb8885f4f"
+  },
+  {
    "path": "src/project/inventory.js",
    "type": "file",
    "size": 7999,
@@ -2376,9 +5708,9 @@
   {
    "path": "src/project/project-creation.js",
    "type": "file",
-   "size": 10878,
+   "size": 12470,
    "mode": "0o644",
-   "sha256": "b4d7b29b9b57ab1069f2a4b659e4aace6432edc616da65d6da515a52e6c4ad04"
+   "sha256": "33058a5436a22a3c33a43eb844d6ab82250eef0d606e7a86034ec28036a57b16"
   },
   {
    "path": "src/project/project-descriptor.js",
@@ -2432,9 +5764,9 @@
   {
    "path": "src/project/project-session.js",
    "type": "file",
-   "size": 23015,
+   "size": 22493,
    "mode": "0o644",
-   "sha256": "8db6f409610fedb62bec675dd87ffd9c63d71d5e13d1e20b79579f9a7f0e3925"
+   "sha256": "7c7a0ff923f9d98d96ba5c57dfe74408bc96dbdae15790d3c9f4c35618be445a"
   },
   {
    "path": "src/project/project-snapshot.js",
@@ -2446,9 +5778,9 @@
   {
    "path": "src/project/project-summary.js",
    "type": "file",
-   "size": 6263,
+   "size": 4853,
    "mode": "0o644",
-   "sha256": "f14185a776d6cd8d76a681552ce5cc181e1e6fdcead313ca99fbd2ca5d4f898e"
+   "sha256": "473c386e37e158723bb55feb6f5415da0e8b197f324c04f2566ac2d4e06a4838"
   },
   {
    "path": "src/project/project-tree-watcher.js",
@@ -2521,6 +5853,13 @@
    "sha256": "ac074307f1c68a2abdc0aa6b6353e9430c3c5ba6bfa01994a87da259fa1ecc79"
   },
   {
+   "path": "src/shared/runtime.js",
+   "type": "file",
+   "size": 156,
+   "mode": "0o644",
+   "sha256": "db136a19c594b58e1edb4dd5ae85b38c16c3315309911a73a0e84422e101e0cb"
+  },
+  {
    "path": "src/shared/values.js",
    "type": "file",
    "size": 1549,
@@ -2586,9 +5925,23 @@
   {
    "path": "src/tool-domains/build.js",
    "type": "file",
-   "size": 14736,
+   "size": 16470,
    "mode": "0o644",
-   "sha256": "8ccaa6a146a9f14cd3fb6c2902002db08e1f1ec4efe1aeadef20df4480ba87a9"
+   "sha256": "4f947e62563f0c0648a144feb78ae4304d8e6f78055a5177e7fedc519b3da08a"
+  },
+  {
+   "path": "src/tool-domains/check-failure.js",
+   "type": "file",
+   "size": 1968,
+   "mode": "0o644",
+   "sha256": "2faca30e5cd1048fb6cf474c3315a3e155caf70eebdce0236691344f5d9ffc25"
+  },
+  {
+   "path": "src/tool-domains/check-screens.js",
+   "type": "file",
+   "size": 1194,
+   "mode": "0o644",
+   "sha256": "9b2090d3d8784f681949518a74392836e35c50f91a251e5ed68586abfddb4279"
   },
   {
    "path": "src/tool-domains/chromatic.js",
@@ -2614,16 +5967,16 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 9815,
+   "size": 15648,
    "mode": "0o644",
-   "sha256": "65aef6a16fa1e2ba80a5f9fa62edee861a69b98eb7859d224ce8214f1db0b9a1"
+   "sha256": "9394c16b776e6a177c9dd5c5667f57bbc54052d5f5dbca9773a1ad0e9d644185"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",
    "type": "file",
-   "size": 11774,
-   "mode": "0o644",
-   "sha256": "66a7b70c5dc13243700908fd833951e90d200e40aed04118aa65483d3cd8eb06"
+   "size": 14882,
+   "mode": "0o600",
+   "sha256": "7da7e5efd73431d77bdf49be1a1020fe946d32021f44382f71bc536889ffde69"
   },
   {
    "path": "src/tool-domains/emulator-smoke.js",
@@ -2635,23 +5988,51 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 27909,
+   "size": 26663,
    "mode": "0o644",
-   "sha256": "dfae31d40c70d4dddc5b5c649882ee880be5266a58b9f9978077e7d1945c8ef4"
+   "sha256": "79bb9b532b94c75be4f4a7911c0c116d6e2d75455d3ea09bceb4fb50001b0a49"
   },
   {
    "path": "src/tool-domains/game-goals.js",
    "type": "file",
-   "size": 7534,
+   "size": 11186,
    "mode": "0o644",
-   "sha256": "47af9cf15173ba18c914d1345cd5026cbbe07da71bb6a010c61bf0277c938d07"
+   "sha256": "6a17577247425cb00c7607cc275adce4a7b8bb871c04079396030771ba008238"
+  },
+  {
+   "path": "src/tool-domains/game-milestones.js",
+   "type": "file",
+   "size": 3698,
+   "mode": "0o644",
+   "sha256": "ec9e1c7e2b077241df80396f886d8e246d59c18ac8d2a382a8e0d9e86d4adfa6"
+  },
+  {
+   "path": "src/tool-domains/game-proofs.js",
+   "type": "file",
+   "size": 12377,
+   "mode": "0o644",
+   "sha256": "eed30a51d511ba6bd15db7c6f8405fb245b3e9ea7949686b52c681c3da6036e0"
+  },
+  {
+   "path": "src/tool-domains/game-studies.js",
+   "type": "file",
+   "size": 11728,
+   "mode": "0o644",
+   "sha256": "6dd671e55c1efe058f34a98b82908f24964058c37327b478e54a2e2ee3c2a948"
   },
   {
    "path": "src/tool-domains/game-verification.js",
    "type": "file",
-   "size": 3456,
+   "size": 3906,
    "mode": "0o644",
-   "sha256": "387828337d9ed3c5a794e9cdf6969844fbcc257666acb2c0c2d2f3deaae20243"
+   "sha256": "b4d57743d1bf3ad287c149cf6d34336a15b16675e4615983e7c0481cff612a7f"
+  },
+  {
+   "path": "src/tool-domains/game-views.js",
+   "type": "file",
+   "size": 5249,
+   "mode": "0o644",
+   "sha256": "e6068395880ca68b0f30ab121f2ad79d570d5167eaf15e820d9b44bc2eebf0da"
   },
   {
    "path": "src/tool-domains/graphics-schemas.js",
@@ -2670,16 +6051,16 @@
   {
    "path": "src/tool-domains/input-sequence.js",
    "type": "file",
-   "size": 810,
+   "size": 1563,
    "mode": "0o644",
-   "sha256": "8f435fa456a2683535a81f188de67db0635ba572c0372163e4543f81c65df153"
+   "sha256": "c86f94d9944fb34904783bf42a848a57b28913844388ba28dc4726f00733c1b0"
   },
   {
    "path": "src/tool-domains/input-test.js",
    "type": "file",
-   "size": 2957,
+   "size": 3180,
    "mode": "0o644",
-   "sha256": "206c03b89c2a14c2abde338d5a9d6c87e96a05e36365d3f212e41970961ce0fb"
+   "sha256": "c93221d65bffc92b3471f9cf1516448c5408d480378c755002cdfe5b6d3b5c4d"
   },
   {
    "path": "src/tool-domains/palettes-scenes.js",
@@ -2691,9 +6072,9 @@
   {
    "path": "src/tool-domains/play-feedback.js",
    "type": "file",
-   "size": 3390,
-   "mode": "0o644",
-   "sha256": "600565860d7889bc9af6847184f4382596093f1a47b90584baf304996bb38729"
+   "size": 6058,
+   "mode": "0o600",
+   "sha256": "54d8171f36cf0ac7b5be570df252d412092c75af3955872037279decd7f5ede5"
   },
   {
    "path": "src/tool-domains/playtest.js",
@@ -2701,6 +6082,13 @@
    "size": 21912,
    "mode": "0o644",
    "sha256": "cb6a84aba620842dad4857ec9824a4bcbc135fc1f3ca2d4b2ed13ec5031ae33a"
+  },
+  {
+   "path": "src/tool-domains/regression.js",
+   "type": "file",
+   "size": 2109,
+   "mode": "0o644",
+   "sha256": "69f532c3bce046d5cf7df42b518df87cddf8051971b5c056ed6743c55e2dfcef"
   },
   {
    "path": "src/tool-domains/replay-verdict.js",
@@ -2717,18 +6105,25 @@
    "sha256": "877a9dbfbabf1e3170abd896011927a352fe7dc46541e5669537999461209b4b"
   },
   {
+   "path": "src/tool-domains/route-file.js",
+   "type": "file",
+   "size": 6092,
+   "mode": "0o644",
+   "sha256": "ea1c9aaa2ce480db48fb125a764869c6ed8cf98fb1cc7d2a7f54261f70b06308"
+  },
+  {
    "path": "src/tool-domains/saved-routes.js",
    "type": "file",
-   "size": 14553,
+   "size": 13822,
    "mode": "0o644",
-   "sha256": "0bb75732dc16550dd12f8ac0117aa466462ba998eadf3fc85d58c9dc179155de"
+   "sha256": "f21e8f29543d1078abfa8c054dfd12589db066c45516476ba9cbb70d6aa7434b"
   },
   {
    "path": "src/tool-domains/schemas.js",
    "type": "file",
-   "size": 2699,
+   "size": 3596,
    "mode": "0o644",
-   "sha256": "d7e96e65862e0fb29a33882fc50a02f4ca50e475e89229d71255e513a032ecac"
+   "sha256": "8678990016df8868f5e4552938a4d93b238c2d434da965bb7929cf6434b5bd35"
   },
   {
    "path": "src/tool-domains/screen-layout.js",
@@ -2759,6 +6154,13 @@
    "sha256": "f0865246ebcb2af1b30da762dd83dd5774574dbece8ecaacf40665b363c3fb8c"
   },
   {
+   "path": "src/tool-domains/synchronized-steps.js",
+   "type": "file",
+   "size": 4809,
+   "mode": "0o644",
+   "sha256": "b8a07d28afdbc4378624f08c8dcf9e3e8ad596186c23d6945d4a3b46d8a9251b"
+  },
+  {
    "path": "src/tool-domains/tilemap.js",
    "type": "file",
    "size": 3783,
@@ -2768,9 +6170,9 @@
   {
    "path": "src/tool-domains/trial-plan.js",
    "type": "file",
-   "size": 12632,
+   "size": 12721,
    "mode": "0o644",
-   "sha256": "e8683bb1abc54b9e27cce3aba89f3ae8417252965d80a89ea48b3eb502727c5a"
+   "sha256": "1e5a0d38a34840a1ce5438196f578767e5179e41fd2b67f74eb3cf022a4cfa2d"
   },
   {
    "path": "src/tool-domains/trial-report.js",

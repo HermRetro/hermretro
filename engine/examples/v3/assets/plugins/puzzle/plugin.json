@@ -1,0 +1,36 @@
+{
+  "id": "puzzle",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Link pressure plates, switches and timed logic to gates.",
+  "example": "g.room(\"gate\",[\"..X..\"]); g.player(); g.puzzle.signal(\"power\",\"held & J_B\"); g.puzzle.gate(\"shutter\",\"power\",at=\"X\")",
+  "keywords": [
+    "pressure",
+    "plate",
+    "lever",
+    "switch",
+    "crate",
+    "puzzle",
+    "circuit",
+    "timer",
+    "signal",
+    "latch",
+    "trigger",
+    "gate",
+    "lock",
+    "connect",
+    "toggle"
+  ],
+  "hooks": [
+    "enter",
+    "after_collision"
+  ],
+  "requires": [
+    "machine"
+  ],
+  "order": 20,
+  "type": "world",
+  "checks": [
+    "g.check(\"demo\", \"b:6\", shutter=1, power=1)"
+  ]
+}

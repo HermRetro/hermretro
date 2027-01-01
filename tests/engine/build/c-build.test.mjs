@@ -20,6 +20,7 @@ import {
   standInToolchain,
 } from "../c-game-fixture.mjs";
 
+import { stageTracker } from "../../../engine/src/build/c-tracker.js";
 import { stageCSources } from "../../../engine/src/build/c-sources.js";
 import { sharedBuildEnvironment } from "../../../engine/src/build/build-directories.js";
 
@@ -350,6 +351,31 @@ test("a build folder that links out of the game is refused before anything is st
   await assert.rejects(game.build({ outputPath: "out/game.gbc" }), /resolves outside the project root/);
   assert.deepEqual(await readdir(outside), []);
   assert.deepEqual(await game.calls(), []);
+});
+
+test("tracker builds use only the selected compiler's driver on each supported layout", async (t) => {
+  const { root, toolchainRoot } = await cGame(t);
+  const staging = path.join(root, "staged");
+  const install = async (folder) => {
+    const dir = path.join(toolchainRoot, ".local", folder, "appData/engine/gbvm/lib");
+    await mkdir(dir, { recursive: true });
+    return path.join(dir, "hUGEDriver.lib");
+  };
+  await writeFile(path.join(root, "hUGEDriver.lib"), "project");
+  await assert.rejects(stageTracker(toolchainRoot, staging), { code: "TOOLCHAIN_UNAVAILABLE" });
+  const mac = await install("apps/GB Studio.app/Contents/Resources/app");
+  await writeFile(mac, "application");
+  const driver = async () => {
+    assert.deepEqual(await stageTracker(toolchainRoot, staging), ["-Wl-kbuild", "-Wl-lhUGEDriver.lib"]);
+    return readFile(path.join(staging, "build/hUGEDriver.lib"), "utf8");
+  };
+  assert.equal(await driver(), "application");
+  const vendor = await install("vendor/gb-studio");
+  await symlink(path.join(root, "hUGEDriver.lib"), vendor);
+  await assert.rejects(stageTracker(toolchainRoot, staging), /outside|escapes/);
+  await rm(vendor);
+  await writeFile(vendor, "packaged");
+  assert.equal(await driver(), "packaged");
 });
 
 test("a toolchain without lcc is refused", async (t) => {

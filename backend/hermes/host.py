@@ -19,7 +19,7 @@ from pathlib import Path
 from .. import build, game, library, runs
 from ..system import engines, paths, profiles
 from ..toolchain import recorder
-from . import api as hermes_api, chat_state, contracts, results, workflow
+from . import api as hermes_api, build_options, chat_state, contracts, results, workflow
 
 # try_connect is used by the feature modules as host.try_connect, so a test's patch here reaches them.
 from ..broker import (
@@ -324,10 +324,13 @@ def _with_guidance(context: str | None, conversation_id: str, session_id: str) -
 
 
 def make_tool_handler(ctx, tool: dict):
+    from . import project_feedback
+
     original = tool["name"]
     name = contracts.hermes_name(original)
 
     def handler(args: dict, **kwargs) -> object:
+        options = build_options.BuildOptions()
         conversation_id = str(kwargs.get("conversation_id") or "")
         session_id = str(kwargs.get("session_id") or "")
         try:
@@ -342,22 +345,15 @@ def make_tool_handler(ctx, tool: dict):
                 # The broker reads an operations file only from the project or this profile's scratch folder.
                 scratch = hermes_api.scratch_dir()
                 policy["scratch_dir"] = str(scratch) if scratch else None
-            replay = False
-            if original == "rom_build" and "replayChecks" in args:
-                args = args.copy()
-                replay = args.pop("replayChecks")
-                if type(replay) is not bool or (replay and ("sourcePath" in args or "projectPath" in args)):
-                    return json.dumps(
-                        {
-                            "error": "Use boolean replayChecks only for the selected game.",
-                            "dispatched": False,
-                            "code": "INVALID_ARGUMENTS",
-                            "nextStep": "Omit sourcePath and projectPath for replay, or omit replayChecks.",
-                        }
-                    )
+            if original == "rom_build":
+                args, options = build_options.prepare(args, policy, conversation_id, session_id)
             response, context = engine_call(original, args, kwargs, policy)
-            extra = _build_extra(response, args, conversation_id, session_id) if original == "rom_build" else None
-            if replay:
+            extra = (
+                project_feedback.after_build(response, args, conversation_id, session_id)
+                if original == "rom_build"
+                else None
+            )
+            if options.replay:
                 from .playtesting import with_replay
 
                 extra = with_replay(response, kwargs, extra)
@@ -368,22 +364,32 @@ def make_tool_handler(ctx, tool: dict):
                             session_id, conversation_id, lambda: chat_project(conversation_id, session_id)
                         )
                         context = _with_guidance(note, conversation_id, session_id)
-            if original == "project_inspect" and args.get("summary") and not is_child(session_id):
-                extra = _summary_extra(response, conversation_id, session_id)
+            created = original == "project_create" and args.get("select")
+            if not is_child(session_id) and (
+                (original == "project_inspect" and args.get("summary"))
+                or (created and engines.of(response.get("engine")).game_plugins)
+            ):
+                extra = project_feedback.summary(response, conversation_id, session_id)
             preview = (response.get("result") or {}).get("desktopPreview") if original == "web_preview" else None
             if preview and response.get("nativeChat") and not is_child(session_id):
                 extra = {"desktopPreview": preview}
                 hermes_api.broadcast("preview", {})  # A wake-up only. Each window checks its own Build conversation.
+            if options.conversion is not None:
+                if not response.get("ok") or response.get("denied"):
+                    return options.failure(json.loads(_deliver(response, name, context)))
+                extra = {**(extra or {}), "conversion": options.conversion}
             return _deliver(response, name, context, extra)
+        except build_options.Refused as error:
+            return json.dumps(error.payload)
         except OtherCopyBusy as error:
-            return json.dumps(other_copy_busy(error, conversation_id, session_id))
+            return options.failure(other_copy_busy(error, conversation_id, session_id))
         except BrokerRestarting as error:
-            return json.dumps(broker_restarting(error))
+            return options.failure(broker_restarting(error))
         except BrokerUnavailable as error:
-            return json.dumps(broker_unavailable(error))
+            return options.failure(broker_unavailable(error))
         except Exception as error:  # a handler must never raise
             logger.exception("Chromatic tool %s failed in the host adapter", name)
-            return json.dumps(
+            return options.failure(
                 {
                     "error": f"hermretro adapter error: {type(error).__name__}: {error}",
                     "code": "ADAPTER_ERROR",
@@ -392,37 +398,6 @@ def make_tool_handler(ctx, tool: dict):
             )
 
     return handler
-
-
-def _summary_extra(response: dict, conversation_id: str, session_id: str) -> dict | None:
-    try:
-        result = response.get("result") or {}
-        root = (result.get("structuredContent") or {}).get("projectRoot")
-        if root and root == chat_project(conversation_id, session_id):
-            checks = build.pipeline.check_summary(Path(root))
-            return {"testPlan": checks} if checks else None
-    except Exception:
-        logger.debug("hermretro: could not summarize the test plan", exc_info=True)
-    return None
-
-
-def _build_extra(response: dict, args: dict, conversation_id: str, session_id: str) -> dict | None:
-    """The test plan's checks whose results this build left on an earlier ROM. Never raises: the build has already
-    run."""
-    if response.get("nativeChat"):
-        return None
-    try:
-        result = response.get("result") if response.get("ok") else None
-        structured = (result or {}).get("structuredContent")
-        if not isinstance(structured, dict) or result.get("isError") or structured.get("success") is not True:
-            return None
-        root = structured.get("projectRoot") or chat_project(conversation_id, session_id)
-        built = game.project.built_rom_sha256(structured)
-        left = build.pipeline.after_build(Path(root), args, built) if isinstance(root, str) and root else None
-        return {"testPlan": left} if left else None
-    except Exception:
-        logger.debug("hermretro: could not read the test plan after a build", exc_info=True)
-        return None
 
 
 def broker_restarting(error: BrokerRestarting) -> dict:

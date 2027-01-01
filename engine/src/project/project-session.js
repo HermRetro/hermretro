@@ -1,3 +1,4 @@
+import { editableRuntime } from "../shared/runtime.js";
 import { offered } from "../shared/offered.js";
 import { lstat, mkdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
@@ -5,6 +6,7 @@ import { discoverProject } from "./project.js";
 import { ProjectWorldIndex } from "../world/project-world-index.js";
 import { assertSafePlatformPath } from "../platform.js";
 import { ENGINE_ROOT } from "../engine-root.js";
+import { readRegularBytes } from "../build/build-paths.js";
 import { GameStudioProjectError } from "./project-error.js";
 import { descriptorsIn, isDescriptor } from "./project-descriptor.js";
 import {
@@ -18,24 +20,14 @@ import {
   cleanupCreatedEntries,
   assertCompleteCreation,
   copyTrustedTemplate,
-  starterOverrides,
+  creationTemplate,
   GARDEN_TEMPLATE,
 } from "./project-creation.js";
 export const BLANK_PROJECT_GAME_TYPES = ["TOPDOWN", "PLATFORM", "ADVENTURE", "SHMUP", "POINTNCLICK"];
 export const BLANK_PROJECT_COLOR_MODES = ["mono", "mixed", "color"];
 export const PROJECT_TEMPLATES = ["starter", "c"];
-const BUNDLED_PROJECTS = [...PROJECT_TEMPLATES, "v2", "v2-bare"];
+const BUNDLED_PROJECTS = [...PROJECT_TEMPLATES, "v2", "v2-bare", "v3"];
 const BUNDLED_TEMPLATES = [...BUNDLED_PROJECTS, GARDEN_TEMPLATE];
-const EMPTY_GAME = `#pragma bank 255
-#include "core.h"
-
-#ifndef HR_STUDIO
-void game(void) BANKED {
-    fade(4);
-    for (;;) frame();
-}
-#endif
-`;
 
 export class ProjectSession {
   runtimeRoot;
@@ -189,43 +181,20 @@ export class ProjectSession {
           "The project author must be a non-empty string when provided.",
         );
       }
-      const v2 = input.template === "c" && runtimeVersion === 2;
-      if (foundation !== undefined && (!v2 || !["bare", "runtime"].includes(foundation))) {
-        throw new GameStudioProjectError("INVALID_INPUT", "Use bare or runtime for a V2 C project.");
+      const runtime = input.template === "c" && editableRuntime(runtimeVersion);
+      if (foundation !== undefined && (!runtime || !["bare", "runtime"].includes(foundation))) {
+        throw new GameStudioProjectError("INVALID_INPUT", "Use bare or runtime for an editable C project.");
       }
-      const folder = v2 ? (foundation === "bare" ? "v2-bare" : "v2") : input.template;
-      const template = path.join(this.runtimeRoot, "examples", folder);
-      let templateDetails;
-      try {
-        templateDetails = await lstat(template);
-      } catch (error) {
-        if (isMissing(error)) {
-          throw new GameStudioProjectError(
-            "PROJECT_NOT_FOUND",
-            `The trusted ${input.template} template does not exist: ${template}`,
-            template,
-          );
-        }
-        throw error;
-      }
-      if (
-        templateDetails.isSymbolicLink() ||
-        !templateDetails.isDirectory() ||
-        (await realpath(template)) !== template
-      ) {
-        throw new GameStudioProjectError(
-          "UNSAFE_SYMLINK",
-          `The trusted ${input.template} template must be a real directory: ${template}`,
-          template,
-        );
-      }
-      const overrides = input.template === "starter" ? await starterOverrides(template, blank) : new Map();
-      if (foundation === "runtime")
-        overrides.set(path.join(template, "src", "main.c"), { bytes: Buffer.from(EMPTY_GAME) });
+      const { template, overrides } = await creationTemplate(this.runtimeRoot, input.template, {
+        blank,
+        version: runtime ? runtimeVersion : undefined,
+        foundation,
+      });
       const destination = await this.#resolveNewDestination(input.destinationPath);
       const templateProject = await this.#discoverBounded(template, template);
       const descriptor = {
         ...templateProject.descriptor,
+        ...(runtime && { hermretro: runtimeVersion }),
         name: input.name.trim(),
         author: input.author !== undefined ? input.author.trim() : "",
       };
@@ -244,6 +213,14 @@ export class ProjectSession {
       }
       await rememberCreatedDirectory(destination, createdEntries);
       await copyTrustedTemplate(template, destination, templateProject.projectPath, createdEntries, overrides);
+      if (runtimeVersion === 3 && foundation === "bare") {
+        const header = path.join(this.runtimeRoot, "examples", "v3", "src", "coordinates.h");
+        await writeCreatedFile(
+          path.join(destination, "src", "coordinates.h"),
+          await readRegularBytes(header, 8192, "coordinates.h"),
+          createdEntries,
+        );
+      }
       await writeCreatedFile(
         path.join(destination, path.basename(templateProject.projectPath)),
         `${JSON.stringify(descriptor, null, 2)}\n`,

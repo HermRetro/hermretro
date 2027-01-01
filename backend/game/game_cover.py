@@ -308,8 +308,8 @@ def copied_asset(root: Path, cover: Path) -> str | None:
 
 def _copy_problem(name: str) -> str:
     return (
-        f"The cover is an unchanged copy of {name}. Draw cover art for it: the main character and the "
-        "game's title on a scene from the game."
+        f"The cover is an unchanged copy of {name}. Draw distinct cover art with the title and main character. "
+        "Save it as art/cover.png outside assets/. Renaming a copy will still fail."
     )
 
 

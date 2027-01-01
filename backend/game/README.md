@@ -72,7 +72,8 @@ Which title the user sees: the card's `title` (the project's `game.json`, set by
 ## The game's ROM
 
 Every project build writes one ROM chosen by `project.canonical_rom(root)`. A monochrome GB Studio project
-or a standalone C game targeting `dmg` writes `build/game.gb`. Other games write `build/game.gbc`.
+or a C game targeting `dmg` writes `build/game.gb`. A V3 project with automatic color settings uses the
+target in the last conversion. Other games write `build/game.gbc`.
 The broker sets `chromatic_rom_build`'s `outputPath` to it and refuses any other (`game_rom_arguments` in
 `backend/broker/dispatch.py`, code `ROM_PATH`). In a new ModRetro Build It chat the first `sourcePath` build
 stores its recipe in `gbdk.json`. Once a game is selected, `sourcePath` builds a separate test ROM.

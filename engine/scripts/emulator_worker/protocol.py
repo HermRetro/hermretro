@@ -13,6 +13,8 @@ from typing import Any
 MAX_FRAMES = 3_600
 MAX_STEP_SAMPLES = 8
 MAX_STEP_INPUTS = 64
+MAX_V3_CHECK_STEPS = 16
+MAX_V3_STEP_FIELDS = 16
 MAX_INSPECTION_BYTES = 2048
 MAX_WATCH_PROBES = 24
 MAX_WATCH_STOPS = 8
@@ -64,6 +66,7 @@ MEMORY_REGIONS = {
     "oam": (0xFE00, 0xA0),
     "hram": (0xFF80, 0x7F),
     "sram": (0xA000, 0x2000),
+    "lcdc": (0xFF40, 1),
 }
 CARTRIDGE_RAM_KIB = {0: 0, 1: 2, 2: 8, 3: 32, 4: 128, 5: 64}
 

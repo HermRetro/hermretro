@@ -126,13 +126,15 @@ GROUPS = {
 
 # Path: why the field accepts less than the others of its name and meaning (each of them accepts all it does).
 NARROWER = {
+    "emulator_input_test.within": "tests multiple press offsets up to 60 frames each. V3 single probes can wait 240",
+    "emulator_replay.scale": "a replay may deliver multiple images. V3 enlarges only individual live frames beyond 4×",
     "emulator_step.route[].inputs": "a route samples each endpoint automatically, with no per-input sample flag",
     "emulator_step.route[].expect": "a live endpoint has no recording to compare frames against",
     "script_transition.target": "names no event: a transition is inserted, not an edit of one",
     "asset_import.assets[].sprite": "a batch item imports with a profile, never from native metadata",
     "music_compose.sections[].name": "a section label, at most 32 characters",
     "emulator_inspect.limit": "OAM has 40 objects",
-    "emulator_step.watch.variableNames": "a step watches 1 to 8 variables after every frame, beside its until conditions",
+    "emulator_step.watch.variableNames": "a step watches 1 to 16 variables after every frame, beside its until conditions",
     "emulator_recording.limit": "an export's page of actions, at most 128",
     "tilemap_inspect.limit": "a page of a tilemap's cells, at most 128",
     "dialogue_update.text": "stores at most 10,000 characters a text; dialogue_analyze and dialogue_preview read 20,000",

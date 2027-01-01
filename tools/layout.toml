@@ -5,6 +5,7 @@
 "AGENTS.md" = "Rules and commands for contributors and agents"
 "THIRD_PARTY_NOTICES.md" = "Notices for the engine (started from ModRetro's) and the vendored player"
 "engine/CHANGES.md" = "where the engine came from and how to read hermretro's changes to it"
+"engine/V3.md" = "Source map and extension guide for the V3 runtime"
 "backend/*/README.md" = "Each backend feature: what it does, adds and exposes, where its tests are"
 "page/app/README.md" = "The page shell"
 "page/core/README.md" = "The plumbing pages, areas and the shell share"

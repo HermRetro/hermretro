@@ -11,11 +11,12 @@ from ..game import descriptors, ownership
 from ..system import capture_staging, engines, file_identity, paths
 from . import source_files
 
-__all__ = ["allowed", "draft_source", "project_paths", "read_route"]
+__all__ = ["allowed", "draft_source", "optional_files", "project_paths", "read_route"]
 
 PRIVATE = frozenset({".hermretro", ".git", ".hg", ".svn"})
 MANAGED = frozenset({"build", "license", "game.json"})
 SCRIPT_FOLDERS = frozenset({"src", "art", "scratch", "assets", "docs", "plugins"})
+GBDK_HEADERS = frozenset({"gb.h", "cgb.h", "hardware.h", "metasprites.h"})
 
 
 def _single_file(info: os.stat_result) -> bool:
@@ -153,6 +154,27 @@ def allowed(root: Path, engine: str, value: str, *, write=False, directory=False
     return True
 
 
+def optional_files(access) -> dict[str, list[str]]:
+    """Describe only known text inputs in this game. Never offer to create a protected path."""
+    if not access.root or access.workspace or access.child or not engines.of(access.engine).game_plugins:
+        return {}
+    files = {}
+    for name in ("README.md", "play-routes.json", "docs/game/TEST-PLAN.md"):
+        path = access.root / name
+        try:
+            if not access.writable(str(path)):
+                continue
+            if access.readable(str(path)):
+                files.setdefault("readBeforeReplacing", []).append(name)
+            else:
+                path.lstat()
+        except FileNotFoundError:
+            files.setdefault("absentOptionalFiles", []).append(name)
+        except OSError:
+            continue
+    return files
+
+
 @contextmanager
 def _search_directory(folder: Path):
     """Open a queued directory without following a link in any component."""
@@ -205,6 +227,20 @@ def searchable(root: Path, engine: str, value: str, *, root_stamp: list[int] | N
         return root.resolve() == root and all(file_identity.stamp(p.lstat()) == stamp for p, stamp in stamps.items())
     except OSError:
         return False
+
+
+def gbdk_header(name: str) -> Path | None:
+    """Resolve a public header by basename. Only the configured setup root may point to a cache."""
+    if name not in GBDK_HEADERS:
+        return None
+    try:
+        home = paths.setup_root().resolve(strict=True)
+        path = home / "toolchain/.local/gbdk/include/gb" / name
+        if path.resolve(strict=True) == path and ordinary(path):
+            return path
+    except (OSError, RuntimeError, ValueError):
+        pass
+    return None
 
 
 def _studio_entry(value: str, *, directory=False) -> bool:

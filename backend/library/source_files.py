@@ -1,5 +1,6 @@
 """Pinned, single-link file access shared by project helpers and component copies."""
 
+import errno
 import hashlib
 import os
 import secrets
@@ -18,14 +19,22 @@ def read(path: Path, limit=MAX_FILE) -> bytes:
 
 def _read_at(folder, name, limit=MAX_FILE):
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-    with os.fdopen(os.open(name, flags, dir_fd=folder), "rb") as stream:
-        info = os.fstat(stream.fileno())
+    fd = os.open(name, flags, dir_fd=folder)
+    try:
+        info = os.fstat(fd)
+        # Plugin discovery descends into directories. fdopen would reject one
+        # before taking ownership of the descriptor.
+        if stat.S_ISDIR(info.st_mode):
+            raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), name)
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
             raise ValueError("Expected an ordinary single-link file within the size limit.")
-        data = stream.read(limit + 1)
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            data = stream.read(limit + 1)
         if len(data) > limit:
             raise ValueError("A project file grew during the copy.")
         return data
+    finally:
+        os.close(fd)
 
 
 def write(path, data, original=None):
@@ -58,3 +67,35 @@ def remove(path, expected):
         except Exception:
             safe_io.rename_unoccupied(temporary, path.name, source_dir=folder, target_dir=folder)
             raise
+
+
+def _change(path, previous, replacement):
+    if replacement is None:
+        remove(path, previous)
+    else:
+        write(path, replacement, hashlib.sha256(previous).digest() if previous is not None else None)
+
+
+def apply_changes(changes):
+    """Apply ordered (path, previous, replacement) edits, rolling back only our own bytes.
+
+    A missing file is None. Every operation checks its expected contents, including
+    when undoing a write. Concurrent changes survive rollback and are reported.
+    """
+    done = []
+    try:
+        for path, previous, replacement in changes:
+            if previous != replacement:
+                _change(path, previous, replacement)
+                done.append((path, replacement, previous))
+    except Exception as error:
+        failures = []
+        for path, written, original in reversed(done):
+            try:
+                _change(path, written, original)
+            except (OSError, ValueError) as failure:
+                failures.append(f"{path.name} ({failure})")
+        if failures:
+            detail = ", ".join(failures[:5])
+            raise ValueError(f"{error}. Could not restore {detail}. Check these files before retrying.") from error
+        raise

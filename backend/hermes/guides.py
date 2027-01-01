@@ -46,6 +46,35 @@ def descriptions(engine):
     return labels
 
 
+def request(args, policy):
+    """Hermes can show plugin-qualified names. Resolve only this game's accessible guides."""
+    name = args.get("name") if isinstance(args, dict) else None
+    if not isinstance(name, str) or not engines.of(policy.engine).game_plugins:
+        return args
+    short = name.removeprefix("plugin:")
+    if name.startswith("plugin:") and short == engines.of(policy.engine).guide:
+        short = "hermretro:" + short
+    if not policy.guide(short):
+        return args
+    resolved = {**args, "name": short} if short != name else args
+    if short == "hermretro:pixel-art" and args.get("file_path") == "references/cover.md":
+        cover = {**resolved, "file_path": "references/workflow.md"}
+        if allowed(policy.engine, cover, policy.components, policy.mode):
+            return cover
+    return resolved
+
+
+def reference_hint(path, access):
+    """Suggest only accessible guide pages. Never look up the supplied external path."""
+    engine = engines.of(access.engine)
+    if not engine.game_plugins or ".." in path.parts or path.parts[-4:-1] != ("skills", engine.guide, "references"):
+        return None
+    page = {"name": f"hermretro:{engine.guide}", "file_path": f"references/{path.name}"}
+    if allowed(access.engine, page, access.components, access.mode):
+        return f'Use skill_view with name "{page["name"]}" and file_path "{page["file_path"]}".'
+    return None
+
+
 def allowed(engine, args, components=True, mode=None):
     if not isinstance(args, dict):
         return False
@@ -102,11 +131,15 @@ def guided_finish(text):
 def filter_view(guide, args, engine, components, mode=None):
     """Remove the host's unscoped sibling banner and index only readable pages."""
     skill = args["name"].partition(":")[2]
+    if engines.of(engine).game_plugins:
+        # This host path is outside the game. Keep the next lookup on skill_view.
+        guide.pop("skill_dir", None)
+        guide["name"] = args["name"]
     if isinstance(links := guide.get("linked_files"), dict):
         visible = {}
         for group, files in links.items():
-            if group == "templates" and skill == "c-game-development":
-                continue  # indexed by the quick reference, still readable individually
+            if (skill, group) in {("c-game-development", "templates"), ("engine-v3", "references")}:
+                continue  # The entry page routes to individual files. Avoid a second directory listing.
             pages = [p for p in files if allowed(engine, {**args, "file_path": p}, components, mode)]
             if pages:
                 visible[group] = pages

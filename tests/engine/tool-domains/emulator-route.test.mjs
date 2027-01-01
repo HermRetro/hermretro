@@ -178,3 +178,132 @@ test("short inputs validate every leg and combined budgets before playing", asyn
     assert.deepEqual(emulator.calls, []);
   }
 });
+
+test("live V3 routes check up to 16 endpoints and keep the final sample within the image budget", async () => {
+  const emulator = player();
+  const run = (route) => playStep(emulator, emulatorSchemas.emulatorStep.parse({ route }), undefined, undefined, { v3: true });
+  const route = Array.from({ length: 16 }, () => ({ inputs: "-:6", expect: { scene: "Results" } }));
+  assert.throws(() => run([...route, leg()]));
+  await assert.rejects(playStep(emulator, { route: Array(9).fill(leg()) }), /8 samples/);
+  await assert.rejects(run([...route.slice(0, 15), leg([], 3600)]), /3600 frames/);
+  assert.equal(emulator.calls.length, 0);
+  const { observation, watchResult } = await run(route);
+  assert.equal(watchResult.route.steps.length, 16);
+  assert.equal(watchResult.route.asserted, true);
+  assert.deepEqual(observation.samples.map((s) => s.inputIndex), [1, 3, 5, 7, 9, 11, 13, 15]);
+  assert.equal(observation.samples.at(-1).frame, observation.frame);
+  assert.equal(observation.recordingSpan.toActionIndex, 16);
+});
+
+test("V3 rejects two input sources before interpreting debug options", async () => {
+  const step = { inputs: "a:4 -:8" };
+  const options = { ...step, route: [step], debug: { variableNames: ["hits"] }, feedback: true };
+  await assert.rejects(playStep({}, options, undefined, {monitor:{}}, {v3:true}), /Omit top-level inputs.*Nothing advanced/);
+});
+
+test("one repeated V3 recipe executes once and preserves its assertion", async () => {
+  const emulator = player();
+  emulator.stepLiveState = async () => ({ variables: [{ name: "moves", value: 1 }] });
+  const play = (args) => playStep(emulator, emulatorSchemas.emulatorStep.parse(args), undefined, undefined, { v3: true });
+  const inputs = [{ buttons: ["a"], frames: 4 }, { buttons: [], frames: 8 }];
+  const leg = { inputs: "a:4 -:8", expect: { variables: { moves: 1 } } };
+  const route = [leg];
+  for (const bad of [
+    { route, inputs: "a:5 -:7" },
+    { route, inputs: "b:4 -:8" },
+    { route, inputs: [{ ...inputs[0], sample: true }, inputs[1]] },
+    { route, inputs, sampleCount: 2 },
+    { route, inputs, frames: 12 },
+    { route: [leg, leg], inputs },
+    { route: [{ ...leg, until: { variable: "moves", equals: 1 } }], inputs },
+  ]) await assert.rejects(play(bad), /Nothing advanced/);
+  assert.deepEqual(emulator.calls, []);
+  const { watchResult } = await play({ inputs, route, debug: { variableNames: ["moves"] } });
+  assert.equal(watchResult.route.asserted, true);
+  assert.deepEqual(emulator.calls, [{ inputs }]);
+  const mismatch = await play({ inputs, route: [{ ...leg, expect: { variables: { moves: 2 } } }] });
+  assert.equal(mismatch.watchResult.route.status, "stopped");
+  assert.match(mismatch.watchResult.route.steps[0].problem, /moves=2, observed 1/);
+  assert.equal(emulator.calls.length, 2);
+});
+
+test("V3 compares a repeated frame count without shortening any input or altering its samples", async () => {
+  const emulator = player();
+  const run = (args) => playStep(emulator, args, undefined, undefined, { v3: true });
+  await assert.rejects(
+    run({ inputs: "a:2 -:2 a:2 -:2 a:2 -:394", frames: 400 }),
+    /404 frames.*400.*Nothing advanced/,
+  );
+  await assert.rejects(run({ inputs: "a:2", frames: 3 }), /2 frames.*3/);
+  await assert.rejects(run({ inputs: "a:2", frames: 2, sampleCount: 0 }), /sample count/);
+  assert.deepEqual(emulator.calls, []);
+  const inputs = [{ buttons: ["a"], frames: 2, sample: true }, { buttons: [], frames: 4 }];
+  await run({ inputs, frames: 6 });
+  assert.deepEqual(emulator.calls, [{ inputs }]);
+});
+
+test("V3 preflights final selectors even on ordinary steps and shares the table with watch", async () => {
+  const emulator = player();
+  const run = (args) => playStep(emulator, args, undefined, undefined, { v3: true });
+  let lookups = 0;
+  emulator.stepSymbols = async () => {
+    lookups++;
+    return { variable(name) {
+      if (name === "missing") throw new Error("missing global");
+      return { name, symbol: name, address: 0xc000, length: 1, signed: false };
+    } };
+  };
+  const debug = { variableNames: ["hp"] };
+  for (const args of [{ frames: 0 }, { frames: 6 }, { inputs: "a:6" }, { inputs: "a:6", watch: debug }])
+    await assert.rejects(run({ ...args, debug: { variableNames: ["hp", "missing"] } }), /missing global/);
+  assert.equal(emulator.calls.length, 0);
+  const original = emulator.service.playStep;
+  emulator.service.playStep = async (...args) => ({ ...await original(...args), watch: { events: [] } });
+  await run({ inputs: "a:6", debug, watch: debug });
+  assert.equal(lookups, 5);
+  assert.equal(emulator.calls.length, 1);
+  // Legacy debugging still reports a refused read after the step.
+  emulator.stepLiveState = async () => ({ error: "missing" });
+  const result = await playStep(emulator, { inputs: "b:3", debug: { variableNames: ["missing"] } });
+  assert.equal(result.liveState.error, "missing");
+  assert.equal(emulator.calls.length, 2);
+});
+
+test("only V3 live routes allow 128 inputs across separately validated controller steps", async () => {
+  const batch = { inputs: "-:1 ".repeat(64) };
+  for (const probes of [undefined, { monitor: {} }]) {
+    const emulator = player();
+    const run = (route) => playStep(emulator, { route }, undefined, probes, { v3: true });
+    await assert.rejects(run([batch, batch, leg()]), /129\/128 inputs.*Nothing advanced/);
+    await assert.rejects(run([leg(), { inputs: "a:1 ".repeat(65) }]), /Step 1: .*1–64 inputs.*Nothing advanced/);
+    await assert.rejects(run([batch, { inputs: "wrong:1" }]), /Step 1: .*Nothing advanced/);
+    await assert.rejects(run([batch, leg([], 3537)]), /3601\/3600 frames/);
+    await assert.rejects(playStep(emulator, { route: [batch, leg()] }, undefined, probes), /64 inputs/);
+    assert.equal(emulator.calls.length, 0);
+    const result = await run([batch, batch]);
+    assert.equal(result.watchResult.route.status, "completed");
+    assert.deepEqual(emulator.calls.map(({ inputs }) => inputs.length), [64, 64]);
+  }
+});
+
+test("route watches merge in frame order, respect the total event cap, and include the failed leg", async () => {
+  const emulator = player();
+  emulator.stepSymbols = async () => ({
+    variable: (name) => ({ name, symbol: name, address: 0xc001, length: 1, signed: false }),
+  });
+  const play = emulator.service.playStep;
+  emulator.service.playStep = async (options, signal, plan) => {
+    assert.deepEqual(plan.logs, [0]);
+    const result = await play(options, signal, plan);
+    const events = Array.from({ length: 6 }, (_, i) => ({ frame: result.startFrame + i + 1, probe: 0, value: i }));
+    return { ...result, watch: { events } };
+  };
+  const route = [...Array(5).fill(leg()), { ...leg(), until: { variable: "age", equals: 99 } }, leg()];
+  const args = { route, watch: { variableNames: ["age"] } };
+  const { watchResult } = await playStep(emulator, args, undefined, undefined, { v3: true });
+  assert.equal(watchResult.route.status, "stopped");
+  assert.equal(watchResult.route.steps.length, 6);
+  assert.equal(watchResult.events.length, 32);
+  assert.equal(watchResult.eventsTruncated, true);
+  assert.deepEqual(watchResult.events.at(-1), { frame: 32, variable: "age", symbol: "age", value: 1 });
+});

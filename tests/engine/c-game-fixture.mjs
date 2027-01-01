@@ -29,7 +29,7 @@ export const MARK = (name) => `// Made by hermretro's graphics_to_c as ${name}.c
 const shellWord = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-async function temporaryFolder(t, prefix) {
+export async function temporaryFolder(t, prefix) {
   const folder = await realpath(await mkdtemp(path.join(tmpdir(), prefix)));
   t.after(() => rm(folder, { recursive: true, force: true }));
   return folder;
@@ -136,7 +136,7 @@ export async function assertNoStaging(root) {
 
 /** An engine server with `projectPath` selected and `toolchainRoot` as its toolchain; `call(name, input)` calls a tool
  * and gives its result. */
-export async function engineServer(t, projectPath, toolchainRoot) {
+export async function engineServer(t, projectPath, toolchainRoot, meta) {
   const previous = process.env.GB_STUDIO_TOOLCHAIN_ROOT;
   process.env.GB_STUDIO_TOOLCHAIN_ROOT = toolchainRoot;
   t.after(() => {
@@ -152,12 +152,12 @@ export async function engineServer(t, projectPath, toolchainRoot) {
     await client.close();
     await close();
   });
-  return (name, input = {}) => client.callTool({ name, arguments: input });
+  return (name, input = {}) => client.callTool({ name, arguments: input, _meta: meta });
 }
 
 /** A new C game made with project_create and selected: its folder, `call` (which fails the test on an error),
  * `attempt` (which gives the result as it is) and `write` (a file in the game). */
-export async function cStudio(t, name = "Art", meta) {
+export async function cStudio(t, name = "Art", meta, folder = temporaryFolder) {
   const { server, close } = createGbStudioServer();
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
@@ -173,7 +173,7 @@ export async function cStudio(t, name = "Art", meta) {
     assert.notEqual(result.isError, true, `${tool}: ${result.content[0]?.text}`);
     return result.structuredContent;
   };
-  const root = path.join(await temporaryFolder(t, "hermretro-real-c-"), name);
+  const root = path.join(await folder(t, "hermretro-real-c-"), name);
   await call("project_create", { name, template: "c", destinationPath: root, select: true });
   const write = async (file, content) => {
     await mkdir(path.dirname(path.join(root, file)), { recursive: true });

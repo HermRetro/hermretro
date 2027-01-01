@@ -10,7 +10,7 @@ from pathlib import Path
 from .. import runs
 from ..system import engines
 from ..system.safe_io import same_folder
-from . import bindings, build_record, guided
+from . import bindings, build_record, guided, verification
 from ..game import direct_play, freshness, game_card, layout, licence, project
 from .shelf import ERROR_CHARS
 
@@ -53,6 +53,21 @@ def observe_call(
             "sessionId": (list(sessions_seen) or [conversation_id])[-1],
             "profile": profile,
         }
+    if tool == "project_inspect":
+        settings = structured.get("settings")
+        if (
+            not failed
+            and lane_root
+            and arguments.get("summary") is True
+            and structured.get("format") == "c"
+            and isinstance(settings, dict)
+            and settings.get("runtimeVersion") == 3
+            and same_folder(lane_root, structured.get("projectRoot"))
+        ):
+            entry = registry.entry_for(lane_root) or {}
+            if last := verification.current(Path(lane_root), entry.get("lastBuild")):
+                structured["lastVerification"] = last
+        return None
     if tool in SELECTORS:
         root = structured.get("projectRoot")
         if failed or not isinstance(root, str):
@@ -118,6 +133,8 @@ def observe_call(
             # What the ROM was built from (pipeline.rom_state). Left out when a file changed while it ran: the
             # gate never pairs this ROM with sources the compiler may not have read.
             build["sources"] = sources_before
+        if not failed and sha and build_sources and (checks := verification.summary(structured, sha)):
+            build["verification"] = checks
         direct = direct_play.accept(Path(root), build, direct_receipt)
         if direct is not None:
             build["directPlayer"] = direct

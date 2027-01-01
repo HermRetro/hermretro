@@ -74,6 +74,18 @@ class EmulatorPerfTests(unittest.TestCase):
         manifest = json.loads(manifest_bytes)
         self.assertEqual(manifest["bytesUsed"], rec.bytes_used)
 
+    def test_lcdc_inspection_is_one_unbanked_byte_on_the_current_frame(self) -> None:
+        worker = worker_module.EmulatorWorker(Path(self.folder.name))
+        worker.emulator = MemoryStubEmulator()
+        worker.frame = 42
+        request = {"view": "memory", "region": "lcdc", "offset": 0, "length": 1}
+        self.assertEqual(worker.inspect(request), {**request, "frame": 42, "address": "0xff40", "hex": "40"})
+        for extra in ({"offset": 1}, {"length": 2}, {"bank": 0}, {"view": "vram"}, {"region": "io"}):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                worker.inspect({**request, **extra})
+        self.assertEqual(worker.emulator.slice_calls, 0)
+        self.assertEqual(worker.frame, 42)
+
     def test_inspect_memory_slices_unbanked_and_reaches_end_of_vram_and_wram_banks(self) -> None:
         emu = MemoryStubEmulator()
         worker = worker_module.EmulatorWorker(Path(self.folder.name))

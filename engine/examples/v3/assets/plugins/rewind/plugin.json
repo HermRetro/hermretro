@@ -1,0 +1,65 @@
+{
+  "id": "rewind",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Turn back time for actors, fields and terrain.",
+  "example": "g.state(steps=0); g.on(\"held & J_A\",\"++steps\"); g.rewind(steps=16,every=1,button=\"select\")",
+  "keywords": [
+    "time",
+    "reversal",
+    "history",
+    "replay",
+    "undo",
+    "rewind",
+    "restore",
+    "puzzle",
+    "reverse",
+    "backwards",
+    "movement"
+  ],
+  "hooks": [
+    "enter",
+    "input",
+    "update",
+    "render",
+    "restart",
+    "save",
+    "load"
+  ],
+  "requires": [],
+  "order": -105,
+  "cost": {
+    "wram": 4
+  },
+  "settings": {
+    "steps": {
+      "type": "integer",
+      "default": 16,
+      "minimum": 1,
+      "maximum": 255
+    },
+    "every": {
+      "type": "integer",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 255
+    },
+    "button": {
+      "type": "enum",
+      "values": [
+        "a",
+        "b",
+        "select",
+        "start"
+      ],
+      "default": "select"
+    },
+    "terrain": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "checks": [
+    "g.test(\"back\",\"a:8\").expect(steps=8).then(\"select:24\",steps=0)"
+  ]
+}

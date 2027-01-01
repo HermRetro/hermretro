@@ -16,7 +16,8 @@ Use `chromatic_game_publish` in the game's main conversation or Share in Games o
 ## Steps
 
 1. **Choose destination and contents.** Export a folder or ZIP offline. Local `mode: "web"` embeds the ROM
-   in `index.html`. Unzip before playing. GitHub uploads are public. Default `mode: "source"` includes the project
+   in `index.html`. Unzip before playing. Saves need browser storage.
+   GitHub uploads are public. Default `mode: "source"` includes the project
    and any verified current ROM. On request, `mode: "game"` omits source. Updates retain their mode. Warn that
    switching to Source publishes the project permanently. Remix installed games first.
 2. **GitHub setup.** If tools or sign-in are missing, direct the user to Share → GitHub.

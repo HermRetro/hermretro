@@ -1,0 +1,65 @@
+{
+  "id": "world",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Scroll large levels, connect rooms and remember block changes.",
+  "example": "g.room(\"town\"); g.room(\"pier\"); g.on(\"pressed & J_B\",\"hr_go(ROOM_pier,-1,-1)\")",
+  "keywords": [
+    "maps",
+    "seed",
+    "scenes",
+    "stack",
+    "pop",
+    "return",
+    "backtrack",
+    "nested",
+    "solid",
+    "collision",
+    "slopes",
+    "tiles",
+    "scroll",
+    "puzzles",
+    "breakable",
+    "ladder",
+    "water",
+    "doors",
+    "regions",
+    "rooms",
+    "connect",
+    "dungeon",
+    "layout",
+    "procedural",
+    "seeded",
+    "compressed",
+    "stream",
+    "terrain",
+    "subscene",
+    "travel"
+  ],
+  "hooks": [
+    "enter",
+    "render"
+  ],
+  "requires": [],
+  "order": -100,
+  "cost": {
+    "wram": 1120
+  },
+  "settings": {
+    "changes": {
+      "type": "integer",
+      "default": 16,
+      "minimum": 0,
+      "maximum": 128
+    },
+    "stack": {
+      "type": "integer",
+      "default": 4,
+      "minimum": 1,
+      "maximum": 16
+    }
+  },
+  "checks": [
+    "g.test(\"travel\",\"b:30\").expect(room=\"pier\")"
+  ]
+}

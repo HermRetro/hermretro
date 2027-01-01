@@ -41,6 +41,33 @@ test("ModRetro boots without sound except for playtest recordings and requires t
   assert.equal((await restore()).params.exactRom, undefined);
 });
 
+test("a boot image that cannot be scaled keeps the successful run and asks for an observation", async () => {
+  const handlers = new Map();
+  const boots = [];
+  const emulator = {
+    perform: (action) => action(),
+    run: (romPath, options) => {
+      boots.push({ romPath, ...options });
+      return { frame: 120 };
+    },
+    service: { observe: () => ({ samples: [{ frame: 120, pngBase64: "broken" }] }) },
+  };
+  registerEmulatorTools(
+    { registerTool: (name, _config, handler) => handlers.set(name, handler) },
+    { emulator, ...toolResults },
+  );
+  const start = { romPath: "game.gbc", restart: true };
+  const extra = { _meta: { "hermretro/runtime": 3 } };
+  const result = await handlers.get("emulator_run")({ ...start, includeImages: true, scale: 4 }, extra);
+  assert.deepEqual(boots, [start]);
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(result.structuredContent, {
+    frame: 120,
+    imageDelivery: { status: "unavailable", recovery: "Use emulator_observe." },
+  });
+  assert.ok(!result.content.some((item) => item.type === "image"));
+});
+
 const SPAN = {
   recordingPath: "/game/artifacts/playtests/session-1",
   sessionId: "a".repeat(32),

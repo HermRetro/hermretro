@@ -1,0 +1,52 @@
+{
+  "yard": {
+    "category": "platformer",
+    "request": "Create a little side-view game on the Chromatic about a courier in a rooftop garden. Run and jump between ledges, pick up two seeds and reach a locked greenhouse door that opens only with both seeds. Include a moving threat, a visible pickup count, a way to retry after a mistake, and a clear ending. Make the character and plants readable. Start directly in play.",
+    "change": "Add a third seed on a different reachable ledge and require all three to open the door. Keep the old locations and update tests."
+  },
+  "ice": {
+    "category": "adventure",
+    "request": "Create a little overhead adventure in a frozen observatory. Walk in four directions, collect a lens, avoid a moving sentry and reach the observatory exit. Walls should block movement. The door should refuse entry until the lens is held. Show the carried lens, allow a retry after being caught, and give a clear ending. Start directly in play.",
+    "change": "Add a second sentry on a different path, with a distinct appearance. Keep the same goal. Confirm the level is still winnable."
+  },
+  "pond": {
+    "category": "experimental",
+    "request": "Create a quiet living pond on the Chromatic. Fish swim on their own. A drops a pebble that raises an expanding ripple. A nearby fish should change its path in response to the ripple, then swim on. Draw reeds along the edges, and let the D-pad place the next pebble. No title, text, player avatar, score, damage or ending.",
+    "change": "Allow two simultaneous ripples from successive A presses. Keep the earlier one alive and verify that fish can respond to either."
+  },
+  "orchard": {
+    "category": "turn-based RPG",
+    "request": "Make a turn-based game about a keeper and a wind-up orchard. Choose a sprout, defend or water on each turn. Show what the opponent will do next. Win a seed, equip it, and let its effect persist after a save and a restart. Give the player a fair second attempt after a loss.",
+    "change": "Add an opponent with a different action cycle. Prove the old seed still works after loading the original save."
+  },
+  "mill": {
+    "category": "puzzle",
+    "request": "Build a puzzle inside a mill. Slide two crates onto plates to open a door, cross the door and return to the start. Let the player undo a bad push. Never close the door on an actor. Show distinct visuals for the two states.",
+    "change": "Add an optional timed gate. Make sure an actor in the doorway is still safe when the timer expires."
+  },
+  "jetty": {
+    "category": "racing",
+    "request": "Build an overhead delivery race around a floating pier. Include a scrolling loop, two opponents, numbered checkpoints and a timer. The driver should feel momentum. Finish two full laps and report the quickest lap. Allow a restart.",
+    "change": "Make the boat drift more on fast turns. Check that driving backwards across the finish cannot earn a lap."
+  },
+  "beacons": {
+    "category": "shooter",
+    "request": "Build a fixed-screen action game in which a pilot protects three beacons. Add two formations with distinct paths, fast shots, a hit flash, a visible shield count, a win and a retry. Keep the busiest encounter readable.",
+    "change": "Give the second formation a breakable shield. Check a fast shot crossing its edge and measure sprite loss under sustained fire."
+  },
+  "nursery": {
+    "category": "simulation",
+    "request": "Grow plants in a terrarium by guiding water through soil. Connect a source, flood one bed, and give plants a dry state. Make the simulation repeatable from the same seed and show the quantity of water remaining. No combat or ending.",
+    "change": "Add a second bed on the other side of a sluice. Verify that moving the sluice does not create or destroy water."
+  },
+  "radio": {
+    "category": "narrative",
+    "request": "Make a conversation with a lighthouse radio operator. Branch on a choice, show two speakers, let the player skip a scene, and remember a promise on return. Do not lock the player out of either ending on a fresh play.",
+    "change": "Add a short visit to a second room. Make sure skipping the arrival still leaves the promise and the controls correct."
+  },
+  "vault": {
+    "category": "procedural exploration",
+    "request": "Generate a connected underground vault with a reproducible layout. Find a lantern, open the exit and keep the route navigable. Provide both a fixed seed for revisiting a layout and a way to choose another.",
+    "change": "Prevent the exit path from requiring a lantern that is locked behind its own door. Test many seeds and play one full route on the cartridge."
+  }
+}

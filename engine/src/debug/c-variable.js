@@ -4,6 +4,10 @@ const NAME = /^([a-zA-Z_]\w*)((?:\.[a-zA-Z_]\w*|\[\d{1,5}\])*)(?::([ui](?:8|16))
 const own = (object, name) => (object && Object.hasOwn(object, name) ? object[name] : undefined);
 const bytes = (n) => Number.isInteger(n) && n >= 1 && n <= 8192;
 
+export function variableBase(name) {
+  return NAME.exec(name)?.[1];
+}
+
 // Use only the compiler's offsets within the selected global. A type record
 // cannot name an absolute address, switch banks or follow a pointer.
 export function variablePath(types, name) {
@@ -20,7 +24,7 @@ export function variablePath(types, name) {
   let current = own(types, base);
   if (!current && !path) return { base, offset: 0, type: explicit ?? "u8" };
   const invalid = (reason) => fail("SYMBOL_NOT_READABLE", name + ": " + reason);
-  if (!current) invalid("Build the V2 game with this global's type information first.");
+  if (!current) invalid("Rebuild the game with this global's type information first.");
   if (!bytes(current.size)) invalid("Choose an 8-bit or 16-bit integer field or array element.");
   const source = current.source;
   const lines = current.lines;
@@ -53,6 +57,8 @@ export function variablePath(types, name) {
     index = 0;
   }
   const type = current.type;
+  const count = current.dimensions?.[index];
+  if (bytes(count)) invalid(`Choose an array element, e.g. ${base}${path}[0]. Index must be 0 to ${count - 1}.`);
   if (
     current.dimensions?.[index] !== undefined ||
     typeof type !== "string" ||

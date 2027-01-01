@@ -214,6 +214,34 @@ AUTHORING = {
         schema=c_tools.runtime_schema,
     ),
 }
+V3_DEVELOPMENT = (
+    "HermRetro V3. Start with the requested experience and exclusions. Use hermretro:engine-v3. "
+    "Start with the runtime. Keep hr_run() and extend mechanics with C hooks or project plugins."
+)
+AUTHORING[engines.HERMRETRO_V3] = replace(
+    AUTHORING[engines.HERMRETRO_V2],
+    development=V3_DEVELOPMENT,
+    local_pages={
+        **AUTHORING[engines.HERMRETRO_V2].local_pages,
+        ("rom-debugging", "references/recorded-playtesting.md"): "references/recordings.md",
+    },
+    schema=c_tools.composed_schema,
+    rules=f"{V3_DEVELOPMENT} Use foundation runtime by default. "
+    "Runtime: batch mechanics with chromatic_component_inspect names. "
+    'Edit assets/art/make.py and convert, build and check with chromatic_rom_build {"convert":true}. '
+    "Choose bare only for a custom frame loop. Edit src/main.c and use chromatic_rom_build {}. "
+    "Create or select before file tools. Use game-relative paths. List sources with chromatic_project_inspect {}. "
+    "Verify the defining behavior early and check the final ROM. Preserve passive and open-ended designs.",
+    hints={
+        **C.hints,
+        "pixel-art": "See hermretro:engine-v3 references/art.md for tiles, palettes and animation.",
+        "rom-debugging": "See hermretro:engine-v3 references/play.md for named checks and evidence.",
+        "hermretro-game-uploading": 'Local exports also support mode "pocket" for Analogue Pocket. '
+        'For Pocket run chromatic_rom_build {"pocket":true} and check pocket.success. '
+        "Gameplay checks cover the main ROM. Never send a .pocket file to a Chromatic.",
+    },
+    sound="If sound fits, use hermretro:engine-v3 references/sound.md. ",
+)
 MODRETRO_C_DEVELOPMENT = "ModRetro. Continue this standalone GBDK game in C."
 PROFILES = {
     **AUTHORING,

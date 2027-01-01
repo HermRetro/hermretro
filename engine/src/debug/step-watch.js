@@ -8,7 +8,7 @@ const PLAYER_POSITION_OFFSETS = { x: 1, y: 3 };
 const COMPARISONS = { equals: "eq", notEquals: "ne", below: "lt", above: "gt" };
 
 export function compileStepWatch({ until = [], watch = {} }, symbols) {
-  if (symbols.validate && (watch.scene || until.some((item) => !item.variable)))
+  if (symbols.validate && (watch.scene || until.some((item) => !item.variable && !item.variables)))
     fail("INVALID_INPUT", "C waits and watches require variable names.");
   const probes = probeSet();
   const reads = watchReads(probes, symbols);
@@ -78,6 +78,16 @@ function stopFor(condition, reads, scenes) {
     return { terms: [{ probe: reads.scene(), op: "eq", value: bank | (address << 8) }] };
   }
   if (condition.dialogue !== undefined) return dialogueShown(reads);
+  // A generated V3 check needs one edge on the whole conjunction.
+  // Separate stops would let the first matching field end the step.
+  if (condition.variables !== undefined) {
+    const terms = Object.entries(condition.variables).map(([name, value]) => ({
+      probe: reads.variable(name, value).index,
+      op: "eq",
+      value,
+    }));
+    return { terms };
+  }
   if (condition.variable !== undefined) return variableStop(condition, reads);
   return playerStop(condition, reads);
 }

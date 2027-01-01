@@ -8,6 +8,7 @@ NEEDED = {
     (engines.MODRETRO_C, "project_create"): {"template": "c"},
     (engines.MODRETRO, "project_create"): {"template": "starter"},
     (engines.HERMRETRO, "project_create"): {"template": "c"},
+    (engines.HERMRETRO_V3, "project_create"): {"template": "c"},
     (engines.HERMRETRO_V2, "project_create"): {"template": "c"},
     (engines.SCRATCH, "project_create"): {"template": "c"},
     (engines.MODRETRO, "asset_import"): {"kind": "sprite"},
@@ -61,8 +62,17 @@ class Withheld(unittest.TestCase):
                     self.assertFalse(engines.permits(engine, tool, {**call, option: None}))
 
     def test_the_options_the_studio_itself_leaves_out(self):
-        shared = {"emulator_run.testStart", "rom_build.sourcePath"}
+        v3 = {"emulator_run.testStart", "rom_build.sourcePath"}
+        shared = v3 | {
+            "rom_build.pocket",
+            "emulator_inspect.rect",
+            "emulator_step.feedback",
+            "emulator_run.includeImages",
+            "emulator_run.scale",
+        }
         self.assertEqual(refused(engines.HERMRETRO), shared)
+        self.assertEqual(refused(engines.HERMRETRO_V2), shared)
+        self.assertEqual(refused(engines.HERMRETRO_V3), v3)
         self.assertEqual(
             refused(engines.SCRATCH),
             shared

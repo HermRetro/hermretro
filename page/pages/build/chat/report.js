@@ -6,8 +6,15 @@ const CHECK_RESULTS = new Set(['passed', 'failed', 'not run', 'blocked', 'needs 
 const MAX_CHECKS = 100
 const MAX_CHECK_ID = 9
 const MAX_OVERRIDE = 160
+// Widest line in backend/system/engines.py DETAILED_REPORT, including exact untested text on a question.
+const MAX_REPORT_LINE = 320
 
-const line = (text, max) => (typeof text === 'string' && text.trim() ? text.trim().slice(0, max) : null)
+// Match Python's character limits, even for a non-BMP character at the boundary.
+function line(text, max) {
+  const trimmed = typeof text === 'string' ? text.trim() : ''
+  if (!trimmed) return null
+  return trimmed.length <= max ? trimmed : Array.from(trimmed.slice(0, 2 * max)).slice(0, max).join('')
+}
 const lines = (list, count, max) => (Array.isArray(list) ? list.map(item => line(item, max)).filter(Boolean).slice(0, count) : [])
 
 export function normalizeUnfinished(reason, notVerified, notCurrent = null) {
@@ -29,8 +36,8 @@ export function normalizeReport(value) {
     return null
   }
 
-  const title = line(value.title, 60)
-  const summary = line(value.summary, 400)
+  const title = line(value.title, 80)
+  const summary = line(value.summary, 512)
 
   if (!title && !summary) {
     return null
@@ -47,22 +54,22 @@ export function normalizeReport(value) {
     changes: (Array.isArray(value.changes) ? value.changes : [])
       .map(change => ({
         kind: REPORT_KINDS.has(change?.kind) ? change.kind : 'changed',
-        text: line(change?.text, 140),
+        text: line(change?.text, MAX_REPORT_LINE),
         asset: line(change?.asset, 4096)
       }))
       .filter(change => change.text)
       .slice(0, 8),
     questions: (Array.isArray(value.questions) ? value.questions : []).slice(0, 6).map(item => ({
-      check: line(item?.check, 80),
+      check: line(item?.check, MAX_REPORT_LINE),
       question: line(item?.question, 140),
       works: line(item?.works, 32),
       issues: lines(item?.issues, 2, 32)
     })).filter(item => item.check && item.question && item.works && item.issues.length),
-    tested: lines(value.tested, 6, 100),
-    untested: lines(value.untested, 6, 100),
+    tested: lines(value.tested, 8, MAX_REPORT_LINE),
+    untested: lines(value.untested, 6, MAX_REPORT_LINE),
     checks,
     difficulty: line(value.difficulty, 240),
-    notes: lines(value.notes, 3, 200),
+    notes: lines(value.notes, 3, MAX_REPORT_LINE),
     suggestions: lines(value.suggestions, 4, 60),
     unfinished: normalizeUnfinished(value.unfinished, value.notVerified)
   }

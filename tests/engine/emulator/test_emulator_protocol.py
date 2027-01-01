@@ -34,6 +34,8 @@ ACORN = ROOT / "tools" / "npm" / "node_modules" / "acorn" / "dist" / "acorn.mjs"
 
 # Each JavaScript limit and the worker's name for the same limit.
 SHARED = {
+    "MAX_V3_STEP_FIELDS": "MAX_V3_STEP_FIELDS",
+    "MAX_V3_CHECK_STEPS": "MAX_V3_CHECK_STEPS",
     "MAX_EMULATOR_FRAMES": "MAX_FRAMES",
     "MAX_EMULATOR_INSPECTION_BYTES": "MAX_INSPECTION_BYTES",
     "MAX_EMULATOR_OAM_OBJECTS": "MAX_OAM_OBJECTS",
@@ -60,6 +62,8 @@ SHARED = {
 }
 # The service's own limits, which the worker does not hold, and why.
 SERVICE_ONLY = {
+    "MAX_V3_CHECKS": "the service budgets the whole game before playing individual routes",
+    "MAX_V3_LIVE_ROUTE_INPUTS": "the service budgets a route before sending each step separately",
     "MAX_EMULATOR_SAMPLE_BYTES": "the bytes of one sample image the service reads back",
     "MAX_EMULATOR_REPLAY_MS": "how long the service waits for a replay's answer",
 }
@@ -149,6 +153,23 @@ class EmulatorProtocolTests(unittest.TestCase):
                         cls.worker[statement.targets[0].id] = _value(statement.value, cls.worker)
                     except (KeyError, ValueError):
                         continue
+
+    def test_portable_converter_and_emulator_budget_the_same_number_of_checks_and_frames(self):
+        folder = ENGINE_ROOT / "examples" / "v3" / "assets" / "art" / "hermretro" / "testing"
+        for file, constant, limit in (
+            ("checks.py", "MAX_CHECKS", "MAX_V3_CHECKS"),
+            ("proofs.py", "MAX_STEP_FIELDS", "MAX_V3_STEP_FIELDS"),
+            ("proofs.py", "MAX_STEPS", "MAX_V3_CHECK_STEPS"),
+            ("inputs.py", "MAX_STEP", "MAX_EMULATOR_FRAMES"),
+        ):
+            tree = ast.parse((folder / file).read_text(encoding="utf-8"))
+            values = [
+                _value(node.value, {})
+                for node in tree.body
+                if isinstance(node, ast.Assign)
+                and any(isinstance(target, ast.Name) and target.id == constant for target in node.targets)
+            ]
+            self.assertEqual(values, [self.limits[limit]], constant)
 
     def test_every_javascript_limit_is_shared_or_the_services_own(self) -> None:
         self.assertEqual(set(self.limits), set(SHARED) | set(INLINE) | set(SERVICE_ONLY))

@@ -1,4 +1,4 @@
-"""Reduce only known successes on the model's outgoing copy. Never store a cross-request cache."""
+"""Shorten the model's outgoing copy without caching across requests or hiding diagnostics."""
 
 import json
 import re
@@ -42,22 +42,36 @@ def reference(name, options, data, raw, seen):
 
 def built(options, data, source):
     result = data.get("structuredContent")
-    if not isinstance(result, dict) or result.get("success") is not True:
+    if not isinstance(result, dict):
         return None
-    source.built()
+    success = result.get("success")
+    if success is True:
+        source.built()
     if options.get("detail") == "full" or result.get("builder") != "gbdk":
         return None
+    # On a V3 failure the project log holds the full linker command.
+    # Keep both output streams and leave the pending edit count untouched.
+    if success is not True:
+        path = result.get("logPath")
+        if (
+            success is not False
+            or not source.composed
+            or result.get("logError")
+            or not isinstance(path, str)
+            or not path.strip()
+        ):
+            return None
     # Retain the log path, diagnostics, bank budget, hash and any independent playtest outcome.
     trimmed = {
         key: value
         for key, value in result.items()
-        if key not in ("command", "args") and not (key in ("stdout", "stderr") and not value)
+        if key not in ("command", "args") and not (success and key in ("stdout", "stderr") and not value)
     }
     return {**data, "structuredContent": trimmed}
 
 
 def studio_project(data, seen):
-    """Refer back to unchanged parts of a V2 inspection in this request, never to a stored summary."""
+    """Refer back to unchanged parts of a C game inspection in this request, never to a stored summary."""
     result = data.get("structuredContent")
     if not isinstance(result, dict) or result.get("format") != "c" or not result.get("projectRoot"):
         return None
@@ -68,6 +82,7 @@ def studio_project(data, seen):
         "settings",
         "counts",
         "lastConversion",
+        "lastVerification",
         "routeNames",
         "bakedFiles",
         "sources",
@@ -107,24 +122,101 @@ def studio_build(data, seen):
     ):
         reply["budget"] = "Unchanged from the previous build here."
     checks = result.get("routeChecks")
-    old = previous.get("routeChecks")
-    if isinstance(checks, dict) and isinstance(old, dict) and isinstance(checks.get("results"), list):
-        same, changed = [], []
-        for row in checks["results"]:
-            # Never shorten diagnostics, sprite warnings, failure state, user
-            # routes or any result with an image attached.
-            if (
-                isinstance(row, dict)
-                and set(row) == {"name", "status", "frame", "source"}
-                and row["status"] == "passed"
-                and row in old.get("results", [])
-            ):
-                same.append(row["name"])
-            else:
-                changed.append(row)
-        if same:
-            reply["routeChecks"] = {**checks, "passedAgain": same, "results": changed}
+    if isinstance(checks, dict) and isinstance(checks.get("results"), list):
+        if "verification" in result:
+            _checked_build(reply, checks)
+        else:
+            reply["routeChecks"] = _repeated(checks, previous.get("routeChecks"))
     return {**data, "structuredContent": reply}
+
+
+def _repeated(checks, old):
+    """Earlier runtimes only omit identical, plain successes visible in the same request."""
+    prior = old.get("results") if isinstance(old, dict) else None
+    if not isinstance(prior, list):
+        return checks
+    same, changed = [], []
+    for row in checks["results"]:
+        if (
+            isinstance(row, dict)
+            and set(row) == {"name", "status", "frame", "source"}
+            and row["status"] == "passed"
+            and row in prior
+        ):
+            same.append(row["name"])
+        else:
+            changed.append(row)
+    return {**checks, "passedAgain": same, "results": changed} if same else checks
+
+
+def _screen_reference(value):
+    return (
+        isinstance(value, dict)
+        and value.keys() == {"frame", "step", "image"}
+        and all(type(n) is int and n >= 0 for n in value.values())
+        and value["image"] > 0
+    )
+
+
+def _fixed_pass(row):
+    """Keep each image reference. Only a final screenshot can stand in for the run's end frame."""
+    if (
+        row.get("source") != "fixed"
+        or row.get("status") != "passed"
+        or type(row.get("frame")) is not int
+        or row["frame"] < 0
+        or row.keys() - {"name", "source", "status", "frame", "screens"}
+    ):
+        return None
+    if "screens" not in row:
+        return {"frame": row["frame"]}
+    screens = row["screens"]
+    if not isinstance(screens, list) or len(screens) not in (1, 2) or not all(map(_screen_reference, screens)):
+        return None
+    if len(screens) == 1:
+        return screens[0] if screens[0]["frame"] == row["frame"] else None
+    first, last = screens
+    if (
+        first["step"] < last["step"]
+        and first["image"] < last["image"]
+        and first["frame"] <= last["frame"] <= row["frame"]
+    ):
+        return {"frame": row["frame"], "screens": screens}
+    return None
+
+
+def _checked_build(reply, checks):
+    """Group plain V3 passes for this ROM. Preserve every image, warning and failure in full."""
+    rom = reply.get("rom")
+    digest = checks.get("romSha256")
+    if (
+        not isinstance(rom, dict)
+        or not isinstance(digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", digest)
+        or digest != rom.get("sha256")
+        or reply["verification"] not in ("passed", "failed", "inconclusive")
+        or {"fixedPassed", "forBuiltRom"} & checks.keys()
+    ):
+        return
+    seen, passed, details = set(), {}, []
+    for row in checks["results"]:
+        name = row.get("name") if isinstance(row, dict) else None
+        if not isinstance(name, str) or not name or name in seen:
+            return
+        seen.add(name)
+        if evidence := _fixed_pass(row):
+            passed[name] = evidence
+        else:
+            details.append(row)
+    if not passed:
+        return
+    # The model still has the exact path and digest. Neither the original tool
+    # result nor the copy saved for subsequent comparisons is changed.
+    if rom.get("path") == reply["outputPath"]:
+        reply["rom"] = {key: value for key, value in rom.items() if key != "path"}
+    report = {key: value for key, value in checks.items() if key != "romSha256"}
+    report.update(forBuiltRom=True, fixedPassed=passed, results=details)
+    reply["routeChecks"] = report
 
 
 _SCENE = re.compile(r"\w+: \d+x\d+ blocks, \d+ tiles of \d+, \d+ different blocks of \d+, \d+ palettes")
