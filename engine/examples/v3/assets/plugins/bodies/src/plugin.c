@@ -136,7 +136,11 @@ uint8_t hr_begin_push(hr_actor_t *box, int8_t dx, int8_t dy) BANKED {
     }
     hr_controls.push_held = 1;
 #else
+#if HR_GRID_DELAY
+    hr_controls.push_target = box - actors;
+#else
     (void)box;
+#endif
     (void)dx;
     (void)dy;
 #endif
@@ -149,7 +153,8 @@ uint8_t hr_begin_push(hr_actor_t *box, int8_t dx, int8_t dy) BANKED {
 static uint8_t push(hr_actor_t *box, int8_t dx, int8_t dy) {
     if (!(abilities & ABILITY_PUSH)) return 0;
     /* A platformer's vertical probe is support, even with push enabled. */
-    if (dy && hr_mode[stage] == CONTROL_PLATFORMER) return 0;
+    if (dy && (hr_mode[stage] == CONTROL_PLATFORMER || (hr_mode[stage] == CONTROL_CLIMB && !on_ladder)))
+        return 0;
 #if HR_HAS_PUSH_DELAY || defined(HR_MOTION_EVENTS)
     if (!hr_begin_push(box, dx, dy)) return 0;
 #endif

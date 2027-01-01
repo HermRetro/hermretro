@@ -19,20 +19,51 @@ static void grid_capture(void) {
     }
 }
 
+#if HR_GRID_DELAY && defined(HR_HAS_CRATE) && (HR_HAS_PUSH_DELAY || defined(HR_MOTION_EVENTS))
+#define HR_GRID_PUSH
+/* Interaction runs before grid input. A crate might have been picked up,
+   thrown, disabled or moved since the last pixel of the previous step. */
+static uint8_t still_pushing(uint8_t key) {
+    uint8_t id = hr_controls.push_target;
+    if (!id || id >= actor_count || id == carrying || id == thrown ||
+        !(abilities & ABILITY_PUSH) || !HR_CONTACT_BODY(&hero)) return 0;
+    hr_actor_t *box = &actors[id];
+    if (!box->enabled || !box->awake || box->role != ROLE_CRATE || !HR_CONTACT_BODY(box)) return 0;
+    if (key == J_LEFT || key == J_RIGHT) {
+        if (hero.y >= box->y + box->h || hero.y + hero.h <= box->y) return 0;
+        return key == J_LEFT ? box->x + box->w == hero.x : hero.x + hero.w == box->x;
+    }
+    if (hero.x >= box->x + box->w || hero.x + hero.w <= box->x) return 0;
+    return key == J_UP ? box->y + box->h == hero.y : hero.y + hero.h == box->y;
+}
+#endif
+
 static uint8_t grid_choose(void) {
     hr_grid_input_t *input = &hr_controls.grid_input;
     if (input->wait) {
-        /* A repeat pause between cells is still one continuous hold.
-           A release or new tap already cleared the timer in grid_capture. */
+#ifdef HR_GRID_PUSH
+        if (still_pushing(input->repeat)) {
 #if HR_HAS_PUSH_DELAY
-        if (hr_controls.push_target && hr_controls.push_dir == input->repeat)
+            /* During windup keep the selected turn, but start the repeat
+               interval only when the first step actually moves. */
+            if (hero.hits) {
+                input->wait = HR_GRID_DELAY;
+                return input->repeat;
+            }
             hr_controls.push_held = 1;
 #endif
 #ifdef HR_MOTION_EVENTS
-        if (motion_state == HR_MOTION_PUSH) hr_motion_push = 1;
+            hr_motion_push = 1;
+#endif
+        } else {
+            hr_controls.push_target = 0;
+        }
 #endif
         return 0;
     }
+#if defined(HR_GRID_PUSH) && !HR_HAS_PUSH_DELAY
+    hr_controls.push_target = 0;
+#endif
     if (input->repeat) return input->repeat;
     uint8_t direction = input->expires ? input->next : grid_button(held);
     input->expires = 0;

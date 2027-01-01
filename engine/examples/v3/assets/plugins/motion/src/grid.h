@@ -127,12 +127,6 @@ static void grid(int8_t x, int8_t y) {
 #else
     else hr_move(&hero);
 #endif
-#if HR_GRID_DELAY && HR_HAS_PUSH_DELAY
-    /* Start the repeat timer on the first moving tick. During windup
-       sample the pad every tick so releasing still cancels the push. */
-    if (hero.hits && hr_controls.push_held)
-        hr_controls.grid_input.repeat = hr_controls.grid_input.wait = 0;
-#endif
 #ifdef HR_STUDIO_GRID_SPEED
     hr_controls.grid_left = hero.hits ? 0 : left;
     hr_controls.grid_fraction = hero.hits ? 0 : part;

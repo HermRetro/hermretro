@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1315,
  "symlink_count": 0,
- "total_bytes": 41572403,
+ "total_bytes": 41573657,
  "suffix_counts": {
   ".js": 481,
   ".py": 290,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "b4f45cc134f4f0ad54e538e87fbf33bcfca795a319ceb9545beabb70570a47c2",
+ "aggregate_sha256": "ad85d7a1a412d2c4cee2233023f6b9f19f806207542dfe35e39aca67db6d902a",
  "entries": [
   {
    "path": "LICENSE",
@@ -773,9 +773,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/controls.h",
    "type": "file",
-   "size": 2134,
+   "size": 2179,
    "mode": "0o644",
-   "sha256": "cac1cfbe90b93e2ba8cd67e52a4517aa57977b16274f91881be484f07eea49b5"
+   "sha256": "2530b3b86bb17e47c1e609bd6ff1b6337266ffcb8af8aed940719cb1ec0bb980"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/doors.h",
@@ -815,9 +815,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/movement.py",
    "type": "file",
-   "size": 10400,
+   "size": 10535,
    "mode": "0o644",
-   "sha256": "2e6f9e1e19c43064c85ad71ba82ac3ed9e1398ea0d12549ea09cac64c4645657"
+   "sha256": "c34f481d0a5154b039e6ec4e17c4ff766e306b00a39fa2e5248317f81419ce95"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/origins.py",
@@ -2698,9 +2698,9 @@
   {
    "path": "examples/v3/assets/plugins/bodies/src/plugin.c",
    "type": "file",
-   "size": 13229,
+   "size": 13365,
    "mode": "0o644",
-   "sha256": "d54dfd31d7f0427c9d043e105883b39c3c17fa00d140d0cab331c7d9bb147aef"
+   "sha256": "c3db0e26ff3f9e10e57b0f6483348d09f367279d3296714bba7e756f248e55e1"
   },
   {
    "path": "examples/v3/assets/plugins/cable/plugin.json",
@@ -3083,16 +3083,16 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/grid.h",
    "type": "file",
-   "size": 5385,
+   "size": 5079,
    "mode": "0o644",
-   "sha256": "b52f0869a4b221580a5f5db108c97401622bfcb464a7ff06c398620b7238c485"
+   "sha256": "4d7e7c3180f9ab04803f1c0f095f69684dc9b2acc9fdbae1679acaf818c06bf7"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/grid_input.h",
    "type": "file",
-   "size": 1590,
+   "size": 2834,
    "mode": "0o644",
-   "sha256": "81614820e23b0652191996b62233e3445884dea88df4a1be813c35ab2896f586"
+   "sha256": "8c8355756e4b1ba08425e7d931702d4e73ef031d58fde4500127ce6bddbd1131"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/handling.h",
@@ -3855,7 +3855,7 @@
    "type": "file",
    "size": 103618,
    "mode": "0o644",
-   "sha256": "c4a0867375564267e8eb9a16fa5353808934d1a810e737a67dacf59391bc640f"
+   "sha256": "bf71e29f051368473830128b3427653fe7c537e0152c71eae4d3b95e92a0efb5"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

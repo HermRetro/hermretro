@@ -159,7 +159,9 @@ def tuning(actors, out, plan, *, solid=False):
     push_wait = abilities["push"]["delay"] or "PUSH_DELAY" in live.overrides
     dash_sample = bool(live.overrides.keys() & {"DASH_ZONE", "DASH_MASK"})
     tap = dash["button"] == "double_tap" or "DASH_TAP" in live.overrides
-    extra_controls = 6 + (2 if tap else 0) + int(dash_sample) + (4 if buffered else 0) + (4 if push_wait else 0)
+    # A grid repeat pause needs the crate identity even for immediate pushes.
+    push_bytes = 4 if push_wait else int(bool(options["grid_delay"]))
+    extra_controls = 6 + (2 if tap else 0) + int(dash_sample) + (4 if buffered else 0) + push_bytes
     extra_controls += int(options["axis_priority"] != "horizontal")
     extra_controls += int("STUDIO_GRID_SPEED" in live.expressions)
     extra_controls += 2 * int("STUDIO_POINTER_SPEED" in live.expressions)

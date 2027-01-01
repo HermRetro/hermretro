@@ -35,6 +35,8 @@ typedef struct {
 #endif
 #if HR_HAS_PUSH_DELAY
     uint8_t push_target, push_dir, push_wait, push_held;
+#elif HR_GRID_DELAY
+    uint8_t push_target;
 #endif
 #if HR_GRID_DELAY || HR_TURN_BUFFER
     hr_grid_input_t grid_input;
