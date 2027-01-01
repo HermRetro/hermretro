@@ -2,9 +2,9 @@
 killed right after one of its steps. The tables are in backend/install/README.md#changing-an-installed-game."""
 
 import json
-import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from unittest import mock
@@ -104,6 +104,12 @@ print("finished")
 
 
 class Stops(SwapCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # Each crash needs a new interpreter. Share only bytecode compiled during this test run.
+        cls.child_cache = cls.enterClassContext(tempfile.TemporaryDirectory(prefix="swap-pyc-"))
+
     def setUp(self):
         super().setUp()
         self.registry = Registry(paths.library_dir())
@@ -121,9 +127,10 @@ class Stops(SwapCase):
         script = self.home.base / "child.py"
         script.write_text(CHILD)
         done = subprocess.run(
-            [sys.executable, str(script), str(ROOT), str(self.root), str(self.staged), stop, kind, json.dumps(self.slot),
-             str(self.registry.directory), json.dumps(target)],
-            capture_output=True, text=True, timeout=120, env=dict(os.environ),
+            [sys.executable, "-I", "-X", f"pycache_prefix={self.child_cache}", str(script), str(ROOT),
+             str(self.root), str(self.staged), stop, kind, json.dumps(self.slot), str(self.registry.directory),
+             json.dumps(target)],
+            capture_output=True, text=True, timeout=120,
         )  # fmt: skip
         self.assertEqual((done.returncode, done.stdout.strip()), (0, ""), done.stderr)  # it died where it was told
         self.assertEqual(files_everywhere(self.games, "plan"), 1, "the user's file is on disk, once")
