@@ -3,6 +3,7 @@
 import base64
 import copy
 import hashlib
+import json
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,16 +13,19 @@ from backend import game
 from backend.broker.lane import Denied, canonical_hash
 from backend.build import plan_stages
 from backend.install import install_build
-from backend.system import engines
+from backend.system import engines, paths
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import isolated_home, make_c_game, make_rom, recorded_build
+
+
+PINNED = json.loads(paths.PINNED_TOOLS.read_text())["tools"]
 
 
 class PrivateWorker(EngineStub):
     fail = False
 
     def list_tools(self):
-        return [], []
+        return PINNED, []
 
     def call_tool(self, tool, arguments, timeout=None, meta=None):
         if tool != "rom_build":
@@ -82,9 +86,9 @@ class PrivateBuild(unittest.TestCase):
 
         data = {"games": {"abcdef012345": self.entry}, "pending": {}}
         self.broker = bare_broker(
-            tools={},
+            tools={tool["name"]: tool for tool in PINNED},
             games=SimpleNamespace(load=lambda: copy.deepcopy(data)),
-            pinned_hash=canonical_hash([]),
+            pinned_hash=canonical_hash(PINNED),
             new_engine=new_engine,
         )
 
@@ -92,12 +96,24 @@ class PrivateBuild(unittest.TestCase):
         for engine in engines.PROFILES:
             if engines.of(engine).format != "gbdk":
                 continue
-            with self.subTest(engine=engine), mock.patch.dict(self.entry, engine=engine):
+            with self.subTest(engine=engine), mock.patch.dict(self.entry, engines.snapshot(engine)):
                 self.broker.control(self.request)
                 meta = self.workers[-1].build_meta
                 self.assertEqual(meta.get("hermretro/runtime"), engines.of(engine).runtime_version)
                 self.assertEqual(bool(meta.get("hermretro/modretro")), engines.of(engine).native_chat)
                 self.assertEqual(bool(meta.get("hermretro/playtests")), engines.of(engine).authoring_helpers)
+
+    def test_private_build_rejects_a_different_inventory_even_if_the_default_accepts_it(self):
+        with (
+            mock.patch.dict(self.entry, engines.snapshot(engines.HERMRETRO_V3)),
+            mock.patch.object(PrivateWorker, "list_tools", return_value=([], [])),
+            mock.patch.object(self.broker, "pinned_hash", canonical_hash([])),
+            self.assertRaises(Denied) as caught,
+        ):
+            self.broker.control(self.request)
+        self.assertEqual(caught.exception.code, "ENGINE_PIN_MISMATCH")
+        self.assertTrue(self.workers[0].closed)
+        self.assertFalse(self.workers[0].calls)
 
     def test_parallel_settings_share_one_private_copy_and_cannot_move_the_game_lane(self):
         lane = self.broker.lanes.lane_for(("p", "chat"), True)

@@ -1,5 +1,7 @@
 """Manual integration check with a local Chromatic release and the development toolchain."""
 
+from concurrent.futures import ThreadPoolExecutor
+import json
 import os
 from pathlib import Path
 import shutil
@@ -41,9 +43,14 @@ class EnginePair(BrokerCase):
             call(chat, "project_create", name="Garden", template=template, destinationPath=str(root), select=True)
             self.assertEqual(lane.release, engines.of(chat).release)
             self.assertEqual(Path(lane.selected_root), root)
+            if chat == engines.HERMRETRO_V3:
+                self.assertEqual(json.loads((root / "gbdk.json").read_text())["hermretro"], 3)
 
         self.assertEqual(len({lane.engine.pid for lane in lanes.values()}), 2)
-        for chat, forbidden in ((engines.ORIGINAL, "c_check"), (engines.HERMRETRO_V3, "scene_create")):
+
+        def play(chat, forbidden):
+            lane = lanes[chat]
+            root = Path(lane.selected_root)
             with self.assertRaises(Denied):
                 call(chat, forbidden)
             call(chat, "project_inspect")
@@ -62,8 +69,20 @@ class EnginePair(BrokerCase):
             call(chat, "emulator_run", romPath=build["outputPath"])
             call(chat, "emulator_step", buttons=["right"], frames=20)
             call(chat, "emulator_close")
-            lanes[chat].engine.close()
+            identity = json.loads((root / "game.json").read_text())["builtWith"]["engine"]
+            self.assertEqual(identity, f"{lane.release.id}@{lane.release.version}")
+            previous = lane.engine
+            previous.close()
             call(chat, "project_inspect")
+            self.assertIsNot(lane.engine, previous)
+            self.assertEqual(Path(lane.selected_root), root)
+            self.assertEqual(lane.release, engines.of(chat).release)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            studio = pool.submit(play, engines.ORIGINAL, "c_check")
+            native = pool.submit(play, engines.HERMRETRO_V3, "scene_create")
+            studio.result()
+            native.result()
 
 
 if __name__ == "__main__":
