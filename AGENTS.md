@@ -69,6 +69,7 @@ python tools/check.py credentials # check credential handling without Hermes
 python tools/check.py --bounded  # run local Linux checks in their own memory-limited scope
 python tools/check.py fix        # automatic lint fixes, the Python formatting and the engine's format
 python tools/check.py finish     # the same fixes, then the generated files and the engine's manifest rebuilt
+python -B tools/engine/audit_original.py PLUGIN  # local inventory and redistribution review, JSON on stdout
 python tools/dev bounded -- python -m tests.backend.broker.engine_pair  # local Chromatic 1.0.35 and V3 together
 python tools/check.py full       # plus the real-engine run (its toolchain: hermretro-dev-testing)
 python -m unittest tests.backend.<feature>.test_<name>   # one module (unittest, not pytest)

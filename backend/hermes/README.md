@@ -67,14 +67,20 @@ for conversions, compiler checks and reuse.
 
 ### Original ModRetro
 
-This private engine choice runs the local Codex Chromatic 1.0.35 server unchanged. Select **Original ModRetro**
-for a new Build It chat and create a blank GB Studio game or the Workshop sample. The library saves
-`original_modretro` and the exact release pin with the game. Existing games keep their engine when the choice changes.
+This experimental choice runs the unchanged Chromatic 1.0.35 server. A Build It chat can make a blank
+GB Studio game, Workshop, the optional Wrecklight template or a single-file GBDK game. Wrecklight needs
+the matching source tree in `templates/wrecklight` under the dependency cache. Its title renderer uses
+`chromatic_engine_call` with operation `native_graphics_update` and the upstream inputs. The host
+reserves hardware and dependency installation for Settings and approved device actions.
 
-On first use the broker stages the pinned files from the local Codex plugin cache. Each launch checks
-the staged bytes and the entire published tool list. Missing or changed files stop that launch.
-HermRetro supplies the compiler and emulator, the game library, adapted guides and the Desktop player.
-The prototype excludes standalone C projects, hardware calls in chat and the fork's extra tools.
+Original's first standalone `rom_build` takes a workspace `sourcePath` and optional `colorMode`.
+The host saves the relative file and mode in `gbdk.json` and binds the `original_modretro_c` workflow
+to the same release. Reopening restores that recipe. A pathless rebuild sends the saved source to
+the upstream compiler. The multi-file C template remains specific to the modified engine.
+
+The [local package and optional Codex import](../system/README.md#distribution-and-verification)
+use the same byte checks. The host checks all 81 published tool records at launch. A missing or
+changed release stops authoring. The compiler, emulator, library and Desktop player belong to the studio.
 
 ### ModRetro Chromatic compatibility
 

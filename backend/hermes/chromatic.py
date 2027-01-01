@@ -82,36 +82,39 @@ def schema(name, advertised, policy):
 
 def original_guide(skill, page, content):
     """Remove studio-only authoring steps that the unchanged server cannot perform."""
-    if skill == "rom-debugging" and page in ("SKILL.md", "references/chromatic.md"):
-        content = re.sub(r"(?ms)^For a standalone .*?^\n", "", content)
+    if skill == "game-development" and page == "references/standalone-c.md":
+        return content.partition("## Multi-file project")[0]
     if skill == "game-development" and page == "SKILL.md":
-        content = content.replace(" or [standalone C builds](references/standalone-c.md)", "")
         content = re.sub(r" If a tool cannot express the change, .*? with the file revision\.", "", content)
     if skill == "game-development" and page == "references/project-authoring.md":
         content = re.sub(r"(?ms)^## Native resource edits\n.*?(?=^## )", "", content)
-    if skill == "game-development" and page == "references/extensions-and-build.md":
-        content = re.sub(r"(?ms)^The separate \[standalone C build\].*?^\n", "", content)
-        content = content.replace("A direct GBDK C-source probe cannot capture project-build artifacts.\n", "")
     content = re.sub(r"\[[^\]]+\]\((?:\.\./)+setup/[^)]+\)", "HermRetro setup", content)
     content = re.sub(r"\[[^\]]+\]\((?:\.\./)+deployment/[^)]+\)", "the studio's Install action", content)
-    return re.sub(r"\[([^\]]+)\]\((?:chromatic-recoverable-grids|standalone-c)\.md\)", r"\1", content)
+    return re.sub(r"\[([^\]]+)\]\(chromatic-recoverable-grids\.md\)", r"\1", content)
 
 
 def original_schema(name, advertised, policy):
     result = schema(name, advertised, policy)
     if name == "chromatic_project_create":
         fields = result.get("parameters", result.get("input_schema"))["properties"]
-        fields["template"]["enum"] = ["starter"]
+        fields["template"]["enum"] = ["starter", "wrecklight"]
+        fields["templateSourcePath"] = {"type": "string", "enum": [str(modretro.wrecklight())]}
         result["description"] = (
-            "Create the original Workshop sample. The studio supplies a destination. Use select:true to continue in it."
+            "Create Workshop (starter) or Wrecklight with its matching local templateSourcePath. "
+            "Omit destinationPath for the studio folder. Use select:true to continue."
         )
-    elif name == "chromatic_rom_build":
+    return result
+
+
+def original_c_schema(name, advertised, policy):
+    if name in ("chromatic_project_select", "chromatic_rom_build"):
+        return c_schema(name, advertised, policy)
+    result = original_schema(name, advertised, policy)
+    if name == "chromatic_project_inspect":
+        result["description"] = "Read the selected single-file C game's source path and color mode."
+    if name == "chromatic_emulator_run":
         fields = result.get("parameters", result.get("input_schema"))["properties"]
-        fields.pop("sourcePath")
-        fields.pop("colorMode")
-        fields["outputPath"]["description"] = "Omit to write the selected game's ROM."
-        fields["projectPath"]["description"] = "Omit to build the selected GB Studio project."
-        result["description"] = "Build the selected GB Studio game's ROM. Omit paths."
+        fields["debugMode"] = {"type": "string", "enum": ["rom"]}
     return result
 
 

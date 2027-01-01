@@ -1,4 +1,10 @@
 {
+  "chromatic_engine_call": [
+    {
+      "operation": "read_story",
+      "inputs": {}
+    }
+  ],
   "chromatic_graphics_analyze": [
     {
       "assetPath": "art/backgrounds/town.png",

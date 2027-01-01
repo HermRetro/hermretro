@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import tempfile
 from pathlib import Path
 
-from ..system import engine_check, engine_tree, paths
+from ..system import engine_api, engine_check, engine_tree, paths
 from ..system.safe_io import remove_tree
 from . import cli_cache, copy_lease, provision
 from .seed import _seed_source
 
-__all__ = ["device_setup", "summary"]
+__all__ = ["device_setup", "retained_engine", "summary"]
 
 
 def _prepare_runtime() -> None:
@@ -53,6 +54,17 @@ def select_engine(node_path: str | None = None) -> dict:
     return selection
 
 
+def retained_engine(release: engine_api.Manifest) -> tuple[dict, tuple[int, ...]]:
+    root = engine_api.runtime(release)
+    lease = copy_lease.hold(root)
+    try:
+        engine_api.verify_retained(release)
+        return {"root": root}, (lease,)
+    except BaseException:
+        os.close(lease)
+        raise
+
+
 def prune_prepared_copies() -> int:
     """Remove obsolete runtimes only. Earlier engine-<digest>/device-cli-* pairs still serve downgrades."""
     if not paths.PREPARED_ENGINE.is_dir():
@@ -64,7 +76,7 @@ def prune_prepared_copies() -> int:
             if not engine_check.verify_prepared_engine()["verified"]:
                 return 0
             for copy in paths.DEPS_ROOT.glob("engine-runtime-*"):
-                if copy == paths.PREPARED_ENGINE or copy.is_symlink():
+                if copy == paths.PREPARED_ENGINE or copy.is_symlink() or engine_api.receipt(copy).exists():
                     continue
                 if re.fullmatch(r"engine-runtime-[0-9a-f]{12}[.]lease", copy.name):
                     if not copy.with_suffix("").exists():

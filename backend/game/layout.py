@@ -6,7 +6,7 @@ import re
 import uuid
 from pathlib import Path
 
-from ..system import paths
+from ..system import engine_api, paths
 from . import game_card, licence, shelf_reads
 from .game_files import (
     _ignore_scratch,
@@ -89,7 +89,7 @@ FIRST_VERSION = "0.0.1"
 FORMAT_VERSION = 2
 FIRST_FORMAT = {"gbstudio": 1, "gbdk": 2}
 # The fields of ``game.json`` hermretro itself writes as it lays out and builds a game: never the user's edit.
-MANAGED_FIELDS = ("format", "kind", "romSha256", "builtWith")
+MANAGED_FIELDS = ("format", "kind", "romSha256", "builtWith", "engineRelease")
 VERSION_PATTERN = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
 CHANGELOG_HEAD = "# Changelog\n"
@@ -97,7 +97,10 @@ CHANGELOG_HEAD = "# Changelog\n"
 
 def source_folders(root: Path) -> tuple[str, ...]:
     """The folders that hold a game's source, by its kind (``project.game_kind``)."""
-    return C_SOURCE_FOLDERS if game_kind(root) == "gbdk" else SOURCE_FOLDERS
+    kind = game_kind(root)
+    if kind in engine_api.CATALOG.formats.values():
+        return ("data",)
+    return C_SOURCE_FOLDERS if kind == "gbdk" else SOURCE_FOLDERS
 
 
 def kind_of(root: Path, name: str) -> str:

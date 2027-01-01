@@ -24,6 +24,13 @@ The host owns registration and targets in `backend/system/engine_api.py`, workfl
 ModRetro adapter runs the unmodified 1.0.35 server. `backend/broker/routing.py` selects the release for
 a worker. A new adapter must pass the same library, scope, contract and restart checks.
 
+The external interface is experimental. For a portable worker, declare the descriptor and typed
+operations on a reviewed manifest. The broker owns open and the gateway checks each operation
+against the chat's saved release. Follow `tests/backend/broker/test_portable.py` for a non-ROM
+example and test that the sandbox denies network, private files and writes to engine files.
+The shared Game Boy player uses `player/gb/`. Keep platform validation in
+`backend/game/platforms.py` and keep development releases out of player selection.
+
 ## Map
 
 Every folder in the repository.

@@ -11,7 +11,7 @@ from .. import runs
 from ..system import engine_api, engines
 from ..system.safe_io import same_folder
 from . import bindings, build_record, guided, verification
-from ..game import direct_play, freshness, game_card, layout, licence, project
+from ..game import direct_play, freshness, game_card, layout, licence, platforms, project
 from .shelf import ERROR_CHARS
 
 SELECTORS = engines.PROJECT_SELECTORS
@@ -100,6 +100,8 @@ def observe_call(
         entry = registry.upsert(root, chat=chat if owns else None, claim=claim, engine=engine)
         if entry is not None and tool != "project_select":
             scaffold(Path(root))
+            if worker_release and not engine and "engineRelease" in entry:
+                game_card.set_fields(Path(root), {"engineRelease": entry["engineRelease"]})
             if owns:
                 guided.start(registry, entry)
         return entry
@@ -143,9 +145,9 @@ def observe_call(
             build["directPlayer"] = direct
         if not failed and isinstance(rom, str) and sha:
             try:  # game.json's romSha256 and builtWith, for the file this build made
-                build["cartridge"] = build_record.cartridge_report(Path(root), sha)
+                build["cartridge"] = platforms.cartridge_report(Path(root), sha)
                 if worker_release:
-                    build["artifacts"] = build_record.artifacts(
+                    build["artifacts"] = platforms.artifacts(
                         Path(root), worker_release, build, structured.get("pocket")
                     )
                 build_record.record_build(Path(root), rom, sha, project.build_cli(structured), worker_release)

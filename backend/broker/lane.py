@@ -76,6 +76,7 @@ class Lane:
         self.selection_pending = False  # an unselected diagnostic worker can coexist with a saved descriptor
         # A game installed without its source: the folder its worker must have as its workspace (set per call), and
         # the one the running worker was started with.
+        self.source_workspace: str | None = None
         self.rom_workspace: str | None = None
         self.engine_workspace: str | None = None
         self.sessions_seen: list[str] = []
@@ -197,8 +198,13 @@ class Lane:
                 pass
 
 
-def _chosen_engine(node: str) -> tuple[dict, tuple[int, ...]]:
+def _chosen_engine(node: str, retained=None) -> tuple[dict, tuple[int, ...]]:
     """Lease the verified runtime and, if present, its CLI until the worker inherits both."""
+    if retained:
+        try:
+            return toolchain.prepared_copies.retained_engine(retained)
+        except (OSError, TypeError, KeyError, ValueError) as error:
+            raise Denied("ENGINE_RELEASE_UNAVAILABLE", "Restore the saved engine release.") from error
     for _ in range(2):
         selection = toolchain.select_engine(node if node_discovery.node_usable(node) else None)
         if not selection["check"].get("verified") or not selection["prepared"]:
@@ -252,7 +258,7 @@ class LaneManager:
             "sessions_seen": list(lane.sessions_seen),
         }
 
-    def new_engine(self, client_name: str, workspace: str | None = None) -> EngineProcess:
+    def new_engine(self, client_name: str, workspace: str | None = None, *, retained=None) -> EngineProcess:
         broker = self.broker
         if not node_discovery.node_usable(broker.node):
             # A client replaces an idle broker in this state; this one stays for the games it still runs.
@@ -262,7 +268,7 @@ class LaneManager:
                 "close the chats that are running games: the game tools restart with the current Node.js once "
                 "no game is running, then try again.",
             )
-        selection, leases = _chosen_engine(broker.node)
+        selection, leases = _chosen_engine(broker.node, retained) if retained else _chosen_engine(broker.node)
         try:
             runtime = {toolchain.COPY_LEASE_VARIABLE: str(leases[0])}
             if python := toolchain.broker_python():
@@ -409,7 +415,11 @@ class LaneManager:
                     raise Denied("ENGINE_MISMATCH", "This conversation already has a different engine.")
                 lane.release = release
                 diagnostics_inflight = lane.diagnostics_inflight
-            if lane.engine is not None and lane.engine.alive() and lane.engine_workspace == lane.rom_workspace:
+            if (
+                lane.engine is not None
+                and lane.engine.alive()
+                and lane.engine_workspace == (lane.source_workspace or lane.rom_workspace)
+            ):
                 if (
                     lane.selection_pending
                     and not allow_unselected
@@ -420,7 +430,9 @@ class LaneManager:
                     if select_bound and not lane.selection_pending:
                         broker.selection.select_bound_game(lane, lane.engine)
                     return lane.engine
-            restarted = lane.engine is not None and lane.engine_workspace == lane.rom_workspace
+            restarted = lane.engine is not None and lane.engine_workspace == (
+                lane.source_workspace or lane.rom_workspace
+            )
             if lane.engine is not None:
                 lane.engine.close(grace=1.0)  # reap anything the dead worker left behind, or one with another workspace
             if lane.engine is not None and not restarted:  # the new worker opens nothing the old one had
@@ -459,8 +471,9 @@ class LaneManager:
 
     def _start_lane_engine(self, lane: Lane) -> EngineProcess:
         broker = self.broker
-        engine = self.authoring_engine("chromatic-studio", lane.rom_workspace, lane.release)
-        lane.engine_workspace = lane.rom_workspace
+        workspace = lane.source_workspace or lane.rom_workspace
+        engine = self.authoring_engine("chromatic-studio", workspace, lane.release)
+        lane.engine_workspace = workspace
         lane.generation += 1
         lane.recording_until = 0.0
         lane.preview_url = None

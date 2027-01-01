@@ -133,7 +133,7 @@ class InstalledGameGuard:
                 saved = engines.recorded(entry)
                 if "engineRelease" in entry and not saved:
                     raise Denied("ENGINE_RELEASE_UNAVAILABLE", engines.RECOVERY)
-                release = engines.of(saved).release
+                release = engines.release_for(entry)
                 if request.get("approval") is not None:
                     try:
                         current = install.install_build.review(folder)
@@ -176,7 +176,7 @@ class InstalledGameGuard:
         broker = self.broker
         sources = game.freshness.source_digest(Path(root))
         rom = Path(root, game.project.canonical_rom(Path(root)))
-        engine = broker.lanes.authoring_engine("chromatic-install-test", None, release)
+        engine = broker.lanes.authoring_engine("chromatic-install-test", root, release)
         try:
             selected = engine.call_tool("project_select", {"projectPath": str(project)}, timeout=120)
             result = (

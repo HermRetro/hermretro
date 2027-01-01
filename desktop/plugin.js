@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 0153c554b4b9da0a40b13798b5d79039101bfbcf2dba197eeded74cb2014fd50
- * body: sha256 2cbac3d6cf757a58fc13f429b45895e5710f3afe0978267330e795ae4076a65e
+ * sources: sha256 8425d3c8894b4adb7d148054aff44f54b6ff3b4e41fe7c37f362b9fb1324fc77
+ * body: sha256 5619801cbcb75939eb6fee77e2e59d96368a2629a4c0a0903b2a6493c0664ba7
  */
 import{atom as Ae,Button as $,Codicon as P,CopyButton as Bu,Dialog as St,DialogContent as Et,DialogFooter as Jt,DialogHeader as bt,DialogTitle as yt,host as L,Input as Mu,ListRow as Ly,MessageTextContent as El,
 PALETTE_AREA as Fy,randomUuid as Xn,ROUTES_AREA as qp,SandboxedFrame as zy,ScrollArea as UL,SegmentedControl as Uy,SIDEBAR_NAV_AREA as Hy,Tip as Ot,ToolsetConfigPanel as Wy,useQuery as Ue,useQueryClient as $e,
@@ -501,7 +501,7 @@ ot save update progress."}}if(l&&l!==ye())return{kind:"partial",error:"The activ
 offer??c?.offer,R=E.length>0,_=w.external??gh(K,A.sha??c?.sha,c?c.expected:s);return b({result:"updated",restart:R,gateways:E,processes:k,at:Date.now(),..._}),{kind:"updated",restart:R}}async function uc({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await r()}catch(p){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(p?.message??p)})`}}if(u.length)return{kind:"busy",chats:u};let d=await R0({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Be,process:d.process}:{kind:"failed",error:d.error}}var wh="0.28.2:0153c554b4b9da0a40b13798b5d79039101bfbcf2dba197eeded74cb2014fd50";async function K0(e,t,n){let r=ye(),o=await hi(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Be,process:d.process}:{kind:"failed",error:d.error}}var wh="0.28.2:8425d3c8894b4adb7d148054aff44f54b6ff3b4e41fe7c37f362b9fb1324fc77";async function K0(e,t,n){let r=ye(),o=await hi(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 Be?await hi({profile:Be},r):null;if(n&&e.profile!==Be&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([md(o),s&&md(s),a&&lc(o)]);if(r!==ye())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,Be]),a){if(!u)return{restartFor:"manager"};if(bh(t,u)){let h=C0(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let p=t.gateways??(t.restart?[t.gateway??e.profile]:[]),m={...t.processes};for(let[h,g]of d){let b=h?.plugin;if(!h?.
@@ -2199,10 +2199,10 @@ narrow:W,onChoose:re,onConnect:he,onStar:S,picked:le=>le.model===_.model&&le.pro
 speed:H})]}):null]})}function WA({ctx:e,stored:t,chat:n,disabled:r}){let o=ei(n?.runtime??null,!!n?.runtime);return i(HA,{ctx:e,confirm:n?.pickConfirm??null,disabled:r,pending:n?.pickConfirm?null:n?.heldPick??
 null,waiting:!!(n?.busy&&n?.heldPick),onCancelConfirm:()=>px(t,n.pickConfirm),onConfirm:()=>{no(t,n.pickConfirm)},onEffort:s=>{Id(t,{effort:s})},onFast:s=>{Id(t,{fast:s})},onPick:(s,a)=>{Id(t,{...s,fastOk:Vr(
 a.provider,a.caps)})},options:o,value:n?.info??null})}function pb({ctx:e,pick:t,onPick:n,options:r,up:o=!0,disabled:s=!1,manage:a,allowDefault:l}){return i(HA,{ctx:e,draft:!0,manage:a,allowDefault:l,disabled:s,
-effortLocked:!Ul(t,r),up:o,onEffort:c=>n({...t,effort:c}),onFast:c=>n({...t,fast:c}),onPick:c=>n({...t,...c}),options:r,value:t})}var mb={build_report:null,component_add:null,component_inspect:null,component_list:null,component_remove:null,component_save:null,component_search:null,component_validate:null,event_examples:["Checkin\
-g game events","Checked game events"],game_contribute:["Checking contributions","Checked contributions"],game_info:["Writing the game card","Wrote the game card"],game_publish:["Preparing to share","P\
-repared to share"],plan_ask:null,plan_progress:null,plan_review:null,playtest:["Running the test plan","Ran the test plan"],present_game:["Handing you the game","Handed you the game"],project_script:null,
-studio_device_cli:["Setting up the Chromatic tools","Set up the Chromatic tools"]};var $A=e=>String(e?.name??"a").replace(/^hermretro:/,"").replace(/[-_]/g," "),hb=(e,t,n="a file")=>r=>{let o=qt(r?.path??r?.file_path)||n;return[`${e} ${o}`,`${t} ${o}`]},oI={music:"music",sound:"soun\
+effortLocked:!Ul(t,r),up:o,onEffort:c=>n({...t,effort:c}),onFast:c=>n({...t,fast:c}),onPick:c=>n({...t,...c}),options:r,value:t})}var mb={build_report:null,component_add:null,component_inspect:null,component_list:null,component_remove:null,component_save:null,component_search:null,component_validate:null,engine_call:["Running en\
+gine operation","Ran engine operation"],event_examples:["Checking game events","Checked game events"],game_contribute:["Checking contributions","Checked contributions"],game_info:["Writing the game ca\
+rd","Wrote the game card"],game_publish:["Preparing to share","Prepared to share"],plan_ask:null,plan_progress:null,plan_review:null,playtest:["Running the test plan","Ran the test plan"],present_game:[
+"Handing you the game","Handed you the game"],project_script:null,studio_device_cli:["Setting up the Chromatic tools","Set up the Chromatic tools"]};var $A=e=>String(e?.name??"a").replace(/^hermretro:/,"").replace(/[-_]/g," "),hb=(e,t,n="a file")=>r=>{let o=qt(r?.path??r?.file_path)||n;return[`${e} ${o}`,`${t} ${o}`]},oI={music:"music",sound:"soun\
 d","music sound":"music and sound"},sI=e=>{let t=[...new Set((Array.isArray(e?.assets)?e.assets:[e]).map(o=>o?.kind))].sort(),n=t.filter(o=>o==="music"||o==="sound"),r=n.length===0?"art":n.length===t.
 length?oI[n.join(" ")]:"assets";return[`Adding ${r} to the game`,`Added ${r} to the game`]},iI={...mb,project_create:["Creating the project","Created the project"],project_create_blank:["Creating the \
 project","Created the project"],project_select:["Opening the project","Opened the project"],project_inspect:["Reading the project","Read the project"],project_inventory:["Listing what’s in the game",

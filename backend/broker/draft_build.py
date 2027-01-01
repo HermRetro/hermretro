@@ -45,7 +45,7 @@ def _bound(broker, request):
     rom = pipeline.rom_state(root, build)
     if rom["problem"] or rom["sha256"] != request.get("rom") or not build or not build.get("sources"):
         raise ValueError("Build the current game before previewing settings.")
-    return root, engine, build["sources"]
+    return root, engine, build["sources"], engines.release_for(bound)
 
 
 def _copy(root, work, sources):
@@ -104,7 +104,7 @@ def variants(broker, request):
             raise ValueError("Give one to three variants.")
         with _CAPACITY, tempfile.TemporaryDirectory(prefix="hermretro-guided-") as folder:
             work = Path(folder).resolve()
-            root, engine, sources = _bound(broker, request)
+            root, engine, sources, release = _bound(broker, request)
             if not library.workspace.allowed(root, engine, str(root / path), write=True):
                 raise ValueError("Choose a setting from an editable source file.")
             _copy(root, work, sources)
@@ -112,12 +112,12 @@ def variants(broker, request):
             if hashlib.sha256(data).hexdigest() != request.get("original"):
                 raise ValueError("The game's settings changed.")
             candidates = [tuning.adjust(data, row) for row in rows]
-            worker = broker.lanes.authoring_engine("chromatic-guided", str(work), engines.of(engine).release)
+            worker = broker.lanes.authoring_engine("chromatic-guided", str(work), release)
             try:
                 roms = _run(broker, worker, work, engine, path, candidates)
             finally:
                 worker.close()
-            if _bound(broker, request) != (root, engine, sources):
+            if _bound(broker, request) != (root, engine, sources, release):
                 raise ValueError("The game changed during the preview.")
             return {"ok": True, "roms": roms}
     except (OSError, ValueError, EngineError) as error:

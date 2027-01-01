@@ -363,6 +363,14 @@ def context(
     mode = modes.recorded(bound, profile)
     if not mode:
         return "[hermretro] " + modes.INVALID
+    selected = engines.recorded(bound)
+    release = engines.release_for(bound)
+    if release and release.operations:
+        action = "create" if kind == "pending" else "inspect"
+        name = next(op.name for op in release.operations if op.role == action)
+        return f"[hermretro] {rules(selected)} Start with {name}. " + (
+            BUILD_START if kind == "pending" else BUILD_BOUND
+        )
     stages = plan_stages.own(bound, profile)
     current = plan_stages.open_stage(stages)
     held = stages and (resuming or stages["guided"]) and stages["held"] and current

@@ -251,13 +251,14 @@ AUTHORING[engines.ORIGINAL] = replace(
     rules=f"{ORIGINAL_DEVELOPMENT} Use hermretro:game-development. Start with chromatic_project_create_blank "
     'or chromatic_project_create template "starter" for Workshop. Use select:true. Inspect before editing. '
     "Use native scene, sprite and script tools. Build with chromatic_rom_build {}. "
+    "For a requested single C file use GBDK through chromatic_rom_build with sourcePath. "
     "Test the exact ROM with chromatic_emulator_run and chromatic_emulator_step. Open chromatic_web_preview "
     "for the studio player. Setup and hardware stay in the studio. Use only the available tools.",
     schema=chromatic.original_schema,
     reply=Authoring().reply,
     playing="Use chromatic_emulator_step with buttons and frames for each hold. Release with buttons:[] and restore the start after testing.",
     pages={
-        "game-development": _references("project-authoring", "extensions-and-build", "tilemaps"),
+        "game-development": _references("project-authoring", "extensions-and-build", "tilemaps", "standalone-c"),
         "pixel-art": AUTHORING[engines.MODRETRO].pages["pixel-art"] - _references("chromatic-recoverable-grids"),
         "rom-debugging": AUTHORING[engines.MODRETRO].pages["rom-debugging"],
     },
@@ -295,6 +296,15 @@ PROFILES = {
         inspect="Use chromatic_project_inspect {} for sources and build settings.",
     ),
 }
+PROFILES[engines.ORIGINAL_C] = replace(
+    PROFILES[engines.MODRETRO_C],
+    development="Original ModRetro. Continue this single-file GBDK game.",
+    rules="Original ModRetro. Use hermretro:game-development. Edit the C file named by standaloneSource "
+    "in gbdk.json. Rebuild with chromatic_rom_build {}. Use chromatic_emulator_run on that exact ROM.",
+    schema=chromatic.original_c_schema,
+    reply=Authoring().reply,
+    inspect="Use chromatic_project_inspect {} to find the game's source file and color mode.",
+)
 UNCHOSEN = Authoring(reply=c_tools.reply, quality_tips=True)
 # The benchmark's HermRetro game made without its component library.
 WITHOUT_COMPONENTS = {
@@ -320,5 +330,9 @@ WITHOUT_COMPONENTS = {
 
 
 def of(engine: str | None, components=True) -> Authoring:
+    choice = engines.of(engine)
+    if choice.release and choice.release.operations:
+        rules = f"{choice.name}. Use chromatic_engine_call for this game's operations. Use only the selected engine."
+        return Authoring(development=rules, rules=rules, inspect=rules, playing=rules)
     chosen = PROFILES.get(engine, UNCHOSEN)
     return chosen if components else WITHOUT_COMPONENTS.get(engine, chosen)

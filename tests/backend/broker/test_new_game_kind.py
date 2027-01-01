@@ -191,7 +191,7 @@ class NewGameKind(BrokerCase):
 
     def test_original_game_keeps_its_server_when_a_page_opens_it_first(self):
         chat = self.start(False, engine=engines.ORIGINAL)
-        self.assertNotIn("sourceWorkspace", self.binding(chat)[1])
+        self.assertIn("sourceWorkspace", self.binding(chat)[1])
         self.selection.return_value = experiments.Selection(engine=engines.MODRETRO)
         self.broker.node = "node"
         with mock.patch(

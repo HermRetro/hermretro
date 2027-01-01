@@ -115,6 +115,7 @@ def engine_result(
                 options = args if isinstance(args, dict) else {}
                 _take(state, tool, options, structured)
                 state["engine"] = response.get("engine")
+                state["engineRelease"] = response.get("engineRelease")
                 state["nativeChat"] = bool(response.get("nativeChat"))
                 if authoring.of(state["engine"]).quality_tips and (
                     tip := game_quality.observe(state, tool, options, structured, response=response)
@@ -369,9 +370,9 @@ def note_for(state: dict, project: str | None = None) -> str:
     parts = []
     choice = engines.of(state.get("engine"))
     if choice.release:
-        parts.append(
-            f"Continue in {choice.name} {choice.release.version}. Use hermretro:{choice.guide} and this game's tools only."
-        )
+        pin = state.get("engineRelease") or choice.release.pin()
+        guide = "hermretro:" + choice.guide if choice.guide else "chromatic_engine_call"
+        parts.append(f"Continue in {choice.name} {pin['version']}. Use {guide} and this game's tools only.")
     project = project or state.get("project")
     if project:
         parts.append(f"Project: {project}.")

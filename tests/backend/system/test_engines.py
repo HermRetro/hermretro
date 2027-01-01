@@ -19,7 +19,7 @@ SAMPLES = {"colors": ["#FFFFFF", "#AAAAAA", "#555555", "#000000"], "sprite": {"p
 
 
 def example(engine, tool, option):
-    if (engine, tool, option) == (engines.MODRETRO_C, "rom_build", "colorMode"):
+    if engine in (engines.MODRETRO_C, engines.ORIGINAL_C) and (tool, option) == ("rom_build", "colorMode"):
         return {"sourcePath": "src/test.c"}  # The selected game already has a target in gbdk.json.
     return NEEDED.get((engine, tool), {})
 

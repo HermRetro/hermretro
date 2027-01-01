@@ -1,6 +1,7 @@
 """Manual integration check with a local Chromatic release and the development toolchain."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ from unittest.mock import patch
 from backend.broker.lane import Denied, LaneManager
 from backend.build.gateway import build_rpcs
 from backend.hermes import host
-from backend.system import engines, flags, paths
+from backend.system import engine_api, engines, flags, paths
 from tests.backend.broker.test_new_game_kind import BrokerCase
 
 
@@ -33,6 +34,24 @@ class EnginePair(BrokerCase):
             )
             return data
 
+        self.selection.return_value = flags.Selection(engine=engines.ORIGINAL)
+        chat = "single-file"
+        self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": chat})["ok"])
+        entry = host.registry().binding_for(profile, [chat])[1]
+        source = Path(entry["sourceWorkspace"]) / "main.c"
+        source.parent.mkdir(parents=True)
+        source.write_text("#include <gb/gb.h>\nvoid main(void) { while(1) wait_vbl_done(); }\n")
+        lane = self.broker.lanes.lane_for((profile, chat), True)
+        self.addCleanup(lambda: lane.engine and lane.engine.close())
+        first = call(chat, "rom_build", sourcePath="main.c", colorMode="gbc")
+        self.assertEqual(lane.release, engines.of(engines.ORIGINAL).release)
+        lane.engine.close()
+        again = call(chat, "rom_build")
+        self.assertEqual(first["outputPath"], again["outputPath"])
+        self.assertTrue(host.registry().binding_for(profile, [chat])[1]["lastBuild"]["artifacts"])
+        call(chat, "emulator_run", romPath=again["outputPath"])
+        call(chat, "emulator_step", buttons=["a"], frames=5)
+        call(chat, "emulator_close")
         for chat, template in ((engines.ORIGINAL, "starter"), (engines.HERMRETRO_V3, "c")):
             self.selection.return_value = flags.Selection(engine=chat)
             self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": chat})["ok"])
@@ -83,6 +102,21 @@ class EnginePair(BrokerCase):
             native = pool.submit(play, engines.HERMRETRO_V3, "scene_create")
             studio.result()
             native.result()
+
+        # Simulate updating the bundled version, then restart from the old host receipt.
+        chat = engines.HERMRETRO_V3
+        prior = lanes[chat].release
+        lanes[chat].engine.close()
+        newer = replace(prior, version="3+" + "a" * 12, sha256="a" * 64)
+        with (
+            patch.object(engine_api, "V3", newer),
+            patch.object(engine_api, "CATALOG", engine_api.Registry(engine_api.ORIGINAL, newer)),
+            patch.dict(engines.PROFILES, {chat: replace(engines.of(chat), release=newer)}),
+        ):
+            call(chat, "project_inspect")
+            call(chat, "rom_build")
+            self.assertEqual(lanes[chat].release, prior)
+            self.assertEqual(host.registry().binding_for(profile, [chat])[1]["lastBuild"]["engineRelease"], prior.pin())
 
 
 if __name__ == "__main__":

@@ -55,11 +55,18 @@ def _digest(root: Path, destination: Path | None = None) -> str:
     return digest.hexdigest()
 
 
+def package() -> Path:
+    """An unpacked local release supplied independently of the optional Codex cache."""
+    return paths.deps_root() / "engine-packages" / DIGEST
+
+
 def prepare() -> Path:
     cache = paths.deps_root()
     folder = cache / f"original-modretro-{DIGEST}"
     if not folder.exists():
-        source = Path.home() / ".codex/plugins/cache/openai-curated-remote/modretro-chromatic" / RELEASE
+        source = package()
+        if not source.exists() and not source.is_symlink():
+            source = Path.home() / ".codex/plugins/cache/openai-curated-remote/modretro-chromatic" / RELEASE
         cache.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=cache) as work:
             stage = Path(work) / "runtime"

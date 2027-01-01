@@ -57,6 +57,33 @@ class OriginalWorker(unittest.TestCase):
         self.worker.close.assert_called_once()
         self.shared.assert_not_called()
 
+    def test_standalone_contract_describes_the_saved_recipe(self):
+        profile = engines.for_creation(engines.ORIGINAL, "gbdk")
+        access = library.Access(profile, mode=modes.BUILD, release=engines.of(profile).release)
+        schema = authoring.of(profile).schema
+        build = schema("chromatic_rom_build", {}, access)["parameters"]["properties"]
+        self.assertNotIn("captureDebugArtifacts", build)
+        self.assertIn("gbdk.json", build["projectPath"]["description"])
+        self.assertFalse(access.permits("rom_build", {"captureDebugArtifacts": True}))
+        self.assertFalse(access.permits("emulator_run", {"debugMode": "source"}))
+        self.assertTrue(access.permits("emulator_run", {"debugMode": "rom"}))
+
+    def test_all_authoring_commands_are_accounted_for(self):
+        setup = {"device", "device_capture", "flash", "play", "setup", "toolchain_prepare"}
+        upstream = {tool["name"] for tool in modretro.published()}
+        choice = engines.of(engines.ORIGINAL)
+        self.assertEqual(upstream - choice.tools, setup | {modretro.extension()["name"]})
+        self.assertIn("engine_call", choice.tools)
+        access = library.Access(engines.ORIGINAL, mode=modes.BUILD, release=choice.release)
+        self.assertTrue(
+            access.permits(
+                "project_create", {"template": "wrecklight", "templateSourcePath": str(modretro.wrecklight())}
+            )
+        )
+        self.assertFalse(access.permits("project_create", {"template": "wrecklight", "templateSourcePath": "/tmp"}))
+        schema = authoring.of(engines.ORIGINAL).schema("chromatic_rom_build", {}, access)
+        self.assertIn("sourcePath", schema["parameters"]["properties"])
+
     def test_studio_advertises_only_supported_calls_and_sends_native_arguments(self):
         access = library.Access(engines.ORIGINAL, mode=modes.BUILD)
         self.assertTrue(access.permits("project_create", {"template": "starter"}))
@@ -65,6 +92,6 @@ class OriginalWorker(unittest.TestCase):
             self.assertFalse(access.visible("chromatic_" + name))
             self.assertFalse(access.permits(name, {}))
         schema = authoring.of(engines.ORIGINAL).schema("chromatic_project_create", {}, access)
-        self.assertEqual(schema["parameters"]["properties"]["template"]["enum"], ["starter"])
+        self.assertEqual(schema["parameters"]["properties"]["template"]["enum"], ["starter", "wrecklight"])
         self.assertEqual(worker_options(access, {}, "rom_build", {}), ({}, {}))
         self.assertTrue(engines.of(engines.MODRETRO).accepts("project_create", {"template": "c"}))

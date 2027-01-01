@@ -14,6 +14,7 @@ from . import layout_check
 from . import licence
 from . import organization
 from . import ownership
+from . import platforms
 from . import play
 from . import project
 from . import release
@@ -52,6 +53,7 @@ __all__ = [
     "licence",
     "organization",
     "ownership",
+    "platforms",
     "play",
     "project",
     "release",

@@ -7,7 +7,7 @@ import os
 import time
 from pathlib import Path
 
-from ..game import descriptors, project
+from ..game import descriptors, game_card, project
 from ..system import capture_staging
 from . import access, bindings, observe, workspace
 
@@ -66,3 +66,5 @@ def claim(registry, profile: str, conversation: str, sessions, folder: Path, arg
                         os.unlink(name, dir_fd=directory)
                     raise
     observe.scaffold(root)
+    if "engineRelease" in entry:
+        game_card.set_fields(root, {"engineRelease": entry["engineRelease"]})

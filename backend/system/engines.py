@@ -13,6 +13,7 @@ PROJECT_SELECTORS = frozenset({"project_select", "project_create", "project_crea
 
 MODRETRO = "gbstudio"
 ORIGINAL = "original_modretro"
+ORIGINAL_C = "original_modretro_c"
 # Persisted only when a ModRetro chat creates a C game. Never a settings choice.
 MODRETRO_C = "modretro_c"
 SCRATCH = "gbdk"
@@ -85,36 +86,80 @@ class Engine:
 
 
 def of(engine: str | None) -> Engine:
-    return PROFILES.get(engine, UNCHOSEN)
+    if not isinstance(engine, str):
+        return UNCHOSEN
+    if engine in PROFILES:
+        return PROFILES[engine]
+    release = engine_api.CATALOG.portable.get(engine)
+    if release:
+        return Engine(
+            release.id,
+            release.project,
+            frozenset({"engine_call"}),
+            release=release,
+            new_project="chromatic_engine_call",
+        )
+    return UNCHOSEN
 
 
 def for_creation(engine: str | None, kind: str) -> str | None:
     """Resolve the saved profile at creation only. Opening a game never infers permissions from its files."""
+    if engine == ORIGINAL and kind == "gbdk":
+        return ORIGINAL_C
     if engine == MODRETRO and kind == "gbdk":
         return MODRETRO_C
     return engine if of(engine).format == kind else None
 
 
-def snapshot(engine: str) -> dict:
-    choice = PROFILES[engine]
+def release_for(record: dict):
+    if "engineRelease" in record:
+        return engine_api.resolve(record["engineRelease"])
+    return of(record.get("engine")).release
+
+
+def imported(pin, kind):
+    """A card may request a known release. It can never define one."""
+    release = engine_api.resolve(pin)
+    if release and release.adapter == engine_api.PORTABLE and release.project == kind:
+        return {"engine": release.id, "engineRelease": release.pin()}
+    if release:
+        for key, profile in PROFILES.items():
+            if profile.format == kind and profile.release and profile.release.id == release.id:
+                return {"engine": key, "engineRelease": release.pin()}
+    return {"engineRelease": pin}
+
+
+def snapshot(engine: str, saved: dict | None = None) -> dict:
+    choice = of(engine)
+    if choice is UNCHOSEN:
+        raise KeyError(engine)
     record = {"engine": engine, "kind": choice.format}
     if choice.release:
-        record["engineRelease"] = choice.release.pin()
+        record["engineRelease"] = (saved or {}).get("engineRelease", choice.release.pin())
     return record
 
 
 def recorded(record: dict) -> str | None:
     """Legacy records have only a kind. A legacy C project never opts in to the library."""
+    if "engine" not in record and "engineRelease" in record:
+        return imported(record["engineRelease"], record.get("kind")).get("engine")
     if "mode" in record and "engine" not in record:
         return None
     kind = record.get("kind", "gbstudio")
     engine = record.get("engine", kind)
-    if isinstance(engine, str) and engine in PROFILES and PROFILES[engine].format == kind:
+    if isinstance(engine, str) and of(engine) is not UNCHOSEN and of(engine).format == kind:
         if engine == HERMRETRO_V3 and engine_api.V3 is None:
             return None
         if "engineRelease" in record:
-            manifest = engine_api.CATALOG.resolve(record["engineRelease"])
-            if manifest is None or manifest != PROFILES[engine].release or manifest.project != kind:
+            manifest = release_for(record)
+            expected = of(engine).release
+            if (
+                not manifest
+                or not expected
+                or manifest.id != expected.id
+                or manifest.adapter != expected.adapter
+                or expected.project != manifest.project
+            ):
                 return None
         return engine
     return None
@@ -367,8 +412,8 @@ ENGINES[ORIGINAL] = replace(
     ENGINES[MODRETRO],
     name="Original ModRetro",
     release=engine_api.ORIGINAL,
-    standalone=False,
-    tools=ENGINES[MODRETRO].tools
+    standalone=True,
+    tools=(ENGINES[MODRETRO].tools | {"engine_call"})
     - {
         "project_resource",
         "graphics_grid",
@@ -416,6 +461,15 @@ ENGINES[HERMRETRO_V3] = replace(
 # and never gains the tools, components or other permissions of either C workflow.
 PROFILES = {
     **ENGINES,
+    ORIGINAL_C: replace(
+        ENGINES[ORIGINAL],
+        format="gbdk",
+        standalone=False,
+        tools=(ENGINES[ORIGINAL].tools & COMMON) - {"project_create", "project_refresh"},
+        new_project="chromatic_rom_build with sourcePath",
+        lacks=modretro.original_c_lacks,
+        accepts=modretro.original_c_accepts,
+    ),
     MODRETRO_C: replace(
         ENGINES[MODRETRO],
         format="gbdk",
@@ -431,6 +485,10 @@ PROFILES = {
 
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     chosen = of(engine)
+    if tool == "engine_call":
+        if engine == ORIGINAL:
+            return modretro.permits_extension(args)
+        return bool(chosen.release and chosen.release.operation(args))
     if (
         tool == "emulator_inspect"
         and not chosen.game_plugins
@@ -499,13 +557,15 @@ HOST_TOOLS = frozenset(
 
 
 def visible(engine: str | None, name: str) -> bool:
+    if engine in engine_api.CATALOG.portable:
+        return name in {"chromatic_engine_call", "tool_call", "tool_search", "tool_describe", "clarify", "todo"}
     if name.startswith("chromatic_"):
         return name[10:] in of(engine).tools
     return name in HOST_TOOLS
 
 
 def guide(engine: str | None, name: str) -> bool:
-    if not name.startswith("hermretro:"):
+    if engine in engine_api.CATALOG.portable or not name.startswith("hermretro:"):
         return False
     skill = name.partition(":")[2]
     chosen = of(engine)

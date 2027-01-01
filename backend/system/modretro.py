@@ -8,10 +8,10 @@ from functools import cache
 import json
 from pathlib import Path
 
-from . import engine_api
+from . import engine_api, paths
 
 # The optional Wrecklight title renderer requires a separately supplied matching game.
-OMITTED = {"native_graphics_update"}
+ORIGINAL_ONLY = "native_graphics_update"
 EXTENSIONS = {"emulator_audio", "emulator_replay", "event_describe", "graphics_reduce", "music_compose"}
 _UNOFFERED = {"project_create": {"templateSourcePath"}}
 _FULL = {"asset_import", "rom_build", "emulator_step", "emulator_observe", "emulator_debug"}
@@ -31,16 +31,45 @@ def matches_original(live):
 
 @cache
 def tools():
-    return {row["name"]: row for row in published() if row["name"] not in OMITTED}
+    return {row["name"]: row for row in published() if row["name"] != ORIGINAL_ONLY}
+
+
+def extension():
+    return next(row for row in published() if row["name"] == ORIGINAL_ONLY)
+
+
+def permits_extension(args):
+    if not isinstance(args, dict) or args.keys() != {"operation", "inputs"} or args["operation"] != ORIGINAL_ONLY:
+        return False
+    inputs = args["inputs"]
+    schema = extension()["inputSchema"]
+    return (
+        isinstance(inputs, dict)
+        and set(schema["required"]) <= inputs.keys() <= schema["properties"].keys()
+        and inputs["profile"] == "wrecklight-title-v1"
+        and isinstance(inputs["contract"], dict)
+    )
 
 
 def original_lacks(name, options):
-    # The upstream server also compiles standalone files. This profile owns one GB Studio game.
-    return lacks(name, options) | (options & {"sourcePath", "colorMode"} if name == "rom_build" else set())
+    if name == "project_create":
+        return options - tools()[name]["inputSchema"]["properties"].keys()
+    return lacks(name, options)
 
 
 def original_accepts(name, args):
-    return (name != "project_create" or args.get("template") == "starter") and accepts(name, args)
+    if name == "project_create":
+        if args.get("template") == "wrecklight":
+            return args.get("templateSourcePath") == str(wrecklight())
+        return args.get("template") == "starter" and "templateSourcePath" not in args
+    if name == "rom_build" and "sourcePath" in args:
+        return "projectPath" not in args and not args.get("captureDebugArtifacts")
+    return accepts(name, args)
+
+
+def wrecklight() -> Path:
+    """Only the user's designated, optional local template. Upstream verifies its inventory."""
+    return paths.deps_root() / "templates" / "wrecklight"
 
 
 def lacks(name, options):
@@ -99,6 +128,17 @@ def worker_arguments(name, args):
     if name == "emulator_step":
         return {"sampleCount": 4, **args}
     return args
+
+
+def original_c_lacks(name, options):
+    hidden = {"captureDebugArtifacts"} if name == "rom_build" else set()
+    return original_lacks(name, options) | (options & hidden)
+
+
+def original_c_accepts(name, args):
+    if name == "emulator_run" and args.get("debugMode", "rom") != "rom":
+        return False
+    return c_accepts(name, args)
 
 
 def c_lacks(name, options):

@@ -9,7 +9,7 @@ from pathlib import Path
 from .. import runs
 from ..build import modes, plan_stages
 from ..game import descriptors
-from ..system import engines, file_identity, paths
+from ..system import engine_api, engines, file_identity, paths
 from . import bindings, workspace
 
 
@@ -26,6 +26,7 @@ class Access:
     workspace: Path | None = field(default=None, compare=False)
     pending_id: str | None = None
     unavailable: bool = False
+    release: engine_api.Manifest | None = None
 
     @property
     def source_identity(self) -> list | None:
@@ -43,6 +44,11 @@ class Access:
 
     def permits(self, tool, args):
         """A single Guided call can carry ordered holds. Keep the published engine contract intact."""
+        if tool == "engine_call":
+            if self.release and self.release.adapter == engine_api.CHROMATIC:
+                return bool(self.root and not self.child and engines.permits(self.engine, tool, args))
+            op = self.release.operation(args) if self.release else None
+            return bool(op and not self.child and ((op.role == "create") == (self.root is None)))
         if tool == "emulator_step" and "inputs" in args and self.guided_inputs:
             holds = args["inputs"]
             if not isinstance(holds, str) or not 1 <= len(holds) <= 4096 or not holds.strip():
@@ -75,6 +81,10 @@ class Access:
         return self.root is None and self.mode == modes.GUIDED and bool(self.stages and self.stages.get("live"))
 
     def visible(self, name):
+        if name == "chromatic_engine_call" and (
+            self.child or not self.release or (not self.release.operations and not self.root)
+        ):
+            return False
         if self.unavailable or not engines.visible(self.engine, name):
             return False
         if name == "chromatic_event_examples":
@@ -187,13 +197,13 @@ class Access:
 
 
 def compatible(root: Path, engine: str) -> bool:
-    if not root.is_absolute() or root.resolve() != root or engine not in engines.PROFILES:
+    if not root.is_absolute() or root.resolve() != root or engines.of(engine) is engines.UNCHOSEN:
         return False
     names = descriptors.project_entries(root)[0]
     if len(names) != 1:
         return False
     descriptor = root / names[0]
-    kind = "gbdk" if descriptor.name.lower() == descriptors.C_PROJECT_FILE else "gbstudio"
+    kind = descriptors.project_format(descriptor.name)
     return (
         engines.of(engine).format == kind
         and not descriptor.is_symlink()
@@ -245,10 +255,16 @@ def resolve(registry, profile: str, ids) -> Access:
                 mode=mode,
                 stages=stages,
                 workspace=bindings.standalone_workspace(bound),
+                release=engines.release_for(bound),
                 pending_id=bound["storedId"],
             )
-        return _bound(engine, Path(bound["projectRoot"]), mode=mode, stages=stages)
+        return _bound(engine, Path(bound["projectRoot"]), mode=mode, stages=stages, release=engines.release_for(bound))
     engine = engines.recorded(record) if record else None
     if record and not engine and "engineRelease" in record:
         return Access(unavailable=True)
-    return Access(engine, mode=modes.BUILD if engine else None, workspace=bindings.standalone_workspace(record))
+    return Access(
+        engine,
+        mode=modes.BUILD if engine else None,
+        workspace=bindings.standalone_workspace(record),
+        release=engines.release_for(record or {}),
+    )

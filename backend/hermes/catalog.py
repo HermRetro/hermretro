@@ -8,7 +8,7 @@ import textwrap
 from copy import deepcopy
 from functools import lru_cache, partial
 
-from ..system import engines
+from ..system import engine_api, engines, modretro
 from ..library import Access
 from ..build import modes, pipeline, plan_stages
 from . import (
@@ -38,6 +38,10 @@ def _policy(session_id, conversation_id=None):
 
 
 def _system_text(text, policy):
+    if isinstance(text, str) and policy.release and policy.release.operations:
+        from . import workflow
+
+        text = text.replace(workflow.SYSTEM_PROMPT_SECTION, authoring.of(policy.engine).rules)
     if not isinstance(text, str) or "hermretro:" not in text:
         return text
     hidden = [f"hermretro:{name}" for name in prompt.SKILL_DESCRIPTIONS if not policy.guide(f"hermretro:{name}")]
@@ -88,7 +92,12 @@ def _present_game(schema, policy):
 
 def _scoped(policy):
     engine = engines.of(policy.engine)
-    return policy.mode == modes.GUIDED or engine.native_chat or engine.game_plugins
+    return (
+        policy.mode == modes.GUIDED
+        or engine.native_chat
+        or engine.game_plugins
+        or bool(engine.release and engine.release.operations)
+    )
 
 
 def _listed(text, policy):
@@ -182,6 +191,27 @@ def _legacy_schema(name, schema, engine):
 
 def _schema(name, schema, policy):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
+    if name == "chromatic_engine_call" and policy.release:
+        ops = [
+            op
+            for op in policy.release.operations
+            if op.role != "open" and (op.role == "create") == (policy.root is None)
+        ]
+        key = "input_schema" if "input_schema" in schema else "parameters"
+        fields = deepcopy(
+            schema.get(
+                key, {"type": "object", "properties": {"operation": {"type": "string"}, "inputs": {"type": "object"}}}
+            )
+        )
+        if policy.release.adapter == engine_api.CHROMATIC:
+            tool = modretro.extension()
+            fields["properties"]["operation"]["enum"] = [tool["name"]]
+            fields["properties"]["inputs"] = deepcopy(tool["inputSchema"])
+            fields["required"] = ["operation", "inputs"]
+            return {**schema, key: fields, "description": tool["description"]}
+        fields["properties"]["operation"]["enum"] = [op.name for op in ops]
+        description = " ".join(f"{op.name}: {op.description} Inputs {dict(op.fields)}." for op in ops)
+        return {**schema, key: fields, "description": description}
     schema = deferred_forms.canonical(name, schema)
     if name in ("tool_search", "tool_describe", "tool_call") and engines.of(policy.engine).game_plugins:
         schema = deferred.schema(name, schema, policy)
@@ -304,7 +334,11 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                 else msg
                 for msg in request[key]
             ]
-            if engines.of(policy.engine).native_chat or engines.of(policy.engine).game_plugins:
+            if (
+                engines.of(policy.engine).native_chat
+                or engines.of(policy.engine).game_plugins
+                or (policy.release and policy.release.operations)
+            ):
                 filtered[key] = [deferred.message(msg, policy, _schema) for msg in filtered[key]]
             if reminder:
                 for msg in filtered[key]:

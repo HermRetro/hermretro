@@ -31,6 +31,19 @@ class OriginalFiles(unittest.TestCase):
         with self.assertRaises(ValueError):
             original.prepare()
 
+    def test_standalone_release_without_codex_and_no_fallback_on_tampering(self):
+        folder = original.package()
+        folder.parent.mkdir(parents=True)
+        self.source.rename(folder)
+        self.assertFalse(self.source.exists())
+        self.assertEqual(original._digest(original.prepare()), original.DIGEST)
+
+    def test_invalid_standalone_release_never_uses_installed_copy(self):
+        folder = original.package()
+        folder.mkdir(parents=True)
+        with self.assertRaises(OSError):
+            original.prepare()
+
     def test_unexpected_contents_and_links_never_publish_a_runtime(self):
         (self.source / "dist").write_text("changed")
         with self.assertRaises(ValueError):

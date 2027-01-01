@@ -9,8 +9,9 @@ import stat
 import threading
 from pathlib import Path
 
+from ..system import engine_api
 from . import shelf_reads
-from .descriptors import C_PROJECT_FILE, game_project_file, project_file
+from .descriptors import C_PROJECT_FILE, game_project_file, project_file, project_format
 
 __all__ = [
     "GAME_FILES",
@@ -147,13 +148,12 @@ def timestamp(value, default=0.0):
 
 
 def game_kind(root: Path) -> str | None:
-    """``gbstudio`` or ``gbdk`` by the game's project file (``game_project_file``); for a game with neither, the
-    kind its ``game.json`` records; None when that says nothing either."""
+    """Recognize the descriptor first, then a card that declares a registered format."""
     found = game_project_file(Path(root))
     if found is not None:
-        return "gbdk" if found.name.lower() == C_PROJECT_FILE else "gbstudio"
+        return project_format(found.name)
     recorded = json_object(Path(root) / "game.json").get("kind")
-    return recorded if recorded in KINDS else None
+    return recorded if recorded in KINDS or recorded in engine_api.CATALOG.formats.values() else None
 
 
 def project_kind(root: Path) -> str:

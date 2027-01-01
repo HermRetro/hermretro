@@ -170,6 +170,7 @@ TOOLS = [
     "chromatic_component_validate",
     "chromatic_component_remove",
     "chromatic_component_save",
+    "chromatic_engine_call",
     "chromatic_project_script",
     "chromatic_present_game",
     "chromatic_game_info",

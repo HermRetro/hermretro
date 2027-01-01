@@ -6,18 +6,19 @@ can supply a launcher, grant a capability or change the pinned contract.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 import re
 from types import MappingProxyType
 
-from . import paths
+from . import engine_check, engine_tree, paths, safe_io
 
 API = 1
 CHROMATIC = "chromatic-stdio"
 BUNDLED = "hermretro-stdio"
+PORTABLE = "portable-stdio"
 _DIGEST = re.compile(r"[a-f0-9]{64}")
 _NAME = re.compile(r"[a-z][a-z0-9.-]{0,63}")
 _VERSION = re.compile(r"[0-9][a-zA-Z0-9.+-]{0,95}")
@@ -43,6 +44,46 @@ class Target:
 
 
 @dataclass(frozen=True)
+class Operation:
+    """An engine's native MCP name and the role the host authorizes it for."""
+
+    role: str
+    name: str
+    description: str
+    fields: tuple[tuple[str, str], ...] = ()
+
+    def __post_init__(self):
+        if self.role not in {"create", "open", "inspect", "build", "play", "step", "edit"} or not re.fullmatch(
+            r"[a-z][a-z0-9_]{0,63}", self.name
+        ):
+            raise ValueError("Invalid engine operation")
+        if len(dict(self.fields)) != len(self.fields) or any(
+            not _NAME.fullmatch(key) or kind not in ("string", "integer", "boolean") for key, kind in self.fields
+        ):
+            raise ValueError("Invalid operation inputs")
+
+    def schema(self):
+        return {
+            "name": self.name,
+            "description": self.description,
+            "inputSchema": {
+                "type": "object",
+                "properties": {k: {"type": t} for k, t in self.fields},
+                "required": [k for k, _ in self.fields],
+                "additionalProperties": False,
+            },
+        }
+
+    def accepts(self, args):
+        types = {"string": str, "integer": int, "boolean": bool}
+        return (
+            isinstance(args, dict)
+            and args.keys() == dict(self.fields).keys()
+            and all(type(args[k]) is types[t] for k, t in self.fields)
+        )
+
+
+@dataclass(frozen=True)
 class Manifest:
     id: str
     version: str
@@ -53,9 +94,11 @@ class Manifest:
     targets: tuple[Target, ...]
     capabilities: frozenset[str]
     api: int = API
+    descriptor: str = ""
+    operations: tuple[Operation, ...] = ()
 
     def __post_init__(self):
-        if type(self.api) is not int or self.api != API or self.adapter not in (CHROMATIC, BUNDLED):
+        if type(self.api) is not int or self.api != API or self.adapter not in (CHROMATIC, BUNDLED, PORTABLE):
             raise ValueError("Unsupported engine API or adapter")
         if not (_NAME.fullmatch(self.id) and _VERSION.fullmatch(self.version) and _NAME.fullmatch(self.project)):
             raise ValueError("Invalid engine identity")
@@ -65,6 +108,39 @@ class Manifest:
             raise ValueError("Missing or ambiguous build target")
         if not all(_NAME.fullmatch(cap) for cap in self.capabilities):
             raise ValueError("Invalid engine capability")
+        if self.adapter == PORTABLE:
+            if (
+                not _NAME.fullmatch(self.descriptor)
+                or not self.descriptor.endswith(".json")
+                or self.descriptor in {"game.json", "gbdk.json"}
+                or self.project in {"gbstudio", "gbdk"}
+            ):
+                raise ValueError("Invalid portable descriptor")
+            roles = {op.role for op in self.operations}
+            if (
+                not {"create", "open", "inspect", "build"} <= roles
+                or len({op.name for op in self.operations}) != len(self.operations)
+                or sum(op.role == "open" for op in self.operations) != 1
+                or any(op.fields for op in self.operations if op.role == "open")
+                or contract_digest([op.schema() for op in self.operations]) != self.contract
+            ):
+                raise ValueError("Invalid portable contract")
+        elif self.descriptor or self.operations:
+            raise ValueError("Only the portable adapter accepts declared operations")
+
+    def operation(self, arguments: dict):
+        if not isinstance(arguments, dict) or arguments.keys() - {"operation", "inputs"}:
+            return None
+        return next(
+            (
+                op
+                for op in self.operations
+                if op.name == arguments.get("operation")
+                and op.role != "open"
+                and op.accepts(arguments.get("inputs", {}))
+            ),
+            None,
+        )
 
     def pin(self) -> dict:
         return {
@@ -108,6 +184,19 @@ class Registry:
         if len(releases) != len(manifests):
             raise ValueError("Duplicate engine release")
         self.releases = MappingProxyType(releases)
+        defaults = {}
+        formats = {}
+        adapters = {}
+        for m in manifests:
+            shape = (m.adapter, m.project, m.descriptor)
+            if adapters.setdefault(m.id, shape) != shape:
+                raise ValueError("An engine ID must keep its adapter and project format")
+            if m.adapter == PORTABLE:
+                if formats.setdefault(m.descriptor, m.project) != m.project:
+                    raise ValueError("Conflicting descriptor")
+                defaults.setdefault(m.id, m)
+        self.portable = MappingProxyType(defaults)
+        self.formats = MappingProxyType(formats)
 
     def resolve(self, pin) -> Manifest | None:
         if not isinstance(pin, dict) or type(pin.get("api")) is not int:
@@ -127,7 +216,7 @@ ORIGINAL = Manifest(
     CHROMATIC,
     "gbstudio",
     GAME_BOY,
-    frozenset({"scenes", "preview", "emulator"}),
+    frozenset({"scenes", "preview", "emulator", "standalone-c"}),
 )
 
 
@@ -154,3 +243,65 @@ def _bundled() -> Manifest | None:
 
 V3 = _bundled()
 CATALOG = Registry(ORIGINAL, V3) if V3 else Registry(ORIGINAL)
+
+
+def receipt(root: Path) -> Path:
+    return root.with_suffix(".release.json")
+
+
+def runtime(release: Manifest) -> Path:
+    return paths.deps_root() / f"engine-runtime-{release.sha256[:12]}"
+
+
+def retain(root: Path) -> None:
+    """Record the host's verified inventory beside a leased copy, never from a project."""
+    if V3 is None or root != runtime(V3):
+        raise ValueError("Wrong runtime for release")
+    target = receipt(root)
+    if not target.exists():
+        entries = engine_check.loaded_entries()
+        if engine_tree.manifest_digest(entries) != V3.sha256:
+            raise ValueError("Runtime changed before retention")
+        safe_io.atomic_write_json(target, {"pin": V3.pin(), "entries": entries}, indent=None)
+
+
+def _inventory(release: Manifest) -> list[dict]:
+    root = runtime(release)
+    if not root.is_dir() or root.is_symlink():
+        raise ValueError("Missing runtime")
+    raw, _ = safe_io.read_nofollow(receipt(root), max_bytes=8 << 20)
+    data = json.loads(raw)
+    if data["pin"] != release.pin() or engine_tree.manifest_digest(data["entries"]) != release.sha256:
+        raise ValueError("Wrong release inventory")
+    return data["entries"]
+
+
+def resolve(pin) -> Manifest | None:
+    """Recognize older V3 releases only from host receipts. Never derive a path from an ID or version."""
+    registered = CATALOG.resolve(pin)
+    if registered or not V3 or not isinstance(pin, dict) or pin.get("id") != V3.id:
+        return registered
+    digest = pin.get("sha256")
+    if not isinstance(digest, str) or not _DIGEST.fullmatch(digest) or not isinstance(pin.get("contract"), str):
+        return None
+    try:
+        old = replace(V3, version="3+" + digest[:12], sha256=digest, contract=pin["contract"])
+        if type(pin.get("api")) is not int or pin != old.pin() or old.version == V3.version:
+            return None
+        _inventory(old)
+        return old
+    except (OSError, KeyError, ValueError, TypeError):
+        return None
+
+
+def verify_retained(release: Manifest) -> None:
+    entries = _inventory(release)
+    problems = engine_tree.compare_tree(
+        runtime(release),
+        {e["path"]: e["sha256"] for e in entries if engine_check.runtime_file(e["path"])},
+        optional=frozenset(paths.CAPTURE_FFMPEG),
+        engine_folder=False,
+        executable=engine_tree.executable(entries),
+    )
+    if problems:
+        raise ValueError(engine_tree.describe_problems(problems))

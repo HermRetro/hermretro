@@ -185,7 +185,9 @@ def filter_view(guide, args, engine, components, mode=None):
         )
         content = re.sub(r"\[[^\]]*\]\(\.\./templates/[^)]*/([^/)]+)\)", r"\1", content)
     if not engines.of(engine).studio_metadata:
-        content = chromatic.original_guide(skill, page, content)
+        content = chromatic.original_guide(
+            skill, chosen.entry_pages.get(skill, page) if page == "SKILL.md" else page, content
+        )
     guide["content"] = (
         guided_finish(content) if mode == modes.GUIDED and not engines.of(engine).open_design else content
     )

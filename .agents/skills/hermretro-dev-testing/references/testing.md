@@ -159,10 +159,15 @@ versions. Run `tests/engine/scripts/setup-fast.test.mjs` and rebuild the engine 
 
 `python tools/dev bounded -- python -m tests.backend.broker.engine_pair` runs both private workers
 in one broker with temporary games and library. It needs the pinned local Codex Chromatic 1.0.35
-distribution and the development toolchain. It creates a Workshop game and a V3 game, rejects a
-foreign call in each, builds and plays both ROMs concurrently and verifies that each restarted
-worker reopens its own game with the same release. No device is used.
+distribution and the development toolchain. It builds a standalone C game, creates a Workshop game
+and a V3 game, rejects a foreign call in each, builds and plays both ROMs concurrently, then
+simulates a new V3 default and reopens the retained release. No device is used.
 The ordinary unit suite uses test workers and needs neither distribution nor toolchain.
+
+`python -B tools/engine/audit_original.py PLUGIN` checks an unpacked upstream tree and writes a JSON
+inventory to stdout. Compare it with the review in `backend/system/README.md`. The local allowlist
+includes files that need separate review before distribution. The portable engine tests exercise
+Bubblewrap or sandbox-exec. A missing sandbox must never cause an unrestricted launch.
 
 ## The engine's tests
 

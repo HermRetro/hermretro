@@ -216,7 +216,7 @@ def build_start(
             "createdAt": time.time(),
             "name": _pending_name(name),
             "plan": plan is True,
-            **engines.snapshot(selected),
+            **engines.snapshot(selected, kept),
         }
         _reserve_source(record)
         if plan is True:
@@ -335,9 +335,9 @@ def bind(registry, identifier: str, stored: str, profile: str | None, *, replace
             raise BindingError("INVALID_MODE", modes.INVALID)
         selected = new_game_kind(entry)
         kept = kept_record(data, profile, {stored})
-        if kept and new_game_kind(kept) != selected:
+        if kept and (new_game_kind(kept) != selected or engines.release_for(kept) != engines.release_for(entry)):
             raise BindingError("ENGINE_MISMATCH", engines.REFUSAL)
-        entry.update(engines.snapshot(selected))
+        entry.update(engines.snapshot(selected, entry))
         entry["mode"] = mode
         _chat_follows_session(entry)
         data["pending"].pop(stored, None)
@@ -387,10 +387,13 @@ def _claim_engine(entry: dict, record: dict, created: str | None) -> None:
         (created and created != entry["kind"])
         or engines.of(engine).format != entry["kind"]
         or entry.get("engine", engine) != engine
-        or ("engineRelease" in entry and engines.recorded(entry) != engine)
+        or (
+            "engineRelease" in entry
+            and (engines.recorded(entry) != engine or engines.release_for(record) != engines.release_for(entry))
+        )
     ):
         raise BindingError("ENGINE_MISMATCH", "The project cannot be claimed by this engine.")
-    entry.update(engines.snapshot(engine))
+    entry.update(engines.snapshot(engine, record))
 
 
 def _adopt(entry: dict, record: dict, created: str | None = None) -> None:

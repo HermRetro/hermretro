@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .. import runs
 from ..system import engine_api, engines
-from ..game import layout, ownership, project, release, saves, shelf_reads, thumbnails
+from ..game import game_card, game_project_file, layout, ownership, project, release, saves, shelf_reads, thumbnails
 from ..install import install_updates
 from . import (
     access,
@@ -152,6 +152,16 @@ class Registry:
                 return project.identified_game(identifier, entry) if isinstance(entry, dict) else None
             entry = self._entry_at(entry, real, now)
             self._update_project(entry, real, now)
+            if (
+                "engine" not in entry
+                and "engineRelease" not in entry
+                and not claim
+                and engine is None
+                and game_project_file(real)
+            ):
+                card = game_card.load(real)
+                if "engineRelease" in card:
+                    entry.update(engines.imported(card["engineRelease"], entry["kind"]))
             data["games"][identifier] = entry
             if claim is not None and bindings.claim_in(data, identifier, *claim) and engine is None:
                 engine = entry.get("engine")
@@ -160,7 +170,7 @@ class Registry:
                     raise BindingError("ENGINE_MISMATCH", "The saved engine does not match the project.")
                 if "engineRelease" in entry and engines.recorded(entry) != engine:
                     raise BindingError("ENGINE_RELEASE_UNAVAILABLE", engines.RECOVERY)
-                entry.update(engines.snapshot(engine))
+                entry.update(engines.snapshot(engine, entry))
             bindings.record_chat(entry, chat)
             if build is not None:
                 entry["lastBuild"] = build

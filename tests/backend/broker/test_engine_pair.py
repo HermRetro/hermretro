@@ -8,7 +8,7 @@ from backend.broker.lane import Denied
 from backend.build.gateway import build_rpcs
 from backend.hermes import chat_state, host, scope, workflow
 from backend.library.gateway import hooks
-from backend.system import engine_api, engines, flags, paths
+from backend.system import engine_api, engines, flags, paths, modretro
 from tests.backend.broker.test_new_game_kind import BrokerCase
 
 ORIGINAL = engines.ORIGINAL
@@ -51,6 +51,17 @@ class Pair(BrokerCase):
 
     def binding(self, chat):
         return host.registry().binding_for(self.profile, [chat])[1]
+
+    def test_original_native_title_operation_is_confined_to_its_bound_project(self):
+        inputs = {"profile": "wrecklight-title-v1", "contract": {}, "expectedRevision": "0" * 64}
+        args = {"operation": modretro.ORIGINAL_ONLY, "inputs": inputs}
+        self.assertTrue(scope.permitted(scope.current(ORIGINAL, ORIGINAL), "chromatic_engine_call", args))
+        self.agent(ORIGINAL, "engine_call", **args)
+        lane = self.broker.lanes.lane_for((self.profile, ORIGINAL), False)
+        self.assertIn((modretro.ORIGINAL_ONLY, inputs), lane.engine.calls)
+        for chat, op in ((ORIGINAL, "flash"), (ORIGINAL, "rom_build"), (V3, modretro.ORIGINAL_ONLY)):
+            with self.assertRaises(Denied):
+                self.agent(chat, "engine_call", operation=op, inputs=inputs)
 
     def test_restart_and_rotated_child_inherit_the_game_and_release(self):
         self.assertEqual(self.original.call_count, 1)
@@ -109,7 +120,7 @@ class Pair(BrokerCase):
             with self.assertRaises(Denied):
                 self.agent(chat, "project_select", projectPath=str(self.roots[other]))
         text = workflow.context("game", self.binding(ORIGINAL), self.profile)
-        self.assertNotIn("standalone C", text)
+        self.assertIn("sourcePath", text)
         self.assertNotIn("engine-v3", text)
 
     def test_unknown_release_fails_closed_even_on_a_cold_page_open(self):

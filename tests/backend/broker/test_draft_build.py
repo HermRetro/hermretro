@@ -92,6 +92,11 @@ class PrivateBuild(unittest.TestCase):
             new_engine=new_engine,
         )
 
+        self.broker.node = "node"
+        self.enterContext(
+            mock.patch("backend.broker.original.start", side_effect=lambda node, root, name: new_engine(name, root))
+        )
+
     def test_private_builds_honor_the_chats_engine_profile(self):
         for engine in engines.PROFILES:
             if engines.of(engine).format != "gbdk":
@@ -100,7 +105,10 @@ class PrivateBuild(unittest.TestCase):
                 self.broker.control(self.request)
                 meta = self.workers[-1].build_meta
                 self.assertEqual(meta.get("hermretro/runtime"), engines.of(engine).runtime_version)
-                self.assertEqual(bool(meta.get("hermretro/modretro")), engines.of(engine).native_chat)
+                self.assertEqual(
+                    bool(meta.get("hermretro/modretro")),
+                    engines.of(engine).native_chat and engines.of(engine).studio_metadata,
+                )
                 self.assertEqual(bool(meta.get("hermretro/playtests")), engines.of(engine).authoring_helpers)
 
     def test_private_build_rejects_a_different_inventory_even_if_the_default_accepts_it(self):

@@ -83,6 +83,7 @@ class EngineProcess:
         client_name: str = "chromatic-studio-dev",
         env: dict[str, str] | None = None,
         keep_fds: tuple[int, ...] = (),
+        sandbox: tuple[Path, Path] | None = None,
     ):
         self.engine_root = Path(engine_root).resolve(strict=True)
         self._keep_fds = keep_fds  # inherited by the engine process: runtime and optional CLI leases
@@ -91,6 +92,7 @@ class EngineProcess:
             raise EngineError(f"Engine launcher missing: {launcher}")
         self._launcher = launcher
         self._node = node
+        self._sandbox = sandbox
         self._client_name = client_name
         self._env = env if env is not None else sanitized_environment()
         self.has_recorder = bool(self._env.get("HERMRETRO_RECORDER_SHA256"))
@@ -115,7 +117,8 @@ class EngineProcess:
         if self._proc is not None:
             raise EngineError("Engine already started")
         try:
-            self._compiler_temp = host_os.engine_tempdir(self._env)
+            if self._sandbox is None:
+                self._compiler_temp = host_os.engine_tempdir(self._env)
         except OSError as error:
             raise EngineError(str(error)) from error
         env = self._env
@@ -130,9 +133,14 @@ class EngineProcess:
 
     def _start(self, timeout: float, env: dict[str, str]) -> dict:
         self.started_monotonic = time.monotonic()
+        argv = [self._node, str(self._launcher)]
+        if self._sandbox is not None:
+            from . import worker_sandbox
+
+            argv, env = worker_sandbox.command(self._node, self._launcher, *self._sandbox)
         self._proc = subprocess.Popen(
-            [self._node, str(self._launcher)],
-            cwd=self.engine_root,
+            argv,
+            cwd=self._launcher.parent if self._sandbox else self.engine_root,
             env=env,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,

@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from .. import toolchain
-from ..system import engines
+from ..system import engine_api, engines
 from . import leases, routing
 from .engine import EngineError, take_build_meta
 from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, confirmed_selection
@@ -159,7 +159,7 @@ class CallDispatcher:
         arguments = request.get("arguments") or {}
         origin = request.get("origin") or {}
         policy = request.get("policy") or {}
-        if not isinstance(tool, str) or tool not in broker.tools:
+        if not isinstance(tool, str) or (tool != "engine_call" and tool not in broker.tools):
             raise Denied("UNKNOWN_TOOL", f"'{tool}' is not in the pinned contract inventory.")
         if not isinstance(arguments, dict):
             raise Denied("INVALID_ARGUMENTS", "Tool arguments must be an object.")
@@ -322,7 +322,16 @@ class CallDispatcher:
                 if tool != "rom_inspect" or delegated or lane.selected_root or lane.rom_workspace:
                     raise Denied("PROJECT_PATH", "A ROM attached to this chat is for inspection only.")
                 return broker.attachments.inspect(lane, access, arguments)
-        elif tool == "emulator_trials":
+            if tool == "engine_call":
+                if delegated or not access.release:
+                    raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
+                if access.release.adapter == engine_api.PORTABLE:
+                    from . import portable
+
+                    with lane.start_lock:
+                        return portable.dispatch(broker, lane, arguments, origin)
+                tool, arguments = arguments["operation"], arguments["inputs"]
+        elif tool in ("emulator_trials", "engine_call"):
             raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
         broker.installed.guard_installed(lane, tool, kind, arguments)
         select_bound = not delegated and kind in ("read", "project-write", "runtime")
@@ -567,6 +576,8 @@ class CallDispatcher:
         }
         if access:
             answer.update(engine=access.engine, nativeChat=access.native_chat)
+            if access.release:
+                answer["engineRelease"] = access.release.pin()
         if source_build:
             # The history hook sees the original arguments even when we built the new game's descriptor.
             answer["gameBuild"] = "sourcePath" not in arguments

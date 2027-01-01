@@ -270,6 +270,20 @@ def game_info_handler(args: dict, **kwargs) -> str:
 
 TOOLS = (
     *component_tools.TOOLS,
+    Tool(
+        {
+            "name": "chromatic_engine_call",
+            "description": "Call one operation on this game's engine.",
+            "parameters": {
+                "type": "object",
+                "properties": {"operation": {"type": "string"}, "inputs": {"type": "object"}},
+                "required": ["operation"],
+                "additionalProperties": False,
+            },
+        },
+        make=lambda ctx: host.make_tool_handler(ctx, {"name": "engine_call"}),
+        step_words=("Running engine operation", "Ran engine operation"),
+    ),
     Tool(SCRIPT_TOOL, load=_load_script),
     Tool(PRESENT_TOOL, load=_load_present, step_words=("Handing you the game", "Handed you the game")),
     Tool(GAME_INFO_TOOL, game_info_handler, step_words=("Writing the game card", "Wrote the game card")),

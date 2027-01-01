@@ -1,14 +1,13 @@
-"""The one rule that names a game's project file, the engine's own (``engine/src/project/project-descriptor.js``): a
-folder's ``.gbsproj``, else its top-level ``gbdk.json``, the names compared in lower case. A file or a link with such a
-name counts, as it does for the engine; a folder or a special file named like one is none. So a link decides a game's
-kind as it does for the engine, but the broker selects a project file only where its real file is in the game's folder
-(``broker/lane.py`` ``canonical_descriptor``), and a C build refuses a linked ``gbdk.json``."""
+"""Recognize a registered descriptor or a Game Boy project (a folder's .gbsproj, else gbdk.json).
+A file or link influences format detection. The broker separately verifies that the selected
+descriptor is inside the game. Authoring refuses ambiguous and linked descriptors."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
+from ..system import engine_api
 from . import shelf_reads
 
 __all__ = [
@@ -16,6 +15,7 @@ __all__ = [
     "game_project_file",
     "is_project_file",
     "is_project_name",
+    "project_format",
     "of_winning_kind",
     "project_entries",
     "project_file",
@@ -27,10 +27,14 @@ STUDIO_SUFFIX = ".gbsproj"
 
 
 def is_project_name(name: str) -> bool:
-    """Whether a file named ``name`` is a project file of either kind: a ``.gbsproj`` or a ``gbdk.json``, in any
-    letter case."""
+    """Match a project descriptor without regard to letter case."""
     lower = name.lower()
-    return lower.endswith(STUDIO_SUFFIX) or lower == C_PROJECT_FILE
+    return lower.endswith(STUDIO_SUFFIX) or lower == C_PROJECT_FILE or lower in engine_api.CATALOG.formats
+
+
+def project_format(name: str) -> str:
+    lower = name.lower()
+    return engine_api.CATALOG.formats.get(lower, "gbdk" if lower == C_PROJECT_FILE else "gbstudio")
 
 
 def project_entries(root: Path, *, max_entries: int | None = None) -> tuple[list[str], list[str]]:
