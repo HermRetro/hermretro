@@ -64,6 +64,7 @@ export function watchPendingJobs(ctx, registration, pending, accept) {
       // Only an authoritative reply can establish that the gateway lost a job.
     } finally {
       reading = false
+      update()
     }
   }
 

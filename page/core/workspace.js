@@ -18,8 +18,9 @@ export function workspaceKey(ctx, name) {
 
 export function confirmWorkspace(binding) {
   const { owner, revision, route, data } = binding
-  if (!data?.studio_route || data.state !== 'ready') return
+  if (!data?.studio_route) return
   const workspace = studioWorkspace(binding)
+  if (data.state !== 'ready' && !(data.state === 'repair' && data.profile_state === 'owned' && workspace)) return
   const previous = activeWorkspace.get()
   if (previous?.owner !== owner || previous.revision !== revision || previous.workspace !== workspace || previous.route !== route) {
     activeWorkspace.set({ owner, revision, route, workspace })

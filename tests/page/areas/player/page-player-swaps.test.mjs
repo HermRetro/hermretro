@@ -241,7 +241,7 @@ const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, d
 const id = 'aaa111aaa111'
 const gameJobs = {
   savedrequest: { method: 'plugin.hermretro.game_update', params: { updateId: id }, sentAt: 1 },
-  background: { method: 'plugin.hermretro.game_share', params: { kind: 'export', id: 'bbb222bbb222' }, sentAt: 1 }
+  background: { scope: JSON.stringify(['local', null]), method: 'plugin.hermretro.game_share', params: { kind: 'export', id: 'bbb222bbb222' }, sentAt: 1 }
 }
 await runScenarios([{ name: 'active player', liveQueries: ['player'], body: activePlayer }, {
   name: 'job storage becomes available after the shelf opens',
@@ -347,9 +347,65 @@ await runScenarios([{ name: 'active player', liveQueries: ['player'], body: acti
     assert.deepEqual(scenario.storage.gameJobs, {})
   }
 }, {
-  name: 'a confirmed legacy choice stays with the studio that reported it',
+  name: 'a missed legacy job belongs to no studio until the first receipt',
   initialStorage: { gameJobs: { savedrequest: gameJobs.savedrequest } },
   async body({ act, check, intervals, scenario }) {
+    const original = scenario.storage.gameJobs
+    const job = { id: 'savedrequest', game: id, kind: 'update', state: 'needsChoice' }
+    const timer = () => intervals.find(item => item.ms === 2000)
+    const reads = []
+    scenario.firstRun = { ...scenario.firstRun, installation: 'home', profile_state: 'owned', state: 'repair' }
+    scenario.byMethod['plugin.hermretro.game_jobs'] = () => {
+      reads.push(scenario.connectionId)
+      return { ok: true, jobs: scenario.connectionId ? [job] : [] }
+    }
+    await act(async () => timer().fn())
+    check('paused repair reconciles once without abandoning another studio’s update', () => {
+      assert.equal(reads.length, 1)
+      assert.equal(timer(), undefined)
+      assert.deepEqual(scenario.storage.gameJobs, original)
+      assert.deepEqual(scenario.notices, [])
+    })
+    await act(async () => { scenario.connectionId = 'original' })
+    await act(async () => timer().fn())
+    check('the original gateway claims the saved choice and polling stops', () => {
+      const entry = scenario.storage.gameJobs.savedrequest
+      assert.equal(JSON.parse(entry.scope)[0], 'original')
+      assert.equal(entry.awaitingChoice, true)
+      assert.equal(timer(), undefined)
+      assert.equal(reads.length, 2)
+    })
+  }
+}, {
+  name: 'a full shelf miss also keeps an unclaimed update for the original connection',
+  initialStorage: { gameJobs: { savedrequest: gameJobs.savedrequest } },
+  async body({ act, answered, buildScenario, check, intervals, render, scenario, settle, tab }) {
+    const saved = scenario.storage.gameJobs
+    buildScenario()
+    Object.assign(scenario.storage, { page: 'games', gameJobs: saved })
+    scenario.games = answered({ ok: true, games: [], unavailable: [], pending: [] })
+    scenario.gameJobs = answered({ ok: true, jobs: [], askedAt: Date.now() })
+    await render()
+    await settle()
+    check('a missing legacy request stops the shelf timer without deleting its record', () => {
+      assert.deepEqual(scenario.storage.gameJobs, saved)
+      assert.equal(scenario.queries.findLast(item => item.key === 'gameJobs').refetchInterval, false)
+    })
+    await tab('Build')
+    const timer = () => intervals.find(item => item.ms === 2000)
+    assert.equal(timer(), undefined)
+    await act(async () => { scenario.connectionId = 'original' })
+    await settle()
+    assert.ok(timer())
+  }
+}, {
+  name: 'a confirmed legacy choice stays with the studio that reported it',
+  initialStorage: { gameJobs: { savedrequest: gameJobs.savedrequest } },
+  liveQueries: ['player'],
+  async body({ act, answered, buildScenario, check, emit, intervals, mount, scenario, settle, until }) {
+    const requests = scenario.storage.gameJobs
+    buildScenario()
+    scenario.storage.gameJobs = requests
     const job = { id: 'savedrequest', game: id, kind: 'update', state: 'needsChoice' }
     const timer = () => intervals.find(item => item.ms === 2000)
     let reads = 0
@@ -373,6 +429,32 @@ await runScenarios([{ name: 'active player', liveQueries: ['player'], body: acti
     await act(async () => timer().fn())
     assert.equal(reads, 2)
     assert.deepEqual(scenario.storage.gameJobs.savedrequest, saved)
+    const game = { id, title: 'Comet Drift', state: 'ready', webExport: true, rom: { sha256: 'a'.repeat(64), size: 32768 } }
+    scenario.gameBuildStatus = answered({ ok: true, game })
+    let opens = 0
+    scenario.byMethod['plugin.hermretro.player'] = () => {
+      opens++
+      return { url: 'http://127.0.0.1:4567/tok/game/index.html', romSha256: game.rom.sha256 }
+    }
+    await act(async () => emit({ type: 'tool.complete', session_id: 'other', payload: {
+      tool_id: 'present', name: 'chromatic_present_game', args: {},
+      result: { ok: true, studio: { gameId: id, title: game.title, presentedAt: 1 } }
+    } }))
+    await settle()
+    const side = await mount({ render: scenario.workspaces[0].options.render })
+    const frame = () => side.node.querySelector('iframe')
+    await until('the game can play while waiting for a choice', frame)
+    const playing = frame()
+    await act(async () => { scenario.appProfile = 'writing' })
+    await settle()
+    assert.ok(frame() === playing)
+    await act(async () => timer().fn())
+    await settle()
+    check('an unanswered choice never interrupts a live chat player across profile discovery', () => {
+      assert.ok(frame() === playing)
+      assert.equal(opens, 1)
+      assert.equal(timer(), undefined)
+    })
   }
 }, {
   name: 'reopen on Emulator during a pending update',

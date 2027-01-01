@@ -54,12 +54,26 @@ export function keep(ctx, next, admitting = false) {
   return true
 }
 
+// A miss proves nothing about a request from before studios were recorded.
+// Retain it on disk and leave it idle here until another studio recognizes it.
+const unclaimed = new WeakMap()
+
+export function missedLegacy(entry) {
+  if (!entry || entry.scope) return false
+  unclaimed.set(entry, { connection: connection(), scope: jobScope() })
+  OURS.set({ ...OURS.get() })
+  return true
+}
+
 function scoped(entries) {
   const scope = jobScope()
   // Until discovery completes, hold games for this connection. Only a
   // confirmed workspace can poll or reconcile the saved requests.
   function matches(entry) {
-    if (!entry.scope) return true
+    if (!entry.scope) {
+      const missed = unclaimed.get(entry)
+      return !missed || (scope ? missed.scope !== scope : missed.connection !== connection())
+    }
     if (scope) return entry.scope === scope
     try { return JSON.parse(entry.scope)[0] === connection() } catch { return false }
   }

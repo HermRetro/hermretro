@@ -96,6 +96,7 @@ page opens, and every 2 s while one runs) follow it, a failure's sentence (a `RE
 is) is told once with `host.notify`, a job the gateway no longer knows is dropped, and the shelf is read again when one
 ends. New requests remember the connection and workspace that started them. Switching studios pauses their
 recovery until the original studio returns. The first matching gateway receipt binds a legacy request.
+A missing receipt pauses an unclaimed request on that studio. A pending choice keeps its request without a player hold.
 A chat player keeps its hold during profile discovery on the same connection, even before Studio opens.
 With the shelf closed, pending Share transfers and player swaps use a single status read every
 two seconds. Hiding the document stops that timer. Returning checks immediately if jobs are still pending.

@@ -11,7 +11,7 @@ import { revealOrCopy } from '#shared/ui/links.js'
 import { finishSwap, holdForSwap, restoreSwap } from '#areas/player/index.js'
 import { useJobReader, watchPendingJobs } from './job-reader.js'
 import { jobHistory, running } from './job-history.js'
-import { jobScope, keep, localJobs, OURS, started, useStarted, watchJobScope } from './job-storage.js'
+import { jobScope, keep, localJobs, missedLegacy, OURS, started, useStarted, watchJobScope } from './job-storage.js'
 export { useStarted } from './job-storage.js'
 export { jobFor, running } from './job-history.js'
 
@@ -43,7 +43,7 @@ export function watchJobs(ctx) {
   function restore() {
     for (const [requestId, job] of Object.entries(localJobs(ctx))) {
       const known = JOBS.get()[requestId]
-      if (known && !running(known)) continue
+      if (job.awaitingChoice || (known && !running(known))) continue
       const id = swapTarget(job?.method, job?.params ?? {})
       if (id && restoreSwap(id, requestId)) swaps.set(requestId, id)
     }
@@ -51,7 +51,8 @@ export function watchJobs(ctx) {
   restore()
 
   const pending = () => Object.entries(localJobs(ctx))
-    .filter(([id, entry]) => !SENDING.has(id) && (swaps.has(id) || sharing(entry.method)))
+    .filter(([id, entry]) => !SENDING.has(id) && (swaps.has(id) || sharing(entry.method) ||
+      (entry.awaitingChoice && !JOBS.get()[id])))
     .map(([id]) => id)
   const update = watchPendingJobs(ctx, registration, pending,
     (id, job) => job ? record(ctx, job) : lostSwap(ctx, id))
@@ -90,9 +91,8 @@ function record(ctx, job) {
   if (entry) {
     const scope = jobScope()
     if (!scope || (entry.scope && entry.scope !== scope)) return
-    // A positive receipt identifies the studio that owns an older request,
-    // including a choice that must survive leaving and reopening the shelf.
-    if (!entry.scope) keep(ctx, { ...requests, [job.id]: { ...entry, scope } })
+    // A positive receipt identifies the studio that owns an older request.
+    if (!entry.scope && running(job)) keep(ctx, { ...requests, [job.id]: { ...entry, scope } })
   }
   const before = JOBS.get()[job.id]
 
@@ -149,9 +149,10 @@ function settle(ctx, job) {
   const seen = sharing(ours.method) && SHARING.has(ours.params.id) &&
     (!ours.progress?.identity || SHARING.get(ours.params.id) === ours.progress.identity)
 
-  if (job.state !== 'needsChoice') {
-    forget(ctx, job.id)
-  }
+  if (job.state === 'needsChoice') {
+    // The gateway has stopped. Only accepting the choice starts another swap.
+    keep(ctx, { ...started(ctx), [job.id]: { ...ours, scope: jobScope(), awaitingChoice: true } })
+  } else forget(ctx, job.id)
 
   if (job.state === 'failed' && job.error?.code !== 'CANCELLED' && !seen) {
     const message = job.error?.error || 'The change did not finish.'
@@ -220,6 +221,7 @@ function endSwap(requestId, changed) {
 // A gateway restart can lose the result after the folder was swapped. Reopen to be safe.
 function lostSwap(ctx, requestId) {
   const entry = started(ctx)[requestId]
+  if (missedLegacy(entry)) return endSwap(requestId, false)
   if (sharing(entry?.method)) {
     return refused(ctx, requestId, 'Connection lost. Check the destination before retrying.', 'CONNECTION_LOST')
   }
