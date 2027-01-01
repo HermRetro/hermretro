@@ -26,7 +26,7 @@ def composed_schema(name, advertised, policy):
         return tool_hints.file_schema(name, advertised)
     descriptions = {
         "search": "Find V3 mechanics by query or plan:true. Inspect suggested names. Use next as offset, namesOnly for IDs.",
-        "inspect": "Use name or batch names. Try motion, api:g.sprite, or recipe:platformer for playable code.",
+        "inspect": "Use name or batch names. Try api:g.sprite for parameters or recipe:grid for playable code.",
         "list": "List plugins, or search files by inventory. For V3 resources use inventory:{folder:'game',query:'room:yard',references:true}.",
         "add": "Use recipe:platformer for runtime or kit:art for bare C sprites, palette fitting and fonts. Try id@version, new:local.wind, new:meter:local.energy.",
         "validate": "Preview a kit, recipe or plugin, or check active dependencies. Convert for hardware budgets.",

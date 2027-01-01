@@ -108,6 +108,29 @@ def public_names(source):
             yield match[1], "function"
 
 
+def check_fields(fields, known=()):
+    """Report all conflicts together, with unique alternatives that fit a C identifier."""
+    taken = set(fields) | set(known) | GBDK | KEYWORDS
+    conflicts = []
+    for name in fields:
+        if name in GBDK:
+            owner = "GBDK"
+        elif name in known or name in KEYWORDS or name.startswith(("hr_", "hrp_", "HR_")):
+            owner = "C or an active plugin"
+        else:
+            continue
+        stem = "my_" + name[:33]
+        candidate = stem
+        index = 1
+        while candidate in taken:
+            candidate = f"{stem}{index}"
+            index += 1
+        conflicts.append(f"{name} is reserved by {owner}. Rename the game field to {candidate}.")
+        taken.add(candidate)
+    if conflicts:
+        raise ValueError(" ".join(conflicts))
+
+
 def check_symbols(header, fields):
     # The native core is shipped in the project. Read it alongside the selected plugin API.
     core = Path("src/core.h").read_text(encoding="utf8")
@@ -120,10 +143,4 @@ def check_symbols(header, fields):
         if name in known and known[name] != kind:
             raise ValueError(f"Native symbol {name} is both a {known[name]} and a {kind}. Rename one.")
         known[name] = kind
-    for name in fields:
-        if name in GBDK:
-            raise ValueError(f"{name} is reserved by GBDK. Rename the game field to my_{name}.")
-        if name in known or name in KEYWORDS or name.startswith(("hr_", "hrp_", "HR_")):
-            raise ValueError(
-                f"{name} is reserved by C or an active plugin. Rename the game field to my_{name}."
-            )
+    check_fields(fields, known)

@@ -22,6 +22,7 @@ g.build()""")
         guide = TEMPLATE.parents[2] / "skills/engine-v3"
         for page, checks in (
             ("SKILL.md", {"dark", "dock"}),
+            ("references/grid.md", {"wall", "exit"}),
             ("references/art.md", {"pier"}),
             ("references/play.md", {"leave", "wait"}),
             ("references/proofs.md", {"toggle"}),

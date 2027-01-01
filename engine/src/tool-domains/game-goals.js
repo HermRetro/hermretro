@@ -5,7 +5,7 @@ import { z } from "zod";
 import { viewSchema } from "./game-views.js";
 import { checkScreens, screenSteps } from "./check-screens.js";
 import { currentCheck } from "../build/c-art.js";
-import { MAX_EMULATOR_FRAMES, MAX_V3_STEP_FIELDS } from "../emulator/emulator-limits.js";
+import { MAX_EMULATOR_FRAMES, MAX_V3_CHECK_STEPS, MAX_V3_STEP_FIELDS } from "../emulator/emulator-limits.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
 import { expandInputs, playedSteps } from "./input-sequence.js";
 import { fixedFields, runStudy, selector, studyFrames, studySchema } from "./game-studies.js";
@@ -96,7 +96,7 @@ const fixedCheck = z
     steps: z
       .array(step.extend({ expect: fileVariables, until: z.literal(true).optional(), proof: proofSchema.optional() }))
       .min(1)
-      .max(8),
+      .max(MAX_V3_CHECK_STEPS),
     screen: z.union([z.boolean(), screenSteps.min(1)]).default(false),
   })
   .strict();

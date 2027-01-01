@@ -97,3 +97,36 @@ g.build()`,
   assert.equal(lastConversion.restart, "button");
   assert.equal(lastConversion.controls[0].consume, false);
 });
+
+test("grid gates, single-use actions and reset work through sixteen real checkpoints", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(token=0, turns=0, escaped=0)
+g.retry()
+g.grid("cell",3,2,start=3,walls=[4],gates={2:"token"},enter={0:"token=1",2:"cell=5",5:"escaped=1"},after="++turns")
+g.once("lift","b","cell=0",when="token")
+for sync in [False,True]:
+    route=g.test("clock" if sync else "video","right:12",screen=[8,15],sync=sync).expect(cell=3,turns=0)
+    route.then("b:6",lift=1).then("up:20",token=1,cell=0,turns=1)
+    route.then("right:6",cell=1).then("-:4 right:6",cell=5,escaped=0,turns=3)
+    route.then("b:6",lift=0,cell=0).then("right:6",cell=1)
+    route.then("b:6",cell=1).then("start+up:6",cell=3,turns=0,lift=1,token=0)
+    for i in range(7):
+        route.then("-:4 right:6",cell=3,turns=0)
+    route.same_as(14)
+g.build()`,
+  );
+});
+
+test("closed gates preserve the turn and cannot trigger entry actions", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(passkey=0,visits=0)
+g.grid("cell",2,1,gates={1:"passkey"},enter={1:"++visits"})
+g.controls(a="passkey=1")
+g.test("gate","right:20").expect(cell=0,visits=0).then("a:4 right:16",cell=1,visits=1)
+g.build()`,
+  );
+});

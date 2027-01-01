@@ -6,6 +6,7 @@ from ..compiler.contract import key as plugin_key
 from .assertions import SELECTOR, Scenario, resolve
 from .inputs import validate
 from .plugin_routes import plugin_routes
+from .proofs import MAX_STEPS
 from .studies import Studies, plan
 from .views import view
 
@@ -106,10 +107,10 @@ class Checks(Studies):
         return self
 
     def route(self, name, *steps, screen=False, sync=False):
-        if not 1 <= len(steps) <= 8 or any(
+        if not 1 <= len(steps) <= MAX_STEPS or any(
             not isinstance(step, (tuple, list)) or len(step) != 2 for step in steps
         ):
-            raise ValueError(f"{name}: use 1 to 8 (inputs, expectations) pairs, then optional screen=True")
+            raise ValueError(f"{name}: use 1 to {MAX_STEPS} (inputs, expectations) pairs, then optional screen=True")
         scenario = Scenario(name, None, screen, sync)
         scenario.steps.extend(steps)
         return self._add(name, scenario)

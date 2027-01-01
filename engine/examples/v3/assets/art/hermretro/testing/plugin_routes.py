@@ -4,7 +4,7 @@ import json
 import re
 
 from ..compiler.contract import SPEC, number
-from .proofs import MAX_STEP_FIELDS
+from .proofs import MAX_STEP_FIELDS, MAX_STEPS
 
 ROUTES = "play-routes.json"
 FIELD = re.compile(r"([A-Za-z]\w*)(?:\[(0|[1-9]\d{0,3})\])?", re.ASCII)
@@ -57,8 +57,8 @@ def plugin_routes(plan, requests, name_pattern):
             if not name_pattern.fullmatch(name) or not name_pattern.fullmatch(prefix + name):
                 raise ValueError(f"{label}: use a short check name, at most 32 characters including prefix")
             pairs = routes[name]
-            if not isinstance(pairs, list) or not 1 <= len(pairs) <= 8:
-                raise ValueError(f"{label}: use 1 to 8 steps")
+            if not isinstance(pairs, list) or not 1 <= len(pairs) <= MAX_STEPS:
+                raise ValueError(f"{label}: use 1 to {MAX_STEPS} steps")
             steps = []
             for i, pair in enumerate(pairs, 1):
                 location = f"{label} step {i}"

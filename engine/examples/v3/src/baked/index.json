@@ -660,7 +660,7 @@
     "assets/art/hermretro/compiler/data.c": "098693e9016633bf5fe2bcae8fe60f809de9b72dc4369ed97fba00032391d97b",
     "assets/art/hermretro/compiler/data.h": "8484c356367baaf811cd865c99588872f0d4ac3d7c20723293aebc9fb6b832f7",
     "assets/art/hermretro/compiler/data.py": "52e4a78f426319a9f00432cf88bf4aeaaeacbf8025ccd3e1235f1ec5be9a57c8",
-    "assets/art/hermretro/compiler/emit.py": "bc09d552c355ac28dcfcaa3536e5d8403a1a104bacb242e7462338215d1ae0a3",
+    "assets/art/hermretro/compiler/emit.py": "d67d72708a6e72b3e02cfe3f2826d075764edd5719485016b4521ac500662c07",
     "assets/art/hermretro/compiler/flow.py": "49075e3d3b3b82e6127fa09715e9477bae05a11853aea5463cac1b3785750955",
     "assets/art/hermretro/compiler/helpers.py": "8d484e1f584952e049da9fe52a14aa2c0059227d0dde385dcf6d9b14d4efa6ee",
     "assets/art/hermretro/compiler/ownership.py": "e215ed1101d899ea92ef9ce5283c6b5a129d8181bad0491d4f29dd9e2921d24d",
@@ -670,9 +670,9 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "dbb7d8937feec97c497bdbd63a461e881f8e9b034554026e052b9df336731afa",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "2f8173006f7d8ab582d11e2eb379624268e5d7da09484cc7c6f60e06985fbafa",
+    "assets/art/hermretro/compiler/reference.py": "a47993f63ffb60c8578accbb20307458fbb8bf21e38981fdcd6024421482c72b",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
-    "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
+    "assets/art/hermretro/compiler/symbols.py": "369b18a5415359bdc9056e273dca7277393b1f75c9820c5fdcc70494e2db97ad",
     "assets/art/hermretro/devices/__init__.py": "7fab427447a388353486babf0dad1e95686b233aba03e2310b1ce5ebceb24ae2",
     "assets/art/hermretro/devices/cable.py": "a5f6242fe2380b4f2eaefcf73f41de453578ebbeeb2630645a9b6ffd81082a63",
     "assets/art/hermretro/events/__init__.py": "c89b55bf5e5a33bd3d13e53d51f446941eed3a5cd108896f37dbe0f70f4065bd",
@@ -680,14 +680,14 @@
     "assets/art/hermretro/events/authoring.py": "76907cc1a351102a14ec8589f6cf8546eca2d11e4376a84e056598ec19ce432c",
     "assets/art/hermretro/events/program.py": "a90aea3d0a9803b99c855ff9f7c0a663fe53a43e8562115626808ba3daadf447",
     "assets/art/hermretro/events/signature.py": "4a15b0274245b6d06632421c5b9d5415ec29c9d8bfbdfeaf6f9700de16563be5",
-    "assets/art/hermretro/game.py": "23f1e1a833433bdba71b087f42eb812aca5d68c8748b6783cfa61d3f07503cd5",
+    "assets/art/hermretro/game.py": "7fd1c32fba7fc6a960e6e30af6050726dd28196541e2b467672b30044540067d",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "d9b9536c7516fc0e7090657a30c87d579565f8d3edede7f34ec49796591efddb",
     "assets/art/hermretro/graphics/art.py": "47f1b60aa47eaffec1f2eee339be02402eb35354c08f05a020decc95ad747d3b",
     "assets/art/hermretro/graphics/aseprite.py": "121490e130df794bd87035f16972c3ca6268bd8d0307f67772dd34a0f74029a0",
     "assets/art/hermretro/graphics/background.py": "26a0e25fb0a9c9b79ae313f74ae6a631d34f061cf087458ae8438af5a3bac9b7",
     "assets/art/hermretro/graphics/cache.py": "2938f1dfbcd7233be473ec6d28d7823d12fe550c41416f522e3777c59778e2e5",
-    "assets/art/hermretro/graphics/canvas.py": "34e357c0ccd8f7fb014eee704140be4506447119e28d3898431cf6d704ac7dd0",
+    "assets/art/hermretro/graphics/canvas.py": "97a32ca25ff6980625273934040f3d35c305d4a75160c6be18b24fca4cb06e5e",
     "assets/art/hermretro/graphics/codec.py": "867b91c92ad2d45e897a7910d1174d07433b59dbb805b119130e98631b03557c",
     "assets/art/hermretro/graphics/composite.py": "ab2b773073ce5dd583e34bf1e43857171f8aac6298e70e9d98ab72543a03f9a7",
     "assets/art/hermretro/graphics/illustrations.py": "6da92770b7c6cd407c17d80967428d485ed34a6222b1edbc96671d9e4cc94466",
@@ -695,7 +695,7 @@
     "assets/art/hermretro/graphics/lighting.py": "c9bafa99925e7b55f1ca658381a4fa2276fa778b0f7ef5a583e3e7bb36cffaf2",
     "assets/art/hermretro/graphics/metasprites.py": "2166750b2eb1f8a324c9458487c3ddffb3d69ccfa65147d50acd939cbf9dc6e5",
     "assets/art/hermretro/graphics/particles.py": "c1a0cb6caa886b378d0e1230991cc7a7a0f548246c82988e802e655f5e7300cf",
-    "assets/art/hermretro/graphics/pixels.py": "759db9c5eee01b91ab295f7a7b44b0ac9edf1e93773b7479d8b33b4fa00e8558",
+    "assets/art/hermretro/graphics/pixels.py": "5caec5ec5be3f9fb7c702c27ed962354746f876d48ed55a3b0b6b896714ff70c",
     "assets/art/hermretro/graphics/poses.py": "c495005e4a6bebfca36c440c9175f75c6c719baa006711b1432451676d99d21b",
     "assets/art/hermretro/graphics/printer.py": "b6651e14f30369297abf45f770e9d61970a52e2dadb1f4fb88eb5b43b4201d21",
     "assets/art/hermretro/graphics/quantize.py": "a887f903b23a66f6a6a3366eccb108b1056458fde022ddc460bc32c0c4aeb38f",
@@ -770,19 +770,21 @@
     "assets/art/hermretro/strategy/cards.py": "e1b16e9c9b7eb0a2699f6cd7c891e42b55895b97f557efcc57a6cc215d0cd322",
     "assets/art/hermretro/strategy/tactics.py": "600e31754ce9b40501f0f5d5910d68d7231c421e6671aafc08403299fbd137ae",
     "assets/art/hermretro/testing/__init__.py": "0bb9128a0e752285105d60d9f0a8ffa9f2f2bf9e4284008ab742a05af42ef0c2",
-    "assets/art/hermretro/testing/assertions.py": "92a30f91f7e9b04369dfb2bb9a2a39b8f0ebff98e50ccf68c35fb59bfb83ef98",
-    "assets/art/hermretro/testing/checks.py": "3077fe8378eaffbfbd1bcdbb15a76cad14587c4247c66d41d9a69f2e231d38e4",
+    "assets/art/hermretro/testing/assertions.py": "68c0f7c51f52c76c166098e25c1c4f2b37043b89aef47f60843f4773c25edb82",
+    "assets/art/hermretro/testing/checks.py": "917d06fb6c8afc7c80c8b568b221a2894d9a9ffb3037c79435e8b370ad9a9f37",
     "assets/art/hermretro/testing/inputs.py": "fba748e4226eb1ce44f62e161040e56e5328e86188c99352af60a3a4d5c995fb",
     "assets/art/hermretro/testing/milestones.py": "41aa52c29e70441d4569d773fdb9b292135531a011c4b8a30aae340b5a63a421",
-    "assets/art/hermretro/testing/plugin_routes.py": "dd6e509ec96c564df68bf8a09ad5f57217727850e1cecada6965c1426b16dae2",
-    "assets/art/hermretro/testing/proofs.py": "6d826fbff223cd1369155a79c75aff3a4c8c0236e208ec9a282c3f2c878aaa1c",
+    "assets/art/hermretro/testing/plugin_routes.py": "67afc6d3cef0ca1af0471349c63b06576c7a5c03052156b816b7cf572dbd846b",
+    "assets/art/hermretro/testing/proofs.py": "0d4a2880d1e2eed944846dcf9a598eed9255ae573237ca2a3c68bbe4af769d90",
     "assets/art/hermretro/testing/studies.py": "0179956de3d50fdead65eb4a61b2eeefcc1fd38ce18af725af766e2a093529a0",
     "assets/art/hermretro/testing/views.py": "629c446d87d11abf3815cedb1b783172f13564e7836617e6c6d4d0bd4bfc705a",
     "assets/art/hermretro/timeline/__init__.py": "2bb42313593b1317cbc2019c385091c8342c71005a9ad0fa0cc40f8e214f0307",
     "assets/art/hermretro/timeline/controls.py": "32b7c42809f5aef2520b90bef8422594f0c321326fd49eba1a430c9764b53424",
-    "assets/art/hermretro/timeline/cursor.py": "7e8e4946841161e3cd8a262d982b5417920761f6d38afdd52606cd5fb837acea",
+    "assets/art/hermretro/timeline/cursor.py": "65c15e985fc73bb5bd2e5f4e365f5f1a8573f425aba59e4969a13354870321ec",
     "assets/art/hermretro/timeline/ghost.py": "1b91c70204b09f8f9e4adb2b6002a28c5636ce1bf60ea56c35149567ec480a75",
+    "assets/art/hermretro/timeline/grid.py": "b8f4f683006e58f6218ad2968e290c850758addcf3704ffdc12f038684e27d55",
     "assets/art/hermretro/timeline/rewind.py": "72afe333b75a8d13e8f724a1166e778b4bca27d176efac1f64d1e7ea7d00d4e1",
+    "assets/art/hermretro/timeline/rounds.py": "0688986060bde96418fc701e95575b85aa749a5b5ee04c5e6e91eb2ef89ebfb5",
     "assets/art/hermretro/timeline/states.py": "dcc7d6e6a2a1ef5f97493f64254df4477d1fd1a477d157d4bfd0a0083c1a432f",
     "assets/art/hermretro/timeline/timers.py": "efb91458b05347911a7aec3e6d582d397c16e2cfe44e1c4c673f30bcb1b834eb",
     "assets/art/hermretro/timeline/undo.py": "3c49b32183af1cf02ba9e3bf788d0d80bd32e6edfa4bf2fc88d322573a8e5848",
@@ -1051,7 +1053,7 @@
         "canvas.stamp(x,y,rows,*,flip_x=False,flip_y=False)",
         "canvas.pixel(x,y,color)",
         "canvas.line(x,y,end_x,end_y,color)",
-        "canvas.text(x,y,text,color=3,*,scale=1,spacing=1,align='left',shadow=None)",
+        "canvas.text(x,y,text,color=None,*,ink=None,scale=1,spacing=1,align='left',shadow=None)",
         "canvas.palette(colors,*,x=0,y=0,width=None,height=None)",
         "g.tiles(image,colors='default',material='')",
         "g.tile(name,pixels,colors='default')",
@@ -1096,7 +1098,7 @@
         "g.covers(name,*systems)",
         "g.debug(name,*,actors=None,room=None,tiles=(),terrain=True,read=())"
       ],
-      "description": "Input replay, pixels, rooms, saves, actors and timing.",
+      "description": "Replay, pixels, saves and timing.",
       "example": "g.player(at=(8,8))\ng.test(\"walk\",\"right:4\",sync=True).expect(hero={\"x\":16}).then(\"-:1 left:4\",hero={\"x\":8})"
     },
     "api:controller": {
@@ -1108,7 +1110,7 @@
         "g.motion.tune(**settings)",
         "g.motion.read(name)"
       ],
-      "description": "Movement events, tuning and bounce.",
+      "description": "Movement tuning and events.",
       "events": "state + Start/End (jumpStart, jumpEnd) or dashReady",
       "example": "g.state(bursts=0)\ng.player(at=(24,40)).ability(\"dash\")\ng.motion.on(\"dashStart\",\"++bursts\")\ng.check(\"dash\",\"b:2 -:8\",bursts=1)",
       "shared": {
@@ -1139,7 +1141,7 @@
         "g.sgb.recolor(slot,*palettes)",
         "g.sgb.border(image,*,palettes=())"
       ],
-      "description": "Detect Color and Advance. DMG shades, SGB palettes, borders and pads.",
+      "description": "Color, Advance, DMG and SGB.",
       "example": "g=Game(target=\"compatible\",color=0)\ng.sgb.detect()\ng.on(\"HR_CGB\",\"color=1\")\ng.check(\"boot\",\"-:8\",color=1,hr_sgb=0)"
     },
     "api:events": {
@@ -1147,7 +1149,7 @@
         "g.event(name,*actions,params=None)",
         "g.call(name,/,**args)"
       ],
-      "description": "Typed events, field references and nested calls.",
+      "description": "Typed events and calls.",
       "example": "g.state(gold=0)\ng.event(\"award\",(\"add\",\"$to\",\"$n\"),params={\"to\":\"field\",\"n\":\"i16\"})\ng.controls(a=g.call(\"award\",to=\"gold\",n=3))\ng.check(\"pay\",\"a:4\",gold=3)"
     },
     "api:game": {
@@ -1160,6 +1162,9 @@
         "states.value(label)",
         "g.controls(when='1',*,phase='events',consume=True,after='',**buttons)",
         "g.cursor(name, cols, rows, *, start=0, when='1', wrap=False, after='', sprite=None, at=(0, 0), step=8)",
+        "g.grid(name, cols, rows, *, start=0, walls=(), gates=None, enter=None, after='', when='1', sprite=None, at=(0, 0), step=8)",
+        "g.once(name,button,action,*,when='1')",
+        "g.retry(button='start')",
         "g.use(plugin,**settings)",
         "g.on(when,action,*,phase='events',edge=None)",
         "g.native(code,*,phase='update')",
@@ -1175,7 +1180,7 @@
         "g.revise(changes,*,revision=None,preview=False)",
         "g.build(*,upgrade=(),own=())"
       ],
-      "description": "Game states, controls, C, banked data, costs, bulk edits and builds.",
+      "description": "Controls, grids, state, C and builds.",
       "example": "g.state(ink=2)\ng.controls(a=(\"ink\",\"--ink\"))\ng.check(\"use\",\"a:8\",ink=1)",
       "limits": {
         "audio_channels": 4,
@@ -1221,7 +1226,7 @@
       "calls": [
         "g.gbvm(name,script,*,variables=None,constants=None,room=None,start=True,finish='',cancel='')"
       ],
-      "description": "Run supported GBVM instructions as tasks.",
+      "description": "GBVM tasks.",
       "example": "g.state(score=0)\ng.gbvm(\"award\",\"VM_SET_CONST VAR_REWARD, 7\",variables={\"VAR_REWARD\":\"score\"})\ng.check(\"gift\",\"-:5\",score=7)"
     },
     "api:maps": {
@@ -1257,7 +1262,7 @@
         "StudioProject.name(kind,identifier)",
         "StudioProject.game()"
       ],
-      "description": "Preflight GB Studio .gbsproj zip scenes, scripts and plugins. Override events by ID and import.",
+      "description": "GB Studio .gbsproj zip import and event overrides.",
       "example": "from hermretro import StudioProject\np=StudioProject(\"assets/source.zip\")\nr=p.report(limit=3)\nassert r[\"ready\"],r\ng=p.game()\ng.check(\"boot\",\"-:8\",overflow=0)"
     },
     "audio": {

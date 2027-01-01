@@ -11,14 +11,9 @@ metadata:
 
 # HermRetro V3
 
-Build and test one interaction first. Read only the page you need.
+Create once with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. Resume with `chromatic_project_inspect {"summary":true}`.
 
-* Resume with `chromatic_project_inspect {"summary":true}`. [Check uses](references/resources.md) before bulk edits.
-* Create once per chat with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. Keep `hr_run()` for [C hooks](references/native.md). For your own loop choose `"foundation":"bare"` at creation and follow [src/main.c](references/bare.md).
-
-## Runtime
-
-Edit `assets/art/make.py` or seed with `chromatic_component_add {"names":["recipe:platformer"]}`. Also try cursor, pointer, shooter, bookmark, undo or tasks.
+Edit `assets/art/make.py`. Keep `hr_run()`. Test one interaction first.
 
 ```python
 from hermretro import Game
@@ -35,15 +30,13 @@ g.check("dock","right:45 right+a:30",lit=1,won=1,overflow=0,screen=True).prove("
 g.build()
 ```
 
-Run `chromatic_rom_build {"convert":true}`. Read `verification` and the screen. `prove` checks that A changed `lit`. Player and endings are optional.
+Run `chromatic_rom_build {"convert":true}`. Check `verification` and the screen. `prove` tests whether A changed lit.
 
-## Common edits
+* No player required. For [grid movement](references/grid.md) use `g.grid("cell",4,3,walls=[5])`, `g.once("warp","b","cell=0")` and `g.retry()`. Use game_mode, level_id and game_reset for reserved names.
+* `g.controls(b=("energy","--energy"))` acts on a press. `g.on("held & J_B","++turns")` runs while held. Declare fields with `g.state(energy=3,turns=0)`.
+* [Art](references/art.md) uses 160×144 pixels, 8×8 cells and 20 HUD columns. `c=g.canvas().rect(0,80,160,64,1).text(8,88,"PIER")` then `g.background("bay",c)`.
+* Seed a new project with `chromatic_component_add {"names":["recipe:grid"]}` or try recipe:platformer. Batch lookups with `chromatic_component_inspect {"names":["api:g.enemy","api:actor.pose"]}`. One name shows options.
 
-* **Input** — `g.state(energy=3,turns=0)` declares counters. `g.controls(b=("energy","--energy"))` guards the C action. `g.on("held & J_B","++turns")` runs while held.
-* **Actors** — Pixels or 8×8 markers. `#` is solid. Speed 2, Start retries by default. `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
-* **Art** — `c=g.canvas()` is 160×144. Try `c.rect(0,80,160,64,1).text(8,88,"PIER")` then `g.background("bay",c)`. Painted walls need [materials](references/art.md). Sprites fit 80×64. Dots are transparent. HUD rows fit 20 cells.
-* **Tests** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)`. `.until(lit=1)` stops on a match. Use `sync=True` for exact ticks.
+[Topics](references/topics.md) · [Tests](references/play.md) · [Resources](references/resources.md) · [C hooks](references/native.md) · [Plugins](references/plugins.md)
 
-## Lookups
-
-`chromatic_component_search {"query":"grid cursor","limit":1}` returns `calls` or `inspect`. Batch with `chromatic_component_inspect {"names":["encounters","api:g.enemy","api:actor.pose"]}`. One name shows options. Open a [topic](references/topics.md) or [write a plugin](references/plugins.md).
+Use `g.helper` and `g.native` for custom C. For full control of the loop choose `"foundation":"bare"` at creation and edit [src/main.c](references/bare.md).

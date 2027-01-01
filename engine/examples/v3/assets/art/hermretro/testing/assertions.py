@@ -5,7 +5,7 @@ import re
 from ..actors.prefabs import AI
 from ..actors.slots import actor_slot, room_id
 from ..compiler.contract import ident
-from .proofs import MAX_STEP_FIELDS, Proofs
+from .proofs import MAX_STEP_FIELDS, MAX_STEPS, Proofs
 
 SELECTOR = re.compile(r"[A-Za-z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?", re.ASCII)
 
@@ -166,6 +166,8 @@ class Scenario(Proofs):
     def __init__(self, name, inputs, screen, sync):
         if type(sync) is not bool:
             raise ValueError(f"{name}: use sync=True to count game ticks from the first draw")
+        if type(screen) is int:
+            screen = [screen]
         if type(screen) is not bool:
             if not isinstance(screen, (list, tuple)) or not 1 <= len(screen) <= 2:
                 raise ValueError(f"{name}: use screen=True for the final step or one or two step indices")
@@ -181,8 +183,10 @@ class Scenario(Proofs):
         self.pending = inputs
 
     def expect(self, **values):
-        if self.pending is None or len(self.steps) >= 8 or not values:
-            raise ValueError(f"{self.name}: follow each input with one expectation, up to eight steps")
+        if self.pending is None or not values:
+            raise ValueError(f"{self.name}: follow each input with one expectation, e.g. .then('a:4', score=1)")
+        if len(self.steps) >= MAX_STEPS:
+            raise ValueError(f"{self.name}: use up to {MAX_STEPS} steps. Combine holds into one input string.")
         self.steps.append((self.pending, values))
         self.pending = None
         return self

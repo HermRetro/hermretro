@@ -22,27 +22,27 @@ from .plan import limits_for
 # These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
 GUIDES = {
     "api:studio": (
-        "Preflight GB Studio .gbsproj zip scenes, scripts and plugins. Override events by ID and import.",
+        "GB Studio .gbsproj zip import and event overrides.",
         "StudioProject StudioProject.report StudioProject.support StudioProject.ids StudioProject.events StudioProject.name StudioProject.game",
         'from hermretro import StudioProject\np=StudioProject("assets/source.zip")\nr=p.report(limit=3)\nassert r["ready"],r\ng=p.game()\ng.check("boot","-:8",overflow=0)',
     ),
     "api:controller": (
-        "Movement events, tuning and bounce.",
+        "Movement tuning and events.",
         "g.motion.on g.motion.off g.motion.set g.motion.bounce g.motion.tune g.motion.read",
         'g.state(bursts=0)\ng.player(at=(24,40)).ability("dash")\ng.motion.on("dashStart","++bursts")\ng.check("dash","b:2 -:8",bursts=1)',
     ),
     "api:events": (
-        "Typed events, field references and nested calls.",
+        "Typed events and calls.",
         "g.event g.call",
         'g.state(gold=0)\ng.event("award",("add","$to","$n"),params={"to":"field","n":"i16"})\ng.controls(a=g.call("award",to="gold",n=3))\ng.check("pay","a:4",gold=3)',
     ),
     "api:game": (
-        "Game states, controls, C, banked data, costs, bulk edits and builds.",
-        "Game g.state g.states states.is_ states.set states.value g.controls g.cursor g.use g.on g.native g.helper g.data g.pause g.freeze g.replace g.describe g.validate g.inspect g.review g.revise g.build",
+        "Controls, grids, state, C and builds.",
+        "Game g.state g.states states.is_ states.set states.value g.controls g.cursor g.grid g.once g.retry g.use g.on g.native g.helper g.data g.pause g.freeze g.replace g.describe g.validate g.inspect g.review g.revise g.build",
         'g.state(ink=2)\ng.controls(a=("ink","--ink"))\ng.check("use","a:8",ink=1)',
     ),
     "api:checks": (
-        "Input replay, pixels, rooms, saves, actors and timing.",
+        "Replay, pixels, saves and timing.",
         "g.check g.prove g.test scenario.expect scenario.until scenario.then scenario.prove scenario.nonblank scenario.reads scenario.same_as g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.milestones g.reboot g.covers g.debug",
         'g.player(at=(8,8))\ng.test("walk","right:4",sync=True).expect(hero={"x":16}).then("-:1 left:4",hero={"x":8})',
     ),
@@ -57,12 +57,12 @@ GUIDES = {
         'r=g.world.layout(20,18).stamp(2,4,["@..k"])\ng.room("pier",r)\ng.player(at="@")\ng.pickup("key",at="k")\ng.check("get","right:16",key=1)',
     ),
     "api:device": (
-        "Detect Color and Advance. DMG shades, SGB palettes, borders and pads.",
+        "Color, Advance, DMG and SGB.",
         "g.shades g.sgb.detect g.sgb.pad g.sgb.style g.sgb.area g.sgb.region g.sgb.recolor g.sgb.border",
         'g=Game(target="compatible",color=0)\ng.sgb.detect()\ng.on("HR_CGB","color=1")\ng.check("boot","-:8",color=1,hr_sgb=0)',
     ),
     "api:gbvm": (
-        "Run supported GBVM instructions as tasks.",
+        "GBVM tasks.",
         "g.gbvm",
         'g.state(score=0)\ng.gbvm("award","VM_SET_CONST VAR_REWARD, 7",variables={"VAR_REWARD":"score"})\ng.check("gift","-:5",score=7)',
     ),

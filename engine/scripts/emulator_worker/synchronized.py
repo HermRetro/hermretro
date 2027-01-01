@@ -20,8 +20,8 @@ def prepare(worker, params):
     if clock["length"] != 2 or clock["signed"]:
         raise RequestValidationError("Use the unsigned 16-bit V3 tick counter")
     steps = params["sync"]
-    if not isinstance(steps, list) or not 1 <= len(steps) <= 8:
-        raise RequestValidationError("Supply one to eight synchronized steps")
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 16:
+        raise RequestValidationError("Supply one to sixteen synchronized steps")
     screens = params.get("screens", [])
     # A comparison can use a picture from each step. The public route
     # independently limits returned screenshots to two.

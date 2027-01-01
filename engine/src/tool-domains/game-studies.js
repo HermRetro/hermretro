@@ -1,7 +1,7 @@
 // Generated V3 experiments contain controller recipes and names. Resolve every
 // selector against this ROM and never expose temporary state edits in a build check.
 import { z } from "zod";
-import { EMULATOR_BUTTONS, MAX_V3_STEP_FIELDS } from "../emulator/emulator-limits.js";
+import { EMULATOR_BUTTONS, MAX_V3_CHECK_STEPS, MAX_V3_STEP_FIELDS } from "../emulator/emulator-limits.js";
 import { runSynchronized } from "./synchronized-steps.js";
 import { proofFrames, proofSchema } from "./game-proofs.js";
 import { variableRecord } from "./schemas.js";
@@ -64,7 +64,7 @@ export const studySchema = z.discriminatedUnion("probe", [
       steps: z
         .array(z.object({ inputs: recipe, expect: fixedFields, proof: proofSchema.optional() }).strict())
         .min(1)
-        .max(8),
+        .max(MAX_V3_CHECK_STEPS),
     })
     .strict(),
   z

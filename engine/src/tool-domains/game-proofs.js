@@ -3,7 +3,7 @@
 import { sha256Hex } from "../shared/bytes.js";
 import { PNG } from "pngjs";
 import { z } from "zod";
-import { EMULATOR_BUTTONS } from "../emulator/emulator-limits.js";
+import { EMULATOR_BUTTONS, MAX_V3_CHECK_STEPS } from "../emulator/emulator-limits.js";
 import { expandInputs, playedSteps } from "./input-sequence.js";
 
 const pixel = z.number().int().min(0).max(160);
@@ -39,12 +39,21 @@ export const proofSchema = z.union([
         .max(8)
         .optional(),
       minimum: count.min(1).default(1),
-      changedFrom: z.number().int().min(0).max(6).optional(),
+      changedFrom: z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_V3_CHECK_STEPS - 2)
+        .optional(),
     })
     .strict(),
   z
     .object({
-      sameAs: z.number().int().min(0).max(6),
+      sameAs: z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_V3_CHECK_STEPS - 2),
       pixelsOnly: z.literal(true).optional(),
       region: box.default([0, 0, 160, 144]),
       ignore: z.array(box).max(8).default([]),

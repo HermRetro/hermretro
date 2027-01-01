@@ -224,7 +224,7 @@ def observe(state, tool, args, data, *, response=None):
             return (
                 start
                 + "Keep hr_run(). In assets/art/make.py use `from hermretro import Game` and g.helper for custom C. "
-                'Add g.check before g.build(). Run chromatic_rom_build {"convert":true}.'
+                'Use game_mode, level_id and game_reset instead of reserved mode, stage and reset. Add g.check before g.build(). Run chromatic_rom_build {"convert":true}.'
             )
         if chosen.game_checks:
             if args.get("foundation") == "bare":

@@ -4,6 +4,7 @@ from ..compiler.contract import BUTTONS, number
 
 SCREEN = (0, 0, 160, 144)
 MAX_STEP_FIELDS = 16
+MAX_STEPS = 16
 
 
 def box(region):

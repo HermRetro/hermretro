@@ -216,7 +216,7 @@ AUTHORING = {
 }
 V3_DEVELOPMENT = (
     "HermRetro V3. Start with the requested experience and exclusions. Use hermretro:engine-v3. "
-    "Compose built-ins, add project plugins for novel mechanics, or own the C loop."
+    "Start with the runtime. Keep hr_run() and extend mechanics with C hooks or project plugins."
 )
 AUTHORING[engines.HERMRETRO_V3] = replace(
     AUTHORING[engines.HERMRETRO_V2],
@@ -226,10 +226,10 @@ AUTHORING[engines.HERMRETRO_V3] = replace(
         ("rom-debugging", "references/recorded-playtesting.md"): "references/recordings.md",
     },
     schema=c_tools.composed_schema,
-    rules=f"{V3_DEVELOPMENT} Create with foundation runtime or bare. "
+    rules=f"{V3_DEVELOPMENT} Use foundation runtime by default. "
     "Runtime: batch mechanics with chromatic_component_inspect names. "
     'Edit assets/art/make.py and convert, build and check with chromatic_rom_build {"convert":true}. '
-    "For bare, edit src/main.c and use chromatic_rom_build {}. "
+    "Choose bare only for a custom frame loop. Edit src/main.c and use chromatic_rom_build {}. "
     "Create or select before file tools. Use game-relative paths. List sources with chromatic_project_inspect {}. "
     "Verify the defining behavior early and check the final ROM. Preserve passive and open-ended designs.",
     hints={

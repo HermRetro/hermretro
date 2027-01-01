@@ -57,7 +57,9 @@ def generate(game, plan, scene, art):
         for name, state in package.state.items()
         if state.restart
     ]
-    restart = "contact" in plan.packages or plan.hooks["restart"] or game.code["restart"] or plugin_resets
+    if game.retry_button and game.actors.player:
+        raise ValueError("A player already supports restart. Remove g.retry() and use the player's restart option.")
+    restart = game.retry_button or "contact" in plan.packages or plan.hooks["restart"] or game.code["restart"] or plugin_resets
     if restart:
         declarations.append("void hr_restart_fields(void) BANKED;")
     exposed = public_api(exports, files, declarations)

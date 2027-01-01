@@ -17,6 +17,7 @@ from .compiler.flow import Flow
 from .events.authoring import Events
 from .compiler.helpers import add_helper
 from .compiler.plan import Plan, limits_for
+from .compiler.symbols import check_fields
 from .devices.cable import Cable
 from .graphics.animation import Cycles
 from .graphics.art import Art
@@ -48,6 +49,8 @@ from .strategy.tactics import Tactics
 from .testing.checks import Checks
 from .timeline.controls import bind, note_press
 from .timeline.cursor import cursor
+from .timeline.grid import grid
+from .timeline.rounds import once, retry
 from .timeline.ghost import Ghost
 from .timeline.rewind import History
 from .timeline.states import States
@@ -122,6 +125,7 @@ class Game(Checks, Gameplay):
         self.lookups = {}
         self.state_sets = {}
         self.bindings = []
+        self.retry_button = None
         self.requested = {}
         self.checks = {}
         self.plugin_routes = []
@@ -200,10 +204,13 @@ class Game(Checks, Gameplay):
         return self.quest(name, [when], **options)
 
     def state(self, **fields):
+        pending = {}
         for key, value in fields.items():
             if key in self.fields:
                 raise ValueError(f"Field {key} already declared")
-            self.fields[ident(key)] = number(value, -32768, 32767, key)
+            pending[ident(key)] = number(value, -32768, 32767, key)
+        check_fields(pending, self.fields)
+        self.fields.update(pending)
         return self
 
     def states(self, name, labels, *, initial=None):
@@ -220,6 +227,19 @@ class Game(Checks, Gameplay):
     def cursor(self, name, cols, rows, *, start=0, when="1", wrap=False, after="", sprite=None, at=(0, 0), step=8):
         """Create a zero-based cell field. Move once per D-pad press, optionally drawing a sprite."""
         return cursor(self, name, cols, rows, start, when, wrap, after, sprite, at, step)
+
+    def grid(self, name, cols, rows, *, start=0, walls=(), gates=None, enter=None, after="", when="1", sprite=None, at=(0, 0), step=8):
+        """Move one cell per press. Gates are entry conditions, enter maps cells to actions."""
+        return grid(self, name, cols, rows, start=start, walls=walls, gates=gates, enter=enter,
+                    after=after, when=when, sprite=sprite, at=at, step=step)
+
+    def once(self, name, button, action, *, when="1"):
+        """One charge per restart. Invalid presses preserve it. The field is one while available."""
+        return once(self, name, button, action, when)
+
+    def retry(self, button="start"):
+        """Reset game fields and restart hooks for games without a player."""
+        return retry(self, button)
 
     def use(self, plugin, **settings):
         self.requested.setdefault(plugin, {}).update(settings)

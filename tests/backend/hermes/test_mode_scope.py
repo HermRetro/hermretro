@@ -312,8 +312,10 @@ class ModeScope(unittest.TestCase):
                 controls = review["parameters"]["properties"]["brief"]["properties"]["controls"]
                 self.assertIn("topics", review["parameters"]["properties"]["brief"]["required"])
                 self.assertEqual(catalog._schema(REVIEW, review, policy=scope.current(chat, None)), review)
-                self.assertEqual(controls.get("minItems", 0), 0 if engine == engines.HERMRETRO_V2 else 1)
-                if engine == engines.HERMRETRO_V2:
+                self.assertEqual(
+                    controls.get("minItems", 0), 0 if engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3) else 1
+                )
+                if engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3):
                     self.assertIn("[]", controls["description"])
                 for original_tool, tool in zip(tools, (ask, review), strict=True):
                     name = tool["name"]

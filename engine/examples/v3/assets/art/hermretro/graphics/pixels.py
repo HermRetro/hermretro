@@ -45,6 +45,10 @@ def pixels(value, colors, sprite=False):
                 table[pixel] = 0 if sprite and pixel[3] < 128 else min(range(int(sprite), 4), key=distance)
         return [[table[im.getpixel((x, y))] for x in range(im.width)] for y in range(im.height)]
     rows = value.split() if isinstance(value, str) else value
+    if sprite and rows and all(isinstance(row, str) for row in rows):
+        # Match canvas stamps. Index zero is transparent only on sprites.
+        width = max(map(len, rows))
+        rows = [row.ljust(width, ".") for row in rows]
     if not rows or not rows[0] or any(len(row) != len(rows[0]) for row in rows):
         raise ValueError("Use equal-length pixel rows")
     try:

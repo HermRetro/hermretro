@@ -20,7 +20,7 @@ def _move(name, at_edge, delta, span, wrap):
     return f"if ({at_edge}) {{ {shift(delta * (1 - span))}; }} else {{ {shift(delta)}; }}"
 
 
-def cursor(game, name, cols, rows, start, when, wrap, after, sprite, at, step):
+def cursor(game, name, cols, rows, start, when, wrap, after, sprite, at, step, *, allowed=None):
     name = ident(name)
     cols = number(cols, 1, 160, "cursor columns")
     rows = number(rows, 1, 144, "cursor rows")
@@ -46,6 +46,12 @@ def cursor(game, name, cols, rows, start, when, wrap, after, sprite, at, step):
     if rows > 1:
         buttons["up"] = _move(name, f"{name}<{cols}", -cols, rows, wrap)
         buttons["down"] = _move(name, f"{name}>={count - cols}", cols, rows, wrap)
+    if allowed:
+        offsets = {"left": -1, "right": 1, "up": -cols, "down": cols}
+        for key, (inside, action) in buttons.items():
+            guard = allowed(f"({name}{offsets[key]:+d})")
+            if guard:
+                buttons[key] = (f"{inside} && {guard}", action)
     game.state(**{name: start})
     game.controls(when, after=after, **buttons)
     if sprite is not None:

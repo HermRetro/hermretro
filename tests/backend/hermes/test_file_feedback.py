@@ -53,6 +53,8 @@ class FileFeedback(unittest.TestCase):
         self.assertNotIn("components", create[-1]["content"])
         for result in [compact(False), compact(child=True)]:
             self.assertFalse(any("components" in item for item in result))
+        del args["foundation"]
+        self.assertEqual(compact()[0]["components"]["inspect"], "recipe:platformer")
         args["foundation"] = "bare"
         self.assertNotIn("components", compact()[0])
 

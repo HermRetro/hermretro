@@ -1,6 +1,15 @@
 import { z } from "zod";
+import { MAX_V3_CHECK_STEPS } from "../emulator/emulator-limits.js";
 
-export const screenSteps = z.array(z.number().int().min(0).max(7)).max(2);
+export const screenSteps = z
+  .array(
+    z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_V3_CHECK_STEPS - 1),
+  )
+  .max(2);
 
 export function checkScreens(name, steps, screens) {
   if (screens.some((i) => i >= steps.length) || new Set(screens).size !== screens.length)

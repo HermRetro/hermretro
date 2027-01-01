@@ -68,7 +68,7 @@ def mechanic(name, options, data, intent, seen):
         if not isinstance(project, dict) or not project.get("projectRoot") or project.get("format") != "c":
             return None
         if name == "chromatic_project_create":
-            if options.get("foundation") != "runtime" or options.get("select") is not True:
+            if options.get("foundation", "runtime") != "runtime" or options.get("select") is not True:
                 return None
         elif name == "chromatic_project_inspect":
             settings = project.get("settings")

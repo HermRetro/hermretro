@@ -8,7 +8,7 @@ from .pixels import block
 from .quantize import Conversion
 
 
-def ink(value):
+def pixel_index(value):
     return number(value, 0, 3, "pixel index")
 
 
@@ -52,21 +52,24 @@ class Canvas:
 
     def rect(self, x, y, width, height, color, *, outline=False):
         point(x, y)
-        number(width, 1, 32767, "rectangle width")
-        number(height, 1, 32767, "rectangle height")
+        number(width, 0, 32767, "rectangle width")
+        number(height, 0, 32767, "rectangle height")
+        color = pixel_index(color)
+        if not width or not height:
+            return self
         box = (x, y, x + width - 1, y + height - 1)
         if outline:
-            self._brush.rectangle(box, outline=ink(color))
+            self._brush.rectangle(box, outline=color)
         else:
-            self._brush.rectangle(box, fill=ink(color))
+            self._brush.rectangle(box, fill=color)
         return self
 
     def pixel(self, x, y, color):
-        self._brush.point(point(x, y), fill=ink(color))
+        self._brush.point(point(x, y), fill=pixel_index(color))
         return self
 
     def line(self, x, y, end_x, end_y, color):
-        self._brush.line((point(x, y), point(end_x, end_y)), fill=ink(color))
+        self._brush.line((point(x, y), point(end_x, end_y)), fill=pixel_index(color))
         return self
 
     def stamp(self, x, y, rows, *, flip_x=False, flip_y=False):
@@ -76,8 +79,11 @@ class Canvas:
         if not isinstance(rows, (tuple, list)) or not rows or not all(isinstance(r, str) for r in rows):
             raise ValueError("Use a stamp of pixel rows with . or 0 through 3")
         width = max(map(len, rows))
-        if not width or set("".join(rows)) - set(".0123"):
+        if not width:
             raise ValueError("Use . or 0 through 3 in canvas stamps")
+        for j, row in enumerate(rows):
+            if invalid := set(row) - set(".0123"):
+                raise ValueError(f"Stamp row {j + 1} contains {min(invalid)!r}. Use . or 0 through 3 in canvas stamps")
         for j, row in enumerate(reversed(rows) if flip_y else rows):
             if not 0 <= y + j < self.height:
                 continue
@@ -87,7 +93,7 @@ class Canvas:
                     self._image.putpixel((dest, y + j), int(pixel))
         return self
 
-    def text(self, x, y, text, color=3, *, scale=1, spacing=1, align="left", shadow=None):
+    def text(self, x, y, text, color=None, *, ink=None, scale=1, spacing=1, align="left", shadow=None):
         """Use the game's own 5-pixel font for signs, logos and static text."""
         point(x, y)
         number(scale, 1, 16, "text scale")
@@ -99,9 +105,13 @@ class Canvas:
         step = 5 * scale + spacing
         width = step * len(text) - spacing
         start = x - {"left": 0, "center": width // 2, "right": width}[align]
-        layers = [(0, ink(color))]
+        if ink is not None:
+            if color is not None:
+                raise ValueError("Give text color or ink, not both")
+            color = ink
+        layers = [(0, pixel_index(3 if color is None else color))]
         if shadow is not None:
-            layers.insert(0, (1, ink(shadow)))
+            layers.insert(0, (1, pixel_index(shadow)))
         for offset, value in layers:
             for index, glyph in enumerate(glyphs):
                 left = start + index * step + offset
