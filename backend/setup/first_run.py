@@ -6,7 +6,7 @@ import stat
 from pathlib import Path
 
 from ..hermes import api as hermes_api
-from ..system import file_identity, host_os, node_discovery, paths
+from ..system import file_identity, flags, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import first_run_store as store, progress, recovery
 
@@ -159,6 +159,7 @@ def _view(route, target, profile, record):
         "studio_route": studio,
         "player_runtime": True,
         "private_experiments": True,
+        "flags": list(flags.read().enabled),
         "build_ready": bool(
             studio
             and state in ("installing", "repair")

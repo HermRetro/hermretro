@@ -36,6 +36,22 @@ class Access:
         return self.mode == modes.BUILD and engines.of(self.engine).native_chat
 
     @property
+    def guided_inputs(self):
+        return self.mode == modes.GUIDED and engines.of(self.engine).native_chat
+
+    def permits(self, tool, args):
+        """A single Guided call can carry ordered holds. Keep the published engine contract intact."""
+        if tool == "emulator_step" and "inputs" in args and self.guided_inputs:
+            holds = args["inputs"]
+            if not isinstance(holds, str) or not 1 <= len(holds) <= 4096 or not holds.strip():
+                return False
+            if args.keys() - {"inputs", "includeImages", "imageLayout"}:
+                return False
+            # The same worker parser as the C tools checks every button and duration before advancing.
+            args = {key: value for key, value in args.items() if key != "inputs"}
+        return engines.permits(self.engine, tool, args)
+
+    @property
     def attachment_prefix(self) -> str | None:
         """The reservation survives session rotation and disappears when this chat gets a project."""
         if not self.pending_id or self.child or not self.workspace or self.root:
@@ -52,13 +68,49 @@ class Access:
             and re.fullmatch(r"[0-9a-f]{32}\.gbc?", value[len(prefix) :])
         )
 
+    @property
+    def starting_guided(self):
+        return self.root is None and self.mode == modes.GUIDED and bool(self.stages and self.stages.get("live"))
+
     def visible(self, name):
         if not engines.visible(self.engine, name):
+            return False
+        if name == "chromatic_event_examples":
+            return bool(self.guided_inputs and self.root and self.stages and self.stages.get("live"))
+        if self.starting_guided:
+            if name == "chromatic_component_search":
+                return self.components and not self.child
+            return name in {
+                "chromatic_project_create",
+                "chromatic_project_create_blank",
+                "chromatic_toolchain_doctor",
+                "chromatic_toolchain_prepare",
+                "tool_call",
+                "tool_search",
+                "tool_describe",
+                "skill_view",
+                "skills_list",
+                "clarify",
+            }
+        if (
+            self.stages
+            and self.stages.get("live")
+            and name in ("chromatic_project_create", "chromatic_project_create_blank")
+        ):
             return False
         if self.native_chat and name in ("chromatic_playtest", "chromatic_build_report"):
             return False
         if name.startswith("chromatic_plan_"):
-            return self.mode == modes.GUIDED and not self.child and bool(self.stages and not self.stages["closed"])
+            if self.mode != modes.GUIDED or self.child or not self.stages or self.stages["closed"]:
+                return False
+            if self.stages.get("live"):
+                return not self.stages.get("finish") or name == "chromatic_plan_progress"
+            if name == "chromatic_plan_review" and plan_stages.interview_pending(self.stages):
+                return False
+            # Progress cannot be saved before the brief. Keep the catalog stable across later reviews.
+            if name == "chromatic_plan_progress" and self.stages.get("guided"):
+                return "brief" in self.stages["approved"]
+            return True
         if name.startswith("chromatic_component_"):
             return (
                 self.components
@@ -84,8 +136,8 @@ class Access:
             name != "hermretro:game-planning" or self.mode in (modes.GUIDED, modes.UNATTENDED)
         )
 
-    def refusal(self, name: str) -> str | None:
-        return plan_stages.refusal(self.stages, name)
+    def refusal(self, name: str, args=None) -> str | None:
+        return plan_stages.refusal(self.stages, name, args)
 
     @property
     def studio_engine(self) -> Path | None:
@@ -125,7 +177,8 @@ class Access:
         if not self.root or not workspace.allowed(self.root, self.engine, path, write=True, entry=entry):
             return False
         return (
-            not plan_stages.playing(self.stages) or Path(path).relative_to(self.root).parts[0] in plan_stages.DRAWINGS
+            not plan_stages.draft_only(self.stages)
+            or Path(path).relative_to(self.root).parts[0] in plan_stages.DRAWINGS
         )
 
 

@@ -213,6 +213,10 @@ def encode(
         # The broker still needs the original flag for idle retirement.
         structured = {key: value for key, value in structured.items() if key != "deviceCaptureActive"}
     if isinstance(structured, dict):
+        if tool == "chromatic_emulator_step" and structured.get("guidedPlaytest"):
+            structured = dict(structured)
+            payload["guidedPlaytest"] = structured.pop("guidedPlaytest")
+            payload["nextStep"] = "Playtest opened. End your turn and wait."
         chosen = authoring.of(response.get("engine"))
         structured, text = chosen.reply(tool, structured, text, result.get("isError"))
     if result.get("isError"):

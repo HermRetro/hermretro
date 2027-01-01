@@ -10,17 +10,18 @@ let moduleFile
 export function connect(app, work, ctx) {
   context = ctx
   moduleFile = path.join(work, 'installed.mjs')
-  const read = file => ({ text: readFileSync(file, 'utf8') })
+  // Electron's preload returns IPC promises. The loader can attach .catch() before awaiting them.
+  const read = async file => ({ text: readFileSync(file, 'utf8') })
   window.hermesDesktop = {
-    desktopPluginsRoot: () => app,
-    readDir: dir => ({
+    desktopPluginsRoot: async () => app,
+    readDir: async dir => ({
       entries: readdirSync(dir, { withFileTypes: true }).map(entry => ({
         name: entry.name, path: path.join(dir, entry.name), isDirectory: entry.isDirectory()
       }))
     }),
     readFileText: read,
     readPluginSource: read,
-    watchPreviewFile: () => ({ id: 'test' })
+    watchPreviewFile: async () => ({ id: 'test' })
   }
 }
 

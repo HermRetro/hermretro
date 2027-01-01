@@ -36,6 +36,15 @@ class Flags(unittest.TestCase):
         self.companion.mkdir(parents=True)
         (self.state / "config.json").write_text(json.dumps({"repository": str(paths.PLUGIN_ROOT)}))
 
+    def test_guided_requires_an_explicit_selection_in_a_linked_workspace(self):
+        source = self.state / "dev.json"
+        source.write_text('{"guided":true}')
+        self.assertNotIn("guided", flags.read().enabled)
+        self.link.symlink_to(paths.PLUGIN_ROOT)
+        self.assertEqual(flags.read().enabled, ("guided",))
+        source.write_text("{}")
+        self.assertIs(flags.values()["guided"], False)
+
     def test_runtime_is_a_development_choice_and_legacy_c_games_do_not_opt_in(self):
         (self.state / "dev.json").write_text('{"engine":"hermretro_v2","flags":[]}')
         self.assertEqual(flags.read().engine, engines.MODRETRO)

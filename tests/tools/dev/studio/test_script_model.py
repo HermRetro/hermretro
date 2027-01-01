@@ -36,6 +36,18 @@ def turn(*replies: str) -> list[dict]:
 
 
 class ScriptModelTest(unittest.TestCase):
+    def test_a_guided_demo_needs_the_actual_advice_before_offering_its_choices(self):
+        question = {"call": [{"tool": "chromatic_plan_ask"}]}
+        script = {**SCRIPT, "steps": [{**SCRIPT["steps"][0], "expectGuidance": "Course design"}, question]}
+        for key in ("guided", "nextStep", "unrelated"):
+            messages = turn("Drawing.")
+            messages[-1]["content"] = json.dumps({key: "Ask now about Course design"})
+            step, _ = script_model.next_step(messages, [script])
+            if key == "unrelated":
+                self.assertIn("missing Guided advice", step["say"])
+            else:
+                self.assertEqual(step, question)
+
     def test_steps_follow_the_replies_since_the_user_spoke(self):
         self.assertEqual(script_model.next_step(turn(), [SCRIPT]), (SCRIPT["steps"][0], "t.json"))
         self.assertEqual(script_model.next_step(turn("Repainting."), [SCRIPT]), (SCRIPT["steps"][1], "t.json"))

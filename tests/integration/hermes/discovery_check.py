@@ -26,12 +26,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from studio_timings import measure
 
 REVIEW = "chromatic_plan_review"
+ASK = "chromatic_plan_ask"
+PROGRESS = "chromatic_plan_progress"
 CHAT = "discovery-plan"
 MODRETRO_GAMES = {"saved-studio": "starter", "saved-standalone": "c"}
 STUDIO_EDITING = {"chromatic_scene_create", "chromatic_graphics_grid", "chromatic_project_resource"}
 BRIEF = {
     "title": "Firefly",
     "summary": "Light the star.",
+    "topics": ["Night sky", "Star trails"],
     "plays": ["Touch the star."],
     "controls": [{"action": "Move", "button": "D-pad"}],
 }
@@ -59,6 +62,17 @@ def build(action, **params):
     return rpc("build", action=action, **params)
 
 
+def definitions(*, raw=False, timed=False):
+    from tools.schemas import get_tool_definitions
+
+    # Keep the discovery benchmark independent of the first Hermes module import.
+    started = time.monotonic()
+    tools = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=raw)
+    if timed:
+        measure("tool discovery", time.monotonic() - started)
+    return tools
+
+
 class Discovery(unittest.TestCase):
     @staticmethod
     def request(session, payload, **context):
@@ -68,15 +82,12 @@ class Discovery(unittest.TestCase):
 
     def catalog(self):
         import hermes_yaml
-        from tools.schemas import get_tool_definitions
 
         expected = set(hermes_yaml.safe_load((ROOT / "skills/plugin.yaml").read_text())["provides_tools"])
         expected.remove("chromatic_device_capture")  # optional recorder absent in this home
-        started = time.monotonic()
-        raw = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=True)
-        measure("tool discovery", time.monotonic() - started)
+        raw = definitions(raw=True, timed=True)
         names = {tool["function"]["name"] for tool in raw}
-        bridged = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True)
+        bridged = definitions()
         self.assertEqual({name for name in names if name.startswith("chromatic_")}, expected)
         visible = set()
         for session, guide in (
@@ -91,6 +102,11 @@ class Discovery(unittest.TestCase):
             offered = {tool["function"]["name"] for tool in payload["tools"]}
             guided = session == CHAT or session.startswith("guided-")
             self.assertEqual(REVIEW in offered, guided)
+            self.assertNotIn(PROGRESS, offered)
+            if guided:
+                fields = {t["function"]["name"]: t["function"]["parameters"] for t in payload["tools"]}
+                self.assertIn("topics", fields[REVIEW]["properties"]["brief"]["required"])
+                self.assertTrue({"topics", "repair"} <= fields[ASK]["properties"].keys())
             planning = bridge(
                 "skill_view", {"name": "hermretro:game-planning", "file_path": "references/review.md"}, session
             )
@@ -123,7 +139,12 @@ class Discovery(unittest.TestCase):
                 self.assertEqual(mixed["unavailable"], [hidden])
                 deferred = self.lookup("tool_describe", {"names": [step]}, session)["tools"][step]
                 self.assertEqual(live["parameters"], deferred["parameters"])
-                self.assertEqual(set(live["parameters"]["required"]), {"buttons", "frames"})
+                if guided:
+                    self.assertEqual(live["parameters"]["properties"]["inputs"]["type"], "string")
+                    self.assertFalse(live["parameters"].get("required"))
+                else:
+                    self.assertEqual(set(live["parameters"]["required"]), {"buttons", "frames"})
+                    self.assertNotIn("inputs", live["parameters"]["properties"])
                 self.assertNotIn("route", live["parameters"]["properties"])
             tools = self.request(session, {"tools": bridged})["tools"]
             listing = next(t["function"] for t in tools if t["function"]["name"] == "tool_search")["description"]
@@ -141,7 +162,11 @@ class Discovery(unittest.TestCase):
                     name in self.lookup("tool_describe", {"names": [name]}, session)["tools"], name in offered
                 )
             self.check_guides(session, guide)
-        self.assertEqual(visible, expected - {"chromatic_event_describe", "chromatic_music_compose"})
+        # Progress is only available after approval. Check its real lookup on the resumed chat.
+        self.assertEqual(
+            visible,
+            expected - {"chromatic_event_describe", "chromatic_music_compose", "chromatic_event_examples", PROGRESS},
+        )
         print(
             f"ok: searched and described {len(visible)} visible studio tools across all six mode and engine pairs",
             flush=True,
@@ -463,6 +488,35 @@ class Discovery(unittest.TestCase):
         described = self.lookup("tool_describe", {"names": [name]}, session)
         self.assertIn("parameters", described["tools"][name])
 
+    def opening(self, session):
+        self.exact(ASK, session)
+        self.assertNotIn(REVIEW, self.lookup("tool_describe", {"names": [REVIEW]}, session)["tools"])
+        for topics, bases, choices in (
+            (["play", "name"], ["given", ""], [[BRIEF["plays"][0]], ["Firefly|Glow", "Star dust|Twinkle"]]),
+            (
+                ["look", "cover", "start"],
+                ["ink:.1./121/.1.", "scene:112,ffa t 80 20 12 1 @name", "lines"],
+                [
+                    ["Dusk|Warm|123,f82,ff8", "Midnight|Cool|112,38c,bff"],
+                    ["One|Single star|o 80 70 10 1", "Two|Binary star|o 60 70 9 1;o 100 60 6 1"],
+                    ["Direct|Open in play|Touch the star!", "Menu|Show choices|New game"],
+                ],
+            ),
+        ):
+            args = {"topics": topics, "questions": [key + "?" for key in topics], "bases": bases, "choices": choices}
+            if "cover" in topics:
+                choices[1][0] = "One|Single star|o 80 70 10 f"
+                bad = bridge("tool_call", {"calls": [{"name": ASK, "arguments": args}]}, session)
+                self.assertIn("2.1", bad["error"])
+                token = re.search(r'"repair":\["([a-f0-9]+)"', bad["nextStep"])[1]
+                args = {"repair": [token, "2.1=o 80 70 10 1"]}
+            sent = bridge("tool_call", {"calls": [{"name": ASK, "arguments": args}]}, session)
+            self.assertEqual(sent.get("asked"), len(topics), sent)
+            held = build("plan", stored=session)["plan"]
+            result = build("answer", stored=session, review=held["review"], answers=[0] * len(topics))
+            self.assertTrue(result.get("ok"), result)
+        self.exact(REVIEW, session)
+
     def concurrent(self):
         self.assertTrue(build("start", stored="ordinary", plan=False)["ok"])
         denied = bridge(
@@ -521,6 +575,60 @@ class Discovery(unittest.TestCase):
             answer = submit()
         self.assertEqual(answer.get("stage"), "brief", answer)
 
+    def catalog_size(self, session, tools):
+        offered = self.request(session, {"tools": tools})["tools"]
+        return len(json.dumps(offered, separators=(",", ":")).encode())
+
+    def live(self, engine):
+        session = f"live-{engine}"
+        self.assertTrue(build("start", stored=session, plan=True)["ok"])
+        raw = definitions(raw=True)
+
+        def visible():
+            return {t["function"]["name"]: t["function"] for t in self.request(session, {"tools": raw})["tools"]}
+
+        initial = visible()
+        self.assertIn("chromatic_project_create", initial)
+        self.assertEqual(
+            "foundation" in initial["chromatic_project_create"]["parameters"]["properties"], engine == "hermretro_v2"
+        )
+        self.assertFalse({ASK, REVIEW, "chromatic_project_discover"} & initial.keys())
+        bridged = definitions()
+
+        opening = self.catalog_size(session, bridged)
+        self.bind_fixture(session, "starter" if engine == "gbstudio" else "c")
+        after = visible()
+        self.assertNotIn("chromatic_project_create", after)
+        self.assertNotIn("chromatic_event_examples", initial)
+        self.assertEqual("chromatic_event_examples" in after, engine == "gbstudio")
+        if engine == "gbstudio":
+            self.exact("chromatic_event_examples", session)
+        self.assertEqual(after[ASK]["parameters"]["properties"]["questions"]["maxItems"], 1)
+        self.assertNotIn("brief", after[REVIEW]["parameters"]["properties"])
+        self.exact(ASK, session)
+        call = {
+            "name": ASK,
+            "arguments": {
+                "questions": ["Who narrates the lighthouse?"],
+                "topics": ["Narrator"],
+                "bases": ["lines"],
+                "choices": [
+                    ["Keeper|A warning|Stay away from the rocks.", "Ghost|A memory|I used to tend this light."]
+                ],
+            },
+        }
+        reply = bridge("tool_call", {"calls": [call]}, session)
+        self.assertEqual(reply.get("asked"), 1, reply)
+        plan = build("plan", stored=session)["plan"]
+        self.assertTrue(plan["live"])
+        self.assertEqual(plan["choices"][0][1]["line"], "I used to tend this light.")
+        self.assertTrue(build("answer", stored=session, review=plan["review"], answers=[1])["ok"])
+        print(
+            engine, "deferred catalog bytes at opening and after creation", opening, self.catalog_size(session, bridged)
+        )
+        self.assertLess(len(json.dumps(initial)), len(json.dumps(after)))
+        return opening
+
     def test_studio(self):
         phase = os.environ["HERMRETRO_DISCOVERY_PHASE"]
         from hermes_cli.plugins import discover_plugins
@@ -538,11 +646,26 @@ class Discovery(unittest.TestCase):
             (private.parent / "plugins/hermretro-dev").mkdir(parents=True, exist_ok=True)
             private.mkdir(exist_ok=True)
             (private / "config.json").write_text(json.dumps({"repository": str(ROOT)}))
-            for engine in ("gbdk", "hermretro", "gbstudio"):
+            live_sizes = {}
+            for engine in ("gbdk", "hermretro", "hermretro_v2", "gbstudio"):
                 (private / "dev.json").write_text(json.dumps({"engine": engine, "flags": []}))
+                live_sizes[engine] = self.live(engine)
+                if engine == "hermretro_v2":
+                    continue
                 if engine != "gbstudio":
                     self.assertTrue(build("start", stored=f"guided-{engine}", plan=True)["ok"])
                 self.assertTrue(build("start", stored="direct" if engine == "gbstudio" else engine, plan=False)["ok"])
+            home = Path(os.environ["HERMES_HOME"])
+            with patch.object(sys, "path", [str(home / "plugins/hermretro"), *sys.path]):
+                from backend.library import Registry
+                from tests.backend.build.interview import saved_chat
+            for session in (CHAT, "guided-gbdk", "guided-hermretro"):
+                saved_chat(Registry(home.parents[1] / "hermretro/library"), session)
+                old = self.catalog_size(session, definitions())
+                engine = "gbstudio" if session == CHAT else session.removeprefix("guided-")
+                self.assertLess(live_sizes[engine], old)
+                print(session, "saved interview catalog bytes", old)
+                self.opening(session)
             self.catalog()
             self.concurrent()
             self.reload()
@@ -561,11 +684,81 @@ class Discovery(unittest.TestCase):
         self.runtime_games(db, phase)
         plan = build("plan", stored=CHAT)["plan"]
         self.assertEqual(plan["shown"], "brief", plan)
-        self.assertEqual(plan["review"], 1, plan)
+        self.assertEqual(plan["review"], 5, plan)
+        self.assertEqual(plan["interview"], [])
+        self.assertEqual(plan["gameName"], "Firefly")
         self.assertEqual(plan["approved"], [], plan)
         self.assertEqual(plan["cards"]["brief"]["title"], BRIEF["title"])
+        self.assertEqual(plan["cards"]["brief"]["topics"], BRIEF["topics"])
         if phase == "resume":
+            for engine in ("gbdk", "hermretro", "gbstudio", "hermretro_v2"):
+                resumed = build("plan", stored="live-" + engine)["plan"]
+                self.assertEqual(resumed["decisions"][0]["value"], "Ghost")
+                self.assertTrue(resumed["building"])
             self.delivery_budget(plan["review"])
+            self.topic_tools()
+
+    def topic_tools(self):
+        session = "guided-gbdk"
+        self.assertEqual(submit(session).get("stage"), "brief")
+        plan = build("plan", stored=session)["plan"]
+        reserved = ["Star trails"]
+        result = build("approve", stored=session, stage="brief", review=plan["review"], topics=reserved)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["stages"]["openTopics"], reserved)
+        self.assertEqual(result["stages"]["delegatedTopics"], ["Night sky"])
+        self.exact(PROGRESS, session)
+        described = self.lookup("tool_describe", {"names": [ASK]}, session)
+        self.assertTrue({"topics", "repair"} <= described["tools"][ASK]["parameters"]["properties"].keys())
+        self.mid_build_decisions(session)
+
+    def mid_build_decisions(self, session):
+        # Go through Hermes's own deferred tools, request middleware and Desktop response.
+        def send(name, **arguments):
+            args = {"calls": [{"name": name, "arguments": arguments}]}
+            reply = bridge("tool_call", args, session)
+            self.assertTrue(reply.get("ok"), reply)
+            messages = [
+                {"role": "user", "content": "Continue."},
+                {
+                    "role": "assistant",
+                    "tool_calls": [
+                        {
+                            "id": "1",
+                            "type": "function",
+                            "function": {"name": "tool_call", "arguments": json.dumps(args)},
+                        }
+                    ],
+                },
+                {"role": "tool", "tool_call_id": "1", "content": json.dumps(reply)},
+            ]
+            sent = self.request(session, {"messages": messages})["messages"]
+            self.assertNotIn("guided", reply)
+            return json.loads(sent[-1]["content"])
+
+        first = send(PROGRESS, tasks=[{"name": "Design the board", "state": "now"}])
+        self.assertIn("layouts", first["guided"])
+        next_step = send(PROGRESS, tasks=[{"name": "Beacon signal", "state": "choose"}])
+        self.assertIn("Beacon signal", next_step["nextStep"])
+        self.assertNotIn("guided", next_step)
+        offered = send(
+            ASK,
+            topics=["Beacon signal"],
+            questions=["What does the last light say?"],
+            bases=["lines"],
+            choices=[
+                [
+                    "Rescue|Bring the ship back|We see you, Firefly.",
+                    "Search|Keep exploring|One more light beyond the ridge.",
+                ]
+            ],
+        )
+        self.assertEqual(offered["asked"], 1)
+        plan = build("plan", stored=session)["plan"]
+        self.assertEqual(plan["subjects"], ["Beacon signal"])
+        answer = build("answer", stored=session, review=plan["review"], answers=[1])
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(build("plan", stored=session)["plan"]["openTopics"], ["Star trails"])
 
     def delivery_budget(self, review):
         def prompt(session, count):

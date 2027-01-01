@@ -3,19 +3,7 @@ import { delegationOf } from './helpers.js'
 import { normalizeReport, normalizeUnfinished } from './report.js'
 import { toolBuildInfo, toolResultObject } from '#core/tool-results.js'
 
-export function toolFailed(payload) {
-  const result = toolResultObject(payload?.result)
-
-  // An engine operation that ran but did not succeed (a build that stopped) says so in its structured content only.
-  return Boolean(
-    payload?.error ||
-      payload?.is_error === true ||
-      result?.ok === false ||
-      result?.isError === true ||
-      result?.structuredContent?.success === false ||
-      (result && typeof result.error === 'string' && result.error)
-  )
-}
+export { toolFailed } from '#core/tool-results.js'
 
 /** A warning is not the reason. */
 function engineError(parsed, content) {
@@ -80,6 +68,7 @@ export function stepInfo(name, result, exactCall = true) {
 
   return {
     error: (text(parsed.error) ?? engineError(parsed, content))?.slice(0, 400) ?? null,
+    ...(parsed.guidedPlaytest === true ? { guidedPlaytest: true } : {}),
     projectRoot: text(content.projectRoot),
     assetPath: text(content.assetPath),
     ...(imported.length ? { assetPaths: imported } : {}),

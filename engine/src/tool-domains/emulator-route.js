@@ -94,6 +94,17 @@ function mismatch(expect, state, sceneId, names) {
   }
 }
 
+// A watch may stop in the middle of a hold. Only inputs that advanced frames count.
+function pressedDuring({ inputs, buttons }, frames) {
+  if (!inputs) return frames > 0 && buttons.length > 0;
+  for (const hold of inputs) {
+    if (frames <= 0) break;
+    if (hold.frames && hold.buttons.length) return true;
+    frames -= hold.frames;
+  }
+  return false;
+}
+
 export async function playRoute(
   emulator,
   route,
@@ -123,6 +134,7 @@ export async function playRoute(
   const monitor = [];
   let span;
   let offset = 0;
+  let pressed = false;
   for (const [index, { inputs, until, expect }] of route.entries()) {
     const { plan, names, sceneId } = plans[index];
     try {
@@ -150,6 +162,7 @@ export async function playRoute(
       throw error;
     }
     const { frame, startFrame, recordingSpan } = last;
+    pressed ||= pressedDuring({ inputs }, frame - startFrame);
     if (index === 0) span = recordingSpan;
     else if (
       span &&
@@ -195,17 +208,17 @@ export async function playRoute(
       }
       if (step.unmet || step.problem) {
         step.problem ??= "Condition not reached within the frame budget.";
-        return combined(last, steps, samples, span, watched, state);
+        return combined(last, steps, samples, span, watched, pressed, state);
       }
     }
   }
-  const result = combined(last, steps, samples, span, watched);
+  const result = combined(last, steps, samples, span, watched, pressed);
   // A saved route may have been shortened before dispatch. Report only executed assertions.
   if (route.some((step) => step.expect)) result.watchResult.route.asserted = true;
   return result;
 }
 
-function combined(last, steps, samples, span, watched, liveState) {
+function combined(last, steps, samples, span, watched, pressed, liveState) {
   const startFrame = steps[0].startFrame;
   const advancedFrames = last.frame - startFrame;
   const execution = {
@@ -227,9 +240,26 @@ function combined(last, steps, samples, span, watched, liveState) {
       execution,
       ...(span && { recordingSpan: span }),
     },
+    pressed,
     watchResult: { route, ...watched },
     liveState,
   };
+}
+
+// Keep the broker's evidence out of the compact reply and the model's context.
+export function attachStepEvidence(result, observation, pressed) {
+  const evidence = { inputPressed: pressed };
+  if (!result.structuredContent.genuineEmulatorFrames) {
+    const { romSha256, diverged, execution, samples } = observation;
+    Object.assign(evidence, {
+      genuineEmulatorFrames: true,
+      romSha256,
+      diverged,
+      execution: { status: execution?.status },
+      samples: samples.map(({ sha256 }) => ({ sha256 })),
+    });
+  }
+  result._meta = { ...result._meta, "hermretro/guided": evidence };
 }
 
 // On success the order gives the index and previous endpoint. Keep each replay binding point.
@@ -338,5 +368,5 @@ export async function playStep(emulator, { debug, until, watch, route, ...option
     debug ??= variableNames.length ? { variableNames } : {};
   }
   const liveState = debug === undefined ? undefined : await emulator.stepLiveState(debug);
-  return { observation, liveState, watchResult };
+  return { observation, liveState, watchResult, pressed: pressedDuring(request, observation.advancedFrames) };
 }

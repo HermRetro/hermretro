@@ -208,12 +208,6 @@ def runtime_schema(name, advertised, policy):
 
 def _open_review(advertised):
     result = deepcopy(advertised)
-    result["description"] = (
-        "Show the current Guided review and follow nextStep. Pass brief for brief, three options for style, "
-        "title or cover. level reviews a working sample of the experience. Omit silent audio. "
-        "For levels give up to 12 maps or options:[] if none remain. For presentation give three title "
-        "and three cover images. Wait for the user's decision."
-    )
     fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
     brief = fields.get("brief", {}).get("properties", {})
     if "controls" in brief:

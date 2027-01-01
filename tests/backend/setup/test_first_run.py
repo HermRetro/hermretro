@@ -13,7 +13,7 @@ from backend.hermes import host
 from backend.setup import first_run
 from backend.setup.profile import first_run_profile, studio_profile
 from backend.toolchain import first_run_store as store
-from backend.system import paths
+from backend.system import flags, paths
 from tests.backend.broker.test_install_recovery import bare_broker
 from tests.backend.setup.studio_fixture import StudioFixture
 from tests.support import FakeBrokerClient, throwaway_deps
@@ -229,6 +229,13 @@ class FirstRun(FirstRunFixture):
             self.assertEqual(self.begin(), started)
         self.created()
         self.assertFalse(self.rpc({"action": "begin", "snapshot": started["snapshot"]})["ok"])
+
+    def test_draft_flags_are_available_before_the_studio_is_ready(self):
+        self.assertEqual(self.rpc({})["flags"], [])
+        with mock.patch.object(flags, "read", return_value=flags.Selection(("guided",))):
+            self.assertEqual(self.begin()["flags"], ["guided"])
+        self.doctor.assert_not_called()
+        self.ensure.assert_not_called()
 
     def test_status_has_no_side_effects_and_begin_is_replayable(self):
         opened = self.rpc({})

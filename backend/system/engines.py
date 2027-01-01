@@ -197,6 +197,7 @@ STUDIO = frozenset(
         "script_edit",
         "script_transition",
         "event_describe",
+        "event_examples",
         "variable_inspect",
         "variable_set",
         "variable_delete",

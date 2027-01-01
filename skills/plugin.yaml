@@ -90,6 +90,7 @@ provides_tools:
   - chromatic_engine_field_inspect
   - chromatic_engine_field_update
   - chromatic_event_describe
+  - chromatic_event_examples
   - chromatic_flash
   - chromatic_game_contribute
   - chromatic_game_info

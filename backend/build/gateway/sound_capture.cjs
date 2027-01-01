@@ -1,4 +1,4 @@
-// Run the same pinned Binjgb and copy the same interleaved bytes as player/web/js/script.js.
+// Same pinned Binjgb, RGBA framebuffer and interleaved sound as player/web/js/script.js.
 const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const init = require('../../../player/web/js/binjgb.js')
@@ -17,14 +17,18 @@ function capture(core, ptr, size, take) {
   core._emulator_set_default_joypad_callback(game, pad)
   const audio = core._get_audio_buffer_ptr(game)
   if (!audio || core._get_audio_buffer_capacity(game) < framesPerBuffer * 2) throw Error('Invalid audio buffer')
+  const video = take.frames
+  const screen = core._get_frame_buffer_ptr(game)
+  const frameBytes = 160 * 144 * 4
+  if (video && (!screen || core._get_frame_buffer_size(game) !== frameBytes)) throw Error('Invalid frame buffer')
   const start = Math.round(take.start * ticksPerFrame * sampleRate / 4194304)
-  const end = start + take.samples
+  const end = start + (take.samples || 0)
   let target = core._emulator_get_ticks_f64(game)
   let samples = 0
   let next = 0
   let step = 0
-  for (let frame = 0; samples < end; frame++) {
-    if (frame > 5408) throw Error('Audio stalled')
+  for (let frame = 0; video ? frame < take.start + video : samples < end; frame++) {
+    if (frame > 5408) throw Error('Capture stalled')
     if (frame === next) {
       const [buttons, frames] = take.input[step++] || [[], 0]
       for (const key of keys) core['_set_joyp_' + key](game, Number(buttons.includes(key)))
@@ -34,13 +38,16 @@ function capture(core, ptr, size, take) {
     for (let count = 0; ; count++) {
       const event = core._emulator_run_until_f64(game, target)
       if (count >= 32 || !(event & 7) || event & ~7) throw Error('Execution interrupted')
-      if (event & 2) {
+      if (!video && (event & 2)) {
         const first = Math.max(0, start - samples)
         const last = Math.min(framesPerBuffer, end - samples)
         if (last > first) process.stdout.write(Buffer.from(core.HEAPU8.subarray(audio + first * 2, audio + last * 2)))
         samples += framesPerBuffer
       }
       if (event & 4) break
+    }
+    if (video && frame >= take.start && (frame - take.start) % take.step === 0) {
+      process.stdout.write(Buffer.from(core.HEAPU8.subarray(screen, screen + frameBytes)))
     }
   }
   core._emulator_delete(game)

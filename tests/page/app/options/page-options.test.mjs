@@ -212,7 +212,7 @@ await runScenarios([
       const SETTING = 'plugin.hermretro.plugin_setting'
       holdTimers()
       buildScenario({ selected: 'new' })
-      const withStatus = extra => { scenario.status = answered({ ...complete, hardware_enabled: false, ...extra }) }
+      const withStatus = extra => { scenario.status = answered({ ...complete, hardware_enabled: false, flags: ['guided'], ...extra }) }
       withStatus({ live_player: false })
       scenario.games = answered({ games: [], pending: [] })
       scenario.models = answered({ model: 'claude-opus-5-5', provider: 'anthropic', providers: [
@@ -389,6 +389,20 @@ await runScenarios([
         assert.match(chip(), /Minimal/)
       })
 
+      withStatus({ flags: [] })
+      await render()
+      await gear()
+      await settle()
+      check('disabling Guided hides the mode cards and First step without resetting the preference', () => {
+        assert.ok(menu())
+        assert.ok(!rows().some(row => row.startsWith('First step')))
+        assert.ok(!doc.querySelector('.cs-b-opts'))
+        assert.equal(scenario.storage.buildStartWith, 'plan')
+      })
+      await press('Escape')
+      withStatus({ live_player: false })
+      await render()
+      assert.equal(mode(), 'plan')
       await click('Build it', doc.querySelector('.cs-b-opts'))
       await typeInto(doc.querySelector('textarea[aria-label="Your game idea"]'), 'a lighthouse game')
       await act(async () => { doc.querySelector('.cs-b-new .cs-b-send').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })

@@ -135,6 +135,7 @@ event, so a renamed event goes unheard there. Another feature that announces one
   `chromatic_present_game` (shows the built game in the Studio emulator beside the chat; see
   `.agents/skills/hermretro-dev-page/references/player.md`), `chromatic_game_info` ([the game card](game-data.md)), `chromatic_playtest`
   ([replayed checks](playtesting.md)), `chromatic_build_report` ([the build card](build-workflow.md)),
+  `chromatic_event_examples` (local GB Studio catalog for live Guided),
   `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` ([planning](build-workflow.md)) and
   `chromatic_game_publish` and `chromatic_game_contribute` ([publishing and contributions](game-data.md)).
 - Skills are loaded as `skill_view("hermretro:<skill>")`:

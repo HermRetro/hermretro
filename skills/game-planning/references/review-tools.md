@@ -1,55 +1,56 @@
 # Guided review tools
 
-Only the main conversation runs these tools.
+Only the main Guided conversation can call these tools. See [reviews](review.md) for the available cards.
+When a decision is pending, follow `nextStep`. Only the user can approve or replace it.
 
 ## `chromatic_plan_ask`
 
-Asks the user the questions their idea leaves open, in a Guided session: the Build page shows
-them one at a time, each with a box to type into, and sends every answer back in one message.
+Ask one major choice as it arises, with 2–3 `Name|effect|candidate` alternatives. Recommend the first.
+Give a single short topic, matching a reservation exactly when relevant. Use `name`, `cover` or `start`
+for identity. Add `depends` like `[["name"]]` when a change to an earlier pick should reopen this choice.
 
-- **Use it:** from the main conversation, while a stage is still to approve, as the last call of the turn. One to
-  five questions (up to 300 characters each), with optional `choices` arrays in order (up to five objects with `name` and optional `palette` per question). `plan` is the whole plan so far for the
-  page's plan panel, replacing the last one sent: up to 30 lines `{section, text, by}`, `by` one of `user`, `agent`,
-  `open`. The tools that change the game refuse until the user answers.
-- **Refusals:** `NO_PLAN`: this conversation has no Guided session; carry on without it. `NO_STAGE`: every stage
-  is approved, so nothing is left to ask about. `INVALID`: send the call again as its schema describes.
-  `PARENT_ONLY`: only the main conversation plans with the user.
-- **Example:** `chromatic_plan_ask {"questions": ["What does the player do most of the time?", "How does a run end?"], "plan": [{"section": "Concept", "text": "A fox delivers mail across a snowy town", "by": "user"}, {"section": "Play", "text": "How a run ends", "by": "open"}]}`
-- **More:** [Guided session](../SKILL.md#guided-session).
+- **Example:** `chromatic_plan_ask {"topics":["Story tone"],"questions":["What tone fits the story?"],"bases":["lines"],"choices":[["Welcoming|A village of allies|Come in, traveler!","Suspicious|Every stranger tests you|Show me the seal."]]}`
+
+Use one base. Reuse the game's own material. Omit bases for names or separate PNGs.
+
+| Base | Candidate |
+|---|---|
+| Empty for `name` | Use `Name\|effect` for each title. The page typesets it. |
+| `lines` | Exact in-game words, up to 180 characters. Reserve for actual writing. |
+| `tiles:8 art/land.png` | Tile rows like `000/010/020`. Each digit 0–f places an 8×8 tile from the sheet in row order. |
+| `path:art/map.png` | Real map positions like `8,20 60,36 88,8`. Use 2–64 pixel coordinates per path. |
+| Empty | Game-relative PNG path. |
+| Game PNG path | Replacement RGBs from darkest to lightest, or `=` to keep it. |
+| `strip:4:8` | Game PNG with four horizontal frames, played at eight fps. |
+| `play:60:90` | Buttons from boot, e.g. `-:50 Start:3 Right+A:100`. Start at frame 60, show 90 frames. |
+| `tune:60:90 src/ship.h SPEED,DRAG Right:160` | Values like `3,1` for existing decimal integer defines, same input across private builds. |
+
+On a preview error send only the returned `repair` ID and corrections together. `1.1=…` replaces
+the first candidate of question one, `1.0=…` its base, `1.1:old=new` one unique fragment.
+
+For custom topics set `kind` to `visual`, `text` or `play`. Show motion or timing with 10–150 frames of real play.
+Use the picked JSON file directly for route points or tile rows. Keep the original coordinate system.
+Compare layouts from one real sheet. Change 8 to the tile size or use `tiles:16:3,9,22 art/land.png`
+to map digits 0, 1, 2 to tiles 3, 9, 22. The design record keeps the chosen rows and PNG.
+Prefer a current ROM, shared inputs after `play:start:frames`, and only the differing holds per option.
+Use 1 frame for a still or 10–150 for motion. To compare moments in a simulation use `@90` and
+`@300` as candidates to start at those frames with no controls. Avoid blank or identical windows. Never present an input
+change as different physics. For tuning, vary 1–6 simple defines in one editable C source or header in
+`src/` or `plugins/`. A pick applies its values. Rebuild to verify. Use the approved PNG or text
+in `art/guided/` from `docs/game/GAME-DESIGN.md`. Saved animation frames stack vertically.
+Review real sounds with `chromatic_plan_review`.
 
 ## `chromatic_plan_review`
 
-Hands the current stage of a Guided session to the user: the Build page draws it as a card from
-this call's arguments and asks them to approve it.
+Use `level` for a presented sample, `sound` for ROM audio.
 
-- **Use it:** from the main conversation, as soon as the current stage's work is done. Then follow `nextStep`.
-  `stage` is the one your context names. `brief` takes `brief` (`title`, `summary`, `plays`, `controls`, and optionally
-  `details`); `style`, `title` and `cover` take `options` (exactly three for the user to pick from); `levels`
-  takes `options` (up to 12 images covering all other levels, grouping maps on labelled sheets as needed, empty for one level); `level` takes `levelName`, a `playtest` array of up to five yes/no questions and
-  up to 32 cues each in `music` and `effects`. Present the ROM first. Include `name`, `scene` and a `solo` take
-  for music or an `inGame` take for an effect. Each take requires `frames` and may include `start` and
-  `buttons` measured from power-on. See [sound capture](review.md).
-  Omit sound previews in older sessions with separate title and cover reviews.
-  `presentation` takes `title` and `cover` arrays of three options each. Older sessions review them separately.
-  Follow `nextStep` when a single level skips the layouts card. An option is
-  `{name, note?, image}`, the image a PNG of up to 512 KB in the project or the frame file a tool result's `images`
-  listed. `plan` as for `chromatic_plan_ask`.
-- **Refusals:** `WRONG_STAGE`: the error names the stage to show now. `NO_STAGE`: all reviews are complete; carry
-  on. `NO_PLAN`: this conversation has no Guided session; carry on without it. `INVALID`: the message says which
-  argument (a missing brief field, the wrong number of options, an image that is not a PNG in the project or one a
-  tool saved, or too large, or a cover that is not a 160x144 opaque PNG of 3 to 32 colours).
-  `WAITING`: the user is still reviewing the open card. `PARENT_ONLY`.
-- **Example:** `chromatic_plan_review {"stage": "style", "options": [{"name": "Dusk", "note": "Purple sky, flat tiles", "image": "docs/game/style/dusk.png"}, {"name": "Noon", "note": "Bright, dithered ground", "image": "docs/game/style/noon.png"}, {"name": "Night", "note": "Deep blues, lit windows", "image": "docs/game/style/night.png"}]}`
-- **More:** [Guided session](../SKILL.md#guided-session).
+- **Example:** `chromatic_plan_review {"stage":"level","levelName":"Forest jump","tuning":[{"name":"Grace","value":"4 frames"}],"playtest":["Can you still jump just past the edge?"]}`
 
 ## `chromatic_plan_progress`
 
-Lists what is left to build in a Guided game after all reviews are complete or delegated; the Build page shows the list while
-you work.
+Replace tasks as needed or update only the sections that changed.
+Mark a task `now` with a reserved topic's name when you reach it. To reserve a newly discovered
+major decision, use `{"name":"World layout","state":"choose"}`. Follow `nextStep`.
+Ask directly if ready. Progress is optional. Decisions from the page are saved automatically.
 
-- **Use it:** when the build starts, and again as each task is done, with the whole list each time: up to 12 tasks
-  `{name, state}`, `state` one of `done`, `now`, `next`, `failed`.
-- **Refusals:** `NOT_BUILDING`: a stage is still to approve; show it with `chromatic_plan_review` first. `NO_PLAN`,
-  `INVALID`, `PARENT_ONLY`: as for `chromatic_plan_ask`.
-- **Example:** `chromatic_plan_progress {"tasks": [{"name": "Level 2", "state": "done"}, {"name": "Level 3", "state": "now"}, {"name": "Ending", "state": "next"}]}`
-- **More:** [Guided session](../SKILL.md#guided-session).
+- **Example:** `chromatic_plan_progress {"changes":[{"section":"Recovery","text":"Restart at the last safe ledge."}]}`

@@ -103,6 +103,46 @@ def _guard_conversion(lane: Lane, access, delegated: bool, expected) -> None:
         )
 
 
+def worker_options(access, contracts, tool, arguments):
+    """Keep ordinary calls and private Guided builds on the same authoring profile."""
+    chosen = engines.of(access.engine)
+    arguments = chosen.worker_arguments(tool, arguments)
+    meta = {"hermretro/withheld": engines.withheld(access.engine, contracts)}
+    if chosen.native_chat:
+        meta["hermretro/modretro"] = True
+        if tool == "emulator_step" and access.guided_inputs and "inputs" in arguments:
+            # The four-sample default belongs to single holds. A sequence samples its final frame.
+            arguments.pop("sampleCount", None)
+        if tool == "emulator_run" and access.visible("chromatic_playtest"):
+            meta["hermretro/audio"] = True
+    if chosen.runtime_version is not None and tool in (
+        "project_create",
+        "project_inspect",
+        "rom_build",
+        "c_check",
+        "emulator_run",
+        "emulator_inspect",
+        "emulator_status",
+        "emulator_observe",
+        "emulator_step",
+    ):
+        meta["hermretro/runtime"] = chosen.runtime_version
+    if chosen.open_design and tool == "project_create" and "foundation" in arguments:
+        arguments = dict(arguments)
+        meta["hermretro/foundation"] = arguments.pop("foundation")
+    if chosen.game_checks and tool == "emulator_run" and "verify" in arguments:
+        arguments = dict(arguments)
+        meta["hermretro/verify"] = arguments.pop("verify")
+    if chosen.authoring_helpers and tool in (
+        "emulator_step",
+        "emulator_replay",
+        "emulator_trials",
+        "rom_build",
+    ):
+        meta["hermretro/playtests"] = True
+    return arguments, meta
+
+
 class CallDispatcher:
     """Admits and executes one tool call through the Broker's lane, selection, hold, and device guards."""
 
@@ -230,6 +270,7 @@ class CallDispatcher:
     ) -> dict:
         """Keep the worker reserved through selection, the call, and any automatic player refresh."""
         from .. import game
+        from ..build import plan_activity
 
         broker = self.broker
         session_id = origin.get("session_id")
@@ -258,7 +299,7 @@ class CallDispatcher:
 
             profile, conversation = lane.owner
             access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
-            if reason := access.refusal("chromatic_" + tool):
+            if reason := access.refusal("chromatic_" + tool, arguments):
                 raise Denied("REVIEW_REQUIRED", reason)
             if access.workspace and source_build:
                 access, arguments = self._start_standalone(lane, access, arguments, delegated)
@@ -271,7 +312,7 @@ class CallDispatcher:
             )
             if not library.workspace.project_paths(access.root, access.engine, tool, arguments):
                 raise Denied("PROJECT_PATH", "Use this game's own project, source and ROM paths.")
-            if not replay and not engines.permits(access.engine, tool, arguments):
+            if not replay and not access.permits(tool, arguments):
                 raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
             if access.workspace and (tool == "rom_inspect" or "romPath" in arguments):
                 if tool != "rom_inspect" or delegated or lane.selected_root or lane.rom_workspace:
@@ -310,38 +351,9 @@ class CallDispatcher:
                 if not lane.selected_root or access.root != Path(lane.selected_root):
                     raise Denied("PROJECT_PATH", "Select this game before inspecting its project.")
                 arguments = {}
-            chosen = engines.of(access.engine)
-            arguments = chosen.worker_arguments(tool, arguments)
-            meta = {"hermretro/withheld": engines.withheld(access.engine, broker.tools)}
-            if chosen.native_chat:
-                meta["hermretro/modretro"] = True
-                if tool == "emulator_run" and access.visible("chromatic_playtest"):
-                    meta["hermretro/audio"] = True
-            if chosen.runtime_version is not None and tool in (
-                "project_create",
-                "project_inspect",
-                "rom_build",
-                "c_check",
-                "emulator_run",
-                "emulator_step",
-                "emulator_observe",
-                "emulator_inspect",
-                "emulator_status",
-            ):
-                meta["hermretro/runtime"] = chosen.runtime_version
-            if chosen.open_design and tool == "project_create" and "foundation" in arguments:
-                arguments = dict(arguments)
-                meta["hermretro/foundation"] = arguments.pop("foundation")
-            if chosen.game_checks and tool == "emulator_run" and "verify" in arguments:
-                arguments = dict(arguments)
-                meta["hermretro/verify"] = arguments.pop("verify")
-            if chosen.authoring_helpers and tool in (
-                "emulator_step",
-                "emulator_replay",
-                "emulator_trials",
-                "rom_build",
-            ):
-                meta["hermretro/playtests"] = True
+            arguments, meta = worker_options(access, broker.tools, tool, arguments)
+            if tool == "emulator_step" and not delegated and plan_activity.observes(access.stages, tool):
+                meta["hermretro/guided"] = True
         if tool == "emulator_step":
             from .route_file import step_arguments
 
@@ -353,6 +365,14 @@ class CallDispatcher:
             arguments = scene_apply_arguments(
                 lane.selected_root, arguments, scratch if isinstance(scratch, str) else None
             )
+        if (
+            tool in ("script_edit", "scene_apply", "project_resource")
+            and access
+            and access.visible("chromatic_event_examples")
+        ):
+            from . import script_inputs
+
+            script_inputs.prepare(access, arguments)
         writes = kind == "project-write"
         if writes:
             broker.lanes.acquire_writer(lane)
@@ -472,6 +492,11 @@ class CallDispatcher:
             and (result.get("structuredContent") or {}).get("success") is not False
         )
         direct_receipt, build_sources = take_build_meta(result) if tool == "rom_build" else (None, None)
+        evidence = {}
+        if tool == "emulator_step" and isinstance(result.get("_meta"), dict):
+            evidence = result["_meta"].pop("hermretro/guided", {})
+            if not result["_meta"]:
+                del result["_meta"]
         try:
             lane.remember(
                 tool,
@@ -483,6 +508,27 @@ class CallDispatcher:
                 direct_receipt if live_player else None,
                 build_sources,
             )
+            if (
+                not delegated
+                and access
+                and not arguments.get("dryRun")
+                and not result.get("isError")
+                and plan_activity.observes(access.stages, tool)
+            ):
+                payload = result.get("structuredContent") or {}
+                if payload.get("success") is not False:
+                    observed = broker.games.observe(
+                        tool,
+                        arguments,
+                        {**payload, **evidence} if evidence else payload,
+                        False,
+                        lane_root=lane.selected_root,
+                        profile=lane.owner[0],
+                        conversation_id=lane.owner[1],
+                        sessions_seen=lane.sessions_seen,
+                    )
+                    if observed and tool == "emulator_step":
+                        payload["guidedPlaytest"] = True
         except Exception as error:  # display bookkeeping must never fail a call
             broker.trace(event="activity_record_failed", error=str(error)[:200])
         if selection_succeeded:

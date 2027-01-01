@@ -145,6 +145,7 @@ export function OptionsCard({ stage, options, pick, onPick, inline }) {
                 jsxs('b', { children: [picking ? jsx('span', { className: 'cs-b-pm-letter', children: LETTERS[index] }) : null, option.name] }),
                 inline && stage === 'style' ? jsx(Palette, { image: option.image }) : null,
                 inline && pick === index ? jsx(Codicon, { name: 'check', size: 15 }) : null,
+                option.recommended ? jsx('span', { className: 'cs-gd-recommend', children: 'Recommended' }) : null,
                 option.note ? jsx('span', { children: option.note }) : null
               ]
             },

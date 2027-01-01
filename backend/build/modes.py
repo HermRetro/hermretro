@@ -29,6 +29,6 @@ def recorded(bound: dict, profile: str | None) -> str | None:
     if mode == BUILD:
         return None if "stages" in bound else BUILD
     stages = plan_stages.own(bound, profile)
-    if not stages or (stages["closed"] and plan_stages.open_stage(stages)):
+    if not stages or stages["closed"]:
         return None
     return GUIDED

@@ -88,6 +88,7 @@ python -B tools/engine/compare_games.py score FOLDER  # validate both ballots an
 "$HERMES_RUNTIME_PY" -I tools/ci/marketplace.py --pinned  # local draft and public SHA validation, no submission
 python tools/dev studio scenario timed-setup  # reset the sandbox for a fresh first visit
 python tools/dev bench guided    # one real Guided game with a scripted user, timed per card
+python tools/dev bench guided --edit "Make jumping easier"  # also measure an edit after delivery
 python tools/dev ui time-setup   # time that visit through the first scripted playable game
 python tools/dev ui time-reopen  # time returning to that game with the gateway open
 python tools/dev remote <host>   # the unit tests of this commit on another machine over ssh (macOS from Linux)

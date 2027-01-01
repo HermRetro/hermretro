@@ -20,13 +20,13 @@ from . import (
     authoring,
     file_feedback,
     guides,
+    guided_tools,
     host,
     project_files,
     prompt,
     results,
     scope,
     stage_context,
-    workflow,
 )
 
 
@@ -51,8 +51,6 @@ def _system_text(text, policy):
                 line.replace(label, description) if f"hermretro:{name}" in line else line
                 for line in text.splitlines(keepends=True)
             )
-    if policy.mode == modes.GUIDED and authoring.of(policy.engine).batches_steps:
-        text = text.replace(workflow.NO_BATCH, workflow.STEP_BATCH)
     return text
 
 
@@ -196,12 +194,8 @@ def _schema(name, schema, policy):
     engine = engines.of(policy.engine)
     if not engine.game_plugins:
         schema = _legacy_schema(name, schema, engine)
-    if name == "chromatic_plan_review" and not engines.of(policy.engine).open_design:
-        schema = deepcopy(schema)
-        fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
-        controls = fields.get("brief", {}).get("properties", {}).get("controls")
-        if controls is not None:
-            controls["minItems"] = 1
+    if name in ("chromatic_plan_ask", "chromatic_plan_review"):
+        schema = guided_tools.schema(name, schema, policy)
     if name == "chromatic_project_create" and not engines.of(policy.engine).open_design:
         schema = deepcopy(schema)
         schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("foundation", None)
@@ -286,7 +280,8 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
     chosen = authoring.of(policy.engine)
     reminder = ""
     tip = None
-    if not policy.child and not host.is_child(session_id):
+    parent = not policy.child and not host.is_child(session_id) and not host.is_child(conversation_id)
+    if parent:
         if engines.of(policy.engine).authoring_helpers:
             limit = _kwargs.get("max_iterations", _kwargs.get("max_turns", policy.turn_limit))
             if limit is None and turn_id and policy.root and type(api_call_count) is int and api_call_count > 0:
@@ -317,26 +312,24 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                         msg["content"] = _remind(msg.get("content"), reminder)
                         reminder = ""
                         break
-            shorten = (
-                partial(
+            shorten = None
+            if chosen.shortens_results:
+                shorten = partial(
                     file_feedback.compact,
                     files=chosen.shortens_files,
                     studio=engines.of(policy.engine).game_checks,
                     composed=engines.of(policy.engine).game_plugins and not policy.child,
                     components=(engines.of(policy.engine).suggest_components or engines.of(policy.engine).game_plugins)
                     and policy.components
-                    and not policy.child
-                    and not host.is_child(session_id)
-                    and not host.is_child(conversation_id),
+                    and parent,
                 )
-                if chosen.shortens_results
-                else None
-            )
             if policy.mode == modes.GUIDED and policy.stages:
                 played = stage_context.shorten_playtests(filtered[key])
                 filtered[key] = stage_context.trim(played, policy.stages, shorten)
             if shorten:
                 filtered[key] = iteration.attach(shorten(filtered[key]), tip)
+            if parent and policy.mode == modes.GUIDED and policy.stages:
+                filtered[key] = stage_context.decision_cues(filtered[key], policy.stages)
     return {"request": filtered}
 
 

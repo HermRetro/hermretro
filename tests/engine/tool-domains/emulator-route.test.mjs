@@ -55,6 +55,18 @@ test("a missed condition includes the blocking dialogue and skips later inputs",
   assert.deepEqual(plain.watchResult.unmet, [until]);
   assert.deepEqual(plain.liveState, waiting);
 });
+test("Guided counts only executed presses, including presses before the final release", async () => {
+  const missed = await playStep(player(), {
+    route: [{ ...leg(), expect: { scene: "Jump 1" } }, leg(["start"])],
+  });
+  assert.equal(missed.watchResult.route.status, "stopped");
+  assert.equal(missed.pressed, false);
+  const early = { inputs: "-:6 start:4", until: { scene: "Results" } };
+  assert.equal((await playStep(player(), { route: [early] })).pressed, false);
+  assert.equal((await playStep(player(), { route: [early, leg(["a"]), leg()] })).pressed, true);
+  assert.equal((await playStep(player(), { route: [{ inputs: "a:2 -:4" }] })).pressed, true);
+});
+
 test("route captures each endpoint and stops on a wrong final value", async () => {
   const emulator = player();
   emulator.stepLiveState = async () => ({ ...waiting, variables: [{ name: "Bonus", value: 100 }] });

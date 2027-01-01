@@ -96,7 +96,9 @@ def present_game_handler(args: dict, **kwargs) -> str:
         if reason := plan_stages.refusal(stages, "chromatic_present_game"):
             return tool_error(reason, "REVIEW_REQUIRED")
         if plan_stages.open_stage(stages) and not unfinished:
-            return tool_error("Use unfinished for the first level review.", "REVIEW_REQUIRED")
+            return tool_error("Use unfinished for a playable review.", "REVIEW_REQUIRED")
+        if not unfinished and (reason := plan_stages.delivery_refusal(stages)):
+            return tool_error(reason, "REVIEW_REQUIRED")
         sources = freshness.source_digest(Path(root))  # one walk of the sources for the whole call
         direct = direct_play.playable(Path(root), entry.get("lastBuild"))
         fresh, stale, next_step = (
@@ -200,6 +202,18 @@ def present_game_handler(args: dict, **kwargs) -> str:
                 + (", marked unfinished (the Build card says what is not verified)." if shown_unfinished else "."),
                 **({"unfinished": shown_unfinished} if shown_unfinished else {}),
                 **advice,
+                **(
+                    {
+                        "nextStep": "Ask now via chromatic_plan_ask, or chromatic_plan_review stage level. Wait for the player."
+                    }
+                    if unfinished
+                    and fresh
+                    and stages
+                    and stages.get("live")
+                    and not stages.get("finish")
+                    and "level" not in stages["delegated"]
+                    else {}
+                ),
                 **({"organization": organization_warnings} if organization_warnings else {}),
             }
         )

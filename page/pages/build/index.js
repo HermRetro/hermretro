@@ -1,5 +1,6 @@
 import { STUDIO_CSS } from './plan/studio.css.js'
 import { GUIDED_CSS } from './plan/guided.css.js'
+import { EXAMPLE_CSS } from './plan/examples/examples.css.js'
 import { chatless } from '#core/chat-insert.js'
 import { keepCatalogs, registerDrafts } from '#areas/models/index.js'
 import { notePresented } from '#areas/player/index.js'
@@ -53,6 +54,7 @@ export const BUILD_PAGE = {
     PLAN_CSS,
     GUIDED_CSS,
     STUDIO_CSS,
+    EXAMPLE_CSS,
     PLAYTEST_CSS,
     BUILD_RESPONSIVE_CSS
   ],

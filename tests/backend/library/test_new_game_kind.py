@@ -180,7 +180,7 @@ class SwitchOn(Context):
     def test_stage_procedures_live_in_the_review_reference(self):
         review = (ROOT / "skills/game-planning/references/review.md").read_text()
         for stage in set(STAGES).union(plan_stages.GUIDED):
-            self.assertIn(f"| `{stage}` |", review)
+            self.assertIn(f"**{stage}**", review)
             self.assertIn(f"Stage: {stage}.", workflow.stage_guidance(stage))
         for tool in ("chromatic_asset_import", "chromatic_graphics_preview_scene", "chromatic_graphics_to_c"):
             self.assertNotIn(tool, review)

@@ -23,7 +23,9 @@ export function useReplyQueue(ctx, id, runtime) {
     if (options?.onAccepted && chat?.runtime && (nextReply(chat) || (chat.busy && !chat.lost?.length))) {
       return queueReply(ctx, id, text, attachments, options.onAccepted)
     }
-    return id ? sendBuildChat(id, text, shown, attachments, options) : false
+    if (!id) return false
+    if (options?.first) return allowed(options.first).then(ok => ok && sendBuildChat(id, text, shown, attachments, options))
+    return sendBuildChat(id, text, shown, attachments, options)
   }
 }
 

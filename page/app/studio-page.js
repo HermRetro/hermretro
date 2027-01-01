@@ -318,7 +318,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
           : null
       : null
 
-  return jsx('div', {
+  const contents = jsx('div', {
     className: `h-full cs-studio-scroll${showingOptions ? ' cs-opt-lock' : ''}`,
     style: { height: '100%', containerType: 'size' },
     children: jsxs('div', {
@@ -371,7 +371,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
             children: [
               jsx(BackgroundLayer, { ctx }, 'background'),
               broken ? jsx(RepairBanner, { step: broken }, 'repair') : null,
-              jsx(FeatureFlags.Provider, { value: fetchedFlags.current, children: body }),
+              body,
               gated || waitingArt ? null : stage,
               !(gated || waitingArt) && pad && canHandoff && emulator.selected && currentPage.BelowPlayer ? jsx(currentPage.BelowPlayer, { shell, canMovePlayer }, 'side') : null,
               !gated && retainingPage ? statusPanel : null,
@@ -383,4 +383,6 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       ]
     })
   })
+  // Setup can render a draft before the normal status query runs.
+  return jsx(FeatureFlags.Provider, { value: gated ? flagsOn(flow.data) : fetchedFlags.current, children: contents })
 }

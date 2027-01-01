@@ -489,27 +489,19 @@ g.write()
     }
 
 
-@step("NK11", "Guided V2 accepts a passive brief, builds bare C and delivers an observation without a finish")
+@step("NK11", "Guided V2 compares real frames from passive bare C and delivers an observation without a finish")
 def make_passive(check, studio):
     stored = PASSIVE_CHAT["session_id"]
     with studio.selection("hermretro_v2"):
         started = studio.rpc("build", {"action": "start", "stored": stored, "plan": True})
     if not started.get("ok"):
         raise ToolFailure("build", started.get("code"), started.get("error"))
-    brief = {"title": "Dawn", "summary": "No input or ending.", "plays": ["Watch the light change."], "controls": []}
-    turn(studio, brief["summary"], first=True)
-    reviewed = studio.call("chromatic_plan_review", {"stage": "brief", "brief": brief})
+    context = turn(studio, "Show dawn without input or ending.", first=True)
     args = {"template": "c", "name": "Dawn", "select": True, "foundation": "bare"}
-    held = refusal(studio, "chromatic_project_create", args)
-    approved = studio.rpc("build", {"action": "approve", "stored": stored, "stage": "brief", "review": 1, "rest": True})
-    if not reviewed.get("ok") or held != "blocked" or not approved.get("ok"):
-        raise ToolFailure("plan_review", "V2_BRIEF", dict(reviewed=reviewed, held=held, approved=approved))
-    context = turn(studio, "Use the approved brief.")
     made = studio.engine("chromatic_project_create", args)
     if not made.get("projectRoot"):
         raise ToolFailure("project_create", made.get("code"), made.get("error"))
     root = Path(made["projectRoot"])
-    saved = (root / "docs/game/GAME-BRIEF.md").read_text()
     (root / "src/main.c").write_text("""#include <gb/gb.h>
 #include <gb/cgb.h>
 
@@ -531,13 +523,32 @@ void main(void) {
         raise ToolFailure("rom_build", "V2_BARE", built.get("diagnostics") or built.get("error"))
     tests = built.get("routeChecks", {}).get("results") or []
     card = studio.call("chromatic_game_info", {"title": "Dawn", "controls": {}})
+    preview = studio.call("chromatic_present_game", {"unfinished": "Watch the sunrise."})
+    asked = studio.call(
+        "chromatic_plan_ask",
+        {
+            "topics": ["Light"],
+            "questions": ["Which part of dawn should linger?"],
+            "bases": ["play:120:45"],
+            "choices": [["Blue|Hold twilight|@120", "Rose|Hold sunrise|@230"]],
+        },
+    )
+    plan = studio.rpc("build", {"action": "plan", "stored": stored})["plan"]
+    if not preview.get("ok") or not asked.get("ok") or not plan["trySample"]:
+        raise ToolFailure("plan_ask", "V2_PLAY", dict(preview=preview, asked=asked))
+    clips = plan["choices"][0]
+    picked = studio.rpc("build", {"action": "answer", "stored": stored, "review": plan["review"], "answers": [1]})
+    saved = (root / "docs/game/GAME-DESIGN.md").read_text()
     shown = studio.call("chromatic_present_game")
     report = studio.call(
-        "chromatic_build_report", {"title": "Dawn", "summary": brief["summary"], "tested": brief["plays"]}
+        "chromatic_build_report", {"title": "Dawn", "summary": "Daybreak.", "tested": ["Watch the light change."]}
     )
     check(
-        '"controls":[]' in context
-        and brief["summary"] in saved
+        "Mode: Guided" in context
+        and picked.get("ok")
+        and clips[0]["image"] != clips[1]["image"]
+        and clips[1]["frames"] > 1
+        and "Rose" in saved
         and not (root / "src/core.c").exists()
         and len(tests) == 1
         and tests[0]["status"] == "passed"

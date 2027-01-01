@@ -176,6 +176,7 @@ TOOLS = [
     "chromatic_plan_ask",
     "chromatic_plan_review",
     "chromatic_plan_progress",
+    "chromatic_event_examples",
     "chromatic_game_publish",
     "chromatic_game_contribute",
 ]

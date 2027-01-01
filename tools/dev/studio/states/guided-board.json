@@ -1,0 +1,177 @@
+{
+  "shows": "two puzzle boards from one tile sheet while the agent draws a lantern (ends with `studio release`)",
+  "from": "new-game",
+  "steps": [
+    "click '[data-mode=\"plan\"]'",
+    "type Make a lantern puzzle called Beacon Burrow --into '[aria-label=\"Your game idea\"]'",
+    "click Start Guided mode",
+    "wait How should the first puzzle unfold? --timeout 120",
+    "wait Switchbacks --timeout 30"
+  ],
+  "scripts": [
+    {
+      "match": "Make a lantern puzzle called Beacon Burrow",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_project_create",
+              "args": {
+                "name": "Beacon Burrow",
+                "destinationPath": "{GAMES}/Beacon Burrow",
+                "template": "starter",
+                "select": true
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_progress",
+              "args": {
+                "tasks": [
+                  {
+                    "name": "Board layout",
+                    "state": "choose"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "{GAMES}/Beacon Burrow/art/draw.py",
+                "content": "from PIL import Image\ncolors = ['#142033','#24334c','#445374','#7897a7','#dc9664','#ffe68c','#c6ecdf','#4ecba5']\ntiles = [\n'00000000/01000000/00000000/00000000/00000000/00000000/00000100/00000000',\n'03333320/32222221/32232121/32222221/32222221/32222121/22111111/01111110',\n'00044000/00455400/00455400/04566540/04566540/00455400/00400400/00444400',\n'00077000/00777700/07777770/06666660/06066060/07666670/00777700/07700770',\n'00011000/00100100/01066010/10677601/10677601/01066010/00100100/00011000'\n]\nimage = Image.new('RGB',(8*len(tiles),8))\nfor i, rows in enumerate(tiles):\n    tile = Image.new('RGB',(8,8))\n    tile.putdata([tuple(bytes.fromhex(colors[int(c)][1:])) for c in rows if c!='/'])\n    image.paste(tile, (i*8,0))\nimage.save('art/board_tiles.png')\n"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_project_script",
+              "args": {
+                "script": "art/draw.py"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "topics": [
+                  "Board layout"
+                ],
+                "questions": [
+                  "How should the first puzzle unfold?"
+                ],
+                "bases": [
+                  "tiles:8 art/board_tiles.png"
+                ],
+                "choices": [
+                  [
+                    "Lantern court|Pick the order of three short loops around a central gate.|1111111111111/1200000000021/1011100011101/1010000000101/1000034000001/1010000000101/1011100011101/1000002000001/1111111111111",
+                    "Switchbacks|Follow one winding path and plan the return trip.|1111111111111/1300000000021/1111111111101/1000000000001/1011111111111/1200000000021/1111111111101/1400000000001/1111111111111"
+                  ]
+                ]
+              }
+            }
+          ],
+          "expectGuidance": "independent"
+        },
+        {
+          "call": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "{GAMES}/Beacon Burrow/art/glow.py",
+                "content": "from PIL import Image\nlantern = Image.open('art/board_tiles.png').crop((16,0,24,8))\nlantern.putpixel((3,2), (198,236,223))\nlantern.save('art/glow.png')\n"
+              }
+            }
+          ]
+        },
+        {
+          "hold": true,
+          "call": [
+            {
+              "tool": "chromatic_project_script",
+              "args": {
+                "script": "art/glow.py"
+              }
+            }
+          ]
+        },
+        {
+          "say": "I’d start with the court to give the player more routes."
+        }
+      ]
+    },
+    {
+      "match": "My picks\n1. Lantern court",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_progress",
+              "args": {
+                "tasks": [
+                  {
+                    "name": "Board layout",
+                    "state": "done"
+                  },
+                  {
+                    "name": "Challenge progression",
+                    "state": "choose"
+                  }
+                ]
+              }
+            }
+          ],
+          "expectGuidance": "Challenge progression"
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "topics": [
+                  "Challenge progression"
+                ],
+                "questions": [
+                  "What gets harder as you go?"
+                ],
+                "bases": [
+                  "tiles:8 art/board_tiles.png"
+                ],
+                "choices": [
+                  [
+                    "More lanterns|Work out a route between six lights before dawn.|1111111111111/1200002000021/1011100011101/1010000000101/1000034000001/1010000000101/1011100011101/1200002000021/1111111111111",
+                    "Longer detours|Keep three lights and close off shortcuts.|1111111111111/1200001000021/1011101011101/1010001000101/1011034001101/1010001000101/1011101011101/1000001200001/1111111111111"
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "I’d add lights so players can keep finding their own routes."
+        }
+      ]
+    },
+    {
+      "match": "My picks\n1. More lanterns",
+      "steps": [
+        {
+          "say": "The next court will have six lights."
+        }
+      ]
+    }
+  ]
+}
