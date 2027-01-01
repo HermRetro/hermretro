@@ -35,14 +35,16 @@ class CompilerCoverage(unittest.TestCase):
         suite = mock.Mock(node="node")
         result = subprocess.CompletedProcess([], 0, stdout="ℹ pass 1\nℹ fail 0\nℹ skipped 0\n", stderr="")
         with (
+            mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}),
             mock.patch.object(c_games.paths, "setup_root", return_value=Path("/toolchain")),
             mock.patch.object(c_games.subprocess, "run", return_value=result) as run,
         ):
             c_games.check_c_build(suite)
         original, runtime, studio = run.call_args_list
         self.assertEqual(original.kwargs["timeout"], 900)
-        for call in (runtime, studio):
-            self.assertGreater(call.kwargs["timeout"], original.kwargs["timeout"])
+        self.assertEqual(runtime.kwargs["timeout"], 50 * 60)
+        self.assertEqual(studio.kwargs["timeout"], 45 * 60)
+        for call in (original, runtime, studio):
             self.assertIn("--test-timeout=300000", call.args[0])
 
     def test_timeout_names_the_suite_and_last_reported_cartridge(self):
@@ -142,7 +144,8 @@ class AcceptanceParts(unittest.TestCase):
                     timeout = self.suite_call(parts, ci=ci).kwargs["timeout"]
                     if not parts or "compiler" in parts:
                         self.assertEqual(timeout, (85 if ci else 40) * 60)
-                        self.assertGreaterEqual(timeout, max(c_games.SUITE_MINUTES.values()) * 60)
+                        limits = c_games.CI_SUITE_MINUTES if ci else c_games.SUITE_MINUTES
+                        self.assertGreaterEqual(timeout, max(limits.values()) * 60)
                         self.assertLess(timeout, RUN_SECONDS)
                     else:
                         self.assertEqual(timeout, 30 * 60)

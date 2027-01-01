@@ -157,7 +157,7 @@ export async function engineServer(t, projectPath, toolchainRoot, meta) {
 
 /** A new C game made with project_create and selected: its folder, `call` (which fails the test on an error),
  * `attempt` (which gives the result as it is) and `write` (a file in the game). */
-export async function cStudio(t, name = "Art", meta) {
+export async function cStudio(t, name = "Art", meta, folder = temporaryFolder) {
   const { server, close } = createGbStudioServer();
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
@@ -173,7 +173,7 @@ export async function cStudio(t, name = "Art", meta) {
     assert.notEqual(result.isError, true, `${tool}: ${result.content[0]?.text}`);
     return result.structuredContent;
   };
-  const root = path.join(await temporaryFolder(t, "hermretro-real-c-"), name);
+  const root = path.join(await folder(t, "hermretro-real-c-"), name);
   await call("project_create", { name, template: "c", destinationPath: root, select: true });
   const write = async (file, content) => {
     await mkdir(path.dirname(path.join(root, file)), { recursive: true });

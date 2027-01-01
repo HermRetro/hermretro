@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { after } from "node:test";
 import { runtimeExecutablePaths } from "../../../../engine/src/platform.js";
-import { cStudio, engineServer } from "../../c-game-fixture.mjs";
+import { cStudio, engineServer, temporaryFolder } from "../../c-game-fixture.mjs";
+import { projectFolders } from "./project-folders.mjs";
 
 const toolchain = process.env.GB_STUDIO_TOOLCHAIN_ROOT;
 export const paths = toolchain && runtimeExecutablePaths(toolchain);
@@ -10,6 +12,7 @@ export const skip =
   !paths || !existsSync(paths.gbdkCompiler) || !existsSync(paths.emulatorPython)
     ? "Set GB_STUDIO_TOOLCHAIN_ROOT to test V3 with GBDK and PyBoy"
     : false;
+export const projectFolder = skip ? temporaryFolder : await projectFolders({ after });
 export const meta = { "hermretro/runtime": 3, "hermretro/playtests": true };
 
 export function fixture(name) {
@@ -19,7 +22,7 @@ export function fixture(name) {
 export async function compose(t, code, files = {}) {
   const { execFile } = await import("node:child_process");
   const { promisify } = await import("node:util");
-  const studio = await cStudio(t, "Workshop", meta);
+  const studio = await cStudio(t, "Workshop", meta, projectFolder);
   for (const [file, content] of Object.entries(files)) await studio.write(file, content);
   await studio.write("assets/art/make.py", code);
   await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: studio.root, timeout: 30000 });

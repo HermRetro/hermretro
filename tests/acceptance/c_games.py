@@ -36,6 +36,9 @@ TESTS = [
 # These are whole Node runs. Each cartridge test still has its own five-minute
 # deadline. CG3 builds both the source Studio cartridge and its V3 translation.
 SUITE_MINUTES = {"CG1": 15, "CG2": 35, "CG3": 40}
+# The Apple rehearsal was still completing runtime cartridges at 35 minutes.
+# All three groups share the broker's 85-minute deadline on Actions.
+CI_SUITE_MINUTES = {**SUITE_MINUTES, "CG2": 50, "CG3": 45}
 ENGINE_PACKAGES = ROOT / "tools" / "npm" / "node_modules"
 
 
@@ -89,7 +92,8 @@ def _run_compiler_cases(suite, case, description, tests):
         "--test-timeout=300000",
         *tests,
     ]
-    minutes = SUITE_MINUTES[case]
+    limits = CI_SUITE_MINUTES if os.getenv("GITHUB_ACTIONS") == "true" else SUITE_MINUTES
+    minutes = limits[case]
     try:
         done = subprocess.run(
             command,

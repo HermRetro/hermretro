@@ -202,7 +202,11 @@ These tests are not engine files: adding one changes no manifest.
 
 The compiler group runs every `tests/engine/c-real/c-v3-*.test.mjs` entry with GBDK and PyBoy.
 CG3 covers the `c-v3-studio-*` project imports and ROM comparisons. CG2 covers the other V3 entries.
-CG1 has 15 minutes, CG2 has 35 and CG3 has 40. These are limits for whole Node runs.
+CG1 has 15 minutes. CG2 and CG3 have 35 and 40 minutes locally, 50 and 45 on Actions.
+These are ceilings for individual Node runs within the shared broker deadline.
+The V3 fixtures create a fresh game directory for every case. A worker can reuse the same
+path once the previous game is gone so the compilers can reuse unchanged objects.
+Simultaneous games have separate paths. Each case still links and tests its own ROM.
 Individual tests still have a five-minute default. A suite timeout names the group and
 prints the last results. A failed or skipped cartridge fails its group.
 Each entry imports related cases in `tests/engine/c-real/v3/`. Put new cases with their feature.

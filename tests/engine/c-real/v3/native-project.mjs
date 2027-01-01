@@ -4,14 +4,13 @@ import { execFile } from "node:child_process";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { temporaryFolder } from "../../c-game-fixture.mjs";
 import { fileURLToPath } from "node:url";
 import { buildRom } from "../../../../engine/src/build/build.js";
 import { parseNoiDefinitions } from "../../../../engine/src/debug/debug-symbols.js";
-import { paths } from "./fixture.mjs";
+import { paths, projectFolder } from "./fixture.mjs";
 
 export async function starter(t) {
-  const project = path.join(await temporaryFolder(t, "v3-studio-"), "native");
+  const project = path.join(await projectFolder(t, "v3-studio-"), "native");
   await cp(new URL("../../../../engine/examples/starter/", import.meta.url), project, { recursive: true });
   return project;
 }
