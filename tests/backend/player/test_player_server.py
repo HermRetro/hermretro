@@ -366,6 +366,15 @@ class Pieces(unittest.TestCase):
         self.wasm, self.demo_bytes = player_fixture(self)
         isolated_home(self)
 
+    def test_player_is_independent_of_installed_engine_files(self):
+        missing = paths.PLUGIN_ROOT / "no-development-engine"
+        with mock.patch.object(paths, "ENGINE_ROOT", missing), mock.patch.object(paths, "PREPARED_ENGINE", missing):
+            folder = frame.annotations_dir()
+            self.assertTrue((folder / "bridge.js").is_file())
+            self.assertTrue((folder / "save-state.js").is_file())
+            self.assertTrue((folder / "recording.js").is_file())
+            self.assertTrue((folder.parent / "hello-color.c").is_file())
+
     def test_frame_shim_is_valid_javascript_with_its_placeholders_filled(self):
         shim = frame.frame_shim()
         self.assertNotIn("__DEFAULT_COLOR__", shim)

@@ -26,11 +26,8 @@ DEMO_ROM_PATH = "rom/hello-color.gbc"
 
 
 def annotations_dir() -> Path:
-    for root in (paths.PREPARED_ENGINE, paths.ENGINE_ROOT):
-        candidate = root / "src" / "web-annotations"
-        if (candidate / "bridge.js").is_file():
-            return candidate
-    return paths.ENGINE_ROOT / "src" / "web-annotations"
+    """The host player keeps its controls, saves and capture code across engine changes."""
+    return paths.PLUGIN_ROOT / "player/gb/annotations"
 
 
 def device_colors(source: Path) -> bytes | None:

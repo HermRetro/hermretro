@@ -112,7 +112,7 @@ def demo_build() -> bytes | None:
     with tempfile.TemporaryDirectory(prefix="hello-") as folder:
         work = Path(folder)
         (work / "sdk").symlink_to(sdk, target_is_directory=True)
-        (work / "main.c").write_bytes((paths.ENGINE_ROOT / "examples/hello-color/main.c").read_bytes())
+        (work / "main.c").write_bytes((paths.PLUGIN_ROOT / "player/gb/hello-color.c").read_bytes())
         subprocess.run(
             [
                 "./sdk/bin/lcc",
