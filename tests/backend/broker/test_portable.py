@@ -51,7 +51,13 @@ async function run(name, input) {
     const canWrite = (() => {
         try { fs.writeFileSync('./new.txt','x'); return true } catch { return false }
     })();
-    const canRead = fs.existsSync(CANARY);
+    // An existence check alone can succeed on macOS even when reads are denied.
+    const canRead = (() => {
+        try { fs.readFileSync(CANARY); return true } catch {}
+        try { fs.statSync(CANARY); return true } catch {}
+        try { fs.readdirSync(CANARY.slice(0,CANARY.lastIndexOf('/'))); return true } catch {}
+        return false;
+    })();
     const online = await new Promise(resolve => {
         const socket = net.connect({host:'127.0.0.1',port:PORT});
         socket.on('connect',()=>{socket.destroy();resolve(true)});

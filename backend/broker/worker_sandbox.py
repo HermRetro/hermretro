@@ -74,11 +74,14 @@ def command(node: str, launcher: Path, project: Path, temp: Path) -> tuple[list[
             f"ENGINE={launcher.parent}",
             "-D",
             f"TEMP={temp}",
-            "-p",
-            _MAC_PROFILE,
-            binary,
-            str(launcher),
         ]
+        # Node resolves its entry point with lstat on every parent. Allow only those
+        # literal directories, without granting a directory listing or reading siblings.
+        rules = [_MAC_PROFILE]
+        for index, parent in enumerate(launcher.parents):
+            argv.extend(["-D", f"P{index}={parent}"])
+            rules.append(f'(allow file-read-metadata (literal (param "P{index}")))')
+        argv.extend(["-p", "\n".join(rules), binary, str(launcher)])
         home, data = str(temp), str(project)
     else:
         raise OSError("The required engine sandbox is unavailable.")
