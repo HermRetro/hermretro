@@ -307,7 +307,7 @@ await runScenarios([
       await key('Tab')
       check('Tab moves inside the offer without dismissing it', () => {
         assert.ok(scrim()?.contains(dom.window.document.activeElement))
-        assert.notEqual(dom.window.document.activeElement, first)
+        assert.ok(dom.window.document.activeElement !== first, 'Tab advances to the next control')
       })
       for (const name of ['Shift', 'j', 'ArrowRight', 'Enter', ' ']) await key(name)
       check('unrelated keydowns leave the offer visible', () => assert.ok(scrim()))

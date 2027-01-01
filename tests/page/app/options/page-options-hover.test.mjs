@@ -290,7 +290,7 @@ test('Tab focus reveals the row and Enter and Space activate the focused control
   await act(async () => button.focus())
   assert.deepEqual(lit(node), ['Go'])
   await activate(button, 'Enter')
-  assert.equal(document.activeElement, node.querySelector('.cs-opt-box'))
+  assert.ok(document.activeElement === node.querySelector('.cs-opt-box'), 'the menu takes focus after the action')
   await act(async () => button.focus())
   await activate(button, ' ')
   assert.deepEqual(ran, ['go', 'go'])
