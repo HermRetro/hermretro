@@ -87,7 +87,11 @@ def _merge(existing: Installed, package: Package) -> Installed:
         if previous and previous.sha != item.sha:
             raise ValueError("This version is immutable. Increase the version before installing changed files.")
     # First matching release is the default for new games. Older pins still resolve exactly.
-    return _registry(api.CATALOG, [*package.components, *by_key.values()])
+    index = _registry(api.CATALOG, [*package.components, *by_key.values()])
+    for sha in package.external_players():
+        # A receipt alone is insufficient if an earlier installation was damaged.
+        _read_files(index.components[sha])
+    return index
 
 
 def validate(raw: bytes) -> Package:
@@ -96,10 +100,7 @@ def validate(raw: bytes) -> Package:
     return package
 
 
-def payload(sha: str) -> dict[str, bytes]:
-    item = installed().components.get(sha)
-    if item is None:
-        raise ValueError("The requested package is unavailable")
+def _read_files(item: Component) -> dict[str, bytes]:
     remaining = MAX_PAYLOAD
     files = {}
     for name, expected in item.metadata["files"].items():
@@ -109,6 +110,27 @@ def payload(sha: str) -> dict[str, bytes]:
         remaining -= len(data)
         files[name] = data
     return files
+
+
+def payload(sha: str) -> dict[str, bytes]:
+    item = installed().components.get(sha)
+    if item is None:
+        raise ValueError("The requested package is unavailable")
+    return _read_files(item)
+
+
+def dependencies(package: Package) -> list[Package]:
+    """Make the same dependency set available to an isolated test workspace."""
+    index = installed()
+    packages = []
+    for sha in sorted(package.external_players()):
+        item = index.components.get(sha)
+        if not item:
+            raise ValueError("The required player is no longer installed.")
+        files = _read_files(item)
+        blobs = {digest: files[name] for name, digest in item.metadata["files"].items()}
+        packages.append(Package((item,), blobs))
+    return packages
 
 
 def _store_blob(path: Path, data: bytes):

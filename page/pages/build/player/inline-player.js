@@ -130,7 +130,8 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const testing = Boolean(player.data?.url && live && panelOpen && !pin && !annotate.active)
   const full = useFullScreen(screenRef)
   const beside = Boolean(aside) && !annotate.active && !panelOpen
-  const { size, narrow, rail, width } = usePopupSize(prefs.view, prefs.scale, testing || beside || annotate.active, full)
+  const portable = Boolean(player.data?.player)
+  const { size, narrow, rail, width } = usePopupSize(portable ? 'screen' : prefs.view, prefs.scale, testing || beside || annotate.active, full)
   const sessionKey = playtestKey(target, game.id, stored, build?.n, record.identity)
   const chosenPanel = useRef(prefs.panel)
 
@@ -261,6 +262,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     ? jsx(AnnotateBar, { busy: sending, count: annotate.marks.length, onCancel: annotate.cancel, onDone: () => void done(), title: game.title })
     : jsx(ControlBar, {
         ...actions,
+        portable,
         sending,
         game,
         image,

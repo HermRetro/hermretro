@@ -1,6 +1,6 @@
 # Emulator
 
-**Shows:** ModRetro's real player. The player itself is the shell's (it stays loaded while other pages are
+The page hosts ModRetro's player or the build's verified local player. For local players the bar offers pause and restart and hides device and capture actions. The player itself is the shell's (it stays loaded while other pages are
 shown); this page's `Page` (`emulator-page.js`) adds the bar above it (`emulator-bar.js`) and the notice, and its `OverPlayer` what lies over the foot of the player's stage without moving it
 (`over-player.js`: the rebuilt banner, or the user's Chromatic over all of it, `#areas/chromatic`);
 the captures strip (`captures/captures.jsx`, mounted only while the strip is visible,

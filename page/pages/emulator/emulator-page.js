@@ -17,6 +17,7 @@ export function Emulator({ shell }) {
         backendReady: shell.backend === 'ok' && actionsReady,
         ctx,
         focused: player.focused,
+        frame: player.frame,
         game: player.game,
         hardwareOn,
         onAsk: player.ask,

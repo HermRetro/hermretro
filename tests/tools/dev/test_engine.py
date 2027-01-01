@@ -39,9 +39,7 @@ class EngineSDK(unittest.TestCase):
             text=True,
             timeout=45,
         )
-        self.assertEqual(
-            result.returncode, 0 if success else 1, result.stdout + result.stderr
-        )
+        self.assertEqual(result.returncode, 0 if success else 1, result.stdout + result.stderr)
         return result.stdout
 
     def test_clean_fork(self):

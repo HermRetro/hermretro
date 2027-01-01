@@ -188,6 +188,7 @@ function SideEmulator({ ctx, initialGame, paneId }) {
                 onPlayback: setWatchingClip,
                 ctx,
                 focused: bridge.focused,
+                frame: bridge.frame,
                 game,
                 hardwareOn,
                 onAsk: () => askAboutGame(ctx, game, chromatic ?? bridge),

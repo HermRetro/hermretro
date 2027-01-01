@@ -99,5 +99,13 @@ class Extensions(unittest.TestCase):
         blob.write_bytes(b"corrupt")
         with self.assertRaisesRegex(ValueError, "changed"):
             extensions.payload(item.sha)
+        (self.source / "player.json").rename(self.source / "skip-player.json")
+        targets = extensions.Package.decode(bundle).components[1].metadata["manifest"]["targets"]
+        self.change("engine", id="example.second", targets=targets)
+        with self.assertRaisesRegex(ValueError, "changed"):
+            extensions.install(self.bundle())
+        self.assertNotIn("example.second", engine_api.catalog().portable)
         extensions.install(bundle)
+        extensions.install(self.bundle())
+        self.assertIn("example.second", engine_api.catalog().portable)
         self.assertEqual(extensions.payload(item.sha)["player.mjs"], (self.source / "player/player.mjs").read_bytes())

@@ -83,6 +83,17 @@ class Package:
     components: tuple[Component, ...]
     blobs: dict[str, bytes]
 
+    def external_players(self) -> set[str]:
+        """Only dependencies that have to come from the destination studio."""
+        included = {item.sha for item in self.components}
+        return {
+            target.player.sha256
+            for item in self.components
+            if isinstance(item.release, api.Manifest)
+            for target in item.release.targets
+            if target.player and target.player.sha256 not in included
+        }
+
     def encode(self) -> bytes:
         document = {
             "format": 1,

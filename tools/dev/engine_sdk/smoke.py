@@ -73,28 +73,11 @@ def _exercise(release, home, browser):
         broker.close_trace()
 
 
-def _dependencies(package, release):
-    """Copy only the referenced players into the temporary test studio."""
-    included = {item.sha for item in package.components}
-    index = extensions.installed()
-    for target in release.targets:
-        sha = target.player.sha256
-        if sha in included:
-            continue
-        component = index.components.get(sha)
-        if not component:
-            raise ValueError("The required player is no longer installed.")
-        files = extensions.payload(sha)
-        blobs = {digest: files[name] for name, digest in component.metadata["files"].items()}
-        yield extensions.Package((component,), blobs)
-        included.add(sha)
-
-
 def exercise(package, home, *, browser=False):
     engine = next((c.release for c in package.components if isinstance(c.release, engine_api.Manifest)), None)
     if not engine:
         raise ValueError("Test a player with a matching engine or combined package.")
-    dependencies = list(_dependencies(package, engine))
+    dependencies = extensions.dependencies(package)
     with patch.dict(
         os.environ,
         HERMRETRO_HOME=str(home),

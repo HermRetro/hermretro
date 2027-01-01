@@ -262,6 +262,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       gameError: emulator.gameError,
       query: emulator.player,
       focused: emulator.bridge.focused,
+      frame: emulator.bridge.frame,
       rebuilt: emulator.rebuilt,
       capturesOpen: emulator.capturesOpen,
       onPlayback: emulator.setWatchingClip,

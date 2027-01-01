@@ -19,7 +19,7 @@ export function BarButton({ icon, label, text = null, onClick, pressed, disabled
   })
 }
 
-export function ControlBar({ game, sending, image, note, guided, modes, panelOpen, setPanelOpen, hasList, prefs, setPrefs, skins, finish, fits, frame, ready, onAsk, onAnnotate, onShot, onMore, onFull, onClose }) {
+export function ControlBar({ game, portable, sending, image, note, guided, modes, panelOpen, setPanelOpen, hasList, prefs, setPrefs, skins, finish, fits, frame, ready, onAsk, onAnnotate, onShot, onMore, onFull, onClose }) {
   const skin = skins.find(entry => entry.id === finish)
 
   return jsxs('div', {
@@ -49,11 +49,11 @@ export function ControlBar({ game, sending, image, note, guided, modes, panelOpe
             })
           : null
         : null,
-      jsx(BarButton, { disabled: !ready, icon: frame.muted ? 'mute' : 'unmute', label: frame.muted ? 'Turn the sound on' : 'Mute', local: true, onClick: () => frame.press('sound') }),
+      !portable && jsx(BarButton, { disabled: !ready, icon: frame.muted ? 'mute' : 'unmute', label: frame.muted ? 'Turn the sound on' : 'Mute', local: true, onClick: () => frame.press('sound') }),
       jsx(BarButton, { disabled: !ready, icon: frame.paused ? 'play' : 'debug-pause', label: frame.paused ? 'Resume' : 'Pause', local: true, onClick: () => frame.press('play') }),
       frame.recording ? jsx(BarButton, { icon: 'debug-stop', label: 'Stop recording', onClick: () => onMore('record') }) : null,
       jsx(BarButton, { icon: 'debug-restart', label: 'Restart the game', disabled: !ready, onClick: () => onMore('restart') }),
-      jsx(BarMenu, {
+      portable ? jsx(BarButton, { disabled: !ready || sending, icon: 'comment-discussion', label: `Ask ${AGENT}`, onClick: onAsk }) : jsx(BarMenu, {
         disabled: !ready || sending,
         icon: 'ellipsis',
         items: [

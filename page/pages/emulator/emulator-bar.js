@@ -6,7 +6,8 @@ import { Slot } from '#core/slots.js'
 import { AsyncButton } from '#shared/ui/page.js'
 import { Captures } from './captures/captures.jsx'
 
-export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOpen, onPlayback, onAsk, onToggleCaptures, onFull, visible, backendReady = true }) {
+export function EmulatorBar({ ctx, game, player, focused, frame, hardwareOn, capturesOpen, onPlayback, onAsk, onToggleCaptures, onFull, visible, backendReady = true }) {
+  const portable = Boolean(player?.data?.player)
   const onDemo = game?.id === DEMO_ID
   const shown = useChromatic(game) ?? player?.data?.url
 
@@ -18,10 +19,11 @@ export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOp
         label: 'Lit while the player has keyboard focus. Keys typed on this page also reach the game.',
         children: jsxs('span', { className: focused ? 'cs-rp-focus on' : 'cs-rp-focus', children: [jsx('i', {}), jsx('span', { className: 'cs-lbl', children: 'Keyboard' })] })
       }),
-      backendReady && game && !onDemo ? jsx(Slot, { name: 'emulator.barActions', props: { ctx, game, hardwareOn } }) : null,
-      jsx(ChromaticButton, { ctx, disabled: !backendReady || !game, game, visible }),
+      portable && jsx(PortableControls, { frame }),
+      !portable && backendReady && game && !onDemo ? jsx(Slot, { name: 'emulator.barActions', props: { ctx, game, hardwareOn } }) : null,
+      !portable && jsx(ChromaticButton, { ctx, disabled: !backendReady || !game, game, visible }),
       chatless(game) ? null : jsx(AsyncButton, { disabled: !backendReady || !shown, icon: 'comment-discussion', run: onAsk, title: "Puts this frame and a note into the game's chat, not sent", variant: 'ghost', children: 'Ask Hermes' }),
-      jsx(Tip, {
+      !portable && jsx(Tip, {
         label: 'Screenshots and videos of this game',
         children: jsx('span', {
           style: { display: 'inline-flex' },
@@ -45,5 +47,17 @@ export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOp
     ]
   }, 'bar')
 
-  return [bar, backendReady && visible && capturesOpen && game ? jsx(Captures, { ctx, game, onPlayback }, game.id) : null]
+  return [bar, !portable && backendReady && visible && capturesOpen && game ? jsx(Captures, { ctx, game, onPlayback }, game.id) : null]
+}
+
+// The portable frame renders pixels only. The studio owns its controls.
+function PortableControls({ frame }) {
+  const controls = [
+    ['play', frame.paused ? 'Resume' : 'Pause', frame.paused ? 'play' : 'debug-pause'],
+    ['restart', 'Restart the game', 'debug-restart']
+  ]
+  return controls.map(([action, label, icon]) => jsx(Button, {
+    'aria-label': label, title: label, disabled: !frame.ready, onClick: () => frame.press(action),
+    size: 'sm', variant: 'ghost', children: jsx(Codicon, { name: icon, size: 14 })
+  }, action))
 }
