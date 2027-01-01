@@ -1,29 +1,28 @@
 // Each job is started with a request id the page keeps first (ctx.storage), so a lost answer, a reload or a reconnect
 // finds the same job with game_jobs.
-import { atom, host, randomUuid, useEffect, useLayoutEffect, useQuery, useQueryClient, useValue } from '#sdk'
+import { atom, host, randomUuid, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
 import { createRegistration, emit } from '#core/events.js'
 import { callStudioOnly, describeRequestError, studioError } from '#core/backend.js'
 import { ID } from '#core/ids.js'
 import { bindingCurrent, studioBinding } from '#core/binding.js'
 import { routingVisit, StudioProfileMissing } from '#core/routing.js'
 import { RPC_GAME_DELETE, RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP, RPC_GAME_UPDATE } from '#core/rpc.js'
-import { remember } from '#shared/storage.js'
 import { revealOrCopy } from '#shared/ui/links.js'
 import { finishSwap, holdForSwap, restoreSwap } from '#areas/player/index.js'
 import { useJobReader, watchPendingJobs } from './job-reader.js'
 import { jobHistory, running } from './job-history.js'
+import { jobScope, keep, localJobs, OURS, started, useStarted, watchJobScope } from './job-storage.js'
+export { useStarted } from './job-storage.js'
 export { jobFor, running } from './job-history.js'
 
-// ctx.storage: { requestId: { method, params, sentAt? } } of the jobs this page started and has not settled yet
+// ctx.storage: { requestId: { scope, method, params, sentAt? } } of the jobs this page started and has not settled yet
 // (sentAt: when its start was answered, or failed on the way). OURS holds the same, so what shows them renders again
 // when it changes. SENDING: the request ids whose start is on its way now. SHARING: the games whose Share dialog is open.
-const STARTED = 'gameJobs'
-const OURS = atom(null)
 const SENDING = new Set()
 const SHARING = new Map()
 const JOBS = atom({})
 const SHELF_JOBS = atom({})
-const history = jobHistory()
+let history = jobHistory()
 const swaps = new Map()
 const sharing = method => method === RPC_GAME_SHARE || method === RPC_GAME_SHARE_SETUP
 // Bumped when a job ends or the update check saw something: the shelf reads the library again.
@@ -41,20 +40,31 @@ export function watchJobs(ctx) {
 
   // An update survives a Desktop restart. Block a cold open until the gateway reconciles it,
   // including when no page observing the Games list is mounted.
-  for (const [requestId, job] of Object.entries(OURS.get() ?? savedJobs(ctx) ?? {})) {
-    const known = JOBS.get()[requestId]
-    if (known && !running(known)) continue
-    const id = swapTarget(job?.method, job?.params ?? {})
-    if (id && restoreSwap(id, requestId)) swaps.set(requestId, id)
+  function restore() {
+    for (const [requestId, job] of Object.entries(localJobs(ctx))) {
+      const known = JOBS.get()[requestId]
+      if (known && !running(known)) continue
+      const id = swapTarget(job?.method, job?.params ?? {})
+      if (id && restoreSwap(id, requestId)) swaps.set(requestId, id)
+    }
   }
+  restore()
 
-  const pending = () => Object.entries(OURS.get() ?? savedJobs(ctx) ?? {})
+  const pending = () => Object.entries(localJobs(ctx))
     .filter(([id, entry]) => !SENDING.has(id) && (swaps.has(id) || sharing(entry.method)))
     .map(([id]) => id)
   const update = watchPendingJobs(ctx, registration, pending,
     ids => callStudioOnly(RPC_GAME_JOBS, { ids }),
     (id, job) => job ? record(ctx, job) : lostSwap(ctx, id))
   registration.add(OURS.listen(update))
+  watchJobScope(registration, () => {
+    for (const id of swaps.keys()) endSwap(id, true)
+    history = jobHistory()
+    JOBS.set({})
+    SHELF_JOBS.set({})
+    restore()
+    update()
+  })
 
   const listen = typeof ctx.onEvent === 'function' ? ctx.onEvent : typeof host.onEvent === 'function' ? host.onEvent : null
 
@@ -73,9 +83,11 @@ export function watchJobs(ctx) {
 }
 
 function record(ctx, job) {
+  const entry = started(ctx)[job.id]
+  if (entry?.scope && entry.scope !== jobScope()) return
   const before = JOBS.get()[job.id]
 
-  const next = history.record(JOBS.get(), job, job.state === 'needsChoice' && started(ctx)[job.id])
+  const next = history.record(JOBS.get(), job, job.state === 'needsChoice' && entry)
   if (next === JOBS.get()) return
   JOBS.set(next)
   // Packing percentages only concern the open transfer, not every cartridge on the shelf.
@@ -168,26 +180,6 @@ export function useSharing({ id, gameIdentity }) {
   }, [id, gameIdentity])
 }
 
-// A failed read is not an empty queue. Leave it unloaded so a retry can recover existing jobs.
-function savedJobs(ctx) {
-  try { return ctx.storage.get(STARTED, {}) ?? {} } catch { return null }
-}
-
-function started(ctx) {
-  if (OURS.get() === null) {
-    const saved = savedJobs(ctx)
-    if (saved) OURS.set(saved)
-  }
-  return OURS.get() ?? {}
-}
-
-function keep(ctx, next) {
-  if (OURS.get() === null) return
-  // An admitted job must still settle in memory if storage becomes read-only.
-  remember(ctx, STARTED, next)
-  OURS.set(next)
-}
-
 function releaseChoice(id) {
   const next = history.release(JOBS.get(), id)
   if (next !== JOBS.get()) {
@@ -202,15 +194,6 @@ export function forget(ctx, requestId) {
   endSwap(requestId, false)
   keep(ctx, rest)
   releaseChoice(requestId)
-}
-
-export function useStarted(ctx) {
-  const ours = useValue(OURS)
-  // When storage recovers, publish the queue before paint, outside the render of any reader.
-  useLayoutEffect(() => {
-    if (ours === null) started(ctx)
-  })
-  return ours ?? {}
 }
 
 function swapTarget(method, params) {
@@ -250,13 +233,14 @@ function refused(ctx, requestId, error, code) {
 }
 
 export async function startJob(ctx, method, params, progress, replaces) {
+  const scope = jobScope()
   const requestId = randomUuid()
   const id = swapTarget(method, params)
   if (id) {
     const target = studioBinding()
     const error = await holdForSwap(id, requestId)
     if (error) return { error }
-    if (!bindingCurrent(target)) {
+    if (!bindingCurrent(target) || scope !== jobScope()) {
       finishSwap(id, requestId, false)
       return { error: 'The connection changed. Try again.' }
     }
@@ -264,7 +248,7 @@ export async function startJob(ctx, method, params, progress, replaces) {
   }
 
   // Optional display details stay local when a dialog is reopened. Only params go to the gateway.
-  const next = { ...started(ctx), [requestId]: { method, params, ...(progress && { progress }) } }
+  const next = { ...started(ctx), [requestId]: { scope, method, params, ...(progress && { progress }) } }
   // A choice can be cancelled or retired by a fresh shelf read while the player saves.
   // Replace its entry in one write, only when the new request is ready to send.
   if (replaces) {
@@ -274,12 +258,12 @@ export async function startJob(ctx, method, params, progress, replaces) {
     }
     delete next[replaces.id]
   }
-  if (OURS.get() === null || !remember(ctx, STARTED, next)) {
+  SENDING.add(requestId)
+  if (!keep(ctx, next, true)) {
+    SENDING.delete(requestId)
     endSwap(requestId, false)
     return { error: 'Could not save the request. Try again.' }
   }
-  SENDING.add(requestId)
-  OURS.set(next)
   if (replaces) releaseChoice(replaces.id)
 
   let answer
@@ -327,13 +311,15 @@ function couldSee(ctx, requestId, askedAt) {
 export function useJobs(ctx, viaProfile, games) {
   const queryClient = useQueryClient()
   const reader = useJobReader()
+  const scope = jobScope()
+  const visit = routingVisit()
   const jobs = useValue(viaProfile === 'share' ? JOBS : SHELF_JOBS)
   const stale = useValue(STALE)
   const ours = useStarted(ctx)
   const waiting = Object.keys(ours ?? {}).some(requestId => !jobs[requestId])
   const active = waiting || Object.values(jobs).some(running) || (games ?? []).some(game => running(jobs[game.job?.id] ?? game.job))
   const known = useQuery({
-    queryKey: [ID, 'gameJobs', routingVisit().id, ctx.workspace],
+    queryKey: [ID, 'gameJobs', visit.id, scope],
     enabled: reader,
     queryFn: async () => {
       const askedAt = Date.now()
@@ -347,7 +333,7 @@ export function useJobs(ctx, viaProfile, games) {
   })
 
   useEffect(() => {
-    if (!reader || known.data?.ok !== true || !Array.isArray(known.data.jobs)) {
+    if (!reader || visit !== routingVisit() || scope !== jobScope() || known.data?.ok !== true || !Array.isArray(known.data.jobs)) {
       return
     }
 
@@ -363,7 +349,7 @@ export function useJobs(ctx, viaProfile, games) {
     }
     for (const job of finished.reverse()) record(ctx, job)
 
-    for (const requestId of Object.keys(started(ctx))) {
+    for (const requestId of Object.keys(localJobs(ctx))) {
       if (gone(requestId)) {
         lostSwap(ctx, requestId)
       }
@@ -379,7 +365,7 @@ export function useJobs(ctx, viaProfile, games) {
       SHELF_JOBS.set(next)
       STALE.set(STALE.get() + 1)
     }
-  }, [known.data, reader])
+  }, [known.data, reader, scope, visit])
 
   useEffect(() => {
     if (reader && stale && refreshed.get(queryClient) !== stale) {

@@ -70,6 +70,20 @@ class SavedBuilds(unittest.TestCase):
         with mock.patch.object(previews, "attach", side_effect=AssertionError):
             self.assertTrue(rpc({"game": self.identifier, "evidenceOnly": True})["builds"])
 
+    def test_remounted_live_output_keeps_its_number_in_header_and_menu(self):
+        saved = self.build(1)
+        params = {"game": self.identifier, "checkRef": saved["buildRef"]}
+        index = self.folder / "previews.json"
+        records = json.loads(index.read_text())
+        records[0]["stamp"][0] += 1
+        index.write_text(json.dumps(records))
+        self.assertEqual(rpcs.rpc_builds(None)(params)["current"]["ref"], saved["buildRef"])
+        self.assertTrue(self.history()["builds"][0]["previews"][0]["live"])
+        records[0]["stamp"][1] += 1
+        index.write_text(json.dumps(records))
+        self.assertIsNone(rpcs.rpc_builds(None)(params)["current"])
+        self.assertFalse(self.history()["builds"][0]["previews"][0]["live"])
+
     def test_preview_close_is_independent_of_the_game_and_idempotent(self):
         close = {"release": "f" * 32}
         with mock.patch.object(player, "release_preview") as release, mock.patch.object(rpcs.host, "game_root") as root:

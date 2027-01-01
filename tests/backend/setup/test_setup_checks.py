@@ -1,3 +1,4 @@
+import json
 from unittest import mock
 
 from backend.setup import first_run
@@ -42,6 +43,19 @@ class SetupChecks(FirstRunFixture):
         self.assertFalse(self.check()["ok"])
         self.doctor.assert_called_once_with({"probe": True})
         self.sample.assert_called_once_with()
+
+    def test_guided_choice_round_trips_through_a_release_gateway(self):
+        self.check()
+        self.assertEqual(self.confirm()["provider_decision"], "selected")
+        record = json.loads(store.record_path().read_text())
+        self.assertEqual(record["provider_decision"], "skipped")
+        self.assertTrue(record["guided_model_selected"])
+        # Older gateways preserve optional fields while updating a record.
+        store.save(record)
+        self.assertEqual(self.rpc({})["provider_decision"], "selected")
+        record.pop("guided_model_selected")
+        store.save(record)
+        self.assertEqual(self.rpc({})["provider_decision"], "skipped")
 
     def test_retry_is_bound_to_unchanged_operation_files_and_profile(self):
         self.assertEqual(self.check(snapshot="other")["code"], "SETUP_CHANGED")

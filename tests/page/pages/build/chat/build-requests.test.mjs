@@ -406,6 +406,34 @@ test('reloading an edit restores the scratch text without copying the image or r
   assert.deepEqual(chat().outbox.rows[0].attachments, [ref])
 })
 
+test('a full delivery store leaves the composer and attachments available for retry', async t => {
+  polling(t)
+  BUILD_CHATS.set({ game: { runtime: 'live', items: [], segments: {}, busy: false } })
+  const storage = new Map()
+  const ctx = { workspace: 'delivery', storage }
+  const attachments = [{ path: 'art/sky.png', name: 'Sky' }]
+  const draft = { text: 'Clouds', attachments }
+  storage.set('draft', draft)
+  const submit = t.mock.fn(() => ({ ok: true }))
+  scenario.byMethod['prompt.submit'] = submit
+  t.after(() => { delete scenario.byMethod['prompt.submit'] })
+  const send = () => sendBuildChat('game', draft.text, draft.text, attachments, {
+    ctx, onAccepted: () => storage.delete('draft')
+  })
+  storage.set = (key, value) => {
+    if (key.startsWith('buildDelivery:')) throw new Error('quota')
+    Map.prototype.set.call(storage, key, value)
+  }
+  assert.equal(await send(), false)
+  assert.equal(storage.get('draft'), draft)
+  assert.equal(submit.mock.callCount(), 0)
+  assert.deepEqual(chat().items, [])
+  delete storage.set
+  await send()
+  assert.equal(submit.mock.callCount(), 1)
+  assert.equal(storage.has('draft'), false)
+})
+
 test('a reply cannot overtake a direct message with a missing receipt on reload', async t => {
   polling(t)
   const { keepDelivery, restoreDelivery } = await import('#pages/build/chat/delivery.js')

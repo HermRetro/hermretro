@@ -146,6 +146,72 @@ await runScenarios([
     }
   },
   {
+    name: 'share-reopen-directly-on-build',
+    body: async h => {
+      const [game] = libraryGames(1000)
+      h.buildScenario({ selected: game.id })
+      const request = { method: 'plugin.hermretro.game_share', params: { id: game.id, kind: 'export' }, progress: { format: 'zip' } }
+      h.scenario.storage.gameJobs = { pending: request }
+      h.scenario.games = h.answered({ ok: true, games: [game], unavailable: [], pending: [] })
+      const job = { id: 'pending', game: game.id, state: 'running', kind: 'export', step: 'packing', percent: 34 }
+      h.scenario.gameJobs = h.answered({ ok: true, jobs: [job] })
+      const calls = []
+      h.scenario.byMethod['plugin.hermretro.game_share'] = params => { calls.push(params); return { ok: true } }
+      await h.mount(h.page)
+      await h.settle()
+      const doc = h.dom.window.document
+      await h.click('Share', doc.querySelector('.cs-b-head'))
+      await h.settle()
+      const panel = doc.querySelector('.cs-share')
+      h.check('Build restores the saved ZIP transfer on the first Share render', () => {
+        assert.match(panel.querySelector('h3').textContent, /ZIP/)
+        assert.equal(panel.querySelector('progress').value, 34)
+      })
+      await h.click('Cancel', panel)
+      assert.deepEqual(calls, [{ action: 'cancel', id: game.id, requestId: 'pending' }])
+    }
+  },
+  {
+    name: 'share-switch-studio',
+    body: async h => {
+      const { share, press, calls } = await open(h)
+      const readers = () => h.intervals.filter(item => item.ms === 2000)
+      await share()
+      await press('Export ZIP')
+      const { id: game, requestId: id } = calls.at(-1)
+      await h.tab('Build')
+      const first = readers().at(-1)
+      assert.ok(first)
+      const connection = h.scenario.connectionId
+      const switchTo = async target => {
+        await h.act(async () => { h.scenario.connectionId = target })
+        await h.settle()
+      }
+      const reads = []
+      h.scenario.byMethod['plugin.hermretro.game_jobs'] = params => {
+        reads.push(params)
+        return { ok: true, jobs: [{ id, game, kind: 'export', state: 'succeeded', result: { path: '/games/comet.zip' } }] }
+      }
+      await switchTo('another')
+      await h.act(async () => first.fn())
+      h.scenario.gameJobs = h.answered({ ok: true, jobs: [], askedAt: Date.now() + 1000 })
+      await h.tab('Games')
+      h.check('neither the background timer nor a different shelf can lose the transfer', () => {
+        assert.deepEqual(reads, [])
+        assert.ok(h.scenario.storage.gameJobs[id])
+        assert.deepEqual(h.scenario.notices, [])
+      })
+      await h.tab('Build')
+      await switchTo(connection)
+      await h.act(async () => readers().at(-1).fn())
+      h.check('returning to the original studio recovers the transfer exactly once', () => {
+        assert.deepEqual(reads, [{ ids: [id] }])
+        assert.deepEqual(h.scenario.notices.map(n => n.message), ['Exported comet.zip'])
+        assert.deepEqual(h.scenario.storage.gameJobs, {})
+      })
+    }
+  },
+  {
     name: 'share-missed-event',
     body: async h => {
       const { share, press, calls, finish } = await open(h)

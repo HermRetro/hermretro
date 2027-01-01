@@ -64,7 +64,9 @@ the tools, compiles the pinned demo in a temporary folder and tests input with t
 The model choice can still be pending. A successful check records the tool identity, snapshot and operation.
 The page checks its chosen model against a fresh Hermes catalog before calling `verify` with
 `model_confirmed: true`. It must supply the same session, snapshot and operation. Verification rechecks
-the evidence before saving the provider decision and completion together. No credentials reach the plugin.
+the evidence before saving the provider decision and completion together. The version 1 record keeps
+`provider_decision` as `skipped` for running release gateways and records `guided_model_selected` separately.
+The current reader reports the combined decision as `selected`. No credentials reach the plugin.
 
 Older clients can use `verify_build` after settling provider and image decisions. Its compiler probes can
 share the matching Desktop install reservation. The guide waits for full verification even if `build_ready`

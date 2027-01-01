@@ -1,5 +1,9 @@
+import { atom } from '#sdk'
 import { remember, stored } from '#shared/storage.js'
 import { STUDIO_PROFILE } from './ids.js'
+
+// Background listeners outlive the page. Only use the workspace confirmed for this visit.
+export const activeWorkspace = atom(null)
 
 export function studioWorkspace(binding) {
   const data = binding?.data
@@ -13,7 +17,14 @@ export function workspaceKey(ctx, name) {
 }
 
 // Previous versions had one unscoped selection and idea. Claim them only at a known destination.
-export function restoreWorkspace(ctx) {
+export function restoreWorkspace(ctx, binding) {
+  if (binding) {
+    const { owner, revision } = binding
+    const previous = activeWorkspace.get()
+    if (previous?.owner !== owner || previous.revision !== revision || previous.workspace !== ctx.workspace) {
+      activeWorkspace.set({ owner, revision, workspace: ctx.workspace })
+    }
+  }
   if (!ctx.workspace) return
   for (const name of ['buildSelected', 'buildNewGame']) {
     const legacy = stored(ctx, name)

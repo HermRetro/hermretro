@@ -75,8 +75,11 @@ def read() -> dict | None:
     # Keep the ownership distinction for legacy profiles. Never replay a transfer.
     if record.get("image_decision") == "pending":
         record["image_decision"] = "skipped"
+    selected = record.pop("guided_model_selected", False)
     if "provider_before" in record:
         record["provider_decision"] = record.pop("provider_before")
+    elif selected is True and record["provider_decision"] == "skipped":
+        record["provider_decision"] = "selected"
     for field in (
         "provider_import",
         "provider_visit",
@@ -105,6 +108,10 @@ def locked():
 
 
 def save(record: dict) -> None:
+    # A running v0.0.31 gateway validates this field before discovering the new
+    # studio. It knows the import was skipped, but not the guided model choice.
+    if record.get("provider_decision") == "selected":
+        record = {**record, "provider_decision": "skipped", "guided_model_selected": True}
     safe_io.atomic_write_json(record_path(), record, indent=None, create_parent=False, prefix=".record-")
 
 

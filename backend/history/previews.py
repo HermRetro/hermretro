@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from .. import game
-from ..system import safe_io
+from ..system import file_identity, safe_io
 from . import snapshots
 
 _MAX_BYTES = 32 * 1024 * 1024
@@ -111,7 +111,7 @@ def status(folder: Path, root: Path, library_id: str, identity: str | None, ref:
     """The closed header needs one restore check and the exact live output, never chat evidence."""
     records = _records(folder)
     stamp = _stamp(root, game.layout.game_rom(root)) if records else None
-    live = [r for r in records if stamp and r.get("stamp") == stamp]
+    live = [r for r in records if stamp and file_identity.same(r.get("stamp"), stamp)]
     kept = 0
     current = []
     for identifier, meta in snapshots.listing(folder, library_id, identity):
@@ -136,7 +136,7 @@ def attach(folder: Path, root: Path, listed: list[dict]) -> None:
         if row and record["ref"] in refs[record["id"]]:
             preview = {k: record[k] for k in ("ref", "at", "sha256")}
             if "stamp" in record:
-                preview["live"] = stamp is not None and record["stamp"] == stamp
+                preview["live"] = stamp is not None and file_identity.same(record["stamp"], stamp)
             row.setdefault("previews", []).append(preview)
 
 

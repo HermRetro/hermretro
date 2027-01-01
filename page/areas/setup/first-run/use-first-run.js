@@ -180,7 +180,7 @@ export function useFirstRun(ctx) {
         }
         live.current = binding
         workspace.current = studioWorkspace(binding)
-        restoreWorkspace({ storage: ctx.storage, workspace: workspace.current })
+        restoreWorkspace({ storage: ctx.storage, workspace: workspace.current }, binding)
         const data = binding.data
         lastOperation.current = { installation: data.installation, session: data.session, operation: data.operation }
         if (!sameOperation(reconnect.current, data)) reconnect.current = null

@@ -76,6 +76,10 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
   const resend = { submission: user.submission, text, shown, attachments }
   const direct = !behindTurn && !queuedReply
   const forget = direct && (onAccepted || firstMessage || retry || rebuild) ? keepDelivery(ctx, stored, resend) : null
+  if (direct && onAccepted && !forget) {
+    host.notify({ kind: 'error', message: 'Could not save the message. Try again.' })
+    return false
+  }
   patchChat(stored, current => ({
     ...current,
     ...(!behindTurn ? {
