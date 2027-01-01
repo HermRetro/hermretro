@@ -108,7 +108,7 @@ def locked():
 
 
 def save(record: dict) -> None:
-    # A running v0.0.31 gateway validates this field before discovering the new
+    # A gateway still running the previous release validates this field before discovering the new
     # studio. It knows the import was skipped, but not the guided model choice.
     if record.get("provider_decision") == "selected":
         record = {**record, "provider_decision": "skipped", "guided_model_selected": True}
