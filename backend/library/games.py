@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 from .. import runs
+from ..system import engine_api, engines
 from ..game import layout, ownership, project, release, saves, shelf_reads, thumbnails
 from ..install import install_updates
 from . import (
@@ -157,7 +158,9 @@ class Registry:
             if engine is not None:
                 if entry.get("engine", engine) != engine or not access.compatible(real, engine):
                     raise BindingError("ENGINE_MISMATCH", "The saved engine does not match the project.")
-                entry["engine"] = engine
+                if "engineRelease" in entry and engines.recorded(entry) != engine:
+                    raise BindingError("ENGINE_RELEASE_UNAVAILABLE", engines.RECOVERY)
+                entry.update(engines.snapshot(engine))
             bindings.record_chat(entry, chat)
             if build is not None:
                 entry["lastBuild"] = build
@@ -400,6 +403,7 @@ class Registry:
         sources_before: str | None = None,
         direct_receipt: dict | None = None,
         build_sources: str | None = None,
+        worker_release: engine_api.Manifest | None = None,
     ) -> dict | None:
         return library_observe.observe_call(
             self,
@@ -414,6 +418,7 @@ class Registry:
             sources_before=sources_before,
             direct_receipt=direct_receipt,
             build_sources=build_sources,
+            worker_release=worker_release,
         )
 
     def describe(self, entry: dict, *, identifier: str | None = None) -> dict | None:

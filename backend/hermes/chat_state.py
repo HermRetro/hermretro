@@ -16,6 +16,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable
 
+from ..system import engines
 from . import authoring, game_quality, recorded_steps
 
 logger = logging.getLogger(__name__)
@@ -366,6 +367,11 @@ def _session(state: dict, rom, structured: dict) -> None:
 def note_for(state: dict, project: str | None = None) -> str:
     """``project``: the chat's project as hermretro knows it now."""
     parts = []
+    choice = engines.of(state.get("engine"))
+    if choice.release:
+        parts.append(
+            f"Continue in {choice.name} {choice.release.version}. Use hermretro:{choice.guide} and this game's tools only."
+        )
     project = project or state.get("project")
     if project:
         parts.append(f"Project: {project}.")

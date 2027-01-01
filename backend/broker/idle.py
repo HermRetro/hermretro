@@ -85,6 +85,8 @@ def shutdown_if_idle(broker):
             ):
                 raise _busy()
             if status["emulatorActive"] or status["webPreviewActive"] or lane.preview_url:
+                if lane.release and "studio-metadata" not in lane.release.capabilities:
+                    raise _busy()
                 check.append((lane, engine, status["emulatorActive"]))
 
         for lane, engine, native in check:

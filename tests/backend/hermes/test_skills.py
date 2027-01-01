@@ -6,7 +6,7 @@ from pathlib import Path
 
 from backend.features import FEATURES
 from backend.game import layout
-from backend.hermes import authoring, declare, scope
+from backend.hermes import authoring, declare, guides, scope
 from backend.system import engines
 from tests.acceptance.studio import schema_problem
 
@@ -190,22 +190,25 @@ class SkillsTest(unittest.TestCase):
     def test_relative_links_resolve_and_every_page_is_reachable(self, _available):
         problems = []
         links = {path: set() for path in markdown_files()}
+
+        def relative_links(text):
+            for line, inside in fenced(text.splitlines()):
+                if not inside:
+                    for target in re.findall(r"\]\(([^)\s]+)\)", line):
+                        if not re.match(r"[a-z][a-z0-9+.-]*:", target):
+                            yield target
+
         for path in links:
-            for line, inside in fenced(path.read_text().splitlines()):
-                if inside:
-                    continue
-                for target in re.findall(r"\]\(([^)\s]+)\)", line):
-                    if re.match(r"[a-z][a-z0-9+.-]*:", target):
-                        continue
-                    file_part, _, anchor = target.partition("#")
-                    resolved = (path.parent / file_part).resolve() if file_part else path
-                    where = f"{path.relative_to(ROOT)} -> {target}"
-                    if not resolved.is_file() or SKILLS.resolve() not in resolved.parents:
-                        problems.append(where)
-                    elif resolved.suffix == ".md":
-                        links[path].add(resolved)
-                        if anchor and anchor not in anchors(resolved):
-                            problems.append(where + " (anchor)")
+            for target in relative_links(path.read_text()):
+                file_part, _, anchor = target.partition("#")
+                resolved = (path.parent / file_part).resolve() if file_part else path
+                where = f"{path.relative_to(ROOT)} -> {target}"
+                if not resolved.is_file() or SKILLS.resolve() not in resolved.parents:
+                    problems.append(where)
+                elif resolved.suffix == ".md":
+                    links[path].add(resolved)
+                    if anchor and anchor not in anchors(resolved):
+                        problems.append(where + " (anchor)")
         self.assertEqual(problems, [])
 
         def available(engine, page, mode):
@@ -213,13 +216,20 @@ class SkillsTest(unittest.TestCase):
             return scope.skill_allowed(engine, {"name": f"hermretro:{skill}", "file_path": "/".join(path)}, mode=mode)
 
         for engine in engines.PROFILES:
-            for page, targets in links.items():
+            for page in links:
                 for mode in ("build_it", "guided"):
                     if available(engine, page, mode):
                         if page.name == "SKILL.md" and page.parent.name in authoring.of(engine).entry_pages:
                             # Native entry content and its links are checked on the source page below.
                             continue
-                        for target in targets:
+                        # Check the links the agent actually receives after the guide is scoped.
+                        skill, *parts = page.relative_to(SKILLS).parts
+                        args = {"name": f"hermretro:{skill}", "file_path": "/".join(parts)}
+                        view = guides.filter_view({"content": page.read_text()}, args, engine, True, mode)
+                        for link in relative_links(view["content"]):
+                            target = (page.parent / link.partition("#")[0]).resolve()
+                            if target.suffix != ".md":
+                                continue
                             self.assertTrue(
                                 available(engine, target, mode), f"{engine}: {page} links to blocked {target}"
                             )

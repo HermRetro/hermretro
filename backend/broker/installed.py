@@ -16,7 +16,9 @@ import os
 from pathlib import Path
 
 from .. import game, install
-from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, canonical_hash, take_build_meta
+from ..system import engines
+from .engine import take_build_meta
+from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane
 
 # What a conversation of a game without its source may run, besides read-only tools and the hardware tools.
 ROM_ONLY_TOOLS = frozenset(
@@ -122,16 +124,16 @@ class InstalledGameGuard:
                 folder = Path(root)
                 project = game.game_project_file(folder)
                 record = game.release.installed(folder) or game.release.imported(folder)
-                if (
-                    broker.games.game_for_root(root) is None
-                    or not record
-                    or project is None
-                    or record["mode"] != "game+source"
-                ):
+                entry = broker.games.game_for_root(root)
+                if entry is None or not record or project is None or record["mode"] != "game+source":
                     raise Denied(
                         "NOT_INSTALLED_WITH_SOURCE",
                         "test_build builds a library game installed with its source.",
                     )
+                saved = engines.recorded(entry)
+                if "engineRelease" in entry and not saved:
+                    raise Denied("ENGINE_RELEASE_UNAVAILABLE", engines.RECOVERY)
+                release = engines.of(saved).release
                 if request.get("approval") is not None:
                     try:
                         current = install.install_build.review(folder)
@@ -154,7 +156,9 @@ class InstalledGameGuard:
                         digest = game.freshness.source_digest(candidate)
                         if not source or not digest or digest != approval.get("digest"):
                             raise Denied("CHANGED", "Review the contribution again.")
-                        return self._build_once(str(candidate), source, commit=record["commit"], isolated=True)
+                        return self._build_once(
+                            str(candidate), source, commit=record["commit"], release=release, isolated=True
+                        )
                     if current != approval:
                         raise Denied(
                             "CHANGED",
@@ -164,19 +168,16 @@ class InstalledGameGuard:
                 if not install.install_build.allowed(Path(root)):
                     raise Denied("BUILD_NOT_ALLOWED", NOT_ALLOWED)
                 commit = record.get("commit")
-                return self._build_once(root, project, commit)
+                return self._build_once(root, project, commit, release=release)
         finally:
             broker.holds.release_hold(root)
 
-    def _build_once(self, root: str, project: Path, commit: str, *, isolated=False) -> dict:
+    def _build_once(self, root: str, project: Path, commit: str, *, release=None, isolated=False) -> dict:
         broker = self.broker
         sources = game.freshness.source_digest(Path(root))
         rom = Path(root, game.project.canonical_rom(Path(root)))
-        engine = broker.lanes.new_engine("chromatic-install-test")
+        engine = broker.lanes.authoring_engine("chromatic-install-test", None, release)
         try:
-            live, _pages = engine.list_tools()
-            if canonical_hash(live) != broker.pinned_hash:
-                raise Denied("ENGINE_PIN_MISMATCH", "Live engine contracts differ from the pinned baseline.")
             selected = engine.call_tool("project_select", {"projectPath": str(project)}, timeout=120)
             result = (
                 selected
@@ -208,6 +209,7 @@ class InstalledGameGuard:
             conversation_id=None,
             sources_before=sources,
             build_sources=build_sources,
+            worker_release=release,
         )
         receipt = install.install_build.record_test_build(Path(root), sha256, commit)
         broker.trace(event="install_test_build", root_name=os.path.basename(root), built=sha256 is not None)

@@ -9,6 +9,7 @@ or local code (`tests/repo/test_broker_imports.py`). The broker never emits even
 | --- | --- |
 | `CallDispatcher` in `dispatch.py` | Tool calls through `Broker.call`, including validation and worker dispatch. Guided GB Studio edits resolve local GBVM references in `script_inputs.py`. See also `operations_file.py` and `leases.py`. |
 | `LaneManager` in `lane.py` | The lane table, writer leases and engine workers (`engine.py`). |
+| `routing.py` and `original.py` | Resolve a saved [engine release](../system/README.md#hermretro-engine-api-v1) for chat and page calls, check the worker contract and launch the private Original ModRetro adapter. |
 | `draft_build.py` | Guided settings comparisons in a temporary copy and a separate pinned worker. The game lane and current build stay intact. |
 | `RomAttachments` in `attachments.py` | Up to eight ROMs from fresh Build chats in memory for ten minutes. A worker with one temporary file runs only `rom_inspect` and closes without changing the chat's project or worker. |
 | `SelectionGuard` in `selection.py`, `InstalledGameGuard` in `installed.py` | Project ownership, installed game restrictions and test builds. |
@@ -22,7 +23,7 @@ The same reentrant lock (`broker.lanes.lock`) guards lane changes, admission, ga
 flashed. The lifecycle and recording-prune conditions both use it. A worker's start lock comes first when both
 locks must be acquired with a wait. Housekeeping only tries the start lock without waiting while it holds the table.
 
-Every worker starts in a runtime verified against the loaded engine manifest. `LaneManager.new_engine` opens a
+Bundled workers start in a runtime verified against the loaded engine manifest. `LaneManager.new_engine` opens a
 shared lease on that runtime and another on the verified CLI installation when one is available. The launcher
 passes both descriptors to the server. The broker closes its copies after startup, so the server keeps the files
 it needs until it exits, even if an update replaces the plugin before the worker first starts Python. Workers

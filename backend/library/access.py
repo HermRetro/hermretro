@@ -25,6 +25,7 @@ class Access:
     root_stamp: list[int] | None = field(default=None, compare=False, repr=False)
     workspace: Path | None = field(default=None, compare=False)
     pending_id: str | None = None
+    unavailable: bool = False
 
     @property
     def source_identity(self) -> list | None:
@@ -37,7 +38,8 @@ class Access:
 
     @property
     def guided_inputs(self):
-        return self.mode == modes.GUIDED and engines.of(self.engine).native_chat
+        choice = engines.of(self.engine)
+        return self.mode == modes.GUIDED and choice.native_chat and choice.studio_metadata
 
     def permits(self, tool, args):
         """A single Guided call can carry ordered holds. Keep the published engine contract intact."""
@@ -73,7 +75,7 @@ class Access:
         return self.root is None and self.mode == modes.GUIDED and bool(self.stages and self.stages.get("live"))
 
     def visible(self, name):
-        if not engines.visible(self.engine, name):
+        if self.unavailable or not engines.visible(self.engine, name):
             return False
         if name == "chromatic_event_examples":
             return bool(self.guided_inputs and self.root and self.stages and self.stages.get("live"))
@@ -130,6 +132,8 @@ class Access:
         )
 
     def guide(self, name):
+        if self.unavailable:
+            return False
         if self.native_chat and name in ("hermretro:game-design", "hermretro:game-delivery"):
             return False
         return engines.guide(self.engine, name) and (
@@ -137,7 +141,7 @@ class Access:
         )
 
     def refusal(self, name: str, args=None) -> str | None:
-        return plan_stages.refusal(self.stages, name, args)
+        return engines.RECOVERY if self.unavailable else plan_stages.refusal(self.stages, name, args)
 
     @property
     def studio_engine(self) -> Path | None:
@@ -233,6 +237,8 @@ def resolve(registry, profile: str, ids) -> Access:
             return Access()
         stages = plan_stages.own(bound, profile)
         engine = engines.recorded(bound)
+        if not engine and "engineRelease" in bound:
+            return Access(unavailable=True)
         if kind == "pending":
             return Access(
                 engine,
@@ -243,4 +249,6 @@ def resolve(registry, profile: str, ids) -> Access:
             )
         return _bound(engine, Path(bound["projectRoot"]), mode=mode, stages=stages)
     engine = engines.recorded(record) if record else None
+    if record and not engine and "engineRelease" in record:
+        return Access(unavailable=True)
     return Access(engine, mode=modes.BUILD if engine else None, workspace=bindings.standalone_workspace(record))

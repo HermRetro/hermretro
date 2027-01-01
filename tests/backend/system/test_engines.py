@@ -5,6 +5,8 @@ from backend.system import engines, modretro, paths
 
 CONTRACTS = {tool["name"]: tool for tool in json.loads(paths.PINNED_TOOLS.read_text(encoding="utf-8"))["tools"]}
 NEEDED = {
+    (engines.ORIGINAL, "project_create"): {"template": "starter"},
+    (engines.ORIGINAL, "asset_import"): {"kind": "sprite"},
     (engines.MODRETRO_C, "project_create"): {"template": "c"},
     (engines.MODRETRO, "project_create"): {"template": "starter"},
     (engines.HERMRETRO, "project_create"): {"template": "c"},

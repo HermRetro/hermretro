@@ -155,6 +155,14 @@ Refresh `engine/scripts/emulator-wheels.tsv` with the PyPI package paths and mat
 for CPython 3.13 and 3.14 on each platform and architecture. Use `*` for wheels shared by both Python
 versions. Run `tests/engine/scripts/setup-fast.test.mjs` and rebuild the engine manifest with both files.
 
+## Engine isolation
+
+`python tools/dev bounded -- python -m tests.backend.broker.engine_pair` runs both private workers
+in one broker with temporary games and library. It needs the pinned local Codex Chromatic 1.0.35
+distribution and the development toolchain. It creates a Workshop game and a V3 game, rejects a
+foreign call in each, builds and plays both ROMs and restarts each worker. No device is used.
+The ordinary unit suite uses test workers and needs neither distribution nor toolchain.
+
 ## The engine's tests
 
 `tests/engine/` tests the engine's `src/` modules directly, one `<module>.test.mjs` per module (`entry.test.mjs` drives

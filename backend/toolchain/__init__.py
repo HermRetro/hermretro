@@ -13,6 +13,7 @@ from .first_run_store import (
     save as save_first_run,
 )
 from .game_check import check_game
+from .original import prepare as prepare_original
 from .prepared_copies import prune_prepared_copies, select_engine
 from .progress import broker_python, download_bytes, progress as install_progress
 from .recovery import (
@@ -50,6 +51,7 @@ __all__ = [
     "install_progress",
     "lock_path",
     "lock_started",
+    "prepare_original",
     "prepared_copies",
     "player_runtime",
     "progress",

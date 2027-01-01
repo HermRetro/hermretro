@@ -248,6 +248,8 @@ class BrokerControl:
                 if lane.last_used != last_used or not self._worker_can_be_probed(lane, engine, time.monotonic()):
                     return False
             if preview:
+                if lane.release and "studio-metadata" not in lane.release.capabilities:
+                    return False  # Never send an unconditional close to a live preview.
                 try:
                     closed = engine.call_tool(
                         "web_preview_close", {}, timeout=IDLE_PREVIEW_CLOSE_SECONDS, meta={"hermretro/idle-only": True}

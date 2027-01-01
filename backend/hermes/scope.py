@@ -167,6 +167,8 @@ def _retry(access, name, args):
     """Explain a rejected argument without inspecting external paths or naming hidden tools."""
     if name == "tool_call":
         name, args = wrapped(args)
+    if access.unavailable:
+        return engines.RECOVERY
     if access.starting_guided and not access.visible(name):
         return "New Guided game. Create the selected engine’s project with select:true first."
     if not access.visible(name):
@@ -236,6 +238,8 @@ def _retry(access, name, args):
     if any(part.startswith(".") for part in parts):
         return "Hidden paths are private. Use a visible game file or a temporary file under scratch/."
     if engines.of(access.engine).format == "gbstudio" and path.suffix.lower() in (".gbsproj", ".gbsres"):
+        if not access.visible("chromatic_project_resource"):
+            return "Use chromatic_project_inspect and the selected game's scene and script tools."
         return (
             "Use chromatic_project_inspect to find resources and chromatic_project_resource for a guarded native edit."
         )
@@ -282,7 +286,7 @@ def authorize(tool_name, args, session_id, conversation_id):
             return {"action": "block", "message": tool_hints.call_retry(args)}
         if tool_name in ("terminal", "execute_code", "process_manage"):
             return {"action": "block", "message": "Run a project helper with chromatic_project_script."}
-        if (tool_name or "").removeprefix("chromatic_") in engines.UNBOUND:
+        if not (session_id or conversation_id) and (tool_name or "").removeprefix("chromatic_") in engines.UNBOUND:
             return None
         access = current(session_id, conversation_id)
         if permitted(access, tool_name or "", args or {}, session_id):

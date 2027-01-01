@@ -242,6 +242,30 @@ AUTHORING[engines.HERMRETRO_V3] = replace(
     },
     sound="If sound fits, use hermretro:engine-v3 references/sound.md. ",
 )
+
+ORIGINAL_DEVELOPMENT = "Original ModRetro. Make an editable GB Studio project with the original Chromatic 1.0.35 tools."
+AUTHORING[engines.ORIGINAL] = replace(
+    AUTHORING[engines.MODRETRO],
+    development=ORIGINAL_DEVELOPMENT,
+    guided_project="Use the original GB Studio scene and script tools. Inspect the selected project before editing.",
+    rules=f"{ORIGINAL_DEVELOPMENT} Use hermretro:game-development. Start with chromatic_project_create_blank "
+    'or chromatic_project_create template "starter" for Workshop. Use select:true. Inspect before editing. '
+    "Use native scene, sprite and script tools. Build with chromatic_rom_build {}. "
+    "Test the exact ROM with chromatic_emulator_run and chromatic_emulator_step. Open chromatic_web_preview "
+    "for the studio player. Setup and hardware stay in the studio. Use only the available tools.",
+    schema=chromatic.original_schema,
+    reply=Authoring().reply,
+    playing="Use chromatic_emulator_step with buttons and frames for each hold. Release with buttons:[] and restore the start after testing.",
+    pages={
+        "game-development": _references("project-authoring", "extensions-and-build", "tilemaps"),
+        "pixel-art": AUTHORING[engines.MODRETRO].pages["pixel-art"] - _references("chromatic-recoverable-grids"),
+        "rom-debugging": AUTHORING[engines.MODRETRO].pages["rom-debugging"],
+    },
+    planned_pages={"game-development": _references("tools/handing-over"), "rom-debugging": _references("finish")},
+    sound="",
+    entry_pages={"pixel-art": "references/chromatic.md", "rom-debugging": "references/chromatic.md"},
+    descriptions={name: label for name, label in CHROMATIC_DESCRIPTIONS.items() if name not in CHROMATIC_COMMON},
+)
 MODRETRO_C_DEVELOPMENT = "ModRetro. Continue this standalone GBDK game in C."
 PROFILES = {
     **AUTHORING,

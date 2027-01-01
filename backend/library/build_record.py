@@ -4,7 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 
-from ..system import paths
+from ..system import engine_api, paths, safe_io
 from ..game import cartridge, game_card, layout, project
 
 # The GB Studio file the toolchain's setup patches so a build's save signature is repeatable (its receipt names it).
@@ -12,7 +12,13 @@ SAVE_SIGNATURE_SOURCE = "src/lib/compiler/compileData.ts"
 
 
 @game_card.locked
-def record_build(root: Path, rom_path: str, rom_sha256: str, cli_path: str | None = None) -> bool:
+def record_build(
+    root: Path,
+    rom_path: str,
+    rom_sha256: str,
+    cli_path: str | None = None,
+    worker_release: engine_api.Manifest | None = None,
+) -> bool:
     """Nothing is recorded for another file than the game's ROM, or when the file there is no longer what the build
     made. A game made before every game had its card gets it first. Returns whether it wrote."""
     root = Path(root)
@@ -30,6 +36,8 @@ def record_build(root: Path, rom_path: str, rom_sha256: str, cli_path: str | Non
     if not card:
         return False
     fields = {"romSha256": rom_sha256, "builtWith": built_with(cli_path)}
+    if worker_release:
+        fields["builtWith"]["engine"] = f"{worker_release.id}@{worker_release.version}"
     if all(layout.same(card.get(key), value) for key, value in fields.items()):
         return False
     game_card.set_fields(root, fields)
@@ -87,3 +95,25 @@ def cartridge_report(root: Path, digest: str) -> dict:
     if problems:
         return {"problem": problems[0]["message"]}
     return {**cartridge.configuration(data), "sizeBytes": len(data), "colour": result["colour"]}
+
+
+def artifacts(root: Path, release: engine_api.Manifest, build: dict, pocket) -> list[dict]:
+    """The cartridge report verified the primary bytes. Only include a companion from this same successful build."""
+    size = build["cartridge"].get("sizeBytes")
+    if not size:
+        return []
+    files = [release.artifact(project.canonical_rom(root), build["sha256"], size)]
+    if not isinstance(pocket, dict) or pocket.get("success") is not True:
+        return files
+    relative = "build/game.pocket"
+    target = root / relative
+    if pocket.get("path") != str(target) or target.parent.is_symlink():
+        return files
+    try:
+        data, info = safe_io.read_nofollow(target, max_bytes=cartridge.MAX_ROM_BYTES)
+        digest = hashlib.sha256(data).hexdigest()
+        if info.st_nlink == 1 and pocket.get("sha256") == digest and pocket.get("sizeBytes") == len(data):
+            files.append(release.artifact(relative, digest, len(data)))
+    except (OSError, ValueError):
+        pass  # A failed secondary target never invalidates the primary.
+    return files

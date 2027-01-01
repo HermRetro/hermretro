@@ -580,7 +580,7 @@ class RequestFeedback(unittest.TestCase):
                 result = catalog.request({"messages": first + second})["request"]["messages"]
                 reply = json.loads(result[-1]["content"])
                 self.assertEqual(reply["results"], search["results"])
-                if engine == engines.MODRETRO:
+                if engines.of(engine).native_chat:
                     self.assertEqual(reply, search)
                 else:
                     self.assertIn("unchanged", reply["tools"]["a"])

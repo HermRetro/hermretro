@@ -80,6 +80,41 @@ def schema(name, advertised, policy):
     return {**advertised, "description": description, key: parameters}
 
 
+def original_guide(skill, page, content):
+    """Remove studio-only authoring steps that the unchanged server cannot perform."""
+    if skill == "rom-debugging" and page in ("SKILL.md", "references/chromatic.md"):
+        content = re.sub(r"(?ms)^For a standalone .*?^\n", "", content)
+    if skill == "game-development" and page == "SKILL.md":
+        content = content.replace(" or [standalone C builds](references/standalone-c.md)", "")
+        content = re.sub(r" If a tool cannot express the change, .*? with the file revision\.", "", content)
+    if skill == "game-development" and page == "references/project-authoring.md":
+        content = re.sub(r"(?ms)^## Native resource edits\n.*?(?=^## )", "", content)
+    if skill == "game-development" and page == "references/extensions-and-build.md":
+        content = re.sub(r"(?ms)^The separate \[standalone C build\].*?^\n", "", content)
+        content = content.replace("A direct GBDK C-source probe cannot capture project-build artifacts.\n", "")
+    content = re.sub(r"\[[^\]]+\]\((?:\.\./)+setup/[^)]+\)", "HermRetro setup", content)
+    content = re.sub(r"\[[^\]]+\]\((?:\.\./)+deployment/[^)]+\)", "the studio's Install action", content)
+    return re.sub(r"\[([^\]]+)\]\((?:chromatic-recoverable-grids|standalone-c)\.md\)", r"\1", content)
+
+
+def original_schema(name, advertised, policy):
+    result = schema(name, advertised, policy)
+    if name == "chromatic_project_create":
+        fields = result.get("parameters", result.get("input_schema"))["properties"]
+        fields["template"]["enum"] = ["starter"]
+        result["description"] = (
+            "Create the original Workshop sample. The studio supplies a destination. Use select:true to continue in it."
+        )
+    elif name == "chromatic_rom_build":
+        fields = result.get("parameters", result.get("input_schema"))["properties"]
+        fields.pop("sourcePath")
+        fields.pop("colorMode")
+        fields["outputPath"]["description"] = "Omit to write the selected game's ROM."
+        fields["projectPath"]["description"] = "Omit to build the selected GB Studio project."
+        result["description"] = "Build the selected GB Studio game's ROM. Omit paths."
+    return result
+
+
 def c_schema(name, advertised, policy):
     """A standalone game's files are C. Keep the Chromatic emulator and single-file build contract."""
     if name == "chromatic_playtest":

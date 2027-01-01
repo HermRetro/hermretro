@@ -30,7 +30,7 @@ handler can consume that continuation once. No token goes into a public tool sch
 
 ## Engine isolation
 
-An engine is described in two places, one entry each. [`backend/system/engines.py`](../system/engines.py) holds what its chats may
+Each [registered release](../system/README.md#hermretro-engine-api-v1) has a studio policy and an authoring entry. [`backend/system/engines.py`](../system/engines.py) holds what its chats may
 call: tools, accepted arguments, worker defaults, project format. [`authoring.py`](authoring.py) holds what their agent
 reads: rules, guide pages, tool text, replies and tips. Change an engine there, or in the adapter its entry names
 (`chromatic.py` for ModRetro, `c_tools.py` for the C engines). Other code asks for a property of the chat's engine and
@@ -40,7 +40,7 @@ holds a copy of what a ModRetro chat gets, so work on another engine cannot chan
 The current game, pending chat
 or benchmark owns the selection. A delegated session follows its parent through compaction. `catalog.py` filters
 model requests and deferred discovery without mutating the shared tool registry. `scope.py` checks calls before
-approval and again at plugin dispatch. The broker checks the saved engine for studio calls, and tells the worker what
+approval and again at plugin dispatch. The broker checks the saved engine for studio calls, and tells the bundled worker what
 that chat's agent lacks (`engines.withheld`), so the worker's advice names only what it can call.
 
 `guides.py` assigns each shared reference to an audience and filters both direct reads and
@@ -64,6 +64,17 @@ A chat that already owns a V2 game keeps it through default changes and rotation
 See [playtesting](../../.agents/skills/hermretro-dev-architecture/references/playtesting.md) for isolated
 routes and [build checks](../../.agents/skills/hermretro-dev-architecture/references/build-workflow.md#c-compile-checks-and-bank-budgets)
 for conversions, compiler checks and reuse.
+
+### Original ModRetro
+
+This private engine choice runs the local Codex Chromatic 1.0.35 server unchanged. Select **Original ModRetro**
+for a new Build It chat and create a blank GB Studio game or the Workshop sample. The library saves
+`original_modretro` and the exact release pin with the game. Existing games keep their engine when the choice changes.
+
+On first use the broker stages the pinned files from the local Codex plugin cache. Each launch checks
+the staged bytes and the entire published tool list. Missing or changed files stop that launch.
+HermRetro supplies the compiler and emulator, the game library, adapted guides and the Desktop player.
+The prototype excludes standalone C projects, hardware calls in chat and the fork's extra tools.
 
 ### ModRetro Chromatic compatibility
 

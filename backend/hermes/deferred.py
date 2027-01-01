@@ -70,7 +70,8 @@ def _call_schema(params, calls, policy):
     """Close only the envelope. The selected tool owns the contents of arguments."""
     example = tool_hints.CALL_EXAMPLE
     if policy.visible("chromatic_project_inspect") and not policy.refusal("chromatic_project_inspect"):
-        example = '{"calls":[{"name":"chromatic_project_inspect","arguments":{"summary":true}}]}'
+        parameters = '{"summary":true}' if policy.permits("project_inspect", {"summary": True}) else "{}"
+        example = '{"calls":[{"name":"chromatic_project_inspect","arguments":' + parameters + '}]}'
     params["additionalProperties"] = False
     calls["description"] = "Use an array, never a string. Example " + example
     item = calls.setdefault("items", {})

@@ -40,11 +40,12 @@ EDIT_GAME = CONVERSATION + "Change only what was requested. Preserve existing co
 
 
 def preview(text, engine):
-    show = (
-        "chromatic_web_preview for GB Studio or chromatic_present_game with unfinished for standalone C"
-        if "web_preview" in engines.of(engine).tools
-        else "chromatic_present_game with unfinished"
-    )
+    choice = engines.of(engine)
+    show = "chromatic_present_game with unfinished"
+    if "web_preview" in choice.tools:
+        show = "chromatic_web_preview"
+        if choice.standalone:
+            show += " for GB Studio or chromatic_present_game with unfinished for standalone C"
     return (
         f"{text}Show an early playable build via {show} after testing it. "
         "Update at meaningful safe points. Never interrupt play, saves or recordings. "
@@ -152,7 +153,7 @@ def _live(stages, engine):
         guidance += "Stop for an automatic playtest. Otherwise present unfinished after testing and review level. "
     if "event_examples" in engines.of(engine).tools:
         guidance += "Get GB Studio syntax locally via chromatic_event_examples. "
-    if engines.of(engine).native_chat:
+    if engines.of(engine).native_chat and engines.of(engine).studio_metadata:
         guidance += 'Keep holds in one chromatic_emulator_step inputs:"a:4 -:8 a:4". '
     return guidance + "Verify ROM."
 
@@ -357,6 +358,8 @@ def context(
     kind: str, bound: dict, profile: str, first: bool = False, *, resuming: bool = False, workspace: Path | None = None
 ) -> str:
     """Restore the game, engine, outstanding decision and compact design on each turn."""
+    if "engineRelease" in bound and not engines.recorded(bound):
+        return "[hermretro] " + engines.RECOVERY
     mode = modes.recorded(bound, profile)
     if not mode:
         return "[hermretro] " + modes.INVALID

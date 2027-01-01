@@ -8,6 +8,8 @@ from functools import cache
 import json
 from pathlib import Path
 
+from . import engine_api
+
 # The optional Wrecklight title renderer requires a separately supplied matching game.
 OMITTED = {"native_graphics_update"}
 EXTENSIONS = {"emulator_audio", "emulator_replay", "event_describe", "graphics_reduce", "music_compose"}
@@ -16,9 +18,29 @@ _FULL = {"asset_import", "rom_build", "emulator_step", "emulator_observe", "emul
 
 
 @cache
+def published():
+    contract = json.loads(Path(__file__).with_name("chromatic-1.0.35.json").read_text(encoding="utf-8"))
+    if engine_api.contract_digest(contract) != engine_api.ORIGINAL.contract:
+        raise ValueError("The Chromatic tool contract has changed.")
+    return contract
+
+
+def matches_original(live):
+    return [{key: tool.get(key) for key in ("name", "description", "inputSchema")} for tool in live] == published()
+
+
+@cache
 def tools():
-    rows = json.loads(Path(__file__).with_name("chromatic-1.0.35.json").read_text(encoding="utf-8"))
-    return {row["name"]: row for row in rows if row["name"] not in OMITTED}
+    return {row["name"]: row for row in published() if row["name"] not in OMITTED}
+
+
+def original_lacks(name, options):
+    # The upstream server also compiles standalone files. This profile owns one GB Studio game.
+    return lacks(name, options) | (options & {"sourcePath", "colorMode"} if name == "rom_build" else set())
+
+
+def original_accepts(name, args):
+    return (name != "project_create" or args.get("template") == "starter") and accepts(name, args)
 
 
 def lacks(name, options):

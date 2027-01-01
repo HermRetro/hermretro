@@ -12,8 +12,8 @@ from .. import game, install, library
 from ..build import pipeline, plan_stages, tuning
 from ..system import engines
 from .dispatch import worker_options
-from .engine import EngineError
-from .lane import DEFAULT_CALL_TIMEOUT, Denied, canonical_hash, confirmed_selection, take_build_meta
+from .engine import EngineError, take_build_meta
+from .lane import DEFAULT_CALL_TIMEOUT, Denied, confirmed_selection
 
 _CAPACITY = threading.BoundedSemaphore(2)
 
@@ -68,9 +68,6 @@ def _copy(root, work, sources):
 
 
 def _run(broker, worker, work, engine, path, candidates):
-    live, _pages = worker.list_tools()
-    if canonical_hash(live) != broker.pinned_hash:
-        raise Denied("ENGINE_PIN_MISMATCH", "Live engine contracts differ from the pinned baseline.")
     descriptor = str(game.game_project_file(work))
     access = library.Access(engine, work)
     args, meta = worker_options(access, broker.tools, "project_select", {"projectPath": descriptor})
@@ -115,7 +112,7 @@ def variants(broker, request):
             if hashlib.sha256(data).hexdigest() != request.get("original"):
                 raise ValueError("The game's settings changed.")
             candidates = [tuning.adjust(data, row) for row in rows]
-            worker = broker.lanes.new_engine("chromatic-guided", workspace=str(work))
+            worker = broker.lanes.authoring_engine("chromatic-guided", str(work), engines.of(engine).release)
             try:
                 roms = _run(broker, worker, work, engine, path, candidates)
             finally:

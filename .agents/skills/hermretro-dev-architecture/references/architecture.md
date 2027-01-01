@@ -2,7 +2,7 @@
 
 hermretro is one Hermes plugin with two halves. The **agent half** (Python, `__init__.py` + `backend/`) gives
 the agent the game-making tools; the **page half** (`desktop/plugin.js`, built from `page/`) is the
-hermretro page in Hermes Desktop. Underneath both is the **engine**, hermretro's own MCP server, `hermretro-engine`, under
+hermretro page in Hermes Desktop. The broker routes each conversation to its own engine worker. V3 and legacy workflows use the bundled MCP server under
 `engine/`, started from ModRetro's 1.0.34 (how to read its changes: `engine/CHANGES.md`; what was left out:
 `THIRD_PARTY_NOTICES.md`; the files: `engine/contract/manifest.json`).
 
@@ -15,6 +15,14 @@ Hermes gateway (one process, every profile)                 per user, ~/.hermes/
                                                ├─ engine worker (Node) per conversation lane
                                                └─ player server (loopback) for the page's emulator
 ```
+
+## Engine releases
+
+Use the [Engine API v1 specification](../../../../backend/system/README.md#hermretro-engine-api-v1).
+The host owns registration and targets in `backend/system/engine_api.py`, workflow permissions in
+`backend/system/engines.py` and scoped guidance in `backend/hermes/authoring.py`. The local Original
+ModRetro adapter runs the unmodified 1.0.35 server. `backend/broker/routing.py` selects the release for
+a worker. A new adapter must pass the same library, scope, contract and restart checks.
 
 ## Map
 
@@ -102,7 +110,7 @@ layers. Each feature's `README.md` lists its RPCs, tools, hooks and events.
 | Feature | Declares | Front door / events |
 |---|---|---|
 | `backend/hermes/` | the engine tools (`tools.py`), `pre_tool_call` (hardware approvals), `subagent_start`, `subagent_stop`, `post_compaction` (where a chat stands after a compaction, `chat_state.py`, carried by the next engine result) (`hooks.py`), the skills and the `hermretro.guide` section (`prompt.py`) | features may import `api`, `declare`, `finite_chat`, `host`, `playtesting`, `results`, `tool_args` and `workflow` (its `__all__`): `host.py` (shared helpers: data folder, profile, library, the chat's project, broker client, and for a hook `tool_result_payload` and `library_game_for`), `declare.py`; `api.py` is the one door to Hermes (with `api_chats.py`, a profile's chats, whose names it answers) |
-| `backend/toolchain/` | nothing (stdlib-only shared layer) | `install_progress`, `broker_python`, `download_bytes`, `seed_toolchain_cache`, `select_engine`, `hold_copy`, `prune_prepared_copies`, `first_run_store`, `check_game`, `player_runtime`, `provision`, `prepared_copies`, `recovery`, `progress`, `copy_lease`, `recorder` (each with `__all__`); no events |
+| `backend/toolchain/` | nothing (stdlib-only shared layer) | `install_progress`, `broker_python`, `download_bytes`, `seed_toolchain_cache`, `prepare_original`, `select_engine`, `hold_copy`, `prune_prepared_copies`, `first_run_store`, `check_game`, `player_runtime`, `provision`, `prepared_copies`, `recovery`, `progress`, `copy_lease`, `recorder` (each with `__all__`); no events |
 | `backend/setup/` | RPCs `first_run`, `status`, `plugin_setting`, `doctor`, `studio_profile`, `install`, `remove_tools`, `releases`, `page_art`, `device_software` (`rpcs.py`), `recorder` (`recorder_rpcs.py`), `reset_plan`, `reset` (`reset/rpcs.py`); tool `chromatic_studio_device_cli`; `pre_tool_call` (the CLI download's approval); `@on_studio_start` (`hooks.py`) | nothing (`__all__ = []`); no events |
 | `backend/game/` | no registrations | one game on disk: `descriptors`, `project`, `layout`, `game_card`, `release`, `play` and the rest (each with `__all__`); `file_sha256`, `game_id`, `valid_id`, `game_project_file`, `BUILD_SOURCES`, `DIRECT_PLAYER_RECEIPT`, `GIF_MAGIC`, `PNG_MAGIC`; no events |
 | `backend/library/` | RPCs `games`, `game_build_status`, `game_image`, `game_thumb`, `presentations`, `game_delete`; tools `chromatic_present_game`, `chromatic_game_info`, `chromatic_project_script`; `pre_tool_call` (the game files guard), `pre_llm_call` (a new chat's kind), `post_compaction` (`gateway/`) | `Registry`, `Access`, `brief_hint`, `opening_hint`, `BindingError`, `public_session`, `bindings`, `reset_places`, `engine_access`, `compatible_engine`, `workspace`, `project_scripts`, `read_source`, `write_source`, `remove_source`, `COMPONENT_ART_FILES`; `backend.library.gateway`: the studio RPC helpers, `DeleteError`, `InstallError`, `JobError`, `game_context`, `announce`, `delete_rpcs`, `deletion`, `game_workers`, `jobs`; `library.build_reported`, `library.game_moved`, `library.game_deleted` |
@@ -117,7 +125,7 @@ layers. Each feature's `README.md` lists its RPCs, tools, hooks and events.
 | `backend/benchmark/` | flagged page RPCs, run tracking and startup recovery | `reset_places`, `reset_refusal`, `batches_paused`, `StoreError` |
 | `backend/player/` | RPCs `player`, `skins_folder`, `captures`, `capture_image` (`rpcs.py`) | the loopback player server (`CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `capture_root`, `captures_paused`, `clips` (with `__all__`), `get_server`, `guest_url`, `screenshot_bytes`) |
 | `backend/broker/` | nothing (a separate process) | the client (`LOG_FILES`, `ensure_broker`, `try_connect`, `game_hold`, `test_build`, `attach_rom`, `discard_rom`, `page_flash_request`, `BrokerUnavailable`, `BrokerNotRunning`, `BrokerRestarting`, `OtherCopyBusy`) |
-| `backend/system/` | nothing | a shared layer, its `__all__` the modules features may import (all of them): `paths.py`, `node_discovery.py`, `engine_tree.py`, `engine_check.py`, `fingerprint.py`, `host_os.py`, `events.py`, `hermes_home.py`, `trash.py` (the system trash) and the rest |
+| `backend/system/` | nothing | a shared layer, its `__all__` the modules features may import (all of them): `paths.py`, `node_discovery.py`, `engine_api.py`, `engine_tree.py`, `engine_check.py`, `fingerprint.py`, `host_os.py`, `events.py`, `hermes_home.py`, `trash.py` (the system trash) and the rest |
 
 Both entry points collect every feature's declarations (`backend/hermes/declare.py`) in `features.py` order:
 the page's RPCs in every profile; tools, skills, hooks and the prompt section only in the `hermretro` profile. A

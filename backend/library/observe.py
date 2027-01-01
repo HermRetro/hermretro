@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from .. import runs
-from ..system import engines
+from ..system import engine_api, engines
 from ..system.safe_io import same_folder
 from . import bindings, build_record, guided, verification
 from ..game import direct_play, freshness, game_card, layout, licence, project
@@ -40,6 +40,7 @@ def observe_call(
     sources_before: str | None = None,
     direct_receipt: dict | None = None,
     build_sources: str | None = None,
+    worker_release: engine_api.Manifest | None = None,
 ) -> dict | None:
     """Record what one finished engine call means for the library. Called by the broker; ``sources_before`` is
     a build's ``source_digest`` of the project taken before it started, ``build_sources`` the digest a C build
@@ -124,6 +125,8 @@ def observe_call(
             "sha256": sha,
             "error": None,
         }
+        if worker_release:
+            build["engineRelease"] = worker_release.pin()
         if failed:
             message = structured.get("error") or structured.get("message") or "The build failed."
             build["error"] = (message if isinstance(message, str) else json.dumps(message))[:ERROR_CHARS]
@@ -141,7 +144,11 @@ def observe_call(
         if not failed and isinstance(rom, str) and sha:
             try:  # game.json's romSha256 and builtWith, for the file this build made
                 build["cartridge"] = build_record.cartridge_report(Path(root), sha)
-                build_record.record_build(Path(root), rom, sha, project.build_cli(structured))
+                if worker_release:
+                    build["artifacts"] = build_record.artifacts(
+                        Path(root), worker_release, build, structured.get("pocket")
+                    )
+                build_record.record_build(Path(root), rom, sha, project.build_cli(structured), worker_release)
             except OSError:
                 pass
         return registry.upsert(root, chat=chat, build=build)

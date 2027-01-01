@@ -6,6 +6,8 @@ the Hermes-side Setup page RPCs, tools, hooks, profile management, and factory r
 
 ## Modules
 
+- `original.py` — Stage and recheck a private copy of the pinned local Chromatic 1.0.35 release for Original ModRetro.
+  Only the listed files enter the cache. The proprietary CLI, drivers and native capture helpers stay out.
 - `provision.py` — Install the ModRetro CLI with its receipt, independently of the worker runtime.
 - `recorder.py` — Optional Mac recorder, reviewed GitHub release pins, verified staging, worker leases and removal.
 - `cli_cache.py` — Verify a standalone CLI or adopt a previously accepted one while preserving rollback copies.
@@ -26,7 +28,7 @@ the Hermes-side Setup page RPCs, tools, hooks, profile management, and factory r
 
 ## Front door
 
-`backend.toolchain`: `install_progress`, `broker_python`, `download_bytes`, `seed_toolchain_cache`, `select_engine`, `hold_copy`,
+`backend.toolchain`: `install_progress`, `broker_python`, `download_bytes`, `seed_toolchain_cache`, `prepare_original`, `select_engine`, `hold_copy`,
 `COPY_LEASE_VARIABLE`, `prune_prepared_copies`, `first_run_admission`, `first_run_needs_repair`, `save_first_run`,
 `FirstRunError`, `write_journal`, `read_journal`, `recovered_install`, `classify`, `explain`, `foreign_lock_hint`,
 `free_space`, `settled`, `lock_path`, `lock_started`, `worker_left`, `activity_mark`, and the submodules

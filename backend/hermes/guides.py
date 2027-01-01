@@ -9,7 +9,7 @@ from ..system import engines, paths
 from ..toolchain import recorder
 from ..build import modes
 from ..library import Access
-from . import authoring
+from . import authoring, chromatic
 
 
 # An authoring guide belongs to one engine. Each page added to a shared guide needs an explicit audience,
@@ -131,7 +131,7 @@ def guided_finish(text):
 def filter_view(guide, args, engine, components, mode=None):
     """Remove the host's unscoped sibling banner and index only readable pages."""
     skill = args["name"].partition(":")[2]
-    if engines.of(engine).game_plugins:
+    if engines.of(engine).release:
         # This host path is outside the game. Keep the next lookup on skill_view.
         guide.pop("skill_dir", None)
         guide["name"] = args["name"]
@@ -184,6 +184,8 @@ def filter_view(guide, args, engine, components, mode=None):
             )
         )
         content = re.sub(r"\[[^\]]*\]\(\.\./templates/[^)]*/([^/)]+)\)", r"\1", content)
+    if not engines.of(engine).studio_metadata:
+        content = chromatic.original_guide(skill, page, content)
     guide["content"] = (
         guided_finish(content) if mode == modes.GUIDED and not engines.of(engine).open_design else content
     )

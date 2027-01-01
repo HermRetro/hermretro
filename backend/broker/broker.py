@@ -234,6 +234,7 @@ class Broker:
                 sources_before=sources_before,
                 direct_receipt=direct_receipt,
                 build_sources=build_sources,
+                worker_release=lane.release,
             )
         except Exception as error:
             self.trace(event="library_record_failed", tool=tool, error=f"{type(error).__name__}: {error}"[:200])

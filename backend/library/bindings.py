@@ -158,6 +158,8 @@ def new_game_kind(pending: dict, *, creating: str | None = None) -> str:
     """Read the saved workflow independently of today's profile settings."""
     chosen = engines.recorded(pending)
     if chosen is None:
+        if "engineRelease" in pending:
+            raise BindingError("ENGINE_RELEASE_UNAVAILABLE", engines.RECOVERY)
         raise BindingError("ENGINE_UNKNOWN", "The saved engine does not match the project format.")
     # Only an explicit creation can refine the saved engine. Legacy bindings stay in their original format.
     if creating and pending.get("mode") in (modes.BUILD, modes.GUIDED) and "kind" in pending:
@@ -168,7 +170,7 @@ def new_game_kind(pending: dict, *, creating: str | None = None) -> str:
 def _reserve_source(record: dict) -> None:
     """Reserve a unique source directory in this chat. Never create it just for a question."""
     choice = engines.of(engines.recorded(record))
-    if record["mode"] == modes.BUILD and choice.native_chat and choice.format == "gbstudio":
+    if record["mode"] == modes.BUILD and choice.standalone:
         # A broker can outlive the gateway and have a different default games directory.
         root = paths.games_dir().resolve() / f"ModRetro-{uuid.uuid4().hex}"
         record["sourceWorkspace"] = str(root / "src")
@@ -180,7 +182,7 @@ def standalone_workspace(record: dict | None) -> Path | None:
         return None
     choice = engines.of(engines.recorded(record))
     value = record.get("sourceWorkspace")
-    if not choice.native_chat or choice.format != "gbstudio" or not isinstance(value, str):
+    if not choice.standalone or not isinstance(value, str):
         return None
     source = Path(value)
     if source.name != "src" or not re.fullmatch(r"ModRetro-[0-9a-f]{32}", source.parent.name):
@@ -205,6 +207,8 @@ def build_start(
             return existing
         if plan is not None and type(plan) is not bool:
             raise BindingError("INVALID", "Choose a valid game mode.")
+        kept = kept_record(data, profile, {stored})
+        selected = new_game_kind(kept) if kept else kind()
         record = {
             "mode": modes.selected(plan is True),
             "storedId": stored,
@@ -212,7 +216,7 @@ def build_start(
             "createdAt": time.time(),
             "name": _pending_name(name),
             "plan": plan is True,
-            **engines.snapshot(kind()),
+            **engines.snapshot(selected),
         }
         _reserve_source(record)
         if plan is True:
@@ -329,7 +333,11 @@ def bind(registry, identifier: str, stored: str, profile: str | None, *, replace
         mode = modes.recorded(entry, profile)
         if mode is None:
             raise BindingError("INVALID_MODE", modes.INVALID)
-        entry.setdefault("engine", new_game_kind(entry))
+        selected = new_game_kind(entry)
+        kept = kept_record(data, profile, {stored})
+        if kept and new_game_kind(kept) != selected:
+            raise BindingError("ENGINE_MISMATCH", engines.REFUSAL)
+        entry.update(engines.snapshot(selected))
         entry["mode"] = mode
         _chat_follows_session(entry)
         data["pending"].pop(stored, None)
@@ -373,15 +381,16 @@ def claim_pending(registry, identifier: str, profile: str | None, ids) -> dict |
         return project.identified_game(identifier, entry)
 
 
-def _claim_engine(entry: dict, record: dict, created: str | None) -> str:
+def _claim_engine(entry: dict, record: dict, created: str | None) -> None:
     engine = new_game_kind(record, creating=created)
     if (
         (created and created != entry["kind"])
         or engines.of(engine).format != entry["kind"]
         or entry.get("engine", engine) != engine
+        or ("engineRelease" in entry and engines.recorded(entry) != engine)
     ):
         raise BindingError("ENGINE_MISMATCH", "The project cannot be claimed by this engine.")
-    return engine
+    entry.update(engines.snapshot(engine))
 
 
 def _adopt(entry: dict, record: dict, created: str | None = None) -> None:
@@ -389,7 +398,8 @@ def _adopt(entry: dict, record: dict, created: str | None = None) -> None:
     mode = modes.recorded(record, record.get("profile"))
     if not mode or entry.get("mode", mode) != mode:
         raise BindingError("INVALID_MODE", modes.INVALID)
-    entry.update(engine=_claim_engine(entry, record, created), mode=mode)
+    _claim_engine(entry, record, created)
+    entry["mode"] = mode
     entry.setdefault("initialPlan", mode == modes.GUIDED)
     plan_stages.carry(entry, record)
     if modes.recorded(entry, record.get("profile")) != mode:
@@ -430,7 +440,7 @@ def claim_in(
         return bool(created)
     kept = kept_record(data, profile, wanted)
     if created and kept:
-        entry["engine"] = _claim_engine(entry, kept, created)
+        _claim_engine(entry, kept, created)
         entry.setdefault("mode", modes.BUILD)
     aliases = [value for value in sessions_seen if isinstance(value, str) and value and value != conversation_id]
     entry["session"] = {
@@ -481,6 +491,10 @@ def note_alias(registry, profile: str | None, conversation_id: str, session_id: 
     with registry.locked():
         data = registry.load()
         kind, _, found = _binding_in(data, profile, {conversation_id})
+        # A rotation must never turn another game's session into this game's alias.
+        other = _binding_in(data, profile, {session_id})[2]
+        if other is not None and other is not found:
+            return
         records = [
             found.get("session") if kind == "game" else found,
             kept_record(data, profile, {conversation_id, session_id}),

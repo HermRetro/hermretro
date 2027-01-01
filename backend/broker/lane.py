@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import collections
 import hashlib
-import json
 import os
 import sys
 import threading
@@ -13,7 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .. import toolchain
-from ..system import node_discovery, paths
+from ..system import engine_api, node_discovery, paths
 from ..system.errors import CodedError
 from .engine import EngineError, EngineProcess, sanitized_environment
 
@@ -26,8 +25,7 @@ RECORDING_SAVE = 30.0
 WRITE_PATH_KEYS = ("outputPath", "assetPath", "atlasPath", "recipePath", "backgroundPath", "recordingPath")
 
 
-def canonical_hash(value) -> str:
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+canonical_hash = engine_api.contract_digest
 
 
 def canonical_descriptor(root: str | None, descriptor: str) -> str | None:
@@ -45,21 +43,6 @@ def canonical_descriptor(root: str | None, descriptor: str) -> str | None:
     ):
         return resolved
     return None
-
-
-def take_build_meta(result: dict) -> tuple[dict | None, str | None]:
-    """What a ``rom_build`` result carries for the library alone, taken out of its ``_meta``: the direct player's
-    receipt and the digest of the sources a C build compiled."""
-    from .. import game
-
-    meta = result.get("_meta")
-    if not isinstance(meta, dict):
-        return None, None
-    receipt = meta.pop(game.DIRECT_PLAYER_RECEIPT, None)
-    sources = meta.pop(game.BUILD_SOURCES, None)
-    if not meta:
-        del result["_meta"]
-    return receipt, sources if isinstance(sources, str) else None
 
 
 def confirmed_selection(result: dict | None, root: str | None, descriptor: str | None) -> dict | None:
@@ -86,6 +69,7 @@ class Lane:
         self.key = hashlib.sha256("\0".join(owner).encode()).hexdigest()[:16]
         self.start_lock = threading.RLock()  # explicit project selection holds it through startup and selection
         self.engine: EngineProcess | None = None
+        self.release: engine_api.Manifest | None = None
         self.generation = 0
         self.selected_root: str | None = None
         self.selected_project_path: str | None = None
@@ -414,12 +398,16 @@ class LaneManager:
         select_bound: bool = False,
         explicit_selection: bool = False,
         allow_unselected: bool = False,
+        release: engine_api.Manifest | None = None,
     ) -> EngineProcess:
         broker = self.broker
         with lane.start_lock:
             with self.lock:
                 if self.by_owner.get(lane.owner) is not lane:
                     raise Denied("NO_LANE", "This conversation's worker was closed. Try the call again.")
+                if (lane.engine is not None or lane.release is not None) and lane.release != release:
+                    raise Denied("ENGINE_MISMATCH", "This conversation already has a different engine.")
+                lane.release = release
                 diagnostics_inflight = lane.diagnostics_inflight
             if lane.engine is not None and lane.engine.alive() and lane.engine_workspace == lane.rom_workspace:
                 if (
@@ -462,22 +450,23 @@ class LaneManager:
             lane.engine = engine
             return engine
 
+    def authoring_engine(
+        self, client: str, workspace: str | None, release: engine_api.Manifest | None
+    ) -> EngineProcess:
+        from . import routing
+
+        return routing.start(self, client, workspace, release)
+
     def _start_lane_engine(self, lane: Lane) -> EngineProcess:
         broker = self.broker
-        engine = self.new_engine("chromatic-studio", lane.rom_workspace)
-        try:
-            live, _pages = engine.list_tools()
-            if canonical_hash(live) != broker.pinned_hash:
-                raise Denied("ENGINE_PIN_MISMATCH", "Live engine contracts differ from the pinned baseline.")
-        except Exception:
-            engine.close()
-            raise
+        engine = self.authoring_engine("chromatic-studio", lane.rom_workspace, lane.release)
         lane.engine_workspace = lane.rom_workspace
         lane.generation += 1
         lane.recording_until = 0.0
         lane.preview_url = None
         broker.trace(
             event="worker_started",
+            release=lane.release.pin() if lane.release else None,
             owner_key=lane.key,
             engine_pid=engine.pid,
             engine_generation=lane.generation,

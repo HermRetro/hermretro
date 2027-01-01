@@ -9,9 +9,9 @@ from pathlib import Path
 
 from .. import toolchain
 from ..system import engines
-from . import leases
-from .engine import EngineError
-from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, confirmed_selection, take_build_meta
+from . import leases, routing
+from .engine import EngineError, take_build_meta
+from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, confirmed_selection
 from .operations_file import scene_apply_arguments
 
 HARDWARE = frozenset({"device", "setup", "flash", "play", "device_capture"})
@@ -106,6 +106,8 @@ def _guard_conversion(lane: Lane, access, delegated: bool, expected) -> None:
 def worker_options(access, contracts, tool, arguments):
     """Keep ordinary calls and private Guided builds on the same authoring profile."""
     chosen = engines.of(access.engine)
+    if not chosen.studio_metadata:
+        return arguments, {}
     arguments = chosen.worker_arguments(tool, arguments)
     meta = {"hermretro/withheld": engines.withheld(access.engine, contracts)}
     if chosen.native_chat:
@@ -299,6 +301,8 @@ class CallDispatcher:
 
             profile, conversation = lane.owner
             access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
+            if access.unavailable:
+                raise Denied("ENGINE_RELEASE_UNAVAILABLE", engines.RECOVERY)
             if reason := access.refusal("chromatic_" + tool, arguments):
                 raise Denied("REVIEW_REQUIRED", reason)
             if access.workspace and source_build:
@@ -312,7 +316,7 @@ class CallDispatcher:
             )
             if not library.workspace.project_paths(access.root, access.engine, tool, arguments):
                 raise Denied("PROJECT_PATH", "Use this game's own project, source and ROM paths.")
-            if not replay and not access.permits(tool, arguments):
+            if not replay and (not access.visible("chromatic_" + tool) or not access.permits(tool, arguments)):
                 raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
             if access.workspace and (tool == "rom_inspect" or "romPath" in arguments):
                 if tool != "rom_inspect" or delegated or lane.selected_root or lane.rom_workspace:
@@ -322,11 +326,13 @@ class CallDispatcher:
             raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
         broker.installed.guard_installed(lane, tool, kind, arguments)
         select_bound = not delegated and kind in ("read", "project-write", "runtime")
+        release = routing.resolve(broker, lane, access, tool, arguments)
         engine = broker.lanes.ensure_engine(
             lane,
             select_bound=select_bound,
             explicit_selection=tool == "project_select",
             allow_unselected=tool in PROJECT_DIAGNOSTICS,
+            release=release,
         )
         if tool == "device_capture" and not engine.has_recorder:
             raise Denied(
@@ -352,7 +358,12 @@ class CallDispatcher:
                     raise Denied("PROJECT_PATH", "Select this game before inspecting its project.")
                 arguments = {}
             arguments, meta = worker_options(access, broker.tools, tool, arguments)
-            if tool == "emulator_step" and not delegated and plan_activity.observes(access.stages, tool):
+            if (
+                tool == "emulator_step"
+                and engines.of(access.engine).studio_metadata
+                and not delegated
+                and plan_activity.observes(access.stages, tool)
+            ):
                 meta["hermretro/guided"] = True
         if tool == "emulator_step":
             from .route_file import step_arguments

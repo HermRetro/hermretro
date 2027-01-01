@@ -110,6 +110,14 @@ def draft_source(folder: Path, args: dict) -> Path | None:
 
 def project_paths(root: Path | None, engine: str, tool: str, args: dict) -> bool:
     """Discovery and single-file builds stay in this conversation's game, including deferred calls."""
+    if engines.of(engine).release:
+        for key in ("romPath", "recordingPath"):
+            if (value := args.get(key)) is None:
+                continue
+            if not root or not isinstance(value, str) or value.startswith("~"):
+                return False
+            if not allowed(root, engine, str(root / value.strip()), directory=key == "recordingPath"):
+                return False
     if tool == "project_discover" and "projectPath" in args:
         value = args["projectPath"]
         return bool(

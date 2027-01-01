@@ -5,6 +5,7 @@
     "default": "gbstudio",
     "options": {
       "gbstudio": "ModRetro",
+      "original_modretro": "Original ModRetro",
       "hermretro": "HermRetro",
       "hermretro_v2": "HermRetro V2",
       "hermretro_v3": "HermRetro V3",

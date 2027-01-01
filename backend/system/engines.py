@@ -7,12 +7,13 @@ from __future__ import annotations
 from collections.abc import Callable, Set
 from dataclasses import dataclass, replace
 
-from . import modretro
+from . import engine_api, modretro
 
 PROJECT_SELECTORS = frozenset({"project_select", "project_create", "project_create_blank"})
 
 MODRETRO = "gbstudio"
-# Persisted only when a ModRetro chat creates a C game. Never a fourth settings choice.
+ORIGINAL = "original_modretro"
+# Persisted only when a ModRetro chat creates a C game. Never a settings choice.
 MODRETRO_C = "modretro_c"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"
@@ -54,11 +55,18 @@ class Engine:
     studio_tools: frozenset[str] = frozenset()
     # Build It delivers in ordinary chat, without the playtest and build report tools.
     native_chat: bool = False
+    standalone: bool = False
+    release: engine_api.Manifest | None = None
+
     authoring_helpers: bool = False
     runtime_version: int | None = None
     route_steps: int = 8
     open_design: bool = False
     report: ReportLimits = ReportLimits()
+
+    @property
+    def studio_metadata(self) -> bool:
+        return self.release is None or "studio-metadata" in self.release.capabilities
 
     @property
     def suggest_components(self) -> bool:
@@ -88,7 +96,11 @@ def for_creation(engine: str | None, kind: str) -> str | None:
 
 
 def snapshot(engine: str) -> dict:
-    return {"engine": engine, "kind": ENGINES[engine].format}
+    choice = PROFILES[engine]
+    record = {"engine": engine, "kind": choice.format}
+    if choice.release:
+        record["engineRelease"] = choice.release.pin()
+    return record
 
 
 def recorded(record: dict) -> str | None:
@@ -98,6 +110,12 @@ def recorded(record: dict) -> str | None:
     kind = record.get("kind", "gbstudio")
     engine = record.get("engine", kind)
     if isinstance(engine, str) and engine in PROFILES and PROFILES[engine].format == kind:
+        if engine == HERMRETRO_V3 and engine_api.V3 is None:
+            return None
+        if "engineRelease" in record:
+            manifest = engine_api.CATALOG.resolve(record["engineRelease"])
+            if manifest is None or manifest != PROFILES[engine].release or manifest.project != kind:
+                return None
         return engine
     return None
 
@@ -223,6 +241,7 @@ COMPONENTS = frozenset(
     ]
 )
 UNBOUND = frozenset({"session_status", "toolchain_prepare", "toolchain_doctor", "studio_device_cli"})
+RECOVERY = "This game needs its saved engine release. Restore that exact release before continuing."
 REFUSAL = "This operation is unavailable for the selected engine. Use this game's tools and project only."
 
 
@@ -241,6 +260,11 @@ _C_HIDDEN = _HIDDEN_PATHS | {
     "rom_build.captureDebugArtifacts",
     "rom_build.colorMode",
 }
+
+
+def _v3_arguments(tool: str, args: dict) -> dict:
+    # The worker defaults to a scene inspection. V3 inspects the C source inventory.
+    return {"summary": True} if tool == "project_inspect" and not args else args
 
 
 def _v3_lacks(tool: str, options: Set[str]) -> Set[str]:
@@ -305,6 +329,7 @@ ENGINES = {
         worker_arguments=modretro.worker_arguments,
         studio_tools=frozenset({"emulator_replay"}),
         native_chat=True,
+        standalone=True,
     ),
     HERMRETRO: Engine(
         "HermRetro",
@@ -337,6 +362,32 @@ ENGINES = {
         hidden=_C_HIDDEN,
     ),
 }
+# The original worker owns GB Studio projects. The studio still manages setup and hardware.
+ENGINES[ORIGINAL] = replace(
+    ENGINES[MODRETRO],
+    name="Original ModRetro",
+    release=engine_api.ORIGINAL,
+    standalone=False,
+    tools=ENGINES[MODRETRO].tools
+    - {
+        "project_resource",
+        "graphics_grid",
+        "device",
+        "setup",
+        "flash",
+        "play",
+        "device_capture",
+        "studio_device_cli",
+        "toolchain_prepare",
+        "event_examples",
+    },
+    new_project='chromatic_project_create_blank or chromatic_project_create with template "starter"',
+    lacks=modretro.original_lacks,
+    accepts=modretro.original_accepts,
+    worker_arguments=UNCHOSEN.worker_arguments,
+    hidden=frozenset(),
+    studio_tools=frozenset(),
+)
 ENGINES[HERMRETRO_V2] = replace(
     ENGINES[HERMRETRO],
     name="HermRetro V2",
@@ -350,8 +401,10 @@ ENGINES[HERMRETRO_V2] = replace(
 ENGINES[HERMRETRO_V3] = replace(
     ENGINES[HERMRETRO_V2],
     name="HermRetro V3",
+    release=engine_api.V3,
     guide="engine-v3",
     lacks=_v3_lacks,
+    worker_arguments=_v3_arguments,
     runtime_version=3,
     route_steps=16,
     report=DETAILED_REPORT,
@@ -366,6 +419,7 @@ PROFILES = {
     MODRETRO_C: replace(
         ENGINES[MODRETRO],
         format="gbdk",
+        standalone=False,
         tools=(COMMON - modretro.EXTENSIONS - {"project_refresh"}) | {"project_discover", "graphics_grid"},
         new_project='chromatic_project_create with template "c"',
         lacks=modretro.c_lacks,
@@ -454,4 +508,7 @@ def guide(engine: str | None, name: str) -> bool:
     if not name.startswith("hermretro:"):
         return False
     skill = name.partition(":")[2]
-    return skill in SHARED_SKILLS or skill == of(engine).guide
+    chosen = of(engine)
+    if not chosen.studio_metadata and skill in ("deployment", "setup"):
+        return False
+    return skill in SHARED_SKILLS or skill == chosen.guide
