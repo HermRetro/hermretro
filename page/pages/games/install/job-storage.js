@@ -7,17 +7,23 @@ import { remember } from '#shared/storage.js'
 const STARTED = 'gameJobs'
 export const OURS = atom(null)
 
-export function jobScope() {
-  const owner = routingVisit()
+const connection = () => routingVisit().connectionId ?? 'local'
+
+export function jobDestination() {
   const active = activeWorkspace.get()
-  const workspace = active?.owner === owner && active.revision === routeRevisions.get() ? active.workspace : null
-  return JSON.stringify([owner.connectionId ?? 'local', workspace])
+  return active?.owner === routingVisit() && active.revision === routeRevisions.get() ? active : null
+}
+
+export function jobScope() {
+  const destination = jobDestination()
+  return destination && JSON.stringify([connection(), destination.workspace])
 }
 
 export function watchJobScope(registration, changed) {
-  let scope = jobScope()
+  const key = () => jobScope() ?? JSON.stringify([connection()])
+  let scope = key()
   const check = () => {
-    const current = jobScope()
+    const current = key()
     if (scope === current) return
     scope = current
     changed()
@@ -50,8 +56,13 @@ export function keep(ctx, next, admitting = false) {
 
 function scoped(entries) {
   const scope = jobScope()
-  // Older releases didn't store a scope. Continue to recover their outstanding jobs.
-  const matches = entry => !entry.scope || entry.scope === scope
+  // Until discovery completes, hold games for this connection. Only a
+  // confirmed workspace can poll or reconcile the saved requests.
+  function matches(entry) {
+    if (!entry.scope) return true
+    if (scope) return entry.scope === scope
+    try { return JSON.parse(entry.scope)[0] === connection() } catch { return false }
+  }
   if (Object.values(entries).every(matches)) return entries
   return Object.fromEntries(Object.entries(entries).filter(([, entry]) => matches(entry)))
 }

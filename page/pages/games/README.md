@@ -95,7 +95,9 @@ is asked, `plugin.hermretro.job` events (heard from `register`, for the plugin's
 page opens, and every 2 s while one runs) follow it, a failure's sentence (a `RECOVERY_NEEDED` one names where the copy
 is) is told once with `host.notify`, a job the gateway no longer knows is dropped, and the shelf is read again when one
 ends. New requests remember the connection and workspace that started them. Switching studios pauses their
-recovery until the original studio returns. With the shelf closed, pending Share transfers and player swaps use a single status read every
+recovery until the original studio returns. The first matching gateway receipt binds a legacy request.
+A chat player keeps its hold during profile discovery on the same connection, even before Studio opens.
+With the shelf closed, pending Share transfers and player swaps use a single status read every
 two seconds. Hiding the document stops that timer. Returning checks immediately if jobs are still pending.
 `install/choice.js` asks an edited game's update or go back (`needsChoice`): Keep mine changes nothing, Take theirs and
 Keep both send the change again with `choice` and the `expect` it was asked with; it closes by itself when the game's

@@ -2,7 +2,7 @@ import { prepareProfile } from './start-profile.js'
 import { host, useCallback, useEffect, useRef, useState, useValue } from '#sdk'
 import { bindingCurrent, requestAt } from '#core/binding.js'
 import { readWithin } from '#core/deadline.js'
-import { restoreWorkspace, studioWorkspace } from '#core/workspace.js'
+import { confirmWorkspace, restoreWorkspace, studioWorkspace } from '#core/workspace.js'
 import { IDLE_INTERVAL, returningStudio, toolChanges, verifiedStudio } from '#core/returning.js'
 
 import { activeVisit, routeRevisions } from '#core/routing.js'
@@ -115,6 +115,7 @@ export function useFirstRun(ctx) {
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     function ready(data) {
       confirmed = { owner, revision, route: live.current.route, data, workspace: workspace.current }
+      confirmWorkspace(confirmed)
       const arrived = Boolean(data.session && visited.current === data.session)
       publish({ data, state: 'ready', returning: arrived ? null : returningStudio(live.current), arrived })
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') readyPaused = true
@@ -180,7 +181,7 @@ export function useFirstRun(ctx) {
         }
         live.current = binding
         workspace.current = studioWorkspace(binding)
-        restoreWorkspace({ storage: ctx.storage, workspace: workspace.current }, binding)
+        restoreWorkspace({ storage: ctx.storage, workspace: workspace.current })
         const data = binding.data
         lastOperation.current = { installation: data.installation, session: data.session, operation: data.operation }
         if (!sameOperation(reconnect.current, data)) reconnect.current = null

@@ -300,6 +300,81 @@ await runScenarios([{ name: 'active player', liveQueries: ['player'], body: acti
     })
   }
 }, {
+  name: 'a chat player holds the game across profile changes without opening Studio',
+  initialStorage: { gameJobs: { savedrequest: { ...gameJobs.savedrequest,
+    scope: JSON.stringify(['local', JSON.stringify(['local', 'hermretro', 'home', 'verified'])]) } } },
+  liveQueries: ['player'],
+  async body({ act, answered, buildScenario, check, emit, intervals, mount, scenario, settle, until }) {
+    const saved = scenario.storage.gameJobs
+    buildScenario()
+    scenario.storage.gameJobs = saved
+    const game = { id, title: 'Comet Drift', state: 'ready', webExport: true, rom: { sha256: 'a'.repeat(64), size: 32768 } }
+    scenario.firstRun = { ...scenario.firstRun, installation: 'home', profile_state: 'owned' }
+    scenario.gameBuildStatus = answered({ ok: true, game })
+    let opens = 0
+    scenario.byMethod['plugin.hermretro.player'] = () => {
+      opens++
+      return { url: 'http://127.0.0.1:4567/tok/game/index.html', romSha256: game.rom.sha256 }
+    }
+    const reads = []
+    const job = { id: 'savedrequest', game: id, kind: 'update', state: 'running' }
+    scenario.byMethod['plugin.hermretro.game_jobs'] = params => {
+      reads.push(params.ids)
+      return { ok: true, jobs: [{ ...job }] }
+    }
+    const poll = () => act(async () => intervals.find(item => item.ms === 2000).fn())
+    await act(async () => emit({ type: 'tool.complete', session_id: 'other', payload: {
+      tool_id: 'present', name: 'chromatic_present_game', args: {},
+      result: { ok: true, studio: { gameId: id, title: game.title, presentedAt: 1 } }
+    } }))
+    await settle()
+    const side = await mount({ render: scenario.workspaces[0].options.render })
+    await settle()
+    assert.equal(opens, 0)
+    await poll()
+    await act(async () => { scenario.appProfile = 'writing' })
+    await settle()
+    check('a cold chat open and a new profile on this connection both keep the same hold', () => {
+      assert.equal(opens, 0)
+      assert.deepEqual(reads, [['savedrequest']])
+    })
+    await poll()
+    assert.equal(opens, 0)
+    job.state = 'succeeded'
+    await poll()
+    await until('chat player opens after the update', () => side.node.querySelector('iframe'))
+    assert.equal(opens, 1)
+    assert.deepEqual(scenario.storage.gameJobs, {})
+  }
+}, {
+  name: 'a confirmed legacy choice stays with the studio that reported it',
+  initialStorage: { gameJobs: { savedrequest: gameJobs.savedrequest } },
+  async body({ act, check, intervals, scenario }) {
+    const job = { id: 'savedrequest', game: id, kind: 'update', state: 'needsChoice' }
+    const timer = () => intervals.find(item => item.ms === 2000)
+    let reads = 0
+    scenario.firstRun = { ...scenario.firstRun, installation: 'home', profile_state: 'owned' }
+    scenario.byMethod['plugin.hermretro.game_jobs'] = () => {
+      reads++
+      return { ok: true, jobs: scenario.connectionId ? [] : [job] }
+    }
+    const initial = timer()
+    await act(async () => initial.fn())
+    const saved = scenario.storage.gameJobs.savedrequest
+    assert.deepEqual(JSON.parse(saved.scope), ['local', JSON.stringify(['local', 'hermretro', 'home', 'verified'])])
+    await act(async () => { scenario.connectionId = 'elsewhere' })
+    await act(async () => initial.fn())
+    check('an empty list from a different connection cannot discard the original choice', () => {
+      assert.equal(reads, 1)
+      assert.equal(timer(), undefined)
+      assert.deepEqual(scenario.storage.gameJobs.savedrequest, saved)
+    })
+    await act(async () => { scenario.connectionId = null })
+    await act(async () => timer().fn())
+    assert.equal(reads, 2)
+    assert.deepEqual(scenario.storage.gameJobs.savedrequest, saved)
+  }
+}, {
   name: 'reopen on Emulator during a pending update',
   initialStorage: { gameJobs },
   liveQueries: ['player'],

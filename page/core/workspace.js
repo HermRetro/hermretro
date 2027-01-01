@@ -16,15 +16,18 @@ export function workspaceKey(ctx, name) {
   return ctx.workspace ? name + ':' + ctx.workspace : name
 }
 
-// Previous versions had one unscoped selection and idea. Claim them only at a known destination.
-export function restoreWorkspace(ctx, binding) {
-  if (binding) {
-    const { owner, revision } = binding
-    const previous = activeWorkspace.get()
-    if (previous?.owner !== owner || previous.revision !== revision || previous.workspace !== ctx.workspace) {
-      activeWorkspace.set({ owner, revision, workspace: ctx.workspace })
-    }
+export function confirmWorkspace(binding) {
+  const { owner, revision, route, data } = binding
+  if (!data?.studio_route || data.state !== 'ready') return
+  const workspace = studioWorkspace(binding)
+  const previous = activeWorkspace.get()
+  if (previous?.owner !== owner || previous.revision !== revision || previous.workspace !== workspace || previous.route !== route) {
+    activeWorkspace.set({ owner, revision, route, workspace })
   }
+}
+
+// Previous versions had one unscoped selection and idea. Claim them only at a known destination.
+export function restoreWorkspace(ctx) {
   if (!ctx.workspace) return
   for (const name of ['buildSelected', 'buildNewGame']) {
     const legacy = stored(ctx, name)

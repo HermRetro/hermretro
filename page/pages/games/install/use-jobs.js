@@ -54,11 +54,13 @@ export function watchJobs(ctx) {
     .filter(([id, entry]) => !SENDING.has(id) && (swaps.has(id) || sharing(entry.method)))
     .map(([id]) => id)
   const update = watchPendingJobs(ctx, registration, pending,
-    ids => callStudioOnly(RPC_GAME_JOBS, { ids }),
     (id, job) => job ? record(ctx, job) : lostSwap(ctx, id))
   registration.add(OURS.listen(update))
   watchJobScope(registration, () => {
-    for (const id of swaps.keys()) endSwap(id, true)
+    const local = localJobs(ctx)
+    for (const id of swaps.keys()) {
+      if (!local[id]) endSwap(id, true)
+    }
     history = jobHistory()
     JOBS.set({})
     SHELF_JOBS.set({})
@@ -83,8 +85,15 @@ export function watchJobs(ctx) {
 }
 
 function record(ctx, job) {
-  const entry = started(ctx)[job.id]
-  if (entry?.scope && entry.scope !== jobScope()) return
+  const requests = started(ctx)
+  const entry = requests[job.id]
+  if (entry) {
+    const scope = jobScope()
+    if (!scope || (entry.scope && entry.scope !== scope)) return
+    // A positive receipt identifies the studio that owns an older request,
+    // including a choice that must survive leaving and reopening the shelf.
+    if (!entry.scope) keep(ctx, { ...requests, [job.id]: { ...entry, scope } })
+  }
   const before = JOBS.get()[job.id]
 
   const next = history.record(JOBS.get(), job, job.state === 'needsChoice' && entry)
@@ -333,7 +342,7 @@ export function useJobs(ctx, viaProfile, games) {
   })
 
   useEffect(() => {
-    if (!reader || visit !== routingVisit() || scope !== jobScope() || known.data?.ok !== true || !Array.isArray(known.data.jobs)) {
+    if (!reader || !scope || visit !== routingVisit() || scope !== jobScope() || known.data?.ok !== true || !Array.isArray(known.data.jobs)) {
       return
     }
 
