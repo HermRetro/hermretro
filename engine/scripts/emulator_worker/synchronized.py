@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .protocol import MAX_V3_CHECK_STEPS, RequestValidationError, bounded_integer
+from .protocol import MAX_V3_CHECK_STEPS, MAX_V3_STEP_FIELDS, RequestValidationError, bounded_integer
 from .watch import StepWatch, create_pyboy, png_sample, read_probe
 
 # The converter budgets game ticks. Limit extra video frames for initialization
@@ -39,8 +39,8 @@ def prepare(worker, params):
             raise RequestValidationError("Each synchronized step needs inputs and probes")
         plan = worker.step_inputs({"inputs": step["inputs"]})
         probes = step["probes"]
-        if not isinstance(probes, list) or not 1 <= len(probes) <= 8:
-            raise RequestValidationError("Use one to eight values per step")
+        if not isinstance(probes, list) or not 1 <= len(probes) <= MAX_V3_STEP_FIELDS:
+            raise RequestValidationError(f"Use 1 to {MAX_V3_STEP_FIELDS} values per step")
         expected = step.get("expect")
         if "expect" in step:
             if not isinstance(expected, list) or len(expected) != len(probes):

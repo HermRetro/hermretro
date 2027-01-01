@@ -104,6 +104,7 @@ extern int16_t checkpoint_x, checkpoint_y;
 void hr_move(hr_actor_t *a) BANKED;
 uint8_t hr_terrain_clear(int16_t x, int16_t y, uint8_t w, uint8_t h) BANKED;
 uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED;
+uint8_t hr_begin_push(hr_actor_t *box, int8_t dx, int8_t dy) BANKED;
 uint8_t hr_slide(hr_actor_t *a, int16_t dx, int16_t dy) BANKED;
 #ifdef HR_HAS_PLATFORM
 void hr_carry_rider(hr_actor_t *a, int16_t x, int16_t y) BANKED;

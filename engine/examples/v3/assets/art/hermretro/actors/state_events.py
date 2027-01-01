@@ -73,7 +73,7 @@ class Motion:
 
     def compile(self, out, plan):
         player = self.game.actors.player
-        action_pose = player and (selection(player, "blank") or selection(player, "knockback"))
+        action_pose = player and any(selection(player, pose) for pose in ("blank", "knockback", "push"))
         if not self.events and not self.enabled and not action_pose:
             return
         if not player:

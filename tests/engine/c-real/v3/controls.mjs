@@ -130,3 +130,14 @@ g.test("gate","right:20").expect(cell=0,visits=0).then("a:4 right:16",cell=1,vis
 g.build()`,
   );
 });
+
+test("sixteen synchronized fields are read on the same tick", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+values={f"flag{i}":i for i in range(16)}
+g=Game(**values)
+g.check("all","-:2",sync=True,**values)
+g.build()`,
+  );
+});

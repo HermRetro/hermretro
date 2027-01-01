@@ -130,3 +130,34 @@ g.test("climb","up:8",sync=True).expect(on_ladder=1,hero={"vy":-48}).then(
 g.build()`,
   );
 });
+
+test("flat grid push counts held ticks and starts again after release", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(pushes=0)
+g.player(at=(16,32),controller="grid",speed=2).ability("push",delay=3)
+g.crate("chest",at=(24,32))
+g.motion.on("pushStart","++pushes")
+g.test("delay","right:2",sync=True).expect(pushes=1,actors={"chest":{"x":24}},motion={"push_wait":1}).then(
+    "-:1 right:3",pushes=2,hero={"x":16},motion={"push_wait":0}).then(
+    "right:4",pushes=2,hero={"x":24},actors={"chest":{"x":32}})
+g.build()`,
+  );
+});
+
+test("a zero-delay push displays its clip until release without movement callbacks", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.sprite("rest",["11111111"]*8)
+g.sprite("lean",["22222222"]*8)
+p=g.player(at=(16,32),sprite="rest").ability("push")
+p.animation("idle","rest").animation("push","lean")
+g.crate("chest",at=(24,32))
+g.test("pose","right:2",sync=True).expect(hero={"clip":2},actors={"chest":{"x":28}}).then(
+    "-:2",hero={"clip":1})
+g.build()`,
+  );
+});

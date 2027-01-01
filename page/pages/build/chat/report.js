@@ -36,8 +36,8 @@ export function normalizeReport(value) {
     return null
   }
 
-  const title = line(value.title, 60)
-  const summary = line(value.summary, 400)
+  const title = line(value.title, 80)
+  const summary = line(value.summary, 512)
 
   if (!title && !summary) {
     return null

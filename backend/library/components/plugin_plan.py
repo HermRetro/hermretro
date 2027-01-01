@@ -1,8 +1,8 @@
 """Plan a game-owned dependency graph, without changing the game or the personal library."""
 
 from .packages import MAX_PACKAGES, ROOT, compatible, plugin_id, selector, starter, validate
-from .plugin_contract import check_locked, contract, state_bytes, tree_hash
-from .upgrade import impact
+from .plugin_contract import check_locked, contract, state_bytes, tile_limits, tree_hash
+from .upgrade import impact, retained_settings
 
 
 def unmodified(catalog, name, files):
@@ -46,8 +46,9 @@ class PluginPlan:
         self._incoming = {}
         self._stack = []
 
-    def check(self, locked):
+    def check(self, locked, *, target=None, scenery=False):
         """Validate exactly what this game holds. Never fetch a missing file from a library."""
+        settings = {}
 
         def local(name, _wanted):
             files = self.catalog.project(name)
@@ -55,11 +56,12 @@ class PluginPlan:
                 raise ValueError(f"{name} is missing from the project or its lock. Restore it before building.")
             meta = validate(name, files)
             check_locked(meta, files, locked[name])
+            settings[name] = locked[name]["settings"]
             return meta
 
-        return self._resolve(locked, local, locked=locked)
+        return self._resolve(locked, local, settings=settings, target=target, scenery=scenery)
 
-    def prepare(self, names, *, locked=None, target=None, events=None):
+    def prepare(self, names, *, locked=None, target=None, scenery=False, events=None):
         choices, meter = requests(names, events)
         if meter:
             calls = {"api:g.controls", "api:g.call", "api:g.ui.meter", "api:g.plugin_checks"}
@@ -104,11 +106,11 @@ class PluginPlan:
                     raise ValueError(f"{name} needs {spec}.")
         locked = locked or {}
         if locked or target:
-            self._activation(locked, target, replaced, result)
+            self._activation(locked, target, scenery, replaced, result)
         result.update(impact(replaced, self._selected, locked, self._incoming))
         return result
 
-    def _activation(self, locked, target, replaced, result):
+    def _activation(self, locked, target, scenery, replaced, result):
         """Installing a dormant alternative is legal. Replacing a live dependency must keep working."""
         settings = {}
 
@@ -122,26 +124,22 @@ class PluginPlan:
                     incoming = self._incoming[name]
                     if name not in replaced or isinstance(record, dict) and record.get("sha256") == tree_hash(incoming):
                         check_locked(candidate, incoming, record)
-                        settings[name] = record
+                        settings[name] = record["settings"]
                     else:
                         before = replaced[name]
                         check_locked(before, self.catalog.project(name), record)
-                        if before.get("settings") == candidate.get("settings"):
-                            settings[name] = record
+                        settings[name] = retained_settings(before, candidate, record["settings"])
                 return candidate
             files = self.catalog.project(name)
             if not files or name not in locked:
                 raise ValueError(f"Restore active dependency {name} before replacing it.")
             meta = validate(name, files)
             check_locked(meta, files, record)
-            settings[name] = record
+            settings[name] = record["settings"]
             return meta
 
         def combined(names):
-            check = PluginPlan(self.catalog)._resolve(names, local, locked=settings)
-            if target and target not in check.get("targets", contract()["targets"]):
-                raise ValueError(f"The proposed plugins do not support the game's {target} target.")
-            return check
+            return PluginPlan(self.catalog)._resolve(names, local, settings=settings, target=target, scenery=scenery)
 
         if replaced.keys() & locked.keys():
             combined(locked)
@@ -168,7 +166,7 @@ class PluginPlan:
         if not compatible(self._selected[name]["version"], wanted):
             raise ValueError(f"{name} needs {wanted}. Preview a matching explicit version.")
 
-    def _resolve(self, names, get, *, locked=None):
+    def _resolve(self, names, get, *, settings=None, target=None, scenery=False):
         for name in names:
             self._visit(get, name)
         claims, symbols, cost = {}, {}, {}
@@ -200,11 +198,14 @@ class PluginPlan:
             for resource, size in meta.get("cost", {}).items():
                 cost[resource] = cost.get(resource, 0) + size
             if meta.get("state"):
-                compiled = locked[name]["settings"] if locked is not None and name in locked else None
+                compiled = settings.get(name) if settings is not None else None
                 cost["wram"] = cost.get("wram", 0) + state_bytes(meta, compiled)
+        if target and target not in targets:
+            raise ValueError(f"The proposed plugins do not support the game's {target} target.")
+        limits = tile_limits([target] if target else targets, scenery=target is None or scenery)
         for resource, total in cost.items():
-            if total > rules["limits"][resource]:
-                raise ValueError(f"Declared {resource} cost {total} exceeds {rules['limits'][resource]}.")
+            if total > limits[resource]:
+                raise ValueError(f"Declared {resource} cost {total} exceeds {limits[resource]}.")
         result = {"plugins": {name: meta["version"] for name, meta in self._selected.items()}}
         if cost:
             result["declared"] = cost

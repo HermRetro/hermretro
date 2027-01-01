@@ -235,3 +235,16 @@ g.test("separate","a+b:1 -:5 a+b:1",sync=True).expect(
 g.build()`,
   );
 });
+
+test("lethal melee damage retries without input and Start still restarts", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.player(at=(16,32),health=1,auto_retry=True)
+g.enemy("guard",at=(32,32),behavior="still").attack("melee",reach=16,telegraph=0)
+g.test("retry","-:65",sync=True).expect(retries=1,lost=0,hero={"health":1}).then(
+    "start:1 -:3",retries=0,lost=0,hero={"health":1})
+g.build()`,
+  );
+});

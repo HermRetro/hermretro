@@ -7,7 +7,7 @@ from .. import source_files
 from . import art_kits, plugin_events, recipes
 from .guidance import INDEX
 from .packages import MAX_PACKAGES, PackageNotFound, encode, plugin_id, selector, validate
-from .plugin_contract import contract
+from .plugin_contract import contract, tile_limits
 from .plugin_plan import PluginPlan, paths, unmodified
 
 
@@ -25,12 +25,24 @@ def _names(names):
     return list(dict.fromkeys(names))
 
 
+def _uses_scenery(index):
+    # Only recognize the converter's two-bank layout. The game index cannot
+    # supply arbitrary resource ceilings.
+    limits = index
+    for key in ("manual", "api:game", "limits"):
+        if not isinstance(limits, dict):
+            return False
+        limits = limits.get(key)
+    return isinstance(limits, dict) and limits.get("tiles") == tile_limits(["gbc"], scenery=True)["tiles"]
+
+
 class GamePlugins:
     def __init__(self, catalog, authorize):
         self.catalog = catalog
         self.root = catalog.root
         self.authorize = authorize
         self.target = None
+        self.scenery = False
 
     def active(self):
         try:
@@ -49,6 +61,7 @@ class GamePlugins:
         profile = index.get("profile")
         if isinstance(profile, dict) and profile.get("target") in contract()["targets"]:
             self.target = profile["target"]
+            self.scenery = self.target == "gbc" and _uses_scenery(index)
         key = "assets/plugins.lock.json"
         locked = index.get("inputs", {}).get(key)
         try:
@@ -75,7 +88,7 @@ class GamePlugins:
     def install(self, names, *, preview, events=None):
         plan = PluginPlan(self.catalog)
         active = self.active()
-        result = plan.prepare(names, locked=active, target=self.target, events=events)
+        result = plan.prepare(names, locked=active, target=self.target, scenery=self.scenery, events=events)
         if preview:
             return {**result, "files": sorted(plan.after), "retired": sorted(plan.before.keys() - plan.after.keys())}
         return {**result, "changed": _apply(self.root, plan.before, plan.after, self.authorize)}
@@ -148,7 +161,8 @@ def project_action(catalog, action, args, authorize):
     if action == "list":
         return {"available": catalog.installed(), "active": list(game.active())}
     if action == "validate" and "names" not in args:
-        return PluginPlan(catalog).check(game.active())
+        active = game.active()
+        return PluginPlan(catalog).check(active, target=game.target, scenery=game.scenery)
     if action in ("add", "validate"):
         names = _names(args["names"])
         if kit := next((name for name in names if name in art_kits.SUMMARIES), None):

@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 7f344e796822eb5c46bdc31471fa91cca99742dda371480286229e7a6a5ccc83
- * body: sha256 86b5612f88449f06568338c7cd86d4a70be3a20039c4269c09ff71eb9b3361b7
+ * sources: sha256 03ba5ad3516f0f86ad2927ebb389973629ac614b907023428d828cda44c5106f
+ * body: sha256 4e1cc9f4eef2990c843491651927ee2f7422781c8df702ab1cfcb99855463a72
  */
 import{atom as Se,Button as H,Codicon as P,CopyButton as Cc,Dialog as vt,DialogContent as wt,DialogFooter as $t,DialogHeader as pt,DialogTitle as mt,host as F,Input as Nc,ListRow as ib,MessageTextContent as Ia,
 PALETTE_AREA as ab,randomUuid as ur,ROUTES_AREA as Tf,SandboxedFrame as lb,ScrollArea as RO,SegmentedControl as cb,SIDEBAR_NAV_AREA as ub,Tip as Pt,ToolsetConfigPanel as db,useQuery as Ie,useQueryClient as We,
@@ -510,7 +510,7 @@ ot save update progress."}}if(l&&l!==ge())return{kind:"partial",error:"The activ
 offer??c?.offer,C=E.length>0,M=v.external??sm(B,S.sha??c?.sha,c?c.expected:s);return b({result:"updated",restart:C,gateways:E,processes:k,at:Date.now(),...M}),{kind:"updated",restart:C}}async function kl({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await Xv({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??De,process:d.process}:{kind:"failed",error:d.error}}var cm="0.28.2:7f344e796822eb5c46bdc31471fa91cca99742dda371480286229e7a6a5ccc83";async function ew(e,t,n){let r=ge(),o=await js(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??De,process:d.process}:{kind:"failed",error:d.error}}var cm="0.28.2:03ba5ad3516f0f86ad2927ebb389973629ac614b907023428d828cda44c5106f";async function ew(e,t,n){let r=ge(),o=await js(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 De?await js({profile:De},r):null;if(n&&e.profile!==De&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([pu(o),s&&pu(s),a&&wl(o)]);if(r!==ge())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,De]),a){if(!u)return{restartFor:"manager"};if(im(t,u)){let h=Jv(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let b=h?.plugin;if(!h?.
@@ -997,7 +997,7 @@ let o=Re.get()[e];o?.delivering===t&&(F.notify({kind:"error",message:r}),!(o.ope
 0,-1),busy:!1,activity:null,turnStartedAt:null})))}var PR=new Set(["added","changed","removed"]),MR=new Set(["passed","failed","not run","blocked","needs review"]),TR=100,IR=9,DR=160,Tl=320;function Hn(e,t){let n=typeof e=="string"?e.trim():"";return n?
 n.length<=t?n:Array.from(n.slice(0,2*t)).slice(0,t).join(""):null}var la=(e,t,n)=>Array.isArray(e)?e.map(r=>Hn(r,n)).filter(Boolean).slice(0,t):[];function zm(e,t,n=null){let r=Hn(e,DR);return r?{reason:r,
 notVerified:la(t,8,300),notCurrent:Hn(n,300)}:null}function jm(...e){let t=e.filter(Boolean);return t.length?{reason:t[0].reason,notVerified:[...new Set(t.flatMap(n=>n.notVerified))],notCurrent:t.find(
-n=>n.notCurrent)?.notCurrent??null}:null}function qm(e){if(!e||typeof e!="object")return null;let t=Hn(e.title,60),n=Hn(e.summary,400);if(!t&&!n)return null;let r=(Array.isArray(e.checks)?e.checks:[]).
+n=>n.notCurrent)?.notCurrent??null}:null}function qm(e){if(!e||typeof e!="object")return null;let t=Hn(e.title,80),n=Hn(e.summary,512);if(!t&&!n)return null;let r=(Array.isArray(e.checks)?e.checks:[]).
 map(o=>({id:Hn(o?.id,IR),text:Hn(o?.text,100),result:MR.has(o?.result)?o.result:"not run"})).filter(o=>o.id&&o.text).slice(0,TR);return{title:t,summary:n,changes:(Array.isArray(e.changes)?e.changes:[]).
 map(o=>({kind:PR.has(o?.kind)?o.kind:"changed",text:Hn(o?.text,Tl),asset:Hn(o?.asset,4096)})).filter(o=>o.text).slice(0,8),questions:(Array.isArray(e.questions)?e.questions:[]).slice(0,6).map(o=>({check:Hn(
 o?.check,Tl),question:Hn(o?.question,140),works:Hn(o?.works,32),issues:la(o?.issues,2,32)})).filter(o=>o.check&&o.question&&o.works&&o.issues.length),tested:la(e.tested,8,Tl),untested:la(e.untested,6,

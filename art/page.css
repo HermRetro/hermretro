@@ -3,7 +3,7 @@
  * Source: page/ (non-critical page and area CSS). Rebuild: node tools/bundle/bundle.mjs
  * Served by the backend (page_art) once per session so desktop/plugin.js stays well under the install-scanner cap.
  * build: esbuild 0.28.2
- * sources: sha256 7f344e796822eb5c46bdc31471fa91cca99742dda371480286229e7a6a5ccc83
+ * sources: sha256 03ba5ad3516f0f86ad2927ebb389973629ac614b907023428d828cda44c5106f
  * body: sha256 883041a764affc762d75e3981fd8a0fd37f4f5f34bbf436a00159a3f13fa147e
  */
 .cs-opt-gear{align-items:center;appearance:none;background:transparent;border:0;box-shadow:inset 0 0 0 1px var(--ui-stroke-secondary);color:var(--ui-text-tertiary);cursor:pointer;display:inline-flex;font:700

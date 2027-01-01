@@ -19,6 +19,10 @@ void hr_cancel_reset(void) BANKED {
 #endif
 
 void hr_commit_reset(void) BANKED {
+    /* Attacks and status damage may resolve on either side of contact. */
+#if HR_AUTO_RETRY
+    if (lost) hr_retry();
+#endif
     uint8_t action = requested;
     if (action == PLAYING) return;
 #if hrp_transition_retries
@@ -201,9 +205,6 @@ void HR(after_collision)(void) BANKED {
 #endif
 #ifdef HR_ZONES
     if (!lost && !won) update_zone();
-#endif
-#if HR_AUTO_RETRY
-    if (lost) hr_retry();
 #endif
 #endif
 }

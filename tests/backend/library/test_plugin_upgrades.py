@@ -129,3 +129,56 @@ class PluginUpgrades(ComponentCase):
                 data = {**self.base, "state": {"count": "u8", "also": {"type": "u8", **spec}}}
                 self.published.write_text(json.dumps(data))
                 self.call("save", "two", name="local.wind", ok=False)
+
+    def test_unrelated_setting_preserves_configured_array_size_and_save_identity(self):
+        settings = {"capacity": {"default": 4, "minimum": 1, "maximum": 32}}
+        state = {"count": "u8", "items": {"type": "u16", "count": "capacity"}}
+        self.call("add", names=self.publish("1.0.0", state=state, settings=settings))
+        self.make.write_text('from hermretro import Game\nGame().use("local.wind",capacity=8).build()\n')
+        result = self.convert()
+        self.assertTrue(result["ok"], result)
+        new = self.publish(state=state, settings={**settings, "rate": {"default": 1}})
+        preview = self.call("validate", names=new)
+        self.assertEqual(preview["saveChanges"]["local.wind"], {"kept": ["count", "items"]})
+        self.assertEqual(preview["combinedDeclared"]["wram"], 17)
+        changed = self.publish("3.0.0", state=state, settings={"capacity": {"default": 5}})
+        review = self.call("validate", names=changed)
+        self.assertEqual(review["saveChanges"]["local.wind"], {"kept": ["count"], "review": ["items"]})
+        self.call("add", names=new)
+        result = self.convert(*preview["afterReview"])
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(self.call("validate")["declared"]["wram"], 17)
+
+    def test_gbc_plugins_can_use_both_sprite_banks_individually_or_together(self):
+        self.install(cost={"sprite_tiles": 160}, targets=["gbc"])
+        self.assertEqual(self.call("validate")["declared"]["sprite_tiles"], 160)
+        self.call("add", "two", names=["new:local.sun"])
+        sun = self.published.parent.parent / "local.sun/plugin.json"
+        sun.write_text(json.dumps({**json.loads(sun.read_text()), "cost": {"sprite_tiles": 80}}))
+        self.call("save", "two", name="local.sun")
+        self.assertEqual(self.call("validate", names=["local.sun"])["combinedDeclared"]["sprite_tiles"], 240)
+        heavy = self.publish(cost={"sprite_tiles": 180})
+        self.call("validate", names=[*heavy, "local.sun"], ok=False)
+
+    def test_active_replacement_respects_both_single_bank_targets(self):
+        self.install()
+        spec = self.publish(cost={"sprite_tiles": 160})
+        for target in ("compatible", "dmg"):
+            with self.subTest(target=target):
+                self.make.write_text(f'from hermretro import Game\nGame(target="{target}").use("local.wind").build()\n')
+                result = self.convert()
+                self.assertTrue(result["ok"], result)
+                self.call("validate", names=spec, ok=False)
+                self.call("validate")
+
+    def test_only_gbc_scenery_unlocks_the_second_background_bank(self):
+        self.install()
+        spec = self.publish(cost={"tiles": 300})
+        self.call("validate", names=spec, ok=False)
+        self.make.write_text(
+            'from hermretro import Game\ng=Game().use("local.wind")\n'
+            'g.background("bay",g.canvas(),local=True)\ng.build()\n'
+        )
+        result = self.convert()
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(self.call("validate", names=spec)["combinedDeclared"]["tiles"], 300)

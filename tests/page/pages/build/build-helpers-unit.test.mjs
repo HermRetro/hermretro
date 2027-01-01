@@ -186,6 +186,16 @@ await (async () => {
 await (async () => {
   const { mergeUnfinished, normalizeReport, normalizeUnfinished, reportLines } = await import('#pages/build/chat/report.js')
 
+  test('a V3 report keeps its full title and summary through the last Unicode character', () => {
+    const title = 't'.repeat(79) + '🧭'
+    const summary = 's'.repeat(511) + '🧭'
+    for (const extra of ['', 'x']) {
+      const report = normalizeReport({ title: title + extra, summary: summary + extra })
+      assert.equal(report.title, title)
+      assert.equal(report.summary, summary)
+    }
+  })
+
   test('the full server allowance for changes, results and linked questions survives the card', () => {
     const text = 'x'.repeat(319) + '🧭'
     const tested = Array(8).fill(text)

@@ -43,8 +43,8 @@ static uint8_t player_clip(void) {
 #ifdef HR_CLIP_FLOAT
     if (HR_POSE_ACTIVE(FLOAT, hr_controls.floating)) return HR_CLIP_FLOAT;
 #endif
-#if defined(HR_CLIP_PUSH) && (HR_HAS_PUSH_DELAY || defined(HR_STUDIO_POSES))
-    if (HR_POSE_ACTIVE(PUSH, hr_controls.push_held)) return HR_CLIP_PUSH;
+#ifdef HR_CLIP_PUSH
+    if (HR_POSE_ACTIVE(PUSH, hr_motion_push)) return HR_CLIP_PUSH;
 #endif
 #ifdef HR_CLIP_SLIDE
     if (HR_POSE_ACTIVE(WALL, sliding)) return HR_CLIP_SLIDE;

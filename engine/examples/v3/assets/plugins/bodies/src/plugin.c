@@ -115,10 +115,9 @@ uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
 }
 
 #if defined(HR_HAS_CRATE) && defined(HR_PLAYER)
-/* A push moves one pixel at a time. Only the leading edge can enter a
-   new solid tile. Teleports and drops still need hr_clear's full scan. */
-static uint8_t push(hr_actor_t *box, int8_t dx, int8_t dy) {
-    if (!(abilities & ABILITY_PUSH)) return 0;
+/* Share the contact edge and countdown across pixel and whole-cell moves. */
+#if HR_HAS_PUSH_DELAY || defined(HR_MOTION_EVENTS)
+uint8_t hr_begin_push(hr_actor_t *box, int8_t dx, int8_t dy) BANKED {
 #ifdef HR_MOTION_EVENTS
     hr_motion_push = 1;
 #endif
@@ -136,6 +135,21 @@ static uint8_t push(hr_actor_t *box, int8_t dx, int8_t dy) {
         return 0;
     }
     hr_controls.push_held = 1;
+#else
+    (void)box;
+    (void)dx;
+    (void)dy;
+#endif
+    return 1;
+}
+#endif
+
+/* A push moves one pixel at a time. Only the leading edge can enter a
+   new solid tile. Teleports and drops still need hr_clear's full scan. */
+static uint8_t push(hr_actor_t *box, int8_t dx, int8_t dy) {
+    if (!(abilities & ABILITY_PUSH)) return 0;
+#if HR_HAS_PUSH_DELAY || defined(HR_MOTION_EVENTS)
+    if (!hr_begin_push(box, dx, dy)) return 0;
 #endif
     if (dx) {
         if (wall(box, dx > 0 ? box->x + box->w : box->x - 1)) return 0;

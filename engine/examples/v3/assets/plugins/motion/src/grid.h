@@ -30,7 +30,11 @@ static uint8_t grid_step(int8_t dx, int8_t dy) {
 #endif
     int16_t end_x = lead->x + grid_delta(dx, hr_controls.grid_left);
     int16_t end_y = lead->y + grid_delta(dy, hr_controls.grid_left);
-    if (!hr_clear(lead, end_x, end_y)) {
+    if (
+#if defined(HR_HAS_CRATE) && (HR_HAS_PUSH_DELAY || defined(HR_MOTION_EVENTS))
+        (lead != &hero && !hr_begin_push(lead, dx, dy)) ||
+#endif
+        !hr_clear(lead, end_x, end_y)) {
         hero.vx = hero.vy = 0;
         hero.hits = dx < 0 ? HR_LEFT : dx > 0 ? HR_RIGHT : dy < 0 ? HR_CEILING : HR_FLOOR;
         return 1;

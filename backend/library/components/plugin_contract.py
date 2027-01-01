@@ -20,6 +20,16 @@ def contract():
     return json.loads(source_files.read(paths.PLUGIN_ROOT / API, 8192))
 
 
+def tile_limits(targets, *, scenery):
+    """The second GBC background bank is available only with room scenery."""
+    limits = contract()["limits"].copy()
+    if "gbc" in targets:
+        limits["sprite_tiles"] *= 2
+        if scenery:
+            limits["tiles"] *= 2
+    return limits
+
+
 def tree_hash(files):
     """Same path order and byte framing as the portable compiler's lock."""
     digest = sha256()
@@ -88,7 +98,7 @@ def state_bytes(meta, compiled=None, *, saved=None):
             setting = meta.get("settings", {}).get(count)
             if not setting or setting.get("type", "integer") != "integer":
                 raise ValueError(f"{label}.count needs an integer setting.")
-            count = setting["default"] if compiled is None else compiled[count]
+            count = (compiled or {}).get(count, setting["default"])
         total += rules["width"][kind] * _number(count, 1, rules["limits"]["wram"], label + ".count")
         slot = (version, field)
         if "save_as" in spec:
@@ -142,10 +152,13 @@ def check_metadata(meta):
                     raise ValueError(f"{name}.{label}: use a byte list or a file like assets/tiles.bin.")
     state_bytes(meta)
     plugin_events.signatures(meta, rules["event"], C_NAME)
+    # A library package can run on any of its supported targets. Activation
+    # checks the combined cost against the game's specific bank layout.
+    limits = tile_limits(meta.get("targets", rules["targets"]), scenery=True)
     for resource, value in meta.get("cost", {}).items():
-        if resource not in rules["limits"]:
+        if resource not in limits:
             raise ValueError(f"{name} has unknown resource {resource}.")
-        _number(value, 0, rules["limits"][resource], name + "." + resource)
+        _number(value, 0, limits[resource], name + "." + resource)
 
 
 def check_native(meta, files):

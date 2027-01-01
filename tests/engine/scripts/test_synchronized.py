@@ -42,6 +42,16 @@ class Synchronized(unittest.TestCase):
         self.assertEqual(screens, [0, 15])
         self.assertEqual(list(samples), list(range(1, 17)))
 
+    def test_sixteen_fields_can_share_one_tick(self):
+        sample = request()
+        step = sample["sync"][0]
+        step["probes"] = [dict(step["probes"][0], address=0xC100 + 2 * i) for i in range(16)]
+        *_, samples = synchronized.prepare(self.worker, sample)
+        self.assertEqual(len(samples[1][0]), 16)
+        step["probes"].append(step["probes"][0])
+        with self.assertRaisesRegex(RequestValidationError, "1 to 16"):
+            synchronized.prepare(self.worker, sample)
+
     def test_rejects_changes_and_malformed_addresses_before_creating_a_cartridge(self):
         sample = request()
         for changes in [
