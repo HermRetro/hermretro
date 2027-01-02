@@ -38,6 +38,7 @@ export const RPC_NAMES = Object.freeze({
   device_recording: `plugin.${ID}.device_recording`,
   device_software: `plugin.${ID}.device_software`,
   doctor: `plugin.${ID}.doctor`,
+  engines: `plugin.${ID}.engines`,
   first_run: `plugin.${ID}.first_run`,
   game_build_status: `plugin.${ID}.game_build_status`,
   game_check_updates: `plugin.${ID}.game_check_updates`,
@@ -103,6 +104,7 @@ export const RPC_DEVICE_INSTALL = RPC_NAMES.device_install // backend/device/gat
 export const RPC_DEVICE_RECORDING = RPC_NAMES.device_recording // backend/device/gateway/recording_rpcs.py
 export const RPC_DEVICE_SOFTWARE = RPC_NAMES.device_software // backend/setup/rpcs.py
 export const RPC_DOCTOR = RPC_NAMES.doctor // backend/setup/rpcs.py
+export const RPC_ENGINES = RPC_NAMES.engines // backend/setup/engine_rpcs.py
 export const RPC_FIRST_RUN = RPC_NAMES.first_run // backend/setup/first_run_rpcs.py
 export const RPC_GAME_BUILD_STATUS = RPC_NAMES.game_build_status // backend/library/gateway/rpcs.py
 export const RPC_GAME_CHECK_UPDATES = RPC_NAMES.game_check_updates // backend/install/gateway/install_rpcs.py

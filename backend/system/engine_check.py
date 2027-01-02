@@ -19,9 +19,16 @@ def bundled_tools() -> list[dict]:
         return []
 
 
-@lru_cache(maxsize=1)
 def verify_engine() -> dict:
+    return _verified(paths.ENGINE_ROOT, paths.ENGINE_ROOT.is_dir())
+
+
+@lru_cache(maxsize=4)
+def _verified(root: Path, present: bool) -> dict:
     return check_bundled_engine()
+
+
+verify_engine.cache_clear = _verified.cache_clear
 
 
 def check_bundled_engine() -> dict:

@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable, Set
 from dataclasses import dataclass, replace
 
-from . import engine_api, modretro
+from . import engine_api, modretro, official_engines
 
 PROJECT_SELECTORS = frozenset({"project_select", "project_create", "project_create_blank"})
 
@@ -103,12 +103,25 @@ def of(engine: str | None) -> Engine:
 
 
 def choices(default: str) -> list[dict]:
-    """Only the configured studio profile and installed local engines can start a new chat."""
-    releases = engine_api.catalog().portable.values()
-    return [
-        {"name": of(default).name, "pin": None},
-        *({"name": m.display_name or m.id, "pin": m.pin()} for m in releases),
-    ]
+    """Old workspaces keep their profile until they opt into managed releases."""
+    ids = official_engines.selected()
+    catalog = official_engines.catalog()
+    rows = (
+        [{"name": of(default).name, "pin": None}]
+        if ids is None
+        else [{"name": catalog[key].title, "pin": catalog[key].release.pin()} for key in ids if key in catalog]
+    )
+    return rows + [{"name": m.display_name or m.id, "pin": m.pin()} for m in engine_api.catalog().portable.values()]
+
+
+def preferred(default: str) -> str | None:
+    if official_engines.selected() is None:
+        return default
+    options = choices(default)
+    if not options:
+        return None
+    release = engine_api.resolve(options[0]["pin"])
+    return imported(release.pin(), release.project).get("engine") if release else None
 
 
 def for_creation(engine: str | None, kind: str) -> str | None:

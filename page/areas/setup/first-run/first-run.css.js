@@ -5,7 +5,7 @@ export const FIRST_RUN_CSS = `
 .cs-fr { display:flex; flex:1; min-width:0; flex-direction:column; align-items:center; padding:22px clamp(12px,4cqi,44px) 38px; }
 .cs-fr-map { width:min(100%,490px); margin:0 auto 24px; padding-top:40px; color:var(--ui-text-secondary); }
 .cs-fr-map ol { display:flex; padding:0; list-style:none; margin:0; }
-.cs-fr-map li { position:relative; display:grid; justify-items:center; gap:9px; width:25%; font:700 clamp(9px,2.4cqi,11px)/1.2 ${MONO}; letter-spacing:.09em; text-transform:uppercase; text-shadow:0 1px 5px var(--ui-bg-editor); }
+.cs-fr-map li { position:relative; display:grid; justify-items:center; gap:9px; flex:1; font:700 clamp(9px,2.4cqi,11px)/1.2 ${MONO}; letter-spacing:.09em; text-transform:uppercase; text-shadow:0 1px 5px var(--ui-bg-editor); }
 .cs-fr-map li + li::before { content:""; position:absolute; top:10px; right:calc(50% + 20px); width:calc(100% - 40px); border-bottom:3px dotted color-mix(in srgb,currentColor 55%,transparent); }
 .cs-fr-map li span { display:grid; place-items:center; width:24px; height:24px; background:var(--ui-bg-editor); border:2px solid color-mix(in srgb,currentColor 50%,transparent); border-radius:4px; font:700 15px/1 ${DISPLAY}; }
 .cs-fr-map li[aria-current] { color:var(--ui-text-primary); }

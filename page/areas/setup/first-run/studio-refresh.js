@@ -25,7 +25,8 @@ export function newStudioRefresh(created, live, signal, wake) {
     const binding = live.current
     return !signal.aborted && document.visibilityState !== 'hidden' && binding?.studioMissing &&
       (binding.owner.connectionId ?? 'local') === 'local' && binding.owner.profile && binding.owner.profile !== STUDIO_PROFILE &&
-      binding.revision === routeRevisions.get() && bindingCurrent(binding) && binding.data.admitted &&
+      binding.revision === routeRevisions.get() && bindingCurrent(binding) &&
+      (binding.data.admitted || binding.data.choosing_engines) &&
       ['installation', 'session', 'operation', 'snapshot'].every(key => created[key] && created[key] === binding.data[key])
   }
   async function refresh() {

@@ -7,6 +7,7 @@ import { repairable } from './route.js'
 import { SetupFrame, SetupRow, StudioProgress } from './setup-frame.jsx'
 import { SetupWizard } from './setup-wizard.jsx'
 import { guided } from './use-first-run.js'
+import { EngineManager } from '#areas/setup/engines/manager.jsx'
 
 const message = {
   checking: 'Checking HermRetro…', connect: 'Connecting to the studio…',
@@ -45,6 +46,9 @@ export function FirstRunScreen({ flow, ctx }) {
   const { state, data } = flow
   if (state === 'checking') return <main className="cs-fr" data-scene={state}><Working quiet>{message.checking}</Working></main>
   if (state === 'installing' && guided(data)) {
+    if (data.choosing_engines) return <SetupFrame flow={flow} step={1} title="Choose your " accent="engines">
+      {data.studio_route ? <EngineManager key={ctx.workspace} flow={flow} /> : <StudioProgress connecting />}
+    </SetupFrame>
     return <SetupWizard key={ctx.workspace} ctx={ctx} flow={flow} />
   }
   const welcome = state === 'welcome'
@@ -52,13 +56,15 @@ export function FirstRunScreen({ flow, ctx }) {
   const preparing = state === 'profile'
   return <SetupFrame flow={flow} step={ready ? 4 : data?.completed ? 3 : 0} hero={welcome || ready || preparing}
     title={ready ? 'Ready to ' : preparing ? 'Preparing your ' : 'Set up Herm'}
-    accent={ready ? 'build!' : preparing ? 'studio' : 'Retro'}>
-    {welcome ? <Welcome manifest={data.manifest} blocker={data.blocker} busy={busy} reload={flow.reload}
-      begin={() => act(() => flow.request('begin', { guided: true }))} /> :
+    accent={ready ? data.play_only ? 'play!' : 'build!' : preparing ? 'studio' : 'Retro'}>
+    {welcome ? <Welcome manifest={!data.engine_catalog && data.manifest}
+      blocker={!data.engine_catalog || data.blocker?.code === 'UNSUPPORTED_PLATFORM' ? data.blocker : null}
+      busy={busy} reload={flow.reload}
+      begin={() => act(() => flow.request('begin', data.engine_catalog ? { guided: true, choose_engines: true } : { guided: true }))} /> :
       state === 'legacy' ? <LegacyGateway binding={flow.binding} reload={flow.reload} /> :
       preparing ? <StudioProgress /> :
       <section className="cs-fr-state">
-        <h2 role="status">{ready ? 'Opening New Game…' : message[state] ?? (state === 'installing' ? 'Game tools' : 'Setup unavailable')}</h2>
+        <h2 role="status">{ready ? data.play_only ? 'Opening Games…' : 'Opening New Game…' : message[state] ?? (state === 'installing' ? 'Game tools' : 'Setup unavailable')}</h2>
         {!flow.progress && repairable(data) && <button disabled={busy} onClick={() => act(() => flow.request('repair_profile', {}, 240_000))}>
           {busy ? 'Repairing…' : 'Repair studio profile'}</button>}
         {state === 'conflict' && data.adoptable && <button disabled={busy} onClick={() => act(flow.adopt)}>

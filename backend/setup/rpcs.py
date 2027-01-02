@@ -6,7 +6,7 @@ import time
 from ..broker import BrokerNotRunning, BrokerUnavailable, OtherCopyBusy
 from ..hermes import api, host
 from ..hermes.declare import rpc
-from ..system import engine_check, engines, fingerprint, flags, host_os, node_discovery, paths
+from ..system import engine_check, engines, fingerprint, flags, host_os, node_discovery, official_engines, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import (
     prepared_copies,
@@ -101,6 +101,7 @@ def rpc_status(ctx):
                 return identity
             node = node_discovery.find_node()
             selected = flags.read()
+            choices = engines.choices(selected.engine)
             answer = {
                 **identity,
                 "platform": _platform_report(),
@@ -116,8 +117,12 @@ def rpc_status(ctx):
                 # The feature flags that are on (page/app/flags.js): the page shows what they hide.
                 "private_experiments": True,
                 "flags": list(selected.enabled),
-                "default_engine": selected.engine,
-                "engine_choices": engines.choices(selected.engine),
+                "default_engine": engines.preferred(selected.engine),
+                "engine_management": True,
+                "play_only": not choices,
+                "skip_gb_tools": official_engines.selected() == [],
+                "upstream_tools": official_engines.upstream_tools(),
+                "engine_choices": choices,
                 "profile": studio_profile.describe(host.profile_home()),
             }
             return answer

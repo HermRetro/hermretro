@@ -20,7 +20,7 @@ export async function refreshStudio(queryClient, status, isCurrentGateway) {
     const routeCurrent = () => current() && routeStillPresent(owner, doctorTarget.route, routeRevision)
       && statusMatchesSelection(owner, doctorTarget)
     void retryMissingPageArt(queryClient)
-    void queryClient.prefetchQuery(doctorQueryOptions(refreshed.data))
+    if (!refreshed.data.skip_gb_tools) void queryClient.prefetchQuery(doctorQueryOptions(refreshed.data))
     recoverPlayerOpens(queryClient, doctorTarget, routeCurrent)
   }
   void queryClient.invalidateQueries({ queryKey: [ID], predicate: query => !backendQuery(query) && query.queryKey[1] !== 'player' })

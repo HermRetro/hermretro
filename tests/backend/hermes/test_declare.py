@@ -60,6 +60,7 @@ RPCS = {
     "player",
     "plugin_setting",
     "presentations",
+    "engines",
     "recorder",
     "releases",
     "remove_tools",

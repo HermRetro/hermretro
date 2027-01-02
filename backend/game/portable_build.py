@@ -9,7 +9,7 @@ import re
 
 from ..system import engine_api, extensions, safe_io
 
-__all__ = ["artifact", "outputs", "playback", "Playback"]
+__all__ = ["artifact", "outputs", "playback", "player_pin", "Playback"]
 
 
 def _read(root: Path, name: str) -> bytes:
@@ -48,6 +48,13 @@ class Playback:
     @property
     def identity(self):
         return hashlib.sha256((self.sha + self.player.identity.sha256).encode()).hexdigest()
+
+
+def player_pin(build: dict | None) -> dict | None:
+    items = build.get("artifacts") if isinstance(build, dict) else None
+    if isinstance(items, list) and items and isinstance(items[0], dict) and isinstance(items[0].get("player"), dict):
+        return items[0]["player"]
+    return None
 
 
 def playback(root: Path, build: dict | None) -> Playback | None:

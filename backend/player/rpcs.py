@@ -150,6 +150,8 @@ def rpc_player(ctx):
             playback = game.portable_build.playback(root, entry.get("lastBuild"))
             if playback:
                 return portable.response(player_server.get_server(host.game_root), identifier, title, playback)
+            if game.portable_build.player_pin(entry.get("lastBuild")) is not None:
+                return {"ok": False, "title": title, "error": "Restore the game file and its exact player release."}
             direct = game.direct_play.playable(root, entry.get("lastBuild"))
             if direct is None and not game.play.plays_in_shell(root) and not game.project.has_web_export(root):
                 return {

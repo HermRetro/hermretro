@@ -10,6 +10,7 @@ from ..system import file_identity, flags, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import check_game, first_run_store as store, progress, recovery
 
+from . import engine_catalog
 from .profile import first_run_profile, profile_publication, studio_profile
 
 
@@ -164,6 +165,8 @@ def _checked(record, profile, tools=None):
 def _view(route, target, profile, record):
     state = _state(record, profile)
     studio = _studio_route(route, target, profile)
+    choosing = bool(record and record.get("choose_engines"))
+    portable = bool(record and record.get("portable_setup"))
     return {
         "ok": True,
         "state": "connect" if state == "ready" and not studio else state,
@@ -173,6 +176,7 @@ def _view(route, target, profile, record):
         "player_runtime": True,
         "private_experiments": True,
         "game_checked": bool(studio and state == "installing" and record and _checked(record, profile)),
+        "portable_setup": portable,
         "flags": list(flags.read().enabled),
         "build_ready": bool(
             studio
@@ -185,7 +189,11 @@ def _view(route, target, profile, record):
         ),
         "profile_state": profile["state"],
         "admitted": bool(record and record["admitted"]),
-        "prepare_tools": state == "installing" and _fresh_destination(profile, record),
+        "engine_catalog": engine_catalog.official() if state == "welcome" or choosing else None,
+        "choosing_engines": choosing,
+        "engine_step": bool(record and record.get("engine_step")),
+        "play_only": bool(record and record["verified"] == {"playOnly": True}),
+        "prepare_tools": state == "installing" and not choosing and _fresh_destination(profile, record),
         "completed": bool(record and record["completed"]),
         "repair_paused": bool(record and record.get("repair_paused")),
         "session": record["session"] if record else None,
@@ -294,12 +302,39 @@ def _begin(route, target, params):
                 return _view(route, target, profile, current)
             if state != "welcome" or params.get("session") != (current or {}).get("session"):
                 raise store.FirstRunError("SETUP_CHANGED", "Setup changed. Read its current status.")
-            if blocker := _preflight():
+            choosing = params.get("choose_engines") is True
+            if (blocker := _preflight()) and (not choosing or blocker["code"] == "UNSUPPORTED_PLATFORM"):
                 raise store.FirstRunError(blocker["code"], blocker["error"])
             current = _new_record(target, profile, legacy=False)
+            current.update(choose_engines=choosing, engine_step=choosing)
             current["guided"] = params.get("guided") is True
             store.save(current)
             return _view(route, target, profile, current)
+
+
+def _select_engines(route, target, params):
+    with profile_publication.profiles_directory(target) as (pinned, profiles):
+        profile_publication.lock_profiles(profiles)
+        with store.locked():
+            current = store.required(params.get("session"))
+            profile = _profile(pinned)
+            if (
+                current["profile_path"] != str(pinned)
+                or not _studio_route(route, pinned, profile)
+                or not _names(current, profile)
+                or current["operation"] != params.get("operation")
+                or profile["snapshot"] != params.get("snapshot")
+                or _state(current, profile) != "installing"
+            ):
+                raise store.FirstRunError("SETUP_CHANGED", "The installation changed. Check again.")
+            if params.get("ids") and (blocker := _preflight()):
+                raise store.FirstRunError(blocker["code"], blocker["error"])
+            try:
+                engine_catalog.setup(current, params)
+            except ValueError as error:
+                raise store.FirstRunError("ENGINE_UNAVAILABLE", str(error)) from error
+            store.save(current)
+            return _view(route, pinned, profile, current)
 
 
 def _handle(route, params, doctor, ensure_broker):
@@ -314,6 +349,8 @@ def _handle(route, params, doctor, ensure_broker):
         raise store.FirstRunError("SETUP_CHANGED", "This setup belongs to another Hermes installation.")
     if action == "status":
         return _view(route, target, profile, record)
+    if action == "engines" or (action == "verify" and record and record.get("portable_setup")):
+        return _select_engines(route, target, params)
     if action == "repair_profile":
         from ..hermes import host
         from ..system import fingerprint
@@ -352,6 +389,8 @@ def _handle(route, params, doctor, ensure_broker):
         return _view(route, target, _profile(target), store.read())
     if action in ("install", "retry_install"):
         record = store.required(params.get("session"))
+        if record.get("choose_engines") or record.get("without_gb"):
+            raise store.FirstRunError("SETUP_CHANGED", "Select engines before installing tools.")
         allowed = ("installing", "repair") if action == "retry_install" else ("installing",)
         if profile["state"] == "missing" and (
             action != "install" or not _fresh_destination(profile, record) or params.get("snapshot") != record["origin"]

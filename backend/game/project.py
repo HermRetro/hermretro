@@ -153,7 +153,11 @@ def game_kind(root: Path) -> str | None:
     if found is not None:
         return project_format(found.name)
     recorded = json_object(Path(root) / "game.json").get("kind")
-    return recorded if recorded in KINDS or recorded in engine_api.catalog().formats.values() else None
+    return (
+        recorded
+        if recorded == "playback" or recorded in KINDS or recorded in engine_api.catalog().formats.values()
+        else None
+    )
 
 
 def project_kind(root: Path) -> str:
@@ -249,6 +253,10 @@ def descriptor_name(data: bytes) -> str | None:
 
 def project_title(root: Path, fallback: str | None = None) -> str:
     project = game_project_file(root)
+    if not project:
+        card = json_object(root / "game.json")
+        if card.get("kind") == "playback" and isinstance(card.get("title"), str):
+            return card["title"][:200]
     name = (
         _name(_c_project_json(project) if project.name.lower() == C_PROJECT_FILE else json_object(project))
         if project

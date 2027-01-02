@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
 
-from . import leases
+from . import leases, routing
 from .idle import shutdown_if_idle
 from .engine import EngineError, EngineProcess
 from .lane import Denied, Lane
@@ -103,7 +103,7 @@ class BrokerControl:
             if operation is not None:
                 arguments = {"tasks": ["projectBuild", "cBuild"], "probes": ["cli-version", "gbdk-version"]}
             with broker.installer.verification_guard(operation) if op == "first_run_doctor" else nullcontext():
-                engine = broker.lanes.new_engine("chromatic-studio-doctor")
+                engine = routing.setup_worker(broker, "chromatic-studio-doctor")
                 try:
                     result = engine.call_tool("toolchain_doctor", arguments, timeout=180)
                 finally:

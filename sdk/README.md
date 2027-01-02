@@ -19,6 +19,24 @@ The test starts a broker in a temporary workspace and calls create, inspect, the
 
 ## Install a local release
 
+In Desktop open **Settings → Studio → Engines → Add package or game**. Select the `.hre`, review
+the components and digest, and choose **Install**. During setup use **Add package** on the Engines step.
+Select the Game Boy workers you want to use for new projects. Unchecking one leaves existing projects pinned.
+
+To share a community release, attach the generated archive to a GitHub release and give users its
+SHA-256 through a trusted channel. **GitHub release** accepts a public HTTPS release asset URL and the
+expected digest. The desktop never needs a GitHub token. Only the host's reviewed archive digests
+can install an official worker. A community manifest cannot grant itself those privileges.
+
+To test playback alone, install a player package in a fresh studio, choose **Play only**, and use
+**Add package or game** to open a compiled file. Select its exact player if several support that suffix.
+For the starter, a one-byte file named `test.level` containing the byte `03` in hex is playable.
+Imported files have no authoring chat. The shared Game Boy player can also open checked `.gb` and `.gbc` files.
+
+**Activate** changes the version offered to new projects. The studio keeps earlier versions until
+you remove them. A game, chat or dependent package can block removal. To recover an unavailable
+release, install an archive with the same component ID, version and SHA-256.
+
 Only install packages from a trusted source. Hashes check integrity. They do not verify an author's identity. Installation reads data without launching a package. A selected engine can change the game's data, and its descriptions and tool results are visible to the agent.
 
 ```sh

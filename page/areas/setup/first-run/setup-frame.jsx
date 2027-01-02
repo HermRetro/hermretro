@@ -4,7 +4,8 @@ import { Background } from '#core/background.js'
 import { ngFrames } from '#shared/art/girl.js'
 import cartridge from '#shared/art/setup-cartridge.png'
 
-const steps = ['Studio', 'Provider', 'Model', 'Checks']
+const standard = ['Studio', 'Provider', 'Model', 'Checks']
+const managed = ['Studio', 'Engines', 'Provider', 'Model', 'Checks']
 let poses
 
 function pixelPath(rows, color) {
@@ -12,11 +13,11 @@ function pixelPath(rows, color) {
     .map(({ index: x, 0: run }) => 'M' + x + ' ' + y + 'h' + run.length + 'v1h-' + run.length + 'z').join('')).join('')
 }
 
-function Guide({ step }) {
+function Guide({ step, steps }) {
   poses ??= ngFrames()
-  const pose = step === 4 ? poses.cheer[0] : poses.idle[0]
+  const pose = step === steps.length ? poses.cheer[0] : poses.idle[0]
   return <div className="cs-fr-map">
-    <div className="cs-fr-actor" style={{ left: (12.5 + 25 * Math.min(step, 3)) + '%' }} aria-hidden="true">
+    <div className="cs-fr-actor" style={{ left: (100 / steps.length * (Math.min(step, steps.length - 1) + 0.5)) + '%' }} aria-hidden="true">
       <svg viewBox="0 0 30 40" shapeRendering="crispEdges" key={step}>
         <path fill="black" d={pixelPath(pose, 'K')} />
         <path fill="white" d={pixelPath(pose, 'W')} />
@@ -31,13 +32,15 @@ function Guide({ step }) {
 }
 
 export function SetupFrame({ flow, step = 0, title, accent, children, hero = false }) {
+  const steps = flow.data?.engine_catalog || flow.data?.engine_step ? managed : standard
+  const current = steps === managed && step && !flow.data.choosing_engines ? step + 1 : step
   const heading = useRef(null)
   useLayoutEffect(() => {
     if (flow.state !== 'welcome') heading.current?.focus({ preventScroll: true })
   }, [step, title, accent])
   return <main className="cs-fr cs-b-attract" data-scene={flow.state} data-step={step}>
     <Background id="platformer" />
-    <Guide step={step} />
+    <Guide steps={steps} step={current} />
     <div className="cs-fr-welcome">
       {hero && <div className="cs-fr-hero"><img src={cartridge} alt="" /></div>}
       <h1 className="cs-fr-title cs-word cs-title" ref={heading} tabIndex={-1}>{title}<span className="cs-accent">{accent}</span></h1>

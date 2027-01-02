@@ -50,7 +50,7 @@ export function useFirstRun(ctx) {
     const { session, operation, snapshot: identity } = binding.data
     const data = await requestAt(binding, RPC_FIRST_RUN, { session, operation, snapshot: identity, ...args, action }, timeout)
     // Use this consent response once, only on the same local route. Admission still checks the live record.
-    if (action === 'begin' && !binding.route && binding === live.current && data.prepare_tools &&
+    if (action === 'begin' && !binding.route && binding === live.current && (data.prepare_tools || data.choosing_engines) &&
         data.session && data.operation && data.state === 'installing' && data.profile_state === 'missing' &&
         data.snapshot === identity && data.installation === binding.data.installation) {
       begun.current = { ...binding, data }
@@ -230,6 +230,19 @@ export function useFirstRun(ctx) {
           return
         }
         if (!['installing', 'repair'].includes(state)) throw new Error('Reconnect to the updated HermRetro plugin.')
+        if (state === 'installing' && (data.choosing_engines || data.portable_setup)) {
+          if (!data.studio_route && (binding.stale || !discovering)) {
+            publish({ state: 'error', data, error: binding.stale ? RESTART : SLOW })
+            later(4000)
+            return
+          }
+          publish({ state, data })
+          if (!data.studio_route) {
+            if (binding.studioMissing) refreshStudio?.()
+            later(published || rescan ? 0 : 1200)
+          }
+          return
+        }
         // Offer the studio catalog while the broker starts. A different run retires the old controls.
         if (state === 'installing' && guided(data)) {
           setSnapshot(previous => {

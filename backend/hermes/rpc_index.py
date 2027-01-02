@@ -9,6 +9,7 @@ RPC_FACTORIES = {
     "releases": ("setup.rpcs", "rpc_releases"),
     "page_art": ("setup.rpcs", "rpc_page_art"),
     "device_software": ("setup.rpcs", "rpc_device_software"),
+    "engines": ("setup.engine_rpcs", "rpc_engines"),
     "first_run": ("setup.first_run_rpcs", "rpc_first_run"),
     "recorder": ("setup.recorder_rpcs", "rpc_recorder"),
     "reset_plan": ("setup.reset.rpcs", "rpc_reset_plan"),

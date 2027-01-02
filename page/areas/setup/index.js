@@ -1,5 +1,7 @@
 export { deviceSoftware, useDeviceSetup } from './device-setup.jsx'
 export { FIRST_RUN_CSS } from './first-run/first-run.css.js'
+export { EngineManager } from './engines/manager.jsx'
+export { ENGINES_CSS } from './engines/engines.css.js'
 export { ImageSettings } from './first-run/image.js'
 export { readFirstRun, repairable, RESTART_TO_LOAD } from './first-run/route.js'
 export { FirstRunScreen } from './first-run/screen.jsx'

@@ -77,6 +77,8 @@ def artifacts_for(
         built = project.timestamp(last.get("t"))
         web = {"sha256": portable.sha, "buildId": portable.identity, "builtAt": int(built)}
         return {"rom": None, "webExport": True, "web": web}, built
+    if portable_build.player_pin(last) is not None:
+        return {"rom": None, "webExport": False, "web": None}, None
     if play.plays_in_shell(root):
         artifacts = play.shell_artifacts(root, {"rom": None, "webExport": False, "web": None})
         return artifacts, (artifacts["rom"] or {}).get("builtAt")
@@ -179,6 +181,10 @@ def describe(
         walk = not bool((artifacts.get("web") or {}).get("buildId"))
         state = build_state(root, last, artifacts, built, walk=walk)
     game = game_details(entry, identifier, root, artifacts, state)
+    if "engineRelease" in entry:
+        game["engineRelease"] = entry["engineRelease"]
+    if (pin := portable_build.player_pin(last)) is not None:
+        game["playerRelease"] = pin
     if summary:
         artwork = image_version(root, thumb_path, has_card=bool(game_card.load(root)))
         card = game_card.public(root, cover_candidate=artwork.cover)

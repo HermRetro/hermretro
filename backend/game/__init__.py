@@ -3,6 +3,7 @@
 from . import build_output
 from . import c_sources
 from . import cartridge
+from . import compiled
 from . import descriptors
 from . import direct_play
 from . import freshness
@@ -40,6 +41,7 @@ __all__ = [
     "build_output",
     "c_sources",
     "cartridge",
+    "compiled",
     "descriptors",
     "direct_play",
     "file_sha256",

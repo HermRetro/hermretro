@@ -1,5 +1,5 @@
 import { host, jsx, useEffect, useRef } from '#sdk'
-import { ImageSettings, REMOVE_TOOLS_QUESTION, repairable, useRemoveTools, useStudioSetup } from '#areas/setup/index.js'
+import { EngineManager, ImageSettings, REMOVE_TOOLS_QUESTION, repairable, useRemoveTools, useStudioSetup } from '#areas/setup/index.js'
 import { BackgroundPreview } from '#app/background-layer.js'
 import { LOOKS, useLook } from '#app/look.js'
 import { RESET_CHOICES, typedReset } from '#app/reset/reset-dialog.js'
@@ -22,6 +22,11 @@ function useImageRows() {
 }
 
 const IMAGES_SCREEN = { title: 'Image generation', useRows: useImageRows }
+
+export const ENGINES_SCREEN = {
+  title: 'Engines',
+  useRows: ({ studio }) => ({ rows: [], below: jsx(EngineManager, { refresh: studio.refreshEngines }) })
+}
 
 function TypeReset({ reset }) {
   const go = () => typedReset(reset) && reset.run()
@@ -133,6 +138,7 @@ function useStudioRows({ ctx, studio }) {
     rows: [
       choiceRow({ id: 'background', heading: 'Appearance', label: 'Background', choices: LOOKS, current: look, choose, preview }),
       images,
+      studio.status?.engine_management && screenRow({ id: 'engines', label: 'Engines', screen: ENGINES_SCREEN }),
       studio.status?.image_generation && screenRow({ id: 'images', label: 'Image provider & model', screen: IMAGES_SCREEN }),
       infoRow({ id: 'version', heading: 'Installation', label: 'Studio version', value: studio.status?.plugin?.version ?? '' }),
       screenRow({ id: 'tools', label: 'Tools & reset', screen: TOOLS_SCREEN })

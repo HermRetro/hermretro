@@ -6,6 +6,10 @@ exposes them to the page.
 - `profile/` creates and updates the studio (`profile/studio_profile.py`, `profile/studio_settings.py`), and stages, publishes,
   and adopts it (`profile/first_run_profile.py`, `profile/profile_publication.py`).
 - The studio uses Hermes’s own provider configuration. Setup can finish without any models.
+- `engine_catalog.py` verifies the selection for new projects. `engine_rpcs.py` owns the studio-only
+  `engines` RPC. `package_transfer.py` accepts bounded file transfers and GitHub release assets.
+  The first-run wizard uses the same catalog and waits for a selection before starting any compiler.
+  A portable engine needs a model and its player. Play only skips authoring and opens Games.
 - `reset/parts.py` plans and clears the selected data. `reset/rpcs.py` handles the page's reset requests.
   `broker_stop.py` stops the broker before removal and `downloads.py` removes downloads.
 - `releases.py` reads the published releases for the update dialog and `page_art.py` supplies the pictures and deferred CSS in `art/`.

@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from backend.system import extensions, paths, safe_io
+from backend.system import extensions, paths, safe_io, official_engines
 from .starter import scaffold
 
 WORKSPACE = paths.PLUGIN_ROOT / "engines"
@@ -67,6 +67,14 @@ def run(args):
             _list(extensions.installed().components.values())
             return 0
         path, raw = _source(args.source)
+        official = official_engines.identify(raw)
+        if official:
+            if args.verb == "install":
+                official_engines.install(raw)
+            elif args.verb != "validate":
+                raise ValueError("Use validate or install with a reviewed official release.")
+            print(official.title, official.release.version, official.archive)
+            return 0
         if args.verb == "install":
             package = extensions.install(raw)
             print(f"Installed in {paths.hermretro_home()}")

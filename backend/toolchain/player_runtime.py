@@ -8,12 +8,13 @@ import os
 import subprocess
 import tempfile
 import threading
+import urllib.request
 from pathlib import Path
 
 from ..system import paths
-from ..system.safe_io import read_nofollow
+from ..system.safe_io import atomic_write_bytes, read_nofollow
 
-__all__ = ["WASM_SHA", "ROM_SHA", "runtime", "demo", "prepare_demo"]
+__all__ = ["WASM_SHA", "ROM_SHA", "runtime", "demo", "prepare_demo", "install_player"]
 WASM_SHA = "69aa17be45fec5fde585af4f39ed850b5d64107ec094a6482f316fef2fe7c945"
 ROM_SHA = "38da4ad04ae6a0fc75c536e0672bc1176b16194953167b629d6e115f742b89fa"
 # An existing SDK without a setup receipt must match an official GBDK 4.5.0 host tool.
@@ -49,6 +50,21 @@ def verified(root: Path) -> tuple[str | None, bytes | None]:
 
 def runtime() -> bytes | None:
     return verified(paths.setup_root())[1]
+
+
+def install_player():
+    """A standalone player uses the same verified cache as the compiler setup."""
+    if runtime() is not None:
+        return
+    url = (
+        "https://raw.githubusercontent.com/chrismaltby/gb-studio/"
+        "ccb891b2670134ba8237416772eea4ed09d34e1e/appData/wasm/binjgb/binjgb.wasm"
+    )
+    with urllib.request.urlopen(url, timeout=20) as response:
+        body = response.read(98_841)
+    if hashlib.sha256(body).hexdigest() != WASM_SHA:
+        raise ValueError("Game Boy player verification failed.")
+    atomic_write_bytes(candidates(paths.setup_root())["cache"], body)
 
 
 def demo() -> bytes | None:

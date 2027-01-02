@@ -157,6 +157,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
       deferred: list.length > 32,
       job: jobFor(jobs, game),
       ...actions,
+      manageEngines: shell.manageEngines,
       deviceOp: device.ops[game.id] ?? game.deviceOp ?? null,
       hardwareOn,
       onPlay

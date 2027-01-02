@@ -66,12 +66,12 @@ function OptionsBody({ view, ctx, studio, bar, at, setAt, lit, setLit, keys, onT
   ]
 }
 
-export function OptionsMenu({ ctx, studio, onClose, tabs: base = OPTION_TABS }) {
+export function OptionsMenu({ ctx, studio, onClose, tabs: base = OPTION_TABS, initialScreen }) {
   const dev = useDevTab(onClose)
   const tabs = dev ? [...base, dev] : base
-  const [tab, setTab] = useState(tabs[0].id)
+  const [tab, setTab] = useState(initialScreen ? 'studio' : tabs[0].id)
   const [at, setAt] = useState(null)
-  const [{ screens, lit }, setStack] = useState({ screens: [], lit: false })
+  const [{ screens, lit }, setStack] = useState({ screens: initialScreen ? [initialScreen] : [], lit: false })
   const box = useRef(null)
   const keys = useRef(null)
   const clicked = useRef(false)

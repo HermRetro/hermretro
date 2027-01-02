@@ -90,7 +90,13 @@ undeclared payloads and changed bytes. Never bundle proprietary device tools, cr
 files. Keep the launcher and environment under host control. Check a prepared copy before launch and
 close a worker whose contract differs. Runtime and contract failures must never start another engine.
 
-Original checks an already staged runtime, then an unpacked local package under
+The studio can start without a development engine. `gb-contract/` holds the reviewed host contracts
+and inventory used in that configuration. Keep them aligned with the release accepted by
+`official_engines.py`. A complete archive SHA-256 identifies each privileged adapter before ZIP
+parsing. The installer stages it privately, publishes it under the workspace's `extensions/runtimes/`,
+and preserves damaged copies on repair. The development tree still supplies V3 when present.
+
+Original first checks the offline runtime (489 files), then a staged local copy, then an unpacked local package under
 `<dependency cache>/engine-packages/<original SHA-256>/`. Only if the package is absent does it look in
 the optional Codex cache. A damaged local package fails closed. Both sources use the allowlist in
 `backend/toolchain/original.py`, including notices. Its digest covers each

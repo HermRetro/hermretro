@@ -4,7 +4,7 @@ import { GAME_SEARCH_CSS } from '#shared/styles/game-search.css.js'
 import { BASE_CSS } from '#shared/styles/base.css.js'
 import { RESPONSIVE_CSS } from '#shared/styles/responsive.css.js'
 import { WORKING_CSS } from '#shared/ui/working.css.js'
-import { FIRST_RUN_CSS } from '#areas/setup/index.js'
+import { ENGINES_CSS, FIRST_RUN_CSS } from '#areas/setup/index.js'
 import { UPDATE_CSS } from '#areas/update/index.js'
 import { OPTIONS_CSS } from './options/menu/options.css.js'
 import { RESET_CSS } from './reset/reset.css.js'
@@ -21,6 +21,7 @@ export function splitStyles(pages) {
       SHELL_CSS,
       NEW_GAME_CSS,
       FIRST_RUN_CSS,
+      ENGINES_CSS,
       RESET_CSS,
       UPDATE_CSS,
       WORKING_CSS,

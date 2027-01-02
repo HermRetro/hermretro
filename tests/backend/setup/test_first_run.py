@@ -74,6 +74,30 @@ class FirstRunFixture(StudioFixture):
 
 
 class FirstRun(FirstRunFixture):
+    def test_managed_setup_defers_all_downloads_and_can_finish_with_only_a_player(self):
+        opened = self.rpc({})
+        self.assertEqual(len(opened["engine_catalog"]), 2)
+        begin = self.rpc({"action": "begin", "snapshot": opened["snapshot"], "choose_engines": True, "guided": True})
+        self.assertTrue(begin["choosing_engines"])
+        self.assertFalse(begin["prepare_tools"])
+        args = {key: begin[key] for key in ("operation", "session", "snapshot")}
+        self.assertFalse(self.rpc({"action": "install", **args})["ok"])
+        with mock.patch.object(self, "begin", return_value=begin):
+            self.create_selected_studio()
+        args["snapshot"] = self.rpc({})["snapshot"]
+        self.assertFalse(self.rpc({"action": "engines", "ids": [], **args})["ok"])
+        self.ctx.profile_name = "hermretro"
+        self.rpc = first_run.handler(self.ctx, self.doctor, self.ensure)
+        self.assertFalse(self.rpc({"action": "engines", "ids": [], **args, "operation": "other"})["ok"])
+        ready = self.rpc({"action": "engines", "ids": [], **args})
+        self.assertTrue(ready["ok"], ready)
+        self.assertEqual(ready["state"], "ready")
+        self.assertTrue(ready["play_only"])
+        self.assertEqual(self.rpc({})["state"], "ready")
+        self.assertFalse(self.rpc({"action": "engines", "ids": [], **args})["ok"])
+        self.doctor.assert_not_called()
+        self.ensure.assert_not_called()
+
     def fresh_profile(self, writer):
         start = self.begin()
         with (

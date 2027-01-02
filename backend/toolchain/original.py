@@ -8,7 +8,7 @@ import hashlib
 from pathlib import Path
 import tempfile
 
-from ..system import engine_api, paths, safe_io
+from ..system import engine_api, paths, safe_io, official_engines
 
 RELEASE = "1.0.35+codex.distribution.a52c8d5e460b7c3ea22feee3"
 MEMBERS = (
@@ -25,6 +25,8 @@ MEMBERS = (
     "docs",
 )
 DIGEST = engine_api.ORIGINAL.sha256
+# Same worker and contracts, omitting device artwork and the compiled demo.
+OFFLINE_DIGEST = "5a31b1148c973e4a09ede02f7bbd5203aa8bdaadbeacf85cea86fc1fcb4a08f2"
 
 
 def _digest(root: Path, destination: Path | None = None) -> str:
@@ -60,13 +62,34 @@ def package() -> Path:
     return paths.deps_root() / "engine-packages" / DIGEST
 
 
+def _codex() -> Path:
+    return Path.home() / ".codex/plugins/cache/openai-curated-remote/modretro-chromatic" / RELEASE
+
+
+def available() -> bool:
+    return any(
+        (folder / "dist/server.js").is_file()
+        for folder in (
+            official_engines.ORIGINAL.folder,
+            paths.deps_root() / f"original-modretro-{DIGEST}",
+            package(),
+            _codex(),
+        )
+    )
+
+
 def prepare() -> Path:
+    offline = official_engines.ORIGINAL.folder
+    if offline.exists() or offline.is_symlink():
+        if _digest(offline) != OFFLINE_DIGEST:
+            raise ValueError("The installed Original ModRetro runtime has changed")
+        return offline
     cache = paths.deps_root()
     folder = cache / f"original-modretro-{DIGEST}"
     if not folder.exists():
         source = package()
         if not source.exists() and not source.is_symlink():
-            source = Path.home() / ".codex/plugins/cache/openai-curated-remote/modretro-chromatic" / RELEASE
+            source = _codex()
         cache.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=cache) as work:
             stage = Path(work) / "runtime"

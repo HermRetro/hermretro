@@ -219,6 +219,8 @@ def build_ready(record: dict) -> bool:
 
 
 def needs_repair(record: dict) -> bool:
+    if record.get("without_gb"):
+        return False
     return record.get("repair_needed", False) or (
         record["verified"] is not None
         and not _same_tools(record["verified"], tool_identity(checked=record["verified"]))
@@ -244,6 +246,8 @@ def admission(session: str, operation: str):
         target = Path(record["profile_path"])
         if (
             operation != record.get("operation")
+            or record.get("choose_engines")
+            or record.get("without_gb")
             or (record["verified"] is not None and not needs_repair(record))
             or not names(record, target)
         ):

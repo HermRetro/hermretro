@@ -2,14 +2,30 @@
 
 [Shared contract and reference index](contract.md)
 
-## `first_run` — params `{ action?, snapshot?, session?, operation?, adoptable?, guided?, model_confirmed? }`
+## `engines`
+
+The studio gateway accepts `list`, `select` with official `ids`, `player` for the pinned Game Boy
+player, and `activate` or `remove` with a component `sha256`. Changes to defaults affect new games.
+Saved pins remain authoritative. Removal checks the library and every installed dependency.
+
+Use `begin` with a file name and size, then `append` with the returned token, byte offset and base64
+data (192 KiB maximum per decoded chunk). Alternatively, `github` takes a public release asset URL
+and the expected SHA-256. Both paths yield a transfer token. `review` returns the digest, size,
+source and either the components or the compatible players. `install` and `import` require the
+token and the reviewed digest. An import also requires the exact player choice. `cancel` discards
+the pending transfer. Files are limited to 32 MiB and abandoned transfers expire after a day.
+
+## `first_run` — params `{ action?, snapshot?, session?, operation?, adoptable?, guided?, model_confirmed?, choose_engines?, ids? }`
 
 `status` (default) reads local setup evidence and the download manifest. Its result includes
 `state`, `snapshot`, `installation`, `studio_route`, `session`, `operation`, `provider_decision` and `image_decision`.
 The response includes the enabled `flags` and `game_checked` for this studio and install operation.
 The projection also includes `completed`, `admitted`, `profile_state`, `repair_paused` and `adoptable`: for a `conflict` whose marker and record were written for this profile before it was restored or copied to the same path, a proof fingerprint, otherwise null. `adopt` takes that `adoptable` with the displayed snapshot and session and rebinds the record, then the marker, keeping the record's settled state; any other proof answers `SETUP_CHANGED`. An adoption stopped between its two writes reads as an adoptable `conflict` again. So does a folder whose marker names the identity the record's last adoption began from (`adopted_from`): one replaced once more before that adoption ended, or one from before it. For a record that is not legacy, that marker must also carry the record's session. Explicit removal or a failed repair waits for a manual retry.
-Only `welcome` checks free space, the host and Node. Its nullable `blocker` gives a code and error.
-Consent rechecks these before saving the session. Install admission still checks space independently.
+For a managed visit, `begin` with `choose_engines` defers compiler requirements and admission.
+After publication, `engines` on the verified studio route saves the selected IDs for this operation.
+Choosing a Game Boy engine rechecks the host, space and Node before downloading shared tools.
+Portable-only authoring verifies package contents and the model. Play only skips providers and downloads.
+Older pages keep the concurrent flow below and check the nullable `blocker` on welcome.
 `welcome` requires an explicit `begin` with the displayed snapshot and session. `profile` publishes
 the session's studio and returns its new snapshot without waiting for gateway discovery.
 On a fresh, absent destination with no deletion marker, `prepare_tools` lets Desktop request

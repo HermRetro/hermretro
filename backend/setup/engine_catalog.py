@@ -1,0 +1,130 @@
+"""Desktop projections and explicit changes to available authoring releases."""
+
+from ..system import engine_check, engines, extensions, flags, node_discovery, official_engines
+from ..toolchain import first_run_store, original_available, prepare_original
+
+
+def official():
+    rows = []
+    for item in official_engines.catalog().values():
+        row = item.row()
+        if item == official_engines.ORIGINAL:
+            row["available"] = original_available()
+        rows.append(row)
+    return rows
+
+
+def select(ids):
+    catalog = official_engines.catalog()
+    if not isinstance(ids, list) or not all(isinstance(i, str) and i in catalog for i in ids):
+        raise ValueError("Select a listed engine.")
+    failures = []
+    for key in dict.fromkeys(ids):
+        item = catalog[key]
+        try:
+            if item == official_engines.ORIGINAL:
+                prepare_original()
+            elif not engine_check.check_bundled_engine()["verified"]:
+                raise ValueError("Missing engine")
+        except (OSError, ValueError):
+            failures.append(item.title)
+    if failures:
+        raise ValueError("Install or repair " + ", ".join(failures) + ".")
+    official_engines.choose(ids)
+
+
+def apply_selection(ids):
+    """Adding Game Boy tools to a Play only studio reopens the normal setup wizard."""
+    with first_run_store.locked():
+        record = first_run_store.read()
+        if record and not record["completed"]:
+            raise ValueError("Finish the engine selection in setup first.")
+        select(ids)
+        if ids and record and record.get("without_gb"):
+            record.pop("without_gb")
+            record.update(verified=None, completed=False, provider_decision="pending", repair_needed=False)
+            first_run_store.save(record)
+
+
+def _portable_releases():
+    releases = extensions.installed().engines.portable.values()
+    if releases and not node_discovery.find_node()["ok"]:
+        raise ValueError(node_discovery.node_requirement())
+    digests = set()
+    for release in releases:
+        digests.add(release.sha256)
+        digests.update(t.player.sha256 for t in release.targets if t.player)
+    for digest in digests:
+        extensions.payload(digest)
+    return sorted(digests)
+
+
+def setup(record, params):
+    """The caller holds the setup and profile locks and has checked the live gateway."""
+    if params["action"] == "verify":
+        if not record.get("portable_setup") or params.get("model_confirmed") is not True:
+            raise ValueError("Confirm the model in the studio.")
+        if _portable_releases() != record["portable_setup"]:
+            raise ValueError("The installed engines changed. Check again.")
+        record.update(verified={"portable": record.pop("portable_setup")}, completed=True, provider_decision="selected")
+        return
+    if not record.get("choose_engines"):
+        raise ValueError("The engine choice has already been saved.")
+    ids = params.get("ids")
+    portable = _portable_releases() if ids == [] else []
+    select(ids)
+    record["choose_engines"] = False
+    if not ids:
+        record["without_gb"] = True
+        if portable:
+            record["portable_setup"] = portable
+        else:
+            record.update(verified={"playOnly": True}, completed=True, provider_decision="skipped")
+
+
+def component(item):
+    kind, key, version = item.key
+    spec = item.metadata["manifest"]
+    return {"kind": kind, "id": key, "version": version, "sha256": item.sha, "name": spec["name"]}
+
+
+def review(raw):
+    item = official_engines.identify(raw)
+    if item:
+        return {"official": True, "components": [{"kind": "engine", "name": item.title, **item.release.pin()}]}
+    package = extensions.validate(raw)
+    return {
+        "official": False,
+        "components": [component(item) for item in package.components],
+        "dependencies": sorted(package.external_players()),
+    }
+
+
+def inventory():
+    index = extensions.installed()
+    items = []
+    for item in index.components.values():
+        active = index.engines.portable.get(item.key[1])
+        items.append({**component(item), "active": active is not None and active.sha256 == item.sha})
+    chosen = official_engines.selected()
+    legacy = chosen is None
+    if legacy:
+        default = engines.of(flags.read().engine)
+        chosen = [item.release.id for item in official_engines.catalog().values() if default.release == item.release]
+    return {"official": official(), "selected": chosen, "installed": items, "legacy": legacy}
+
+
+def _references(value):
+    if isinstance(value, dict):
+        if isinstance(value.get("sha256"), str):
+            yield value["sha256"]
+        for child in value.values():
+            yield from _references(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from _references(child)
+
+
+def change(registry, sha, *, remove):
+    with registry.locked():
+        extensions.change(sha, remove=remove, protected=set(_references(registry.load())))

@@ -113,10 +113,12 @@ function Checks({ flow, provider, pick, change, saving, error, retry }) {
     <SetupRow label="Studio profile" icon="terminal" state="done">Ready</SetupRow>
     <SetupRow label={modelTitle(pick.model)} icon={<Mark provider={provider} />} state={saving ? 'done' : checkingModel ? 'busy' : undefined}>
       {saving ? 'Available' : checkingModel ? 'Checking' : 'Selected'}</SetupRow>
+    {data.portable_setup ? <SetupRow label="Engine packages" icon="tools" state="done">Verified</SetupRow> : <>
     <SetupRow label="Game tools" icon="tools" state={installed ? 'done' : flow.retry ? 'failed' : 'busy'}>
       {installed ? 'Installed' : installStopped(progress) || (flow.retry ? 'Repair needed' : 'Installing')}</SetupRow>
     {row('Test build', 'chip', passed || playFailed, buildFailed)}
     {row('Playtest', 'play', passed, playFailed)}
+    </>}
     {failedCheck && <p role="alert">{failedCheck.code === 'UNKNOWN_ACTION' ? RESTART_TO_LOAD : failedCheck.message}</p>}
     <div className="cs-fr-between">
       <button disabled={saving} onClick={change}><Codicon name="arrow-left" size={14} />Change model</button>
@@ -173,7 +175,7 @@ export function SetupWizard({ flow, ctx }) {
     }
   }, [missing, checking, key])
   const review = checking && present
-  const ready = review && data.game_checked && data.studio_route && flow.progress?.state === 'done' &&
+  const ready = review && data.studio_route && (data.portable_setup || (data.game_checked && flow.progress?.state === 'done')) &&
     !flow.retry && !flow.error && !busy && !restart
   useEffect(() => {
     if (!ready) { setPhase(null); return }
@@ -242,6 +244,6 @@ export function SetupWizard({ flow, ctx }) {
         catalog && <Providers options={options} preferred={preferred} choose={choose} add={add} setAdd={setAdding}
           connect={view => { setAdding(false); connect(view) }} />}
     </>)}
-    {(!review || flow.retry || flow.error || flow.progress?.state !== 'done') && <InstallStatus flow={flow} key={data.operation} />}
+    {!data.portable_setup && (!review || flow.retry || flow.error || flow.progress?.state !== 'done') && <InstallStatus flow={flow} key={data.operation} />}
   </SetupFrame>
 }

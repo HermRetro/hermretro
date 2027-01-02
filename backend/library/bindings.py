@@ -144,7 +144,10 @@ def binding_for(registry, profile: str | None, ids, snapshot: dict | None = None
 
 def kind() -> str:
     """The workflow for a new conversation, captured once."""
-    return flags.read().engine
+    choice = engines.preferred(flags.read().engine)
+    if not choice:
+        raise BindingError("ENGINE_UNAVAILABLE", "Install an engine to create a game.")
+    return choice
 
 
 def creation_kind(tool: str, arguments: dict) -> str | None:
@@ -202,8 +205,11 @@ def _start_engine(kept, kind, pin, plan):
         return engines.snapshot(kind())
     catalog = engine_api.catalog()
     release = catalog.resolve(pin)
-    if not release or catalog.portable.get(release.id) != release:
+    if not release or not any(row["pin"] == pin for row in engines.choices(flags.read().engine)):
         raise BindingError("ENGINE_UNAVAILABLE", "Choose an installed engine and try again.")
+    if release.adapter != engine_api.PORTABLE:
+        choice = engines.imported(pin, release.project)["engine"]
+        return engines.snapshot(choice, {"engineRelease": release.pin()})
     if plan:
         raise BindingError("INVALID", "This engine does not support Guided mode.")
     return engines.snapshot(release.id, {"engineRelease": release.pin()})

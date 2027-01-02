@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
-from ..system import engine_api, engines, modretro
+from ..system import engine_api, engines, modretro, node_discovery, official_engines
 from . import original
 from .lane import Denied, Lane
+
+
+def setup_worker(broker, client):
+    """Only the two reviewed adapters may provision the shared Game Boy toolchain."""
+    if official_engines.upstream_tools():
+        if not node_discovery.node_usable(broker.node):
+            raise Denied("NODE_MISSING", node_discovery.node_requirement())
+        return original.start(broker.node, None, client)
+    return broker.lanes.new_engine(client)
 
 
 def resolve(broker, lane: Lane, access, tool: str, arguments: dict) -> engine_api.Manifest | None:

@@ -2,12 +2,13 @@
 
 from .manifests import Player
 from .packages import MAX_BYTES, Package, from_folder
-from .store import dependencies, install, installed, payload, validate
+from .store import change, dependencies, install, installed, payload, validate
 
 __all__ = [
     "MAX_BYTES",
     "Package",
     "Player",
+    "change",
     "dependencies",
     "from_folder",
     "install",

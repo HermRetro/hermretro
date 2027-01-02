@@ -123,13 +123,15 @@ function GameMenu({ title, children }) {
   return jsx('div', { ref: menu, 'aria-label': `${title} actions`, className: 'cs-gmenu', role: 'menu', children })
 }
 
-function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
+function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover, manageEngines }) {
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const more = useRef(null)
   const wrap = useRef(null)
   const title = game.displayTitle || game.title
-  const action = primaryAction(ctx, game, onPlay, changes, canUpdate)
+  const action = manageEngines && game.playerRelease && game.state === 'unbuilt'
+    ? { icon: 'settings-gear', label: 'Repair player', run: manageEngines }
+    : primaryAction(ctx, game, onPlay, changes, canUpdate)
   const built = hasBuild(game)
   const card = game.card ?? null
   const cover = image?.cover ?? game.cover
@@ -215,7 +217,8 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
   const rows = open && !busy && [
     ...changeRows(ctx, game, changes, item, canUpdate),
     game.state === 'changed' && game.webExport ? item('play', 'Play last build', () => onPlay(game.id)) : null,
-    built ? item('desktop-download', 'Install on Chromatic', () => onInstall(game), { disabled: Boolean(blocked), why: blocked ?? undefined }) : null,
+    manageEngines && (game.engineRelease || game.playerRelease) ? item('settings-gear', 'Manage engines', manageEngines) : null,
+    built && !game.playerRelease ? item('desktop-download', 'Install on Chromatic', () => onInstall(game), { disabled: Boolean(blocked), why: blocked ?? undefined }) : null,
     deviceOp?.outcome === 'unknown' && onCheck ? item('question', 'Check', () => onCheck(game)) : null,
     chat && !edit ? item('comment-discussion', 'Open its chat', () => openGameChat(ctx, game)) : null,
     chat && !complete && onMakeCover ? item('sparkle', cover ? 'Finish card' : 'Make cover art', () => onMakeCover(game)) : null,
@@ -317,7 +320,7 @@ function ChangeTag({ game, job, deviceOp, canUpdate }) {
   return flashed ? tag(FLASH_TONE[deviceOp.outcome] ?? 'bad', flashed) : null
 }
 
-export function GameCard({ ctx, game, job = null, changes = null, deviceOp = null, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
+export function GameCard({ ctx, game, job = null, changes = null, deviceOp = null, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover, manageEngines }) {
   const canUpdate = useFlag('discover') || !fromDiscover(game.install)
   const [imageRef, image, pending] = useVisibleGameImage(game)
   const title = game.displayTitle || game.title
@@ -328,6 +331,7 @@ export function GameCard({ ctx, game, job = null, changes = null, deviceOp = nul
   const [tone, status] = missingRom(game) || game.state === 'unchecked' ? [] : GAME_STATUS[game.state] ?? GAME_STATUS.unbuilt
   const meta = status ? gameMeta(game, { kind: false }) : []
   const built = meta[meta.length - 1]
+  const releases = [game.engineRelease, game.playerRelease].filter(Boolean)
 
   return jsxs(Fragment, {
     children: [
@@ -357,6 +361,7 @@ export function GameCard({ ctx, game, job = null, changes = null, deviceOp = nul
             children: [
               status ? jsxs('span', { className: `cs-gst ${tone}`, children: [jsx('i', {}), status] }) : null,
               jsx('span', { children: built }),
+              ...releases.map(pin => jsx('span', { title: pin.sha256, children: pin.id + ' ' + pin.version }, pin.sha256)),
               jsx(ChangeTag, { deviceOp, game, job, canUpdate }),
               jsx(LayoutTag, { layout: game.layout }),
               jsx(DuplicateTag, { folders: game.duplicateId })
@@ -364,7 +369,7 @@ export function GameCard({ ctx, game, job = null, changes = null, deviceOp = nul
           })
         ]
       }),
-      jsx(GameActions, { ctx, game, image, busy, canUpdate, changes, deviceOp, hardwareOn, onCheck, onDelete, onInstall, onMakeCover, onPlay })
+      jsx(GameActions, { ctx, game, image, busy, canUpdate, changes, deviceOp, hardwareOn, onCheck, onDelete, onInstall, onMakeCover, onPlay, manageEngines })
     ]
   })
 }

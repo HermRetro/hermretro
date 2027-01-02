@@ -30,7 +30,7 @@ import { useBuildConversation } from './chat/use-build-conversation.js'
 import { AssetPopup, useAssetPopup } from './viewer/asset-popup.js'
 import { OpenAsset } from './viewer/stage.js'
 
-export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, playerVisit, hardwareOn = false, backendReady = true, updating = false, canAttachRom = false, engineChoices }) {
+export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, playerVisit, hardwareOn = false, backendReady = true, updating = false, canAttachRom = false, engineChoices, manageEngines }) {
   const helperPanel = useValue(BUILD_HELPER_PANEL)
   const [helperWidth, setHelperWidth] = useHelperWidth(ctx)
   // A turn to scroll to (the Builds menu's Show).
@@ -245,7 +245,7 @@ export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendin
             jsx(Background, { id: 'platformer' }, 'level'),
             header,
             libraryNotice,
-            jsx(BuildNewGame, { ctx, canAttachRom, engineChoices, onStart: startGame, modelReady, options: draftOptions, updating, picker: jsx(DraftModelPicker, { ctx, onPick: setDraftPick, options: draftOptions, pick: draftPick, up: false }) }, 'new'),
+            jsx(BuildNewGame, { ctx, canAttachRom, engineChoices, manageEngines, onStart: startGame, modelReady, options: draftOptions, updating, picker: jsx(DraftModelPicker, { ctx, onPick: setDraftPick, options: draftOptions, pick: draftPick, up: false }) }, 'new'),
             jsx(CartShelf, { entries, onAll: view => setSwitcherRequest(current => ({ view, seq: (current?.seq ?? 0) + 1 })), onSelect: select, others: library }, 'shelf')
           ]
         })

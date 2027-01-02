@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .. import toolchain
 from ..system import paths
+from . import routing
 from .engine import EngineCancelled, EngineError
 from .lane import Denied
 
@@ -382,7 +383,7 @@ class ToolchainInstaller:
                 started = self.state.get("started_at")
             if cancel.is_set():
                 raise EngineCancelled(cancel.reason)
-            engine = broker.lanes.new_engine("chromatic-studio-install")
+            engine = routing.setup_worker(broker, "chromatic-studio-install")
             self.engine = engine  # close_all stops it if the broker stops mid-install
             result = self._call_prepare(engine, root, cancel)
             structured = result.get("structuredContent")

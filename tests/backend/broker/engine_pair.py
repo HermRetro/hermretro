@@ -12,11 +12,32 @@ from unittest.mock import patch
 from backend.broker.lane import Denied, LaneManager
 from backend.build.gateway import build_rpcs
 from backend.hermes import host
-from backend.system import engine_api, engines, flags, paths
+from backend.system import engine_api, engines, flags, official_engines, paths
 from tests.backend.broker.test_new_game_kind import BrokerCase
 
 
 class EnginePair(BrokerCase):
+    def setUp(self):
+        super().setUp()
+        if packages := os.environ.get("HERMRETRO_PAIR_PACKAGES"):
+            self.enterContext(
+                patch.dict(
+                    os.environ, XDG_CACHE_HOME=str(Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")))
+                )
+            )
+            self.enterContext(patch.object(Path, "home", return_value=self.home.base))
+            self.enterContext(patch.object(paths, "EXTERNAL_ENGINE", True))
+            for name in ("modretro-engine.hre", "hermretro-engine.hre"):
+                official_engines.install((Path(packages) / name).read_bytes())
+            official_engines.choose([engine_api.V3.id, engine_api.ORIGINAL.id])
+
+    def start_chat(self, chat, key):
+        params = {"action": "start", "stored": chat}
+        if os.environ.get("HERMRETRO_PAIR_PACKAGES"):
+            params["engineRelease"] = engines.of(key).release.pin()
+        answer = build_rpcs.rpc_build(self.ctx)(params)
+        self.assertTrue(answer["ok"], answer)
+
     def test_both_workers(self):
         self.broker.node = shutil.which("node")
         self.broker.lanes.new_engine = LaneManager.new_engine.__get__(self.broker.lanes)
@@ -36,7 +57,7 @@ class EnginePair(BrokerCase):
 
         self.selection.return_value = flags.Selection(engine=engines.ORIGINAL)
         chat = "single-file"
-        self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": chat})["ok"])
+        self.start_chat(chat, engines.ORIGINAL)
         entry = host.registry().binding_for(profile, [chat])[1]
         source = Path(entry["sourceWorkspace"]) / "main.c"
         source.parent.mkdir(parents=True)
@@ -54,7 +75,7 @@ class EnginePair(BrokerCase):
         call(chat, "emulator_close")
         for chat, template in ((engines.ORIGINAL, "starter"), (engines.HERMRETRO_V3, "c")):
             self.selection.return_value = flags.Selection(engine=chat)
-            self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": chat})["ok"])
+            self.start_chat(chat, chat)
             lane = self.broker.lanes.lane_for((profile, chat), True)
             lanes[chat] = lane
             self.addCleanup(lambda worker=lane: worker.engine and worker.engine.close())

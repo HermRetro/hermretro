@@ -14,15 +14,18 @@ const NEW_GAME_MODES = [
 
 /** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
  *  the idea; only then is the draft cleared. */
-export function BuildNewGame({ ctx, onStart, modelReady = false, options, picker = null, updating = false, canAttachRom = null, engineChoices = [] }) {
+export function BuildNewGame({ ctx, onStart, modelReady = false, options, picker = null, updating = false, canAttachRom = null, engineChoices, manageEngines }) {
   const { value, attachment, starting, edit, clear } = newGameDraft(ctx)
   const draft = useValue(value)
-  const { idea, engineRelease } = draft
+  const { idea } = draft
+  const empty = engineChoices?.length === 0
+  engineChoices ??= []
+  const engineRelease = draft.engineRelease ?? engineChoices[0]?.pin ?? null
   const missing = engineRelease && !engineChoices.some(item => item.pin?.sha256 === engineRelease.sha256)
   // A saved draft or default may predate the flag. Keep the preference, but only start a visible mode.
   const guided = useFlag('guided') && !engineRelease
   const mode = guided && draft.plan ? 'plan' : 'build'
-  const setIdea = value => edit({ idea: value })
+  const setIdea = value => edit({ idea: value, engineRelease })
   const setMode = value => edit({ plan: value === 'plan' })
   const busy = useValue(starting)
   const box = useRef(null)
@@ -31,7 +34,7 @@ export function BuildNewGame({ ctx, onStart, modelReady = false, options, picker
   const rom = !engineRelease && selected && sameStudio(selected) && mode === 'build' && canAttachRom !== false ? selected : null
   const blocked = busy ? 'Starting…' : updating ? 'hermretro is updating. You can start in a moment.'
     : !onStart || (rom && !allowRom) ? 'Connecting…'
-    : missing ? 'Choose an installed engine'
+    : empty ? 'Install an engine' : missing ? 'Choose an installed engine'
     : options?.isPending || options?.isFetching ? 'Checking models…'
     : !modelReady ? 'Choose an available model' : !idea.trim() && !rom ? 'Enter a game idea' : ''
   const ready = !blocked
@@ -89,7 +92,8 @@ export function BuildNewGame({ ctx, onStart, modelReady = false, options, picker
       jsxs('div', {
         className: 'cs-b-comp',
         children: [
-          jsx(EnginePicker, {
+          (empty || missing) && jsx('button', { onClick: manageEngines, disabled: busy, children: 'Install an engine' }),
+          !empty && jsx(EnginePicker, {
             choices: engineChoices, release: engineRelease, missing, disabled: busy || updating || Boolean(rom),
             choose: pin => edit({ engineRelease: pin })
           }),

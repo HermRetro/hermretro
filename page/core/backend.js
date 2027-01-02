@@ -324,7 +324,7 @@ export function useBackend({ fast, pollDoctor, enabled = true, checkTools = true
   const retryReport = cached?.status === 'error' || (cached?.data && (!cached.data.ok || cached.data.missing_required?.length !== 0))
   const report = useQuery({
     ...options,
-    enabled: enabled && checkTools && (!verified || pollDoctor || Boolean(retryReport)) && connected && statusOk && !status.isError && targetReady,
+    enabled: enabled && checkTools && !data?.skip_gb_tools && (!verified || pollDoctor || Boolean(retryReport)) && connected && statusOk && !status.isError && targetReady,
     refetchInterval: pollDoctor ? 8_000 : false,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false

@@ -164,6 +164,6 @@ def chat_allowed(root: Path) -> bool:
     game-only remix that later gains source files still has none; a game of the user's own keeps its chat, project
     file or not."""
     root = Path(root)
-    if play.rom_only_record(root) is not None:
+    if play.rom_only_record(root) is not None or layout.play_record(root, "player.json") is not None:
         return False
     return not layout.state(root, layout.INSTALL_FILE) or editable(root)

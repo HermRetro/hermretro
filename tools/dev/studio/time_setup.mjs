@@ -48,6 +48,8 @@ export async function timeSetup(page, sandbox) {
   const prompt = 'Make a cozy workshop where a little robot fixes toys.'
   await app.locator('[data-scene="installing"]').waitFor({ timeout: 60_000 })
   mark('installing')
+  await app.locator('.cs-engines').getByRole('button', { name: 'Continue', exact: true }).click({ timeout: 70_000 })
+  mark('engines')
   await button('Refresh models').waitFor({ timeout: 70_000 })
   if (await idea.count()) throw new Error('New Game opened before setup finished.')
   mark('providers')

@@ -1,6 +1,6 @@
 // Keep the whole release in the draft. An upgrade must never redirect an idea to a different worker.
 export function EnginePicker({ choices, release, missing, disabled, choose }) {
-  if (choices.length < 2 && !release) return null
+  if (choices.length < 2 && !missing) return null
 
   const change = event => {
     const choice = choices.find(item => (item.pin?.sha256 ?? '') === event.target.value)

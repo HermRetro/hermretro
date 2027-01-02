@@ -154,10 +154,7 @@ def install(raw: bytes) -> Package:
         except FileNotFoundError:
             existing = Installed(api.CATALOG, {}, {})
         merged = _merge(existing, package)
-        entries = [{"sha256": c.sha, "metadata": c.metadata} for c in merged.components.values()]
-        doc = json.dumps({"version": 1, "components": entries}, sort_keys=True, separators=(",", ":")).encode()
-        if len(doc) > MAX_INDEX:
-            raise ValueError("Extension registry full")
+        doc = _encode(merged)
         blobs = folder / "blobs"
         if blobs.is_symlink():
             raise ValueError("Invalid extension storage")
@@ -165,3 +162,41 @@ def install(raw: bytes) -> Package:
             _store_blob(blobs / sha, data)
         safe_io.atomic_write_bytes(registry, doc)
     return package
+
+
+def _encode(index: Installed) -> bytes:
+    entries = [{"sha256": c.sha, "metadata": c.metadata} for c in index.components.values()]
+    doc = json.dumps({"version": 1, "components": entries}, sort_keys=True, separators=(",", ":")).encode()
+    if len(doc) > MAX_INDEX:
+        raise ValueError("Extension registry full")
+    return doc
+
+
+def change(sha: str, *, remove: bool, protected: set[str]) -> None:
+    """Called under the games lock. Promotion changes the next game's default only."""
+    folder = _home()
+    registry = folder / "registry.json"
+    with locks.file_lock(folder / "install.lock", dir_mode=0o700):
+        current = _read(registry, api.CATALOG)
+        if not isinstance(sha, str) or sha not in current.components:
+            raise ValueError("Refresh the installed releases.")
+        item = current.components[sha]
+        items = [c for c in current.components.values() if c.sha != sha]
+        if remove:
+            if sha in protected:
+                raise ValueError("This release is in use by a game or conversation.")
+        else:
+            _read_files(item)
+            if isinstance(item.release, api.Manifest):
+                for player in {t.player for t in item.release.targets if t.player}:
+                    _read_files(current.components[player.sha256])
+            items.insert(0, item)
+        # Rebuilding also refuses removal of a player referenced by any installed engine.
+        updated = _registry(api.CATALOG, items)
+        safe_io.atomic_write_bytes(registry, _encode(updated))
+        if remove:
+            used = {h for c in items for h in c.metadata["files"].values()}
+            for digest in set(item.metadata["files"].values()) - used:
+                path = folder / "blobs" / digest
+                if path.is_file() and not path.is_symlink():
+                    path.unlink(missing_ok=True)

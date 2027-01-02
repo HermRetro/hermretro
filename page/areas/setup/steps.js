@@ -29,7 +29,7 @@ function toolchainState(data, doctor) {
   // A gateway waiting for its restart checks the updated engine by the rules of the code it still runs.
   const unverified = engine.verified === false && !data.restart_needed
 
-  return (report.missing_required ?? []).length || !engine.present || unverified ? 'todo' : 'done'
+  return (report.missing_required ?? []).length || (!data.upstream_tools && (!engine.present || unverified)) ? 'todo' : 'done'
 }
 
 export function computeSteps({ backend, status, doctor }) {
@@ -37,7 +37,7 @@ export function computeSteps({ backend, status, doctor }) {
 
   const states = {
     profile: !data ? 'waiting' : !data.profile || data.profile.is_studio ? 'done' : 'todo',
-    toolchain: !data ? 'waiting' : nodeState(data.node).ok ? toolchainState(data, doctor) : 'blocked'
+    toolchain: !data ? 'waiting' : data.skip_gb_tools ? 'done' : nodeState(data.node).ok ? toolchainState(data, doctor) : 'blocked'
   }
 
   return Object.keys(STEP_TITLES).map(id => ({

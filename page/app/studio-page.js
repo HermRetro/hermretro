@@ -26,6 +26,7 @@ import { StudioNav } from './nav.js'
 import { NotRunning } from './not-running.js'
 import { useDraftCatalogVisit } from '#areas/models/index.js'
 import { OptionsMenu } from './options/menu/options-menu.js'
+import { ENGINES_SCREEN } from './options/studio.js'
 import { PageView } from './page-view.js'
 import {
   createBuildPlayerVisit,
@@ -195,7 +196,8 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     setLanded(handoffKey + session)
     remember(ctx, workspaceKey(buildCtx, 'buildSelected'), 'new')
     remember(ctx, handoffKey, session)
-    goRef.current('build', 'new')
+    if (flow.data.play_only) goRef.current('games')
+    else goRef.current('build', 'new')
   }, [ctx, handoff, handoffKey, session])
 
   const refresh = () => refreshStudio(queryClient, status, isCurrentGateway)
@@ -234,6 +236,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     ctx: page === 'build' || page === 'games' ? buildCtx : ctx,
     page,
     optionsOpen: showingOptions,
+    manageEngines: () => setOptionsOpen('engines'),
     go,
     refresh,
     refreshing,
@@ -334,7 +337,11 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
                     if (!optionsOpen && doctor.verified) void doctor.refetch()
                     setOptionsOpen(open => !open)
                   },
-                  menu: optionsOpen ? jsx(OptionsMenu, { ctx: buildCtx, onClose: () => setOptionsOpen(false), studio: { games: emulator.gameList, read: readMetadata, ready: actionsReady, scope: continuity.metadataScope, status: status.data, statusKey, reset, deviceSetup } }, optionsFor) : null
+                  menu: optionsOpen ? jsx(OptionsMenu, {
+                    ctx: buildCtx, onClose: () => setOptionsOpen(false), initialScreen: optionsOpen === 'engines' ? ENGINES_SCREEN : null,
+                    studio: { games: emulator.gameList, read: readMetadata, ready: actionsReady, scope: continuity.metadataScope,
+                      status: status.data, statusKey, reset, deviceSetup, refreshEngines: () => { void status.refetch(); gamesChanged(); flow.reload() } }
+                  }, optionsFor) : null
                 },
                 pages,
                 update: pluginUpdate,
