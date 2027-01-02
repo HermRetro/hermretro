@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import os
-import re
 import tempfile
 from contextlib import ExitStack
 from pathlib import Path
 
-from ..system import engine_api, paths
+from ..system import paths
 from ..system.safe_io import folder_bytes, remove_tree
-from ..toolchain import copy_lease, provision
+from ..toolchain import copy_lease, prepared_copies, provision
 from . import first_run
 
 
@@ -38,19 +37,9 @@ def remove_downloads() -> dict:
             # The caller stopped the broker: a copy from before leases, without a lease file, has no worker of it.
             if not leases.enter_context(copy_lease.unused(copy, unleased_is_unused=True)):
                 raise provision.ProvisionError("IN_USE", provision.IN_USE)
-        # A receipt is the only way to reopen a pinned game after the plugin moves to a new runtime.
-        retained = set()
-        for copy in copies:
-            receipt = engine_api.receipt(copy)
-            if (
-                re.fullmatch(r"engine-runtime-[0-9a-f]{12}", copy.name)
-                and receipt.is_file()
-                and not receipt.is_symlink()
-            ):
-                retained.update((copy, receipt, copy_lease.path_for(copy)))
-        # Inside .cache, so every move is a rename on the same filesystem; the folder empties at once. The copies go
-        # first, while their leases are held: a worker that starts meanwhile waits on its lease, then finds its copy
-        # gone, where one starting after the lease files went could lock a new lease file in a copy still there.
+        retained = {path for copy in copies for path in prepared_copies.retained_files(copy)}
+        # Move disposable copies before their lease files, while the leases are held. A worker that
+        # starts meanwhile must wait on the old lease and then see that its runtime is gone.
         first_run.pause_tool_repair()
         trash = Path(tempfile.mkdtemp(prefix=_TRASH_PREFIX, dir=root))
         others = [child for child in root.iterdir() if child not in copies]
