@@ -3,7 +3,7 @@ import { runScenarios } from '../../harness.mjs'
 
 await runScenarios([{
   name: 'page-build-managed-engines',
-  body: async ({ act, answered, buildScenario, dom, render, scenario, settle }) => {
+  body: async ({ act, answered, buildScenario, check, dom, render, scenario, settle }) => {
     buildScenario({ selected: 'new' })
     scenario.storage.buildNewGame = { idea: 'Catch the stars', plan: true }
     scenario.games = answered({ games: [] })
@@ -35,7 +35,9 @@ await runScenarios([{
     await select(pin.sha256)
     await act(async () => field('.cs-b-send').click())
     await settle()
-    assert.deepEqual(starts, [{ action: 'start', stored: 'st', name: null, plan: true, engineRelease: pin }])
+    check('Guided starts a managed game on the selected release', () => {
+      assert.deepEqual(starts, [{ action: 'start', stored: 'st', name: null, plan: true, engineRelease: pin }])
+    })
   }
 }, {
   name: 'page-build-engines',

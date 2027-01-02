@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 d7385f385671b0ac119cff789477b7e66b03a2f74fed8d6d75264f982d8e6d98
- * body: sha256 7760ceb721586ceaf9edefcc5562d9801710d98ea4f8b292b027c41737df7105
+ * sources: sha256 5cab06e163fbe1d7cf01e99689c5a98fb5b33d14e71b58bfb8e9cac24d3127ed
+ * body: sha256 bd078a0a7224dbf38eb651a02f60190eebc9a13f79a1b4dcc1dd715d4d3db9dc
  */
 import{atom as Se,Button as q,Codicon as T,CopyButton as _u,Dialog as Nt,DialogContent as Rt,DialogFooter as Xt,DialogHeader as yt,DialogTitle as vt,host as z,Input as Pu,ListRow as Wy,MessageTextContent as El,
 PALETTE_AREA as qy,randomUuid as Zn,ROUTES_AREA as jp,SandboxedFrame as jy,ScrollArea as rF,SegmentedControl as Vy,SIDEBAR_NAV_AREA as Yy,Tip as zt,ToolsetConfigPanel as Qy,useQuery as ze,useQueryClient as qe,
@@ -194,8 +194,9 @@ n":"build"),hw?.(t)};return[ce(fs),e]}var $l=Se(null);function td(e){let t=e?.da
 function yn(e,t){return e.workspace?t+":"+e.workspace:t}function nd(e){let{owner:t,revision:n,route:r,data:o}=e;if(!o?.studio_route)return;let s=td(e);if(o.state!=="ready"&&!(o.state==="repair"&&o.profile_state===
 "owned"&&s))return;let a=$l.get();(a?.owner!==t||a.revision!==n||a.workspace!==s||a.route!==r)&&$l.set({owner:t,revision:n,route:r,workspace:s})}function gw(e){if(e.workspace)for(let t of["buildSelect\
 ed","buildNewGame"]){let n=Ge(e,t);if(n==null)continue;let r=yn(e,t);Ge(e,r)==null&&Ne(e,r,n)&&Ne(e,t,null)}}var Wl=new Map;function Am(e){Wl.clear(),km(e),wm(t=>{for(let n of Wl.values())n.value.get().idea||n.edit({plan:t})})}function Sm(e){let t=yn(e,"buildNewGame");if(!Wl.has(t)){let n=Ge(e,t),r=Se({idea:typeof n?.
-idea=="string"?n.idea:"",...n?.engineRelease?.sha256?{engineRelease:n.engineRelease}:{},plan:typeof n?.plan=="boolean"?n.plan:fs.get()}),o=a=>{let l={...r.get(),...a};r.set(l),Ne(e,t,l.idea||l.engineRelease||
-l.plan!==fs.get()?l:null)},s=a=>{r.get()===a&&o({idea:"",plan:fs.get()})};Wl.set(t,{value:r,attachment:Se(null),starting:Se(!1),edit:o,clear:s})}return Wl.get(t)}async function ql(e,t){let n=await e(Ev,{id:t,summary:!0});if(n?.ok===!0||n?.code==="NO_GAME")return n;throw new Error(n?.error||"Could not read the game build.")}var Cm=new Set;function bw(e){return Cm.add(e),()=>Cm.delete(e)}function Xr(e){if(e)for(let t of Cm)t(e)}async function Eo(e,t){if(!t)return{path:null,failure:"the frame could not be captured"};try{let n=await hn(Xi,{id:e.id,png:t});return n?.path&&Xr(e.id),n?.path?{path:n.path,failure:null}:{path:null,failure:n?.
+idea=="string"?n.idea:"",...n?.engineRelease?.sha256?{engineRelease:n.engineRelease}:{},plan:typeof n?.plan=="boolean"?n.plan:fs.get()}),o=a=>{let l={...r.get(),...a};l.engineRelease||delete l.engineRelease,
+r.set(l),Ne(e,t,l.idea||l.engineRelease||l.plan!==fs.get()?l:null)},s=a=>{r.get()===a&&o({idea:"",plan:fs.get()})};Wl.set(t,{value:r,attachment:Se(null),starting:Se(!1),edit:o,clear:s})}return Wl.get(
+t)}async function ql(e,t){let n=await e(Ev,{id:t,summary:!0});if(n?.ok===!0||n?.code==="NO_GAME")return n;throw new Error(n?.error||"Could not read the game build.")}var Cm=new Set;function bw(e){return Cm.add(e),()=>Cm.delete(e)}function Xr(e){if(e)for(let t of Cm)t(e)}async function Eo(e,t){if(!t)return{path:null,failure:"the frame could not be captured"};try{let n=await hn(Xi,{id:e.id,png:t});return n?.path&&Xr(e.id),n?.path?{path:n.path,failure:null}:{path:null,failure:n?.
 error||"no path returned"}}catch(n){return{path:null,failure:et(n,"save screenshots")}}}function jB(e,t,n){let r=t.target??{},o=String(r.role??"").replace(/^game-/,""),s=[`In ${e.title}, I marked ${r.
 name||"part of the screen"}${o?` (${o})`:""}.`];return t.note&&s.push(String(t.note)),r.metadata&&typeof r.metadata=="object"&&Object.keys(r.metadata).length&&s.push(`Details: ${JSON.stringify(r.metadata).
 slice(0,800)}`),n&&s.push(`Screenshot: ${n}`),s.join(`
@@ -504,7 +505,7 @@ ot save update progress."}}if(l&&l!==ge())return{kind:"partial",error:"The activ
 offer??c?.offer,_=C.length>0,B=w.external??bh(K,S.sha??c?.sha,c?c.expected:s);return b({result:"updated",restart:_,gateways:C,processes:x,at:Date.now(),...B}),{kind:"updated",restart:_}}async function dc({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await r()}catch(p){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(p?.message??p)})`}}if(u.length)return{kind:"busy",chats:u};let d=await I0({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Be,process:d.process}:{kind:"failed",error:d.error}}var kh="0.28.2:d7385f385671b0ac119cff789477b7e66b03a2f74fed8d6d75264f982d8e6d98";async function D0(e,t,n){let r=ge(),o=await hi(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Be,process:d.process}:{kind:"failed",error:d.error}}var kh="0.28.2:5cab06e163fbe1d7cf01e99689c5a98fb5b33d14e71b58bfb8e9cac24d3127ed";async function D0(e,t,n){let r=ge(),o=await hi(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 Be?await hi({profile:Be},r):null;if(n&&e.profile!==Be&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([gd(o),s&&gd(s),a&&cc(o)]);if(r!==ge())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,Be]),a){if(!u)return{restartFor:"manager"};if(yh(t,u)){let h=P0(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let p=t.gateways??(t.restart?[t.gateway??e.profile]:[]),m={...t.processes};for(let[h,g]of d){let b=h?.plugin;if(!h?.

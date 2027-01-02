@@ -27,6 +27,7 @@ export function newGameDraft(ctx) {
     })
     const edit = change => {
       const next = { ...value.get(), ...change }
+      if (!next.engineRelease) delete next.engineRelease
       value.set(next)
       remember(ctx, key, next.idea || next.engineRelease || next.plan !== START_PLAN.get() ? next : null)
     }
