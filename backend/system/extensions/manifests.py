@@ -77,10 +77,13 @@ def _items(values, maximum):
 def player(spec: dict, sha: str) -> Player:
     fields(spec, "api", "id", "version", "name", "formats", "width", "height", "fps")
     _identity(spec)
+    formats = tuple(_format(t) for t in _items(spec["formats"], 32))
+    if len(set(formats)) != len(formats):
+        raise ValueError("Duplicate player format")
     return Player(
         api.PlayerPin(spec["id"], spec["version"], sha),
         spec["name"],
-        tuple(_format(t) for t in _items(spec["formats"], 32)),
+        formats,
         _integer(spec["width"], 1024),
         _integer(spec["height"], 1024),
         _integer(spec["fps"], 120),

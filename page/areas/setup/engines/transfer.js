@@ -28,12 +28,21 @@ export async function stageFile(request, job, progress) {
 }
 
 export async function stageRelease(request, job, progress) {
+  let offset = 0
+  let size = job.bytes
   do {
     const { id, url, sha256, token } = job
     const result = id
       ? await request('download', { id, sha256, token })
       : await request('github', { url, sha256, token })
+    if (!result.token || (token && token !== result.token) ||
+        !Number.isSafeInteger(result.size) || (size !== undefined && size !== result.size) ||
+        !Number.isSafeInteger(result.offset) || result.offset <= offset || result.offset > result.size) {
+      throw new Error('Transfer changed.')
+    }
     job.token = result.token
+    offset = result.offset
+    size = result.size
     if (job.cancelled) return
     progress(Math.floor(100 * result.offset / result.size))
     if (result.offset === result.size) return
@@ -49,6 +58,7 @@ export async function installSelection(request, rows, job, report) {
     if (job.cancelled) return
     job.id = row.pin.id
     job.sha256 = row.sha256
+    job.bytes = row.bytes
     job.token = null
     await stageRelease(request, job, percent => {
       report({ name: row.name, value: finished + row.bytes * percent / 100, total })

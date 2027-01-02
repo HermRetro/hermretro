@@ -1,12 +1,15 @@
 """Bounded, resumable transfers. Only opaque workspace tokens cross the Desktop bridge."""
 
 import base64
+from contextlib import contextmanager
 import hashlib
+import http.client
 import json
 import os
 import re
 import secrets
 import shutil
+import stat
 import time
 import urllib.parse
 import urllib.request
@@ -31,11 +34,29 @@ def _stage(token):
     return folder
 
 
-def cancel(token):
-    folder = _stage(token)
+def _lock(folder):
+    return locks.file_lock(folder / "receipt", create=False, create_parent=False, blocking=False)
+
+
+def _discard(folder):
     for name in ("data", "receipt"):
         (folder / name).unlink(missing_ok=True)
     folder.rmdir()
+
+
+def cancel(token):
+    folder = _stage(token)
+    with _lock(folder):
+        _discard(folder)
+
+
+@contextmanager
+def consume(token, expected):
+    """One confirmed operation per token. Keep the reviewed file on a failed install."""
+    folder = _stage(token)
+    with _lock(folder):
+        yield read(token, expected=expected)
+        _discard(folder)
 
 
 def begin(name, size, *, source=None, digest=None):
@@ -52,7 +73,10 @@ def begin(name, size, *, source=None, digest=None):
                 and path.is_dir()
                 and path.stat().st_mtime < time.time() - 86400
             ):
-                cancel(path.name)
+                try:
+                    cancel(path.name)
+                except (locks.LockBusy, FileNotFoundError):
+                    continue
         if sum(1 for p in home.iterdir() if _TOKEN.fullmatch(p.name)) >= 8:
             raise ValueError("Too many pending transfers.")
         if shutil.disk_usage(home).free < 2 * size + (8 << 20):
@@ -78,7 +102,7 @@ def append(token, offset, encoded):
 
 
 def _write(token, offset, data, *, remote):
-    with locks.file_lock(_home() / "transfers.lock", dir_mode=0o700):
+    with _lock(_stage(token)):
         receipt = _receipt(token)
         if (
             bool(receipt["source"]) != remote
@@ -91,7 +115,7 @@ def _write(token, offset, data, *, remote):
         path = _stage(token) / "data"
         with os.fdopen(os.open(path, os.O_RDWR | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK), "a+b") as output:
             info = os.fstat(output.fileno())
-            if info.st_nlink != 1:
+            if info.st_nlink != 1 or not stat.S_ISREG(info.st_mode):
                 raise ValueError("Invalid staging file.")
             # A lost reply may repeat the last successful write.
             if info.st_size == offset + len(data) and os.pread(output.fileno(), len(data), offset) == data:
@@ -110,6 +134,20 @@ class _ReleaseRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def _offset(token, size):
+    """Drop a broken partial under its transfer lock so it cannot exhaust the staging slots."""
+    folder = _stage(token)
+    with _lock(folder):
+        try:
+            info = (folder / "data").lstat()
+        except FileNotFoundError:
+            info = None
+        if info and stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= size:
+            return info.st_size
+        _discard(folder)
+        raise ValueError("Invalid download. Try again.")
+
+
 def _resume(url, sha, size):
     home = _home()
     if not home.is_dir():
@@ -120,6 +158,7 @@ def _resume(url, sha, size):
         try:
             receipt = _receipt(path.name)
             if (receipt["source"], receipt["digest"], receipt["size"]) == (url, sha, size):
+                _offset(path.name, size)
                 return path.name
         except (OSError, ValueError, KeyError, TypeError):
             continue
@@ -147,7 +186,7 @@ def github(url, sha, *, token=None, expected_size=None):
         total = receipt["size"]
         if expected_size is not None and total != expected_size:
             raise ValueError("Unexpected release size.")
-        offset = (_stage(token) / "data").lstat().st_size
+        offset = _offset(token, total)
         if offset == total:
             try:
                 read(token, expected=sha)
@@ -159,24 +198,11 @@ def github(url, sha, *, token=None, expected_size=None):
     # Keep individual requests short and make cancellation possible between ranges.
     limit = 2 << 20
     request = urllib.request.Request(url, headers={"Range": f"bytes={offset}-{offset + limit - 1}"})
-    with urllib.request.build_opener(_ReleaseRedirect()).open(request, timeout=20) as response:
-        if getattr(response, "status", 200) == 206:
-            match = re.fullmatch(r"bytes ([0-9]+)-([0-9]+)/([0-9]+)", response.headers.get("Content-Range", ""))
-            if not match:
-                raise ValueError("Invalid release download range.")
-            start, end, size = map(int, match.groups())
-            raw = response.read(limit + 1)
-            if start != offset or end >= size or end + 1 != offset + len(raw) or not 0 < len(raw) <= limit:
-                raise ValueError("Unexpected release download size.")
-        elif getattr(response, "status", 200) == 200:
-            # Some release hosts ignore Range. Accept only the whole, verified file.
-            body = response.read(extensions.MAX_BYTES + 1)
-            size = len(body)
-            if size > extensions.MAX_BYTES or hashlib.sha256(body).hexdigest() != sha:
-                raise ValueError("Release download failed verification.")
-            raw = body[offset:]
-        else:
-            raise ValueError("Unexpected release response.")
+    try:
+        with urllib.request.build_opener(_ReleaseRedirect()).open(request, timeout=20) as response:
+            size, raw = _range(response, offset, limit, sha)
+    except http.client.HTTPException as error:
+        raise ValueError("Download interrupted. Try again.") from error
     if expected_size is not None and size != expected_size:
         raise ValueError("Unexpected release size.")
     if total is not None and total != size:
@@ -191,6 +217,27 @@ def github(url, sha, *, token=None, expected_size=None):
             cancel(token)
             raise
     return {"token": token, "size": size, **result}
+
+
+def _range(response, offset, limit, sha):
+    if getattr(response, "status", 200) == 206:
+        match = re.fullmatch(r"bytes ([0-9]+)-([0-9]+)/([0-9]+)", response.headers.get("Content-Range", ""))
+        if not match:
+            raise ValueError("Invalid release download range.")
+        start, end, size = map(int, match.groups())
+        raw = response.read(limit + 1)
+        if start != offset or end >= size or end + 1 != offset + len(raw) or not 0 < len(raw) <= limit:
+            raise ValueError("Unexpected release download size.")
+    elif getattr(response, "status", 200) == 200:
+        # Some release hosts ignore Range. Accept only the whole, verified file.
+        body = response.read(extensions.MAX_BYTES + 1)
+        size = len(body)
+        if size > extensions.MAX_BYTES or hashlib.sha256(body).hexdigest() != sha:
+            raise ValueError("Release download failed verification.")
+        raw = body[offset:]
+    else:
+        raise ValueError("Unexpected release response.")
+    return size, raw
 
 
 def read(token, *, expected=None):

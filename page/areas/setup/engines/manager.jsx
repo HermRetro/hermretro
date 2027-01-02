@@ -41,15 +41,19 @@ export function EngineManager({ flow, refresh }) {
   const load = (data, added) => {
     setCatalog(data)
     const picked = catalog ? ids : flow ? data.official.filter(row => row.available).map(row => row.pin.id) : data.selected
-    select(added ? [...new Set([...picked, added])] : picked)
+    const listed = new Set(data.official.map(row => row.pin.id))
+    select([...new Set(added ? [...picked, added] : picked)].filter(id => listed.has(id)))
   }
   const reload = () => run(async () => load(await request('list')))
-  const cancel = () => {
-    if (current.current) current.current.cancelled = true
+  const cancel = (discard = true) => {
+    if (current.current) {
+      current.current.cancelled = true
+      current.current.discard = discard
+    }
   }
   useEffect(() => {
     void reload()
-    return cancel
+    return () => cancel(false)
   }, [])
   const update = (action, item) => run(async () => {
     load(await request(action, { sha256: item?.sha256 }))
@@ -64,10 +68,10 @@ export function EngineManager({ flow, refresh }) {
       try {
         await installSelection(request, missing, job, progress)
       } finally {
-        if (job.cancelled && job.token) await request('cancel', { token: job.token }).catch(() => {})
+        if (job.discard && job.token) await request('cancel', { token: job.token }).catch(() => {})
         current.current = null
         progress(null)
-        load(await request('list'))
+        if (!job.cancelled || job.discard) load(await request('list'))
       }
       if (job.cancelled) return
     }
@@ -103,9 +107,9 @@ export function EngineManager({ flow, refresh }) {
         Game tools · {formatBytes(flow.data.manifest.bytes, { approx: !flow.data.manifest.exact })}
       </span>}
       {!flow && <div className="cs-engine-line"><strong>Game Boy player</strong>
-        {catalog.gb_player ? <span>Installed</span> : <button disabled={busy} onClick={() => update('player')}>Install</button>}
+        {catalog.gb_player ? <span>Installed</span> : <button disabled={busy || transferring} onClick={() => update('player')}>Install</button>}
       </div>}
-      <Installed items={catalog.installed} disabled={busy} update={update} />
+      <Installed items={catalog.installed} disabled={busy || transferring} update={update} />
       <PackageInput development={catalog.development} request={request} done={installed} setup={Boolean(flow)} locked={busy} pending={setTransferring} />
       {(flow || changed || missing.length > 0) && <button className="cs-fr-primary" onClick={save} disabled={busy || transferring}>
         {flow ? 'Continue' : 'Apply selection'}
@@ -114,7 +118,7 @@ export function EngineManager({ flow, refresh }) {
     {download ? <div className="cs-engine-line">
       <strong>{download.name}</strong>
       <progress aria-label="Engine download" value={download.value} max={download.total} />
-      <button onClick={cancel}>Cancel</button>
+      <button onClick={() => cancel()}>Cancel</button>
     </div> : busy && <span role="status">Checking…</span>}
     {error && <div role="alert">{error} <button onClick={reload}>Refresh</button></div>}
   </div>

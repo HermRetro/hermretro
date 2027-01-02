@@ -14,8 +14,6 @@ from backend.toolchain import copy_lease, provision
 from backend.setup import rpcs as setup_rpcs
 from tests.support import FakeBrokerClient, isolated_home
 
-CLEAN = {k: v for k, v in os.environ.items() if k not in ("HERMRETRO_DEPS_ROOT", "GB_STUDIO_SETUP_ROOT")}
-
 
 class RemoveDownloads(unittest.TestCase):
     def setUp(self):
@@ -31,8 +29,10 @@ class RemoveDownloads(unittest.TestCase):
         (self.home / "games" / "Frog").mkdir(parents=True)
         (self.home / "games" / "Frog" / "frog.gbsproj").write_text("{}")
         (self.home / "library").mkdir()
-        self.env = mock.patch.dict(os.environ, {**CLEAN, "HERMRETRO_HOME": str(self.home)}, clear=True)
+        self.env = mock.patch.dict(os.environ, HERMRETRO_HOME=str(self.home))
         self.env.start()
+        for key in ("HERMRETRO_DEPS_ROOT", "GB_STUDIO_SETUP_ROOT"):
+            os.environ.pop(key, None)
         self.addCleanup(self.env.stop)
         self.deps = mock.patch.object(paths, "DEPS_ROOT", self.cache)
         self.deps.start()
@@ -47,6 +47,21 @@ class RemoveDownloads(unittest.TestCase):
         self.assertEqual(raised.exception.code, "IN_USE")
         self.assertTrue((self.cache / "toolchain" / "bin" / "gbdk").is_file())
         self.assertTrue((self.cache / f"engine-{paths.ENGINE_IDENTITY}").is_dir())
+
+    def test_removing_tools_keeps_released_runtimes_with_their_receipts_and_leases(self):
+        retained = self.cache / "engine-runtime-0123456789ab"
+        retained.mkdir()
+        receipt = retained.with_suffix(".release.json")
+        receipt.write_text("{}")
+        copy_lease.create(retained)
+        unpinned = self.cache / "engine-runtime-111111111111"
+        unpinned.mkdir()
+        self.assertTrue(downloads.remove_downloads()["ok"])
+        self.assertTrue(retained.is_dir())
+        self.assertTrue(receipt.is_file())
+        self.assertTrue(copy_lease.path_for(retained).is_file())
+        self.assertFalse(unpinned.exists())
+        self.assertFalse((self.cache / "toolchain").exists())
 
     def test_an_active_standalone_cli_alone_blocks_removal(self):
         cli = paths.cli_installation("linux-x64-gnu", "d" * 64)

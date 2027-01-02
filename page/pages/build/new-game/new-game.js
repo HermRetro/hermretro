@@ -4,7 +4,7 @@ import { ProviderNotice } from '#pages/build/composer/provider-notice.js'
 import { sameStudio } from '#pages/build/chat/rom.js'
 import { newGameDraft } from '#areas/models/index.js'
 import { RomChip, RomPicker } from './rom-picker.jsx'
-import { EnginePicker } from './engine-picker.jsx'
+import { EnginePicker, selectedEngine } from './engine-picker.jsx'
 
 // The two ways to start, as the backend tells the agent (backend/library/gateway/hooks.py build context): keep the words in step.
 const NEW_GAME_MODES = [
@@ -20,18 +20,18 @@ export function BuildNewGame({ ctx, onStart, modelReady = false, options, picker
   const { idea } = draft
   const empty = engineChoices?.length === 0
   engineChoices ??= []
-  const engineRelease = draft.engineRelease ?? engineChoices[0]?.pin ?? null
-  const missing = engineRelease && !engineChoices.some(item => item.pin?.sha256 === engineRelease.sha256)
+  const { choice, release: engineRelease, missing } = selectedEngine(engineChoices, draft)
   // A saved draft or default may predate the flag. Keep the preference, but only start a visible mode.
-  const guided = useFlag('guided') && !engineRelease
+  const guided = useFlag('guided') && !empty && (choice?.guided ?? !engineRelease)
   const mode = guided && draft.plan ? 'plan' : 'build'
-  const setIdea = value => edit(engineRelease ? { idea: value, engineRelease } : { idea: value })
+  const setIdea = value => edit({ idea: value, engineRelease })
   const setMode = value => edit({ plan: value === 'plan' })
   const busy = useValue(starting)
   const box = useRef(null)
   const selected = useValue(attachment)
-  const allowRom = !engineRelease && canAttachRom && mode === 'build'
-  const rom = !engineRelease && selected && sameStudio(selected) && mode === 'build' && canAttachRom !== false ? selected : null
+  const supportsRom = canAttachRom === null ? null : choice?.attachRom ?? (!engineRelease && canAttachRom)
+  const allowRom = !empty && supportsRom && mode === 'build'
+  const rom = !empty && selected && sameStudio(selected) && mode === 'build' && supportsRom !== false ? selected : null
   const blocked = busy ? 'Starting…' : updating ? 'hermretro is updating. You can start in a moment.'
     : !onStart || (rom && !allowRom) ? 'Connecting…'
     : empty ? 'Install an engine' : missing ? 'Choose an installed engine'

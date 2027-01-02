@@ -36,7 +36,9 @@ def register(commands):
 
 
 def _source(path):
-    path = path if path.exists() or path.parent != Path(".") else WORKSPACE / path
+    # A starter named "player" or "sdk" must resolve to the directory create just wrote.
+    if path.parent == Path(".") and ((WORKSPACE / path).is_dir() or not path.exists()):
+        path = WORKSPACE / path
     if path.is_dir():
         return path, extensions.from_folder(path).encode()
     return path, safe_io.read_nofollow(path, max_bytes=extensions.MAX_BYTES)[0]
@@ -78,6 +80,10 @@ def run(args):
         if args.verb == "install":
             package = extensions.install(raw)
             print(f"Installed in {paths.hermretro_home()}")
+        elif args.verb == "test":
+            # A work in progress can share the installed version. The smoke test validates
+            # and installs the package and its exact player dependencies in a fresh home.
+            package = extensions.Package.decode(raw)
         else:
             package = extensions.validate(raw)
         _list(package.components)

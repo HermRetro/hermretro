@@ -1,7 +1,22 @@
 """Desktop projections and explicit changes to available authoring releases."""
 
-from ..system import engine_check, engines, extensions, flags, node_discovery, official_engines
-from ..toolchain import first_run_store, original_available, prepare_original
+from ..system import engine_check, engines, extensions, flags, host_os, node_discovery, official_engines, paths
+from ..toolchain import first_run_store, original_available, prepare_original, recovery
+
+
+def preflight(ids=None):
+    if host_os.unsupported_reason() or host_os.native_arch() not in {"arm64", "x64"}:
+        return {"code": "UNSUPPORTED_PLATFORM", "error": "Requires Linux (x64 or arm64) or macOS on Apple Silicon."}
+    node = node_discovery.find_node()
+    if not node["ok"]:
+        return {"code": "NODE_REQUIRED", "error": f"{node_discovery.node_requirement()} required."}
+    space = recovery.free_space(paths.setup_root(), ids=ids)
+    if not space["enough"]:
+        return {
+            "code": "NO_SPACE",
+            "error": f"{space['needed_bytes'] // 1_000_000} MB required · {space['free_bytes'] // 1_000_000} MB free",
+        }
+    return None
 
 
 def official(*, verify=False):
@@ -16,10 +31,12 @@ def official(*, verify=False):
     return rows
 
 
-def select(ids):
+def select(ids, *, check_tools=False):
     catalog = official_engines.catalog()
     if not isinstance(ids, list) or not all(isinstance(i, str) and i in catalog for i in ids):
         raise ValueError("Select a listed engine.")
+    if check_tools and ids and (blocker := preflight(ids)):
+        raise ValueError(blocker["error"])
     failures = []
     for key in dict.fromkeys(ids):
         item = catalog[key]
@@ -36,16 +53,27 @@ def select(ids):
 
 
 def apply_selection(ids):
-    """Adding Game Boy tools to a Play only studio reopens the normal setup wizard."""
+    """Keep the Game Boy tool receipt while using just players or SDK engines."""
     with first_run_store.locked():
         record = first_run_store.read()
         if record and not record["completed"]:
             raise ValueError("Finish the engine selection in setup first.")
-        select(ids)
-        if ids and record and record.get("without_gb"):
-            record.pop("without_gb")
-            record.update(verified=None, completed=False, provider_decision="pending", repair_needed=False)
-            first_run_store.save(record)
+        select(ids, check_tools=bool(record and record.get("without_gb")))
+        if not record:
+            return
+        if not ids:
+            record["without_gb"] = True
+        elif record.pop("without_gb", False):
+            proof = record.get("verified") or {}
+            if proof.get("playOnly") or "portable" in proof:
+                record.update(verified=None, completed=False, provider_decision="pending", repair_needed=False)
+        else:
+            return
+        first_run_store.save(record)
+
+
+def play_only(record):
+    return bool(record and record.get("without_gb") and not extensions.installed().engines.portable)
 
 
 def _portable_releases():
@@ -135,4 +163,7 @@ def _references(value):
 
 def change(registry, sha, *, remove):
     with registry.locked():
-        extensions.change(sha, remove=remove, protected=set(_references(registry.load())))
+        data = registry.load()
+        # A bare conversation keeps its pin for recovery but has no saved game or creation in progress.
+        protected = set(_references([data["games"], data.get("pending", {})]))
+        extensions.change(sha, remove=remove, protected=protected)

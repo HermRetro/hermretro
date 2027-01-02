@@ -130,7 +130,7 @@ class Manifest:
                 not _NAME.fullmatch(self.descriptor)
                 or not self.descriptor.endswith(".json")
                 or self.descriptor in {"game.json", "gbdk.json"}
-                or self.project in {"gbstudio", "gbdk"}
+                or self.project in {"gbstudio", "gbdk", "playback"}
             ):
                 raise ValueError("Invalid portable descriptor")
             roles = {op.role for op in self.operations}

@@ -92,7 +92,7 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
         if args["convert"] and access.refusal(library.project_scripts.NAME):
             return False
     if access.workspace and tool == "rom_inspect":
-        return access.attached_rom(args.get("romPath"))
+        return set(args) == {"romPath"} and access.attached_rom(args.get("romPath"))
     if access.workspace and tool == "rom_build" and "sourcePath" in args:
         return not access.child and library.workspace.draft_source(access.workspace, args) is not None
     if not library.workspace.project_paths(access.root, engine, tool, args):
@@ -268,14 +268,6 @@ def guard_engine(tool_name=None, args=None, session_id=None, conversation_id=Non
         and tool_name.removeprefix("chromatic_") in engines.COMMON
         and not tool_name.startswith("chromatic_plan_")
     ):
-        return None
-    if (
-        tool_name == "image_generate"
-        and not (args or {}).get("image_url")
-        and not (args or {}).get("reference_image_urls")
-    ):
-        return None
-    if tool_name in ("web_search", "web_extract", "clarify", "todo"):
         return None
     return authorize(tool_name, args, session_id, conversation_id)
 

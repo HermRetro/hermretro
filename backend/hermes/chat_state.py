@@ -16,7 +16,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable
 
-from ..system import engines
+from ..system import engine_api, engines
 from . import authoring, game_quality, recorded_steps
 
 logger = logging.getLogger(__name__)
@@ -369,6 +369,12 @@ def note_for(state: dict, project: str | None = None) -> str:
     """``project``: the chat's project as hermretro knows it now."""
     parts = []
     choice = engines.of(state.get("engine"))
+    if choice.release and choice.release.operations:
+        pin = state.get("engineRelease") or choice.release.pin()
+        release = engine_api.resolve(pin)
+        if not release or release.id != choice.release.id:
+            return engines.RECOVERY
+        return "Context restored. " + authoring.portable_rules(release)
     if choice.release:
         pin = state.get("engineRelease") or choice.release.pin()
         guide = "hermretro:" + choice.guide if choice.guide else "chromatic_engine_call"

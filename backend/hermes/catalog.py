@@ -41,7 +41,7 @@ def _system_text(text, policy):
     if isinstance(text, str) and policy.release and policy.release.operations:
         from . import workflow
 
-        text = text.replace(workflow.SYSTEM_PROMPT_SECTION, authoring.of(policy.engine).rules)
+        text = text.replace(workflow.SYSTEM_PROMPT_SECTION, authoring.portable_rules(policy.release))
     if not isinstance(text, str) or "hermretro:" not in text:
         return text
     hidden = [f"hermretro:{name}" for name in prompt.SKILL_DESCRIPTIONS if not policy.guide(f"hermretro:{name}")]
@@ -210,7 +210,12 @@ def _schema(name, schema, policy):
             fields["required"] = ["operation", "inputs"]
             return {**schema, key: fields, "description": tool["description"]}
         fields["properties"]["operation"]["enum"] = [op.name for op in ops]
-        description = " ".join(f"{op.name}: {op.description} Inputs {dict(op.fields)}." for op in ops)
+        if ops and all(op.fields == ops[0].fields for op in ops):
+            fields["properties"]["inputs"] = ops[0].schema()["inputSchema"]
+            fields["required"] = ["operation", "inputs"] if ops[0].fields else ["operation"]
+        description = " ".join(
+            f"{op.name} ({op.role}). {op.description} Required inputs {dict(op.fields)}." for op in ops
+        )
         return {**schema, key: fields, "description": description}
     schema = deferred_forms.canonical(name, schema)
     if name in ("tool_search", "tool_describe", "tool_call") and engines.of(policy.engine).game_plugins:

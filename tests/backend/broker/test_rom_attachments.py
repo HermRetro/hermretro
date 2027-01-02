@@ -13,7 +13,7 @@ from backend.broker.broker import Broker, Denied
 from backend.build.gateway import build_rpcs
 from backend.hermes import catalog, host, scope
 from backend.install.gateway import import_files, install_rpcs
-from backend.system import engines
+from backend.system import engine_api, engines, official_engines
 from tests.backend.broker.test_new_game_kind import BrokerCase
 from tests.support import make_rom
 
@@ -58,6 +58,27 @@ class RomAttachments(BrokerCase):
                 "arguments": {"romPath": handle},
             }
         )
+
+    def test_managed_original_rom_inspection_uses_the_original_worker(self):
+        self.broker.node = "node"
+        official_engines.choose([engine_api.V3.id, engine_api.ORIGINAL.id])
+        self.assertTrue(engines.choices(engines.HERMRETRO_V3)[1]["attachRom"])
+        self.registry.build_start("original", self.profile, engine_release=engine_api.ORIGINAL.pin())
+        data = make_rom()
+        self.assertTrue(self.chunk(data, stored="original")["ok"])
+        reply = self.request("romAttach", stored="original", sequence=1)
+        with patch.object(attachments.routing.original, "start") as start:
+            start.return_value.call_tool.return_value = {
+                "structuredContent": {
+                    "sha256": hashlib.sha256(data).hexdigest(),
+                    "sizeBytes": len(data),
+                }
+            }
+            response = self.inspect(reply["romPath"], "original")
+            self.assertTrue(response["ok"])
+            self.assertEqual(start.call_args.args[-1], "chromatic-inspect")
+            start.return_value.close.assert_called_once()
+        self.assertFalse(self.engines)
 
     def test_one_read_only_worker_with_the_exact_uploaded_bytes_and_no_project(self):
         data = make_rom(size=256 * 1024)

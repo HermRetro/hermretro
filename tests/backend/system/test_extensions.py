@@ -86,6 +86,21 @@ class Extensions(unittest.TestCase):
             self.bundle()
         self.assertEqual(dict(engine_api.catalog().portable), {})
 
+    def test_reject_ambiguous_formats_and_linked_manifests(self):
+        self.change("engine", project="playback")
+        with self.assertRaisesRegex(ValueError, "descriptor"):
+            self.bundle()
+        self.change("engine", project="arcade")
+        spec = self.source / "player.json"
+        formats = json.loads(spec.read_text())["formats"]
+        self.change("player", formats=formats * 2)
+        with self.assertRaisesRegex(ValueError, "Duplicate player format"):
+            self.bundle()
+        self.change("player", formats=formats)
+        (self.source / "link.json").hardlink_to(spec)
+        with self.assertRaisesRegex(ValueError, "Linked component manifest"):
+            self.bundle()
+
     def test_mismatch_and_repair(self):
         self.change("player", formats=[{"platform": "other", "artifact": "level", "suffix": ".level"}])
         with self.assertRaisesRegex(ValueError, "does not support"):

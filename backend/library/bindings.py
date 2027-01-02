@@ -196,7 +196,7 @@ def standalone_workspace(record: dict | None) -> Path | None:
         return None
 
 
-def _start_engine(kept, kind, pin, plan):
+def _start_engine(kept, kind, pin):
     if kept:
         if pin is not None and pin != kept.get("engineRelease"):
             raise BindingError("ENGINE_MISMATCH", engines.REFUSAL)
@@ -210,8 +210,6 @@ def _start_engine(kept, kind, pin, plan):
     if release.adapter != engine_api.PORTABLE:
         choice = engines.imported(pin, release.project)["engine"]
         return engines.snapshot(choice, {"engineRelease": release.pin()})
-    if plan:
-        raise BindingError("INVALID", "This engine does not support Guided mode.")
     return engines.snapshot(release.id, {"engineRelease": release.pin()})
 
 
@@ -240,6 +238,10 @@ def build_start(
         if plan is not None and type(plan) is not bool:
             raise BindingError("INVALID", "Choose a valid game mode.")
         kept = kept_record(data, profile, {stored})
+        selection = _start_engine(kept, kind, engine_release)
+        release = engines.release_for(selection)
+        if plan and release and release.adapter == engine_api.PORTABLE:
+            raise BindingError("INVALID", "This engine does not support Guided mode.")
         record = {
             "mode": modes.selected(plan is True),
             "storedId": stored,
@@ -247,7 +249,7 @@ def build_start(
             "createdAt": time.time(),
             "name": _pending_name(name),
             "plan": plan is True,
-            **_start_engine(kept, kind, engine_release, plan),
+            **selection,
         }
         _reserve_source(record)
         if plan is True:

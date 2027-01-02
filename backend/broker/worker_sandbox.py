@@ -75,10 +75,11 @@ def command(node: str, launcher: Path, project: Path, temp: Path) -> tuple[list[
             "-D",
             f"TEMP={temp}",
         ]
-        # Node resolves its entry point with lstat on every parent. Allow only those
+        # Node resolves its executable, entry point and game folder with lstat on every parent. Allow only those
         # literal directories, without granting a directory listing or reading siblings.
         rules = [_MAC_PROFILE]
-        for index, parent in enumerate(launcher.parents):
+        parents = dict.fromkeys(parent for path in (launcher, project, Path(binary)) for parent in path.parents)
+        for index, parent in enumerate(parents):
             argv.extend(["-D", f"P{index}={parent}"])
             rules.append(f'(allow file-read-metadata (literal (param "P{index}")))')
         argv.extend(["-p", "\n".join(rules), binary, str(launcher)])

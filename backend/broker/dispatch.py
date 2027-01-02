@@ -314,7 +314,11 @@ class CallDispatcher:
                 and not delegated
                 and access.visible("chromatic_playtest")
             )
-            if not library.workspace.project_paths(access.root, access.engine, tool, arguments):
+            # A broker-issued attachment is an opaque handle. Only its owner can inspect it before creation.
+            attachment = (
+                tool == "rom_inspect" and set(arguments) == {"romPath"} and access.attached_rom(arguments["romPath"])
+            )
+            if not attachment and not library.workspace.project_paths(access.root, access.engine, tool, arguments):
                 raise Denied("PROJECT_PATH", "Use this game's own project, source and ROM paths.")
             if not replay and (not access.visible("chromatic_" + tool) or not access.permits(tool, arguments)):
                 raise Denied("ENGINE_MISMATCH", engines.REFUSAL)

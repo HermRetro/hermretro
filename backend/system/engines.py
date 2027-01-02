@@ -109,7 +109,7 @@ def choices(default: str) -> list[dict]:
     rows = (
         [{"name": of(default).name, "pin": None}]
         if ids is None
-        else [{"name": catalog[key].title, "pin": catalog[key].release.pin()} for key in ids if key in catalog]
+        else [catalog[key].choice() for key in ids if key in catalog]
     )
     return rows + [{"name": m.display_name or m.id, "pin": m.pin()} for m in engine_api.catalog().portable.values()]
 

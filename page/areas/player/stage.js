@@ -79,7 +79,7 @@ function useSlowFrame(frameKey, ready, onTimeout) {
   return !ready && frameKey !== null && late === frameKey
 }
 
-export function PlayerStage({ game, gameError, player, visible, ready = false, retryFrame, frameRef, stageRef, frameKey, onLoad, onTimeout, ctx, query = '', over = null }) {
+export function PlayerStage({ game, gameError, player, visible, onAddGame, ready = false, retryFrame, frameRef, stageRef, frameKey, onLoad, onTimeout, ctx, query = '', over = null }) {
   const slow = useSlowFrame(retryFrame === undefined && !onTimeout ? null : frameKey ?? null, ready, onTimeout)
   let inner = null
 
@@ -116,6 +116,8 @@ export function PlayerStage({ game, gameError, player, visible, ready = false, r
     } else {
       inner = jsx(Starting, { game })
     }
+  } else if (onAddGame && !gameError) {
+    inner = jsx('div', { className: 'cs-rp-msg', children: jsx(Button, { onClick: onAddGame, children: 'Add package or game' }) })
   } else if (!gameError) {
     inner = jsx('div', { className: 'cs-rp-msg', children: jsx(Working, { quiet: true, children: 'Reading your games…' }) })
   }

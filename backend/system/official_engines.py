@@ -35,6 +35,15 @@ class Distribution:
             return paths.ENGINE_ROOT
         return paths.hermretro_home() / "extensions/runtimes" / self.archive
 
+    def choice(self):
+        """New Game capabilities describe the selected adapter, independently of the studio default."""
+        return {
+            "name": self.title,
+            "pin": self.release.pin(),
+            "guided": True,
+            "attachRom": self.release == api.ORIGINAL,
+        }
+
     def row(self):
         return {
             "name": self.title,
@@ -154,7 +163,7 @@ def upstream_tools(ids: list[str] | None = None) -> bool:
     return (
         paths.EXTERNAL_ENGINE
         and (selected() if ids is None else ids) == [api.ORIGINAL.id]
-        and not paths.ENGINE_ROOT.exists()
+        and not engine_check.verify_engine()["verified"]
     )
 
 

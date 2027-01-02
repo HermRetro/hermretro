@@ -15,6 +15,8 @@ python tools/dev engine package star-catcher
 
 The editable copy lives in `engines/star-catcher/`. The last command writes `engines/star-catcher.hre`. Both stay out of Git by default. Use `create NAME --workspace PATH` to work elsewhere and pass the full folder path to later commands. Choose a new `package --output PATH` to avoid overwriting a previous release.
 
+A bare name like `star-catcher` resolves to the starter under `engines/` first. Use an absolute path for other folders. You can run `test` repeatedly while editing the same version. Installation and packaging still require a new version if the installed content changed.
+
 The test starts a broker in a temporary workspace and calls create, inspect, the first edit if present and build. It uses sample inputs of `"Trial"`, `2` and `true`. Keep these valid for the smoke test. On a Linux desktop use `python tools/dev bounded -- python tools/dev engine test star-catcher`. Add `--browser` for actual frame, pause and restart checks with Playwright and Chromium from a local Hermes Desktop checkout. Set `HERMES_SOURCE` if that checkout lives outside `~/.hermes/hermes-agent`.
 
 ## Install a local release

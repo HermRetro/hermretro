@@ -20,7 +20,9 @@ def _level_player(digest: str):
 
 
 def scaffold(workspace: Path, name: str, *, player_only=False, use_player=None) -> Path:
-    if not re.fullmatch(r"[a-z][a-z0-9-]{0,39}", name) or name in {"gbstudio", "gbdk"}:
+    if name in {"gbstudio", "gbdk", "playback"}:
+        raise ValueError("Choose a project name that is not reserved by the studio.")
+    if not re.fullmatch(r"[a-z][a-z0-9-]{0,39}", name):
         raise ValueError("Choose a lowercase project name with letters, numbers and hyphens.")
     folder = workspace / name
     if folder.exists():

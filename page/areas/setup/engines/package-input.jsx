@@ -70,7 +70,17 @@ export function PackageInput({ request, done, setup = false, development, locked
       const data = await request('review', { token: task.token })
       if (!task.cancelled) show(data)
     } catch (e) {
-      if (!task.cancelled) fail(e.message)
+      if (!task.cancelled) {
+        if (e.code === 'PACKAGE_INVALID' && task.token) {
+          // An expired or rejected transfer cannot be resumed. A network error keeps its prefix.
+          await request('cancel', { token: task.token }).catch(() => {})
+          task.token = null
+          task.offset = 0
+          if (task.cancelled) return
+          report(0)
+        }
+        fail(e.message)
+      }
     } finally {
       if (!task.cancelled) working(false)
     }

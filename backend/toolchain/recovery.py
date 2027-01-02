@@ -239,7 +239,7 @@ def free_space(root: Path, *, ids: list[str] | None = None) -> dict:
     """``enough`` is False only when even the estimate cannot fit; ``warning`` says when the fit is uncertain (a
     lowered estimate, or no measurement)."""
     # The upstream SDK builds its own compiler and managed Python environment.
-    # Both workers share the smaller prepared toolchain when V3 is installed.
+    # Both workers share the smaller prepared toolchain when a verified V3 is installed.
     upstream = official_engines.upstream_tools(ids)
     required = 3_000_000_000 if upstream else FRESH_HEADROOM
     megabytes = required // 1_000_000

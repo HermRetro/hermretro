@@ -326,7 +326,8 @@ def restored(kind: str, bound: dict, profile: str) -> str:
     text = context(kind, bound, profile, resuming=True, workspace=space)
     access = Access(engines.recorded(bound), mode=modes.recorded(bound, profile))
     root = bound.get("projectRoot") if kind == "game" else None
-    if root and not access.native_chat and not engines.of(access.engine).authoring_helpers:
+    choice = engines.of(access.engine)
+    if root and not access.native_chat and choice.studio_metadata and not choice.authoring_helpers:
         checks = pipeline.check_summary(Path(root))
         if checks:
             text += " Test plan on disk: " + json.dumps(checks, separators=(",", ":"))
@@ -354,6 +355,17 @@ def _project_instructions(engine, stages, held):
     return f"{guide} {authoring.of(engine).guided_project} Build with chromatic_rom_build {{}}."
 
 
+def portable_context(release, *, creating):
+    role = "create" if creating else "inspect"
+    start = next(op.name for op in release.operations if op.role == role)
+    builds = ", ".join(op.name for op in release.operations if op.role == "build")
+    return (
+        f"[hermretro] {authoring.portable_rules(release)} Start with {start}. "
+        f"After changes, build with {builds} and check the returned artifacts. "
+        + (BUILD_START if creating else BUILD_BOUND)
+    )
+
+
 def context(
     kind: str, bound: dict, profile: str, first: bool = False, *, resuming: bool = False, workspace: Path | None = None
 ) -> str:
@@ -363,14 +375,9 @@ def context(
     mode = modes.recorded(bound, profile)
     if not mode:
         return "[hermretro] " + modes.INVALID
-    selected = engines.recorded(bound)
     release = engines.release_for(bound)
     if release and release.operations:
-        action = "create" if kind == "pending" else "inspect"
-        name = next(op.name for op in release.operations if op.role == action)
-        return f"[hermretro] {rules(selected)} Start with {name}. " + (
-            BUILD_START if kind == "pending" else BUILD_BOUND
-        )
+        return portable_context(release, creating=kind == "pending")
     stages = plan_stages.own(bound, profile)
     current = plan_stages.open_stage(stages)
     held = stages and (resuming or stages["guided"]) and stages["held"] and current

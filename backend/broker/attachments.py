@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .engine import EngineError
-from .lane import Denied, Lane, canonical_hash
+from .lane import Denied, Lane
+from . import routing
 
 _EXPIRES = 10 * 60
 _MAX_ATTACHMENTS = 8
@@ -108,11 +109,8 @@ class RomAttachments:
             target = Path(folder).resolve() / ("rom" + Path(handle).suffix)
             with target.open("xb") as stream:
                 stream.write(data)
-            engine = self.broker.lanes.new_engine("chromatic-inspect", str(target.parent))
+            engine = routing.start(self.broker.lanes, "chromatic-inspect", str(target.parent), access.release)
             try:
-                live, _ = engine.list_tools()
-                if canonical_hash(live) != self.broker.pinned_hash:
-                    raise Denied("ENGINE_PIN_MISMATCH", "Live engine contracts differ from the pinned baseline.")
                 result = engine.call_tool("rom_inspect", {"romPath": str(target)}, timeout=30)
             except EngineError as error:
                 raise Denied("INSPECTION_FAILED", "The engine could not inspect the attached ROM.") from error

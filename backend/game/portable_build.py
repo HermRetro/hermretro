@@ -9,7 +9,7 @@ import re
 
 from ..system import engine_api, extensions, safe_io
 
-__all__ = ["artifact", "outputs", "playback", "player_pin", "Playback"]
+__all__ = ["outputs", "playback", "player_pin", "Playback"]
 
 
 def _read(root: Path, name: str) -> bytes:

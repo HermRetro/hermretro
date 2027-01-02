@@ -7,9 +7,11 @@ from pathlib import Path
 import shutil
 from unittest.mock import patch
 
-from backend.broker import portable_worker, worker_sandbox
+from backend.broker import portable, portable_worker, worker_sandbox
 from backend.broker.lane import Denied
-from backend.game import game_card, project
+from backend.game import game_card, portable_build, project
+from backend.library.gateway import hooks
+from backend.library.bindings import BindingError
 from backend.hermes import catalog, host, scope, workflow, chat_state
 from backend.system import engine_api as api, engines, host_os
 from tests.backend.broker.test_new_game_kind import BrokerCase
@@ -18,6 +20,7 @@ OPS = (
     api.Operation("create", "write_story", "Start a story.", (("title", "string"),)),
     api.Operation("open", "load_story", "Reopen a story."),
     api.Operation("inspect", "read_story", "Read the current room."),
+    api.Operation("edit", "revise_story", "Revise the story."),
     api.Operation("build", "print_book", "Publish the story."),
     api.Operation("play", "start_story", "Start at the door."),
     api.Operation("step", "choose_door", "Choose a door.", (("door", "integer"),)),
@@ -27,7 +30,7 @@ WORKER = r"""
 import fs from 'node:fs';
 import readline from 'node:readline';
 import net from 'node:net';
-const data = process.env.HERMRETRO_PROJECT;
+const data = fs.realpathSync(process.env.HERMRETRO_PROJECT);
 const story = data + '/story.txt';
 const book = data + '/book.story';
 const state = data + '/room.txt';
@@ -125,6 +128,39 @@ class Portable(BrokerCase):
         schema = {"parameters": {"properties": {"operation": {}}}}
         return catalog._schema("chromatic_engine_call", schema, policy)["parameters"]["properties"]["operation"]["enum"]
 
+    def test_guidance_and_inputs_follow_the_bound_version_even_after_an_update(self):
+        newer = replace(self.release, version="2.0", sha256="2" * 64, display_name="New Display Name")
+        self.broker.games.chat_kind(self.profile, "plain", lambda: self.release.id)
+        with patch.object(api, "CATALOG", api.Registry(api.ORIGINAL, api.V3, newer, self.release)):
+            policy = scope.current("book", "book")
+            kind, bound = self.broker.games.binding_for(self.profile, ["book"])
+            state = {"engine": self.release.id, "engineRelease": self.release.pin()}
+            for text in (
+                hooks.make_chat_context(self.ctx)(session_id="plain")["context"],
+                workflow.restored(kind, bound, self.profile),
+                chat_state.note_for(state),
+                catalog._system_text(workflow.SYSTEM_PROMPT_SECTION, policy),
+            ):
+                self.assertIn("storybook 1.0", text)
+                self.assertIn("chromatic_engine_call", text)
+                for unrelated in ("2.0", "New Display Name", "skill_view", "ROM", "chromatic_present_game"):
+                    self.assertNotIn(unrelated, text)
+            scoped = catalog._schema("chromatic_engine_call", {}, policy)
+            params = scoped["parameters"]
+            self.assertEqual(params["required"], ["operation", "inputs"])
+            self.assertEqual(params["properties"]["inputs"], OPS[0].schema()["inputSchema"])
+
+    def test_guided_rejected_for_explicit_default_and_remembered_portable_engine(self):
+        games = self.broker.games
+        games.chat_kind(self.profile, "remembered", lambda: self.release.id)
+        for chat, pin in (("explicit", self.release.pin()), ("default", None), ("remembered", None)):
+            with self.subTest(chat=chat), self.assertRaises(BindingError) as denied:
+                games.build_start(chat, self.profile, plan=True, kind=lambda: self.release.id, engine_release=pin)
+            self.assertEqual(denied.exception.code, "INVALID")
+        for name in ("web_search", "web_extract", "image_generate"):
+            self.assertEqual(scope.guard_engine(name, {}, "book", "book")["action"], "block")
+        self.assertIsNone(scope.guard_engine("clarify", {}, "book", "book"))
+
     def test_selection_and_discovery(self):
         self.assertEqual(self.schema(), ["write_story"])
         kind, bound = self.broker.games.binding_for(self.profile, ["book"])
@@ -163,11 +199,56 @@ class Portable(BrokerCase):
         self.assertEqual(denied.exception.code, "ENGINE_PIN_MISMATCH")
         self.assertEqual(self.schema(), ["write_story"])
 
+    def test_no_stale_playback_after_a_failed_rebuild(self):
+        def run(node, release, folder, op, inputs):
+            if op.role == "create":
+                return {"title": "Garden"}
+            if op.role == "build":
+                (folder / "book.story").write_bytes(b"first")
+                return {"output": "book.story"}
+            return {}
+
+        with patch.object(portable_worker, "run", side_effect=run):
+            self.invoke("write_story", title="Garden")
+            self.invoke("print_book")
+            self.invoke("start_story")
+            self.invoke("revise_story")
+            root = scope.current("book", "book").root
+            self.assertNotIn("lastBuild", self.broker.games.entry_for(str(root)))
+            with self.assertRaises(Denied):
+                self.invoke("start_story")
+            self.invoke("print_book")
+        with patch.object(portable_worker, "run", side_effect=ValueError("Build interrupted")) as worker:
+            with self.assertRaises(Denied):
+                self.invoke("print_book")
+            with self.assertRaises(Denied) as denied:
+                self.invoke("start_story")
+            self.assertEqual(denied.exception.code, "BUILD_REQUIRED")
+            worker.assert_called_once()
+
+    def test_secondary_output_does_not_mask_a_changed_or_missing_primary(self):
+        release = replace(self.release, targets=(*self.release.targets, api.Target("text", "copy", ".alt")))
+        root = self.home.base / "game"
+        (root / "data").mkdir(parents=True)
+        names = ["main.story", "bonus.alt"]
+        for name in names:
+            (root / "data" / name).write_text("original")
+        records = portable_build.outputs(root, release, {"outputs": names})
+        entry = {"lastBuild": {"ok": True, "engineRelease": release.pin(), "artifacts": records}}
+        with patch.object(self.broker.games, "entry_for", return_value=entry):
+            portable._playable(self.broker.games, root, release)
+            (root / "data/main.story").write_text("changed")
+            with self.assertRaises(Denied):
+                portable._playable(self.broker.games, root, release)
+            (root / "data/main.story").rename(root / "data/old.story")
+            with self.assertRaises(Denied):
+                portable._playable(self.broker.games, root, release)
+
     def test_create_inspect_build_play_and_restart(self):
         if host_os.LINUX and not Path("/usr/bin/bwrap").is_file():
             self.skipTest("No bubblewrap")
         self.invoke("write_story", title="Garden")
-        self.assertEqual(self.schema(), ["read_story", "print_book", "start_story", "choose_door"])
+        self.assertEqual(self.schema(), ["read_story", "revise_story", "print_book", "start_story", "choose_door"])
         access = scope.current("book", "book")
         root = access.root
         self.assertEqual(project.game_kind(root), "story")

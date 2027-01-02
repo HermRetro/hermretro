@@ -6,9 +6,9 @@ import stat
 from pathlib import Path
 
 from ..hermes import api as hermes_api
-from ..system import file_identity, flags, host_os, node_discovery, paths
+from ..system import file_identity, flags, paths
 from ..system.profiles import STUDIO_PROFILE
-from ..toolchain import check_game, first_run_store as store, progress, recovery
+from ..toolchain import check_game, first_run_store as store, progress
 
 from . import engine_catalog
 from .profile import first_run_profile, profile_publication, studio_profile
@@ -120,21 +120,6 @@ def _studio_route(route, target, profile):
     return route == (str(target), profile["profile"]) and profile["state"] == "owned" and _served_copy(target)
 
 
-def _preflight(ids=None):
-    if host_os.unsupported_reason() or host_os.native_arch() not in {"arm64", "x64"}:
-        return {"code": "UNSUPPORTED_PLATFORM", "error": "Requires Linux (x64 or arm64) or macOS on Apple Silicon."}
-    node = node_discovery.find_node()
-    if not node["ok"]:
-        return {"code": "NODE_REQUIRED", "error": f"{node_discovery.node_requirement()} required."}
-    space = recovery.free_space(paths.setup_root(), ids=ids)
-    if not space["enough"]:
-        return {
-            "code": "NO_SPACE",
-            "error": f"{space['needed_bytes'] // 1_000_000} MB required · {space['free_bytes'] // 1_000_000} MB free",
-        }
-    return None
-
-
 def _fresh_destination(profile, record):
     # Only the absent destination the user just approved. Restores and tombstones
     # need publication to establish ownership before starting a download.
@@ -192,7 +177,7 @@ def _view(route, target, profile, record):
         "engine_catalog": engine_catalog.official() if state == "welcome" or choosing else None,
         "choosing_engines": choosing,
         "engine_step": bool(record and record.get("engine_step")),
-        "play_only": bool(record and record["verified"] == {"playOnly": True}),
+        "play_only": engine_catalog.play_only(record),
         "prepare_tools": state == "installing" and not choosing and _fresh_destination(profile, record),
         "completed": bool(record and record["completed"]),
         "repair_paused": bool(record and record.get("repair_paused")),
@@ -202,7 +187,7 @@ def _view(route, target, profile, record):
         "image_decision": record.get("image_decision") if record else None,
         "adoptable": first_run_profile.proof(record, profile) if state == "conflict" else None,
         "manifest": progress.manifest(),
-        "blocker": _preflight() if state == "welcome" else None,
+        "blocker": engine_catalog.preflight() if state == "welcome" else None,
     }
 
 
@@ -303,7 +288,7 @@ def _begin(route, target, params):
             if state != "welcome" or params.get("session") != (current or {}).get("session"):
                 raise store.FirstRunError("SETUP_CHANGED", "Setup changed. Read its current status.")
             choosing = params.get("choose_engines") is True
-            if (blocker := _preflight()) and (not choosing or blocker["code"] == "UNSUPPORTED_PLATFORM"):
+            if (blocker := engine_catalog.preflight()) and (not choosing or blocker["code"] == "UNSUPPORTED_PLATFORM"):
                 raise store.FirstRunError(blocker["code"], blocker["error"])
             current = _new_record(target, profile, legacy=False)
             current.update(choose_engines=choosing, engine_step=choosing)
@@ -327,7 +312,7 @@ def _select_engines(route, target, params):
                 or _state(current, profile) != "installing"
             ):
                 raise store.FirstRunError("SETUP_CHANGED", "The installation changed. Check again.")
-            if params.get("ids") and (blocker := _preflight(params["ids"])):
+            if params.get("ids") and (blocker := engine_catalog.preflight(params["ids"])):
                 raise store.FirstRunError(blocker["code"], blocker["error"])
             try:
                 engine_catalog.setup(current, params)

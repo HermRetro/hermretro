@@ -19,8 +19,11 @@ def _review(token):
 def _accept(params):
     if not isinstance(params.get("sha256"), str):
         raise ValueError("Review this file before continuing.")
-    token = params["token"]
-    receipt, raw = transfer.read(token, expected=params["sha256"])
+    with transfer.consume(params["token"], params["sha256"]) as (receipt, raw):
+        return _install(params, receipt, raw)
+
+
+def _install(params, receipt, raw):
     if params["action"] == "import":
         choice = params.get("player")
         if receipt["name"].lower().endswith(".hre") or choice not in compiled.candidates(receipt["name"]):
@@ -28,17 +31,14 @@ def _accept(params):
         if "player" not in choice:
             compiled.check_cartridge(receipt["name"], raw)
             player_runtime.install_player()
-        result = {"game": compiled.import_game(host.registry(), receipt["name"], raw, choice)}
-    elif not receipt["name"].lower().endswith(".hre"):
+        return {"game": compiled.import_game(host.registry(), receipt["name"], raw, choice)}
+    if not receipt["name"].lower().endswith(".hre"):
         raise ValueError("Select an engine or player package.")
-    elif official_engines.identify(raw):
+    if official_engines.identify(raw):
         item = official_engines.install(raw)
-        result = {"added": item.release.id}
-    else:
-        extensions.install(raw)
-        result = {}
-    transfer.cancel(token)
-    return result
+        return {"added": item.release.id}
+    extensions.install(raw)
+    return {}
 
 
 def _download(params):

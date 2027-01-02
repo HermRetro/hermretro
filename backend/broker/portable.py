@@ -38,11 +38,16 @@ def _run(node, release, folder, op, inputs):
 def _playable(registry, root, release):
     from ..game import portable_build
 
-    build = (registry.entry_for(str(root)) or {}).get("lastBuild", {})
-    if build.get("ok") and build.get("engineRelease") == release.pin():
-        for record in build.get("artifacts", []):
-            if portable_build.artifact(root, release, Path(record["path"]).name) == record:
+    build = (registry.entry_for(str(root)) or {}).get("lastBuild")
+    if isinstance(build, dict) and build.get("ok") is True and build.get("engineRelease") == release.pin():
+        # A secondary output must never authorize a changed primary game.
+        records = build.get("artifacts")
+        try:
+            names = [Path(record["path"]).name for record in records]
+            if portable_build.outputs(root, release, {"outputs": names}) == records:
                 return
+        except (KeyError, TypeError, OSError, ValueError):
+            pass
     raise Denied("BUILD_REQUIRED", "Build this game before playing.")
 
 
@@ -72,14 +77,17 @@ def _execute(broker, lane, access, root, arguments):
         if not entry or entry.get("engineRelease") != release.pin():
             raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
     else:
+        # The worker may change files and then fail. An edit needs a new build, it hasn't failed one.
+        if op.role == "edit":
+            broker.games.forget_builds(str(root))
+        elif op.role == "build":
+            broker.games.upsert(str(root), build={"ok": False, "t": time.time(), "engineRelease": release.pin()})
         data = _run(broker.node, release, folder, op, inputs)
     if op.role == "build":
         outputs = portable_build.outputs(root, release, data)
         build = {"ok": True, "t": time.time(), "engineRelease": release.pin(), "artifacts": outputs}
         broker.games.upsert(str(root), build=build)
         data["artifacts"] = outputs
-    elif op.role == "edit":
-        broker.games.upsert(str(root), build={"ok": False, "t": time.time()})
     return {"structuredContent": data}
 
 

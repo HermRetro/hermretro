@@ -113,6 +113,9 @@ def make_chat_context(ctx):
             if made_in is None:  # Already bound. build_context owns this turn.
                 return None
             choice = engines.of(made_in)
+            if choice.release and choice.release.operations:
+                release = access.resolve(registry, profile, [session_id]).release
+                return {"context": workflow.portable_context(release, creating=True) if release else engines.RECOVERY}
             source = access.resolve(registry, profile, [session_id]).workspace if choice.native_chat else None
         except Exception:
             return None

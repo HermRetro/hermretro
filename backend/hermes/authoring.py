@@ -329,10 +329,19 @@ WITHOUT_COMPONENTS = {
 }
 
 
+def portable_rules(release) -> str:
+    return (
+        f"Stay on {release.id} {release.version} for this game. "
+        "Use only chromatic_engine_call with the listed operation and its inputs. "
+        "The studio opens the project automatically. If an operation is unavailable, "
+        "report the limitation and keep the selected engine. Never replay an uncertain operation."
+    )
+
+
 def of(engine: str | None, components=True) -> Authoring:
     choice = engines.of(engine)
     if choice.release and choice.release.operations:
-        rules = f"{choice.name}. Use chromatic_engine_call for this game's operations. Use only the selected engine."
+        rules = portable_rules(choice.release)
         return Authoring(development=rules, rules=rules, inspect=rules, playing=rules)
     chosen = PROFILES.get(engine, UNCHOSEN)
     return chosen if components else WITHOUT_COMPONENTS.get(engine, chosen)

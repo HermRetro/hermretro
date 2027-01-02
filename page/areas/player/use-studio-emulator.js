@@ -36,6 +36,7 @@ export function useStudioEmulator({
   returning,
   retainingBuild,
   retainingEmulator,
+  skipDemo,
   running
 }) {
   const onEmulator = page === 'emulator'
@@ -76,11 +77,12 @@ export function useStudioEmulator({
   const picked = gameList.find(item => item.id === emu.id)
   const missing = buildStatus.data?.code === 'NO_GAME' && !buildStatus.isFetching && !buildStatus.isError
   const removed = pickedLibraryGame && (running || retainingEmulator) && missing
+  const fallback = removed || !pickedLibraryGame
   const selected = useMemo(
-    () => (removed || emu.id === DEMO_ID || !emu.id
-      ? demo
+    () => (fallback
+      ? (skipDemo ? null : demo)
       : current ? { ...(catalogPick ?? picked), ...current } : catalogPick ?? picked ?? null),
-    [removed, emu.id, demo, current, catalogPick, picked]
+    [fallback, skipDemo, demo, current, catalogPick, picked]
   )
   const game = useMountedGame({ frameRef: pageLive ? frameRef : null, target: playerTarget, profile: gamesProfile, selection: emu, game: selected })
   const gameError = game ? null : buildStatus.isError ? studioError(buildStatus.error, 'read the game build') : libraryError
@@ -174,6 +176,7 @@ export function useStudioEmulator({
     bridge,
     capturesOpen,
     currentBuild,
+    empty: fallback && skipDemo,
     frameKey,
     game,
     gameError,

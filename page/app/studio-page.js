@@ -145,7 +145,8 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   // Cached status can otherwise start the Emulator in the same render that finishes setup.
   const [landed, setLanded] = useState(null)
   const handoffKey = flow.arrived ? 'buildHandoff:' + flow.data.installation : null
-  const session = flow.data?.session
+  // A later upgrade from Play only shares the same profile session and needs its own Build handoff.
+  const session = flow.data?.play_only ? 'play:' + flow.data.session : flow.data?.session
   const handoff = handoffKey && landed !== handoffKey + session && stored(ctx, handoffKey) !== session
   const arriving = flow.arrived && (handoff || backend === 'checking')
   const gated = arriving || (flow.state !== 'ready' && !flow.reconciling)
@@ -206,6 +207,9 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const continuity = usePlayerContinuity({ backend, canOpenPlayer, status, statusKey, page, buildPlayer })
   const { pageLive, frameRef, readMetadata, retainingBuild, actionsReady, canUseBackend, canHandoff, canMovePlayer } = continuity
   const [optionsOpen, setOptionsOpen] = useState(false)
+  useLayoutEffect(() => {
+    if (gated) setOptionsOpen(false)
+  }, [gated])
   const leaveOptions = useCallback(id => {
     setOptionsOpen(false)
     go(id)
@@ -216,6 +220,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const deviceSetup = useDeviceSetup(ctx, { options: true, softwareOnly: true, visible: showingOptions })
   const emulator = useStudioEmulator({
     ...continuity,
+    skipDemo: Boolean(status.data?.skip_gb_tools),
     returning: flow.returning,
     canOpenPlayer,
     ctx,
@@ -303,7 +308,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const stage =
     emulator.showPlayerStage || emulator.frameKey
       ? pageLive
-        ? jsx(PlayerStage, { ctx, frameKey: emulator.frameKey, frameRef, game: emulator.game, gameError: emulator.gameError, onLoad: emulator.onFrameLoad, player: emulator.player, ready: emulator.bridge.frame.ready, retryFrame: emulator.retryFrame, stageRef: emulator.stageRef, visible: emulator.playerVisible, over: playerOver }, 'player')
+        ? jsx(PlayerStage, { ctx, onAddGame: emulator.empty ? shell.manageEngines : null, frameKey: emulator.frameKey, frameRef, game: emulator.game, gameError: emulator.gameError, onLoad: emulator.onFrameLoad, player: emulator.player, ready: emulator.bridge.frame.ready, retryFrame: emulator.retryFrame, stageRef: emulator.stageRef, visible: emulator.playerVisible, over: playerOver }, 'player')
         : emulator.onEmulator
           ? jsx(PlayerAway, { onBring: () => claimLive('page'), over: playerOver, stageRef: emulator.stageRef, where: 'Playing beside the chat' }, 'player')
           : null

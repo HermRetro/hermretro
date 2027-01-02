@@ -1,62 +1,71 @@
-import select
-import subprocess
+"""Participate in the Chromatic and V3 project lock protocol without loading an engine."""
+
 from contextlib import contextmanager
+from datetime import datetime, UTC
+import hashlib
+import json
+import os
+from pathlib import Path
+import socket
+import stat
+import uuid
 
-from ..system.node_discovery import find_node
-from ..system.paths import ENGINE_ROOT
-
-
-# How long Node has to start and answer. Once running, it tries the lock once (`timeoutMs: 0`) and answers at once;
-# starting it can take seconds on a busy machine.
-_ANSWER_SECONDS = 30
+from ..system import safe_io
 
 
 class RestoreConflict(OSError):
     """Restore lost to another writer."""
 
 
-_HOLD_LOCK = """
-const [moduleUrl, root] = process.argv.slice(1);
-const { withProjectWriteLock } = await import(moduleUrl);
-try {
-    await withProjectWriteLock(root, async () => {
-        process.stdout.write('locked\\n');
-        for await (const chunk of process.stdin) { /* Wait for the caller to close the pipe. */ }
-    }, { timeoutMs: 0 });
-} catch (error) {
-    console.error(error.message);
-    process.exitCode = error.code === 'RESOURCE_WRITE_LOCKED' ? 2 : 1;
-}
-"""
+def _lock_path(root: Path) -> Path:
+    # This shared location and key are part of both engines' on-disk protocol, independent of TMPDIR.
+    uid = os.geteuid()
+    folder = Path("/tmp").resolve(strict=True) / f"codex-gb-studio-resource-locks-v1-{uid}"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    info = folder.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != uid or info.st_mode & 0o077:
+        raise RestoreConflict("The project lock directory must be private.")
+    key = hashlib.sha256(b"project-root\0" + str(root).encode()).hexdigest()
+    return folder / f"{key}.lock"
 
 
 @contextmanager
 def project_writer_lock(root):
-    """Hold the same canonical root lock as the engine until the caller closes stdin."""
-    node = find_node()
-    if not node["ok"]:
-        raise OSError("Node.js is needed to lock the project before restoring an image.")
-    module_url = (ENGINE_ROOT / "src" / "project" / "project-locks.js").as_uri()
-    with subprocess.Popen(
-        [node["path"], "--input-type=module", "-e", _HOLD_LOCK, module_url, str(root)],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    ) as process:
+    """Publish a complete v2 owner record. Leave recovery of dead owners to engine writers."""
+    root = Path(root)
+    canonical = root.resolve(strict=True)
+    if not canonical.is_dir() or canonical != root:
+        raise RestoreConflict("The project folder changed.")
+    lock = _lock_path(canonical)
+    token = str(uuid.uuid4())
+    pending = lock.with_name(f"{lock.name}.{token}.pending")
+    record = {
+        "version": 2,
+        "scope": "project",
+        "token": token,
+        "pid": os.getpid(),
+        "hostname": socket.gethostname(),
+        "acquiredAt": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+    }
+    payload = json.dumps(record).encode()
+    with os.fdopen(os.open(pending, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as owner:
         try:
-            if not select.select([process.stdout], [], [], _ANSWER_SECONDS)[0]:
-                raise OSError("Could not lock the project before restoring the image.")
-            held = process.stdout.readline() == b"locked\n"
-            if held:
-                yield
+            owner.write(payload)
+            owner.flush()
+            os.fsync(owner.fileno())
+            os.link(pending, lock, follow_symlinks=False)
+        except FileExistsError as error:
+            raise RestoreConflict("The project is locked. Try restoring the image again shortly.") from error
         finally:
-            # Closing the pipe releases the lock even if the Python caller exits unexpectedly.
-            try:
-                _, error = process.communicate(timeout=_ANSWER_SECONDS)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                _, error = process.communicate()
-        if not held:
-            if process.returncode == 2:
-                raise RestoreConflict("The project is locked. Try restoring the image again shortly.")
-            raise OSError(error.decode(errors="replace").strip() or "Could not lock the project.")
+            pending.unlink()
+        try:
+            if root.resolve(strict=True) != canonical:
+                raise RestoreConflict("The project folder changed.")
+            yield
+        finally:
+            raw, info = safe_io.read_nofollow(lock, max_bytes=1024)
+            if raw != payload or info.st_nlink != 1 or not os.path.samestat(info, os.fstat(owner.fileno())):
+                raise RestoreConflict("The project lock changed.")
+            if not os.path.samestat(info, lock.lstat()):
+                raise RestoreConflict("The project lock changed.")
+            lock.unlink()

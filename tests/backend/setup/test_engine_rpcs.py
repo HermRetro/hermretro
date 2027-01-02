@@ -3,6 +3,7 @@
 import base64
 from dataclasses import replace
 import hashlib
+import http.client
 import io
 import json
 from pathlib import Path
@@ -13,9 +14,10 @@ from unittest.mock import patch
 
 from backend.game import portable_build
 from backend.hermes import host
-from backend.library import shelf
+from backend.library import shelf, engine_access
 from backend.setup import engine_rpcs, package_transfer
-from backend.system import engine_api, engines, extensions, paths, official_engines
+from backend.system import engine_api, engine_check, engines, extensions, paths, official_engines
+from backend.toolchain import first_run_store
 from tests.support import isolated_home, make_rom
 
 
@@ -101,6 +103,36 @@ class EngineManagement(unittest.TestCase):
         self.assertTrue(card["webExport"])
         self.assertEqual(card["rom"]["sha256"], hashlib.sha256(raw).hexdigest())
         self.assertFalse(engines.choices("gbstudio"))
+
+    def test_one_import_per_review_even_if_cancel_or_a_second_import_arrives(self):
+        token, review = self.upload("Race.gbc", make_rom())
+        args = {"action": "import", "token": token, "sha256": review["sha256"], "player": review["players"][0]}
+
+        def while_importing(*params):
+            self.assertFalse(self.rpc({"action": "cancel", "token": token})["ok"])
+            self.assertFalse(self.rpc(args)["ok"])
+            return "game"
+
+        with (
+            patch.object(engine_rpcs.player_runtime, "install_player"),
+            patch.object(engine_rpcs.compiled, "import_game", side_effect=while_importing) as create,
+        ):
+            self.assertEqual(self.rpc(args)["game"], "game")
+            self.assertFalse(self.rpc(args)["ok"])
+            create.assert_called_once()
+
+    def test_a_bare_chat_never_switches_after_removal_and_recovers_on_reinstall(self):
+        _, engine = self.install()
+        games = host.registry()
+        profile = host.profile_identity()
+        games.chat_kind(profile, "chat", lambda: engine["id"])
+        before = engine_access(games, profile, ["chat"])
+        self.assertEqual(before.release.sha256, engine["sha256"])
+        self.request("remove", sha256=engine["sha256"])
+        self.request("select", ids=[engine_api.V3.id])
+        self.assertTrue(engine_access(games, profile, ["chat"]).unavailable)
+        self.install()
+        self.assertEqual(engine_access(games, profile, ["chat"]).release, before.release)
 
     def test_a_pending_chat_protects_its_engine(self):
         _, engine = self.install()
@@ -222,6 +254,30 @@ class EngineManagement(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package_transfer.read(finished["token"])
 
+    def test_damaged_partial_download_does_not_poison_the_next_attempt(self):
+        raw = b"release"
+        release = replace(official_engines.ORIGINAL, archive=hashlib.sha256(raw).hexdigest(), size=len(raw))
+        args = {"id": release.release.id, "sha256": release.archive}
+        with (
+            patch.object(official_engines, "catalog", return_value={release.release.id: release}),
+            patch.object(package_transfer.urllib.request, "build_opener") as opener,
+        ):
+            partial = io.BytesIO(raw[:3])
+            partial.status = 206
+            partial.headers = {"Content-Range": "bytes 0-2/7"}
+            opener.return_value.open.side_effect = [partial, http.client.IncompleteRead(b""), io.BytesIO(raw)]
+            first = self.request("download", **args)
+            interrupted = self.rpc({"action": "download", **args})
+            self.assertFalse(interrupted["ok"])
+            self.assertIn("interrupted", interrupted["error"])
+            staged = paths.hermretro_home() / "extensions/incoming" / first["token"]
+            (staged / "data").write_bytes(b"unexpected extra bytes")
+            retry = self.request("download", **args)
+            self.assertFalse(staged.exists())
+            self.assertNotEqual(retry["token"], first["token"])
+            self.assertEqual(retry["offset"], len(raw))
+            self.assertEqual(package_transfer.read(retry["token"])[1], raw)
+
     def test_reject_official_size_and_digest_before_installation(self):
         item = official_engines.ORIGINAL
         for expected in (3, 5):
@@ -234,10 +290,76 @@ class EngineManagement(unittest.TestCase):
                     package_transfer.github(item.url, item.archive, expected_size=expected)
         self.assertFalse(item.folder.exists())
 
+    def test_original_can_repair_tools_with_an_unusable_unselected_v3(self):
+        original = engine_api.ORIGINAL.id
+        with patch.object(paths, "EXTERNAL_ENGINE", True), patch.object(engine_check, "verify_engine") as verify:
+            verify.return_value = {"verified": False}
+            self.assertTrue(official_engines.upstream_tools([original]))
+            self.assertFalse(official_engines.upstream_tools([original, engine_api.V3.id]))
+            verify.return_value = {"verified": True}
+            self.assertFalse(official_engines.upstream_tools([original]))
+
+    def test_deselecting_game_boy_engines_preserves_but_stops_requiring_their_tools(self):
+        proof = first_run_store.tool_identity()
+        record = first_run_store.new(self.home.base, "start", legacy=False)
+        record.update(
+            profile=None,
+            deletion=None,
+            deletion_path=str(self.home.base / "gone"),
+            verified=proof,
+            completed=True,
+            provider_decision="selected",
+        )
+        with first_run_store.locked():
+            first_run_store.save(record)
+        self.request("select", ids=[])
+        saved = first_run_store.read()
+        self.assertTrue(engine_rpcs.engine_catalog.play_only(saved))
+        with patch.object(first_run_store, "tool_identity", side_effect=AssertionError("checked disabled tools")):
+            self.assertFalse(first_run_store.needs_repair(saved))
+        self.request("select", ids=[engine_api.V3.id])
+        restored = first_run_store.read()
+        self.assertFalse(engine_rpcs.engine_catalog.play_only(restored))
+        self.assertTrue(restored["completed"])
+        self.assertEqual(restored["verified"], proof)
+        self.assertEqual(restored["provider_decision"], "selected")
+
+    def test_settings_preflight_preserves_play_only_until_tools_can_be_installed(self):
+        record = first_run_store.new(self.home.base, "start", legacy=False)
+        record.update(
+            profile=None,
+            deletion=None,
+            deletion_path=str(self.home.base / "gone"),
+            without_gb=True,
+            verified={"playOnly": True},
+            completed=True,
+            provider_decision="skipped",
+        )
+        with first_run_store.locked():
+            first_run_store.save(record)
+        before = first_run_store.read()
+        ids = [engine_api.V3.id]
+        with patch("backend.system.node_discovery.find_node", return_value={"ok": False}):
+            self.assertFalse(self.rpc({"action": "select", "ids": ids})["ok"])
+        with patch(
+            "backend.toolchain.recovery.free_space",
+            return_value={"enough": False, "needed_bytes": 750000000, "free_bytes": 1},
+        ) as space:
+            self.assertFalse(self.rpc({"action": "select", "ids": ids})["ok"])
+            space.assert_called_once_with(paths.setup_root(), ids=ids)
+        self.assertEqual(first_run_store.read(), before)
+        self.assertEqual(official_engines.selected(), [])
+        self.request("select", ids=ids)
+        self.assertFalse(first_run_store.read()["completed"])
+        self.assertEqual(official_engines.selected(), ids)
+
     def test_official_defaults_are_exact_and_independent_of_legacy_flags(self):
         v3 = engine_api.V3
         self.assertTrue(self.request("select", ids=[v3.id])["selected"])
-        self.assertEqual(engines.choices("gbstudio")[0]["pin"], v3.pin())
+        row = engines.choices("gbstudio")[0]
+        self.assertEqual(row["pin"], v3.pin())
+        self.assertTrue(row["guided"])
+        self.assertFalse(row["attachRom"])
         self.assertEqual(engines.of(engines.preferred("gbstudio")).release, v3)
         with patch("backend.setup.engine_catalog.prepare_original", side_effect=ValueError()):
             self.assertFalse(self.rpc({"action": "select", "ids": [engine_api.ORIGINAL.id]})["ok"])

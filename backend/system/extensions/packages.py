@@ -144,7 +144,9 @@ def from_folder(root: Path) -> Package:
         source = root / f"{kind}.json"
         if not source.exists():
             continue
-        raw, _ = safe_io.read_nofollow(source, max_bytes=128 << 10)
+        raw, info = safe_io.read_nofollow(source, max_bytes=128 << 10)
+        if info.st_nlink != 1:
+            raise ValueError("Linked component manifest")
         spec = parse(raw)
         folder = root / kind
         if folder.is_symlink() or not folder.is_dir():

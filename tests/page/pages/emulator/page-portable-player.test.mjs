@@ -4,6 +4,18 @@ import { gamesStudio } from '../../games-fixture.mjs'
 import { runScenarios } from '../../harness.mjs'
 
 await runScenarios([{
+  name: 'page-emulator-play-only',
+  body: async helpers => {
+    const { answered, button, complete, scenario, tab } = helpers
+    const { studio } = await gamesStudio(helpers)
+    scenario.status = answered({ ...complete, skip_gb_tools: true })
+    scenario.games = answered({ games: [] })
+    await studio.rerender()
+    await tab('Emulator')
+    assert.ok(button('Add package or game'))
+    assert.equal(scenario.paramsByMethod['plugin.hermretro.player'], undefined)
+  }
+}, {
   name: 'page-portable-player',
   body: async helpers => {
     const { act, answered, check, click, dom, scenario } = helpers

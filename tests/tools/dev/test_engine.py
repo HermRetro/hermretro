@@ -55,3 +55,15 @@ class EngineSDK(unittest.TestCase):
         self.assertIn("already exists", self.cli("package", "stars", success=False))
         self.assertIn("Built ", self.cli("test", "engines/stars.hre"))
         self.assertEqual(self.cli("list"), installed)
+
+    def test_work_in_progress_does_not_replace_the_installed_version(self):
+        self.assertIn("reserved", self.cli("create", "playback", success=False))
+        self.cli("create", "player")
+        self.assertIn("local.player", self.cli("validate", "player"))
+        self.cli("install", "player")
+        installed = self.cli("list")
+        worker = self.root / "engines/player/engine/worker.mjs"
+        worker.write_text(worker.read_text() + "\n// New work\n")
+        self.assertIn("Built ", self.cli("test", "player"))
+        self.assertIn("immutable", self.cli("install", "player", success=False))
+        self.assertEqual(self.cli("list"), installed)

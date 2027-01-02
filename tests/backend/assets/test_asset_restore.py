@@ -8,6 +8,7 @@ from unittest import mock
 from backend.assets import rpcs as assets_rpcs
 from backend.assets import versions as assets_versions
 from backend.assets.writer_lock import project_writer_lock
+from backend.system import paths
 from tests.backend.assets.test_asset_versions import PNG_A, PNG_B, documented_keep, path_digest
 from tests.support import isolated_home, make_library_game
 
@@ -315,6 +316,27 @@ class AssetRestore(unittest.TestCase):
             answer = self.restore({**self.params, "version": old_id})
         self.assertTrue(answer["ok"], answer)
         self.assertTrue(any(Path(call.args[1]) == self.cover for call in replace.call_args_list))
+
+    def test_studio_lock_excludes_the_engine_even_without_a_configured_v3_install(self):
+        module = paths.PLUGIN_ROOT / "engine/src/project/project-locks.js"
+        script = """
+            const {withProjectWriteLock} = await import(process.argv[1]);
+            try {
+                await withProjectWriteLock(process.argv[2], async () => {}, {timeoutMs: 0});
+                console.log("free");
+            } catch (error) { console.log(error.code); }
+        """
+
+        def engine_probe():
+            return subprocess.check_output(
+                ["node", "--input-type=module", "-e", script, module.as_uri(), str(self.game)],
+                text=True,
+                timeout=15,
+            ).strip()
+
+        with mock.patch.object(paths, "ENGINE_ROOT", self.game / "missing"), project_writer_lock(self.game):
+            self.assertEqual(engine_probe(), "RESOURCE_WRITE_LOCKED")
+        self.assertEqual(engine_probe(), "free")
 
     def test_restore_conflicts_if_an_engine_writer_holds_the_project_lock(self):
         self.write(PNG_A, 1000)
