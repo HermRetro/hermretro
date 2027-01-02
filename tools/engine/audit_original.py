@@ -8,7 +8,6 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
-import tempfile
 
 import engine_dev  # noqa: F401 - locate this checkout
 from backend.system import modretro, safe_io
@@ -37,9 +36,8 @@ def classification(relative: Path) -> str:
 
 
 def inventory(root: Path) -> dict:
-    with tempfile.TemporaryDirectory() as temp:
-        if original._digest(root, Path(temp) / "checked") != original.DIGEST:
-            raise ValueError("The local engine does not match the reviewed release.")
+    if original._digest(root, subset=True) != original.DIGEST:
+        raise ValueError("The local engine does not match the reviewed release.")
     files = []
     for path in sorted(root.rglob("*")):
         if path.is_symlink():

@@ -41,13 +41,23 @@ def _accept(params):
     return result
 
 
+def _download(params):
+    key = params.get("id")
+    item = official_engines.catalog().get(key) if isinstance(key, str) else None
+    if not item or params.get("sha256") != item.archive or not item.row()["downloadable"]:
+        raise ValueError("Refresh the engine catalog.")
+    return transfer.github(item.url, item.archive, token=params.get("token"), expected_size=item.size)
+
+
 def _handle(params):
     action = params.get("action")
     if action == "begin":
         return transfer.begin(params["name"], params["size"])
     if action == "append":
         return transfer.append(params["token"], params["offset"], params["data"])
-    if action == "github":
+    if action == "download":
+        return _download(params)
+    if action == "github" and extensions.development():
         return transfer.github(params["url"], params["sha256"], token=params.get("token"))
     if action == "cancel":
         transfer.cancel(params["token"])

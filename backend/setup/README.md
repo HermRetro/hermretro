@@ -8,7 +8,9 @@ exposes them to the page.
 - The studio uses Hermes’s own provider configuration. Setup can finish without any models.
 - `engine_catalog.py` verifies the selection for new projects. `engine_rpcs.py` owns the studio-only
   `engines` RPC. `package_transfer.py` accepts bounded file transfers and GitHub release assets.
-  The first-run wizard uses the same catalog and waits for a selection before starting any compiler.
+  The official download action resolves the archive from the host catalog. It can resume a staged
+  prefix, verifies the archive and activates only the selected versions. Arbitrary GitHub imports
+  require a development checkout. The first-run wizard uses the same catalog and waits for a selection before starting any compiler.
   A portable engine needs a model and its player. Play only skips authoring and opens Games.
 - `reset/parts.py` plans and clears the selected data. `reset/rpcs.py` handles the page's reset requests.
   `broker_stop.py` stops the broker before removal and `downloads.py` removes downloads.

@@ -1,6 +1,7 @@
 """Review, trust and use an extension as an ordinary Studio client."""
 
 import base64
+from dataclasses import replace
 import hashlib
 import io
 import json
@@ -174,6 +175,64 @@ class EngineManagement(unittest.TestCase):
             self.assertFalse(self.rpc(args)["ok"])
             self.assertEqual(self.rpc(args)["offset"], len(raw))
             self.assertEqual(self.request("review", token=token)["sha256"], sha)
+
+    def test_normal_install_will_not_fetch_or_expose_development_packages(self):
+        source = self.source.parent / "plugins" / "hermretro"
+        (source / ".git").mkdir(parents=True)
+        items = self.install()
+        raw = extensions.from_folder(self.source).encode()
+        with patch.object(paths, "PLUGIN_ROOT", source), patch.object(package_transfer, "github") as fetch:
+            self.assertFalse(self.request("list")["development"])
+            self.assertFalse(self.request("list")["installed"])
+            self.assertFalse(self.rpc({"action": "github", "url": "untrusted", "sha256": "0" * 64})["ok"])
+            self.assertFalse(self.rpc({"action": "download", "id": "other", "sha256": "0" * 64})["ok"])
+            fetch.assert_not_called()
+            with self.assertRaises(ValueError):
+                extensions.install(raw)
+            for item in items:
+                with self.assertRaises(ValueError):
+                    extensions.payload(item["sha256"])
+            with patch("backend.system.extensions.store.REVIEWED_COMPONENTS", frozenset(c["sha256"] for c in items)):
+                self.assertEqual(len(extensions.installed().components), len(items))
+        self.assertEqual(len(extensions.installed().components), len(items))
+
+    def test_official_download_uses_only_the_pinned_size_source_and_digest(self):
+        raw = b"release"
+        release = replace(official_engines.ORIGINAL, archive=hashlib.sha256(raw).hexdigest(), size=len(raw))
+        args = {"id": release.release.id, "sha256": release.archive, "url": "https://untrusted.example"}
+        with (
+            patch.object(official_engines, "catalog", return_value={release.release.id: release}),
+            patch.object(package_transfer.urllib.request, "build_opener") as opener,
+        ):
+            self.assertFalse(self.rpc({"action": "download", **args, "sha256": "0" * 64})["ok"])
+            opener.assert_not_called()
+            partial = io.BytesIO(raw[:3])
+            partial.status = 206
+            partial.headers = {"Content-Range": "bytes 0-2/7"}
+            opener.return_value.open.side_effect = [partial, OSError(), io.BytesIO(raw)]
+            first = self.request("download", **args)
+            self.assertEqual(first["offset"], 3)
+            self.assertFalse(self.rpc({"action": "download", **args})["ok"])
+            finished = self.request("download", **args)
+            self.assertEqual(finished["token"], first["token"])
+            self.assertEqual(finished["offset"], len(raw))
+            self.assertEqual(opener.return_value.open.call_args.args[0].full_url, release.url)
+            self.assertEqual(official_engines.selected(), [])
+            self.request("cancel", token=finished["token"])
+            with self.assertRaises(ValueError):
+                package_transfer.read(finished["token"])
+
+    def test_reject_official_size_and_digest_before_installation(self):
+        item = official_engines.ORIGINAL
+        for expected in (3, 5):
+            response = io.BytesIO(b"bad")
+            response.status = 206
+            response.headers = {"Content-Range": "bytes 0-2/3"}
+            with patch.object(package_transfer.urllib.request, "build_opener") as opener:
+                opener.return_value.open.return_value = response
+                with self.assertRaises(ValueError):
+                    package_transfer.github(item.url, item.archive, expected_size=expected)
+        self.assertFalse(item.folder.exists())
 
     def test_official_defaults_are_exact_and_independent_of_legacy_flags(self):
         v3 = engine_api.V3

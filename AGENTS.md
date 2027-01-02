@@ -66,12 +66,14 @@ python tools/check.py plan --explain   # paths, fallback reasons and feature con
 python tools/check.py plan --replay 100 # model recent first-parent changes with today's rules
 python tools/check.py affected   # run that selection, including any real-engine parts
 python tools/check.py capture    # focused tests without devices, also emulator or compiler
+python tools/check.py --bounded marketplace  # scan, credentials and strict installer and studio registration
 python tools/check.py credentials # check credential handling without Hermes
 python tools/check.py --bounded  # run local Linux checks in their own memory-limited scope
 python tools/check.py fix        # automatic lint fixes, the Python formatting and the engine's format
 python tools/check.py finish     # the same fixes, then the generated files and the engine's manifest rebuilt
 python -B tools/engine/audit_original.py PLUGIN  # local inventory and redistribution review, JSON on stdout
 python tools/dev bounded -- python -m tests.backend.broker.engine_pair  # local Chromatic 1.0.35 and V3 together
+HERMRETRO_PAIR_PACKAGES=github python tools/dev bounded -- python -m tests.backend.broker.engine_pair  # fetch both approved public assets anonymously
 HERMRETRO_PAIR_PACKAGES=DIR python tools/dev bounded -- python -m tests.backend.broker.engine_pair  # both offline .hre files
 python tools/dev engine create star-catcher    # editable combined starter in engines/
 python tools/dev bounded -- python tools/dev engine test star-catcher --browser  # isolated build and player

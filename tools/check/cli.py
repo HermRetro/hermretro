@@ -3,6 +3,7 @@
     python tools/check.py                fast checks: unit, bundle, engine, lint, page, credentials, scan
     python tools/check.py plan           explain affected checks (--json for machine output)
     python tools/check.py affected       run the plan against origin/dev or --base REF
+    python tools/check.py marketplace    scan the shipped tree and validate both registrations with Hermes
     python tools/check.py capture        focus on capture (also emulator or compiler)
     python tools/check.py full           fast checks plus the real-engine acceptance run
     python tools/check.py unit page      only the named checks
@@ -52,7 +53,7 @@ from check.lint_tools import (
     ruff_missing,
 )
 from check.page import check_page
-from check.scan import check_scan
+from check.scan import check_admission, check_scan
 from check.unit import check_unit
 
 FAST = ["unit", "bundle", "engine", "lint", "page", "credentials", "scan"]
@@ -120,6 +121,7 @@ CHECKS = {
     "page": check_page,
     "credentials": check_credentials,
     "scan": check_scan,
+    "marketplace": check_admission,
     "acceptance": check_acceptance,
 }
 
@@ -135,7 +137,7 @@ def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None)
         "checks",
         nargs="*",
         help="fast (default), full, plan, affected, capture, emulator, compiler, fix, finish, or check names: "
-        + ", ".join(ALL),
+        + ", ".join(CHECKS),
     )
     parser.add_argument("--hermes-source")
     parser.add_argument("--strict", action="store_true")
@@ -234,6 +236,9 @@ def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None)
             print("\n".join("         " + line for line in detail.splitlines()[1:]), flush=True)
 
     # CI runs the install scan as a required job. Check credentials even without a local Hermes.
+    if "marketplace" in wanted:
+        args.strict = True
+        wanted.append("scan")
     if "scan" in wanted and "credentials" not in wanted:
         wanted.append("credentials")
     ordered = list(dict.fromkeys(wanted))

@@ -23,8 +23,12 @@ In Desktop open **Settings → Studio → Engines → Add package or game**. Sel
 the components and digest, and choose **Install**. During setup use **Add package** on the Engines step.
 Select the Game Boy workers you want to use for new projects. Unchecking one leaves existing projects pinned.
 
-To share a community release, attach the generated archive to a GitHub release and give users its
-SHA-256 through a trusted channel. **GitHub release** accepts a public HTTPS release asset URL and the
+Use a development checkout or its linked development studio to test new components. An installed
+Hermes plugin only accepts component inventories reviewed with that plugin revision. Moving a file
+from a development workspace into an installed studio does not grant it permission to run.
+
+To share a community release with other developers, attach the generated archive to a GitHub release and give users its
+SHA-256 through a trusted channel. In development, **GitHub release** accepts a public HTTPS release asset URL and the
 expected digest. The desktop never needs a GitHub token. Only the host's reviewed archive digests
 can install an official worker. A community manifest cannot grant itself those privileges.
 

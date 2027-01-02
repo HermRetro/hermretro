@@ -58,7 +58,7 @@ def start(node: str, workspace: str | None, client: str) -> EngineProcess:
     except (OSError, ValueError) as error:
         raise Denied(
             "ORIGINAL_UNAVAILABLE",
-            "Original ModRetro requires the verified 1.0.35 files from a local package or the Codex cache. "
+            "Original ModRetro requires the verified 1.0.35 files from setup, a local package or the Codex cache. "
             "No other engine was started.",
         ) from error
     setup = paths.setup_root()

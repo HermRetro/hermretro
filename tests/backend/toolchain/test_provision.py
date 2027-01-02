@@ -42,6 +42,21 @@ class ProvisionTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, "TERMS_NOT_ACCEPTED")
         self.assertEqual(called, [], "nothing may be downloaded without agreement")
 
+    def test_host_verifies_its_own_files_without_an_engine_directory(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.object(paths, "EXTERNAL_ENGINE", True),
+            mock.patch.object(paths, "ENGINE_ROOT", Path(folder) / "missing"),
+        ):
+            provision._check_installation()
+            for name in provision.hardware_files.DIGESTS:
+                self.assertTrue(provision.hardware_files.read(name))
+            for target in provision._RUST_TARGETS:
+                self.assertTrue(provision.cli_pins(target)["package"]["sha256"])
+            with mock.patch.dict(provision.hardware_files.DIGESTS, {"PROVENANCE.json": "0" * 64}):
+                with self.assertRaises(provision.ProvisionError):
+                    provision.cli_pins(target)
+
     def test_pins_point_at_modretro_on_the_npm_registry(self):
         for target in provision._RUST_TARGETS:
             pins = provision.cli_pins(target)

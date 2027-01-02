@@ -15,7 +15,10 @@ For a pending page update the user can select **Reload desktop plugins** from th
 
 ## Python SDK admission
 
-Run `tests/integration/hermes/sdk_admission.py` with the SDK runtime and `-I`.
+Run `python tools/check.py --bounded marketplace` on Linux. The regular scan includes the static SDK
+check. The Marketplace command also runs `tests/integration/hermes/sdk_admission.py` with the SDK
+runtime and `-I`. For an explicit checkout, set HERMES_RUNTIME_PY and pass its matching --hermes-source.
+The public revision still needs the pinned catalog rehearsal before submission.
 It prepares Hermes's pinned Node in a disposable tool store for the Desktop syntax check,
 then validates the shipped tree and its studio package separately in a disposable home.
 Both packages must pass Hermes’s strict Python SDK validation without warnings.

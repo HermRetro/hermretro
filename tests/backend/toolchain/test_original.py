@@ -1,5 +1,6 @@
-"""The original server is a local, exact-version experiment, independent of the bundled engine."""
+"""Discover and stage the original server independently of the bundled engine."""
 
+import shutil
 import unittest
 from unittest.mock import patch
 
@@ -17,6 +18,39 @@ class OriginalFiles(unittest.TestCase):
         for name in original.MEMBERS:
             (self.source / name).write_text(name)
         self.enterContext(patch.object(original, "DIGEST", original._digest(self.source)))
+
+    def test_discovery_checks_the_selected_source_without_staging_it(self):
+        (self.source / "native").write_text("excluded")
+        self.assertTrue(original.available(verify=True))
+        self.assertFalse((paths.deps_root() / f"original-modretro-{original.DIGEST}").exists())
+        folder = original.package()
+        folder.mkdir(parents=True)
+        self.assertFalse(original.available(verify=True))
+
+    def test_repair_only_replaces_a_derived_workspace_from_verified_sources(self):
+        release = original.official_engines.ORIGINAL.folder
+        scripts = release / "scripts"
+        scripts.mkdir(parents=True)
+        (release / "server.js").write_bytes(b"original")
+        (scripts / "setup-components.mjs").write_bytes(b"installer")
+        self.enterContext(patch.object(original, "OFFLINE_DIGEST", original._digest(release)))
+        expected = release.parent / "expected"
+        shutil.copytree(release, expected)
+        for name in ("setup-components.mjs", "emulator-wheels.lock"):
+            shutil.copyfile(original.Path(original.__file__).with_name("upstream") / name, expected / "scripts" / name)
+        self.enterContext(
+            patch.object(original, "_STUDIO_DIGESTS", {original.OFFLINE_DIGEST: original._digest(expected)})
+        )
+        worker = original.runtime()
+        (worker / "server.js").write_bytes(b"changed")
+        self.assertEqual(original.runtime(), worker)
+        self.assertEqual((worker / "server.js").read_bytes(), b"original")
+        self.assertEqual((scripts / "setup-components.mjs").read_bytes(), b"installer")
+        (damaged,) = worker.parent.glob(worker.name + ".damaged-*")
+        self.assertEqual((damaged / "server.js").read_bytes(), b"changed")
+        (release / "server.js").write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            original.runtime()
 
     def test_only_the_pinned_subset_is_staged_and_rechecked_on_every_open(self):
         for name in ("native", "third-party", ".mcp.json"):

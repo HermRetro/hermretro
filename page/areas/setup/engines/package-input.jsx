@@ -32,7 +32,7 @@ function Review({ review, accept, cancel, busy }) {
   </div>
 }
 
-export function PackageInput({ request, done, setup = false, locked, pending }) {
+export function PackageInput({ request, done, setup = false, development, locked, pending }) {
   const [review, show] = useState(null)
   const [busy, working] = useState(false)
   const [error, fail] = useState('')
@@ -105,7 +105,7 @@ export function PackageInput({ request, done, setup = false, locked, pending }) 
         <input ref={file} type="file" hidden accept={setup ? '.hre' : undefined} onChange={pick} />
         <div>
           <button disabled={locked} onClick={() => file.current.click()}>{setup ? 'Add package' : 'Add package or game'}</button>
-          <button disabled={locked} aria-pressed={remote} onClick={() => toggle(!remote)}>GitHub release</button>
+          {development && <button disabled={locked} aria-pressed={remote} onClick={() => toggle(!remote)}>GitHub release</button>}
         </div>
         {remote && <>
           <input aria-label="Release URL" placeholder="Release URL (.hre)" onChange={e => setUrl(e.target.value)} value={url} />

@@ -64,7 +64,7 @@ def listing(sha, root, studio):
         "docs_url": f"{REPO}/blob/{sha}/README.md",
         "platforms": ["linux", "macos"],
         "known_issues": [
-            "Linux x64 or arm64 and Apple Silicon Macs only. Setup needs Node.js 22+, internet and 750 MB free.",
+            "Linux x64 or arm64 and Apple Silicon Macs only. For game creation allow Node.js 22+, internet and up to 3 GB for setup.",
             "Setup links a separate hermretro studio profile with game tools, hooks and middleware. Hardware is optional.",
         ],
         "screenshots": [
@@ -105,7 +105,10 @@ The [installer]({REPO}/blob/{sha}/plugin.yaml) provides the Desktop page and set
 The listing reflects that package. Setup links a [studio companion]({REPO}/blob/{sha}/skills/plugin.yaml)
 from the same checkout into the hermretro profile. It declares {len(inventory['provides_tools'])} tools,
 {len(inventory['provides_hooks'])} hooks and {len(inventory['provides_middleware'])} middleware registrations.
-Hermes updates both together.
+Hermes updates both together. Each companion registration is listed in the linked manifest.
+The host narrows the available operations for the selected game. Engines cannot add Hermes registrations.
+[Reviewed engine downloads and digests]({REPO}/blob/{sha}/backend/system/official_engines.py)
+are part of this revision. An engine repository release cannot change those pins.
 
 {entry['known_issues'][0]} Linux device access needs glibc 2.39 or later.
 Optional recording requires Apple silicon and macOS 13 or later.

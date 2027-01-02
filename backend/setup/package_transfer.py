@@ -110,7 +110,23 @@ class _ReleaseRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def github(url, sha, *, token=None):
+def _resume(url, sha, size):
+    home = _home()
+    if not home.is_dir():
+        return None
+    for path in home.iterdir():
+        if not _TOKEN.fullmatch(path.name):
+            continue
+        try:
+            receipt = _receipt(path.name)
+            if (receipt["source"], receipt["digest"], receipt["size"]) == (url, sha, size):
+                return path.name
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
+def github(url, sha, *, token=None, expected_size=None):
     if (
         not isinstance(url, str)
         or len(url) > 512
@@ -120,6 +136,8 @@ def github(url, sha, *, token=None):
         raise ValueError("Choose a public GitHub release .hre asset.")
     if not isinstance(sha, str) or not re.fullmatch("[0-9a-f]{64}", sha):
         raise ValueError("Enter the publisher's SHA-256.")
+    if expected_size is not None and token is None:
+        token = _resume(url, sha, expected_size)
     offset = 0
     total = None
     if token:
@@ -127,9 +145,15 @@ def github(url, sha, *, token=None):
         if (receipt["source"], receipt["digest"]) != (url, sha):
             raise ValueError("The source changed.")
         total = receipt["size"]
+        if expected_size is not None and total != expected_size:
+            raise ValueError("Unexpected release size.")
         offset = (_stage(token) / "data").lstat().st_size
         if offset == total:
-            read(token, expected=sha)
+            try:
+                read(token, expected=sha)
+            except ValueError:
+                cancel(token)
+                raise
             return {"token": token, "offset": offset, "size": total}
 
     # Keep individual requests short and make cancellation possible between ranges.
@@ -144,13 +168,17 @@ def github(url, sha, *, token=None):
             raw = response.read(limit + 1)
             if start != offset or end >= size or end + 1 != offset + len(raw) or not 0 < len(raw) <= limit:
                 raise ValueError("Unexpected release download size.")
-        else:
+        elif getattr(response, "status", 200) == 200:
             # Some release hosts ignore Range. Accept only the whole, verified file.
             body = response.read(extensions.MAX_BYTES + 1)
             size = len(body)
             if size > extensions.MAX_BYTES or hashlib.sha256(body).hexdigest() != sha:
                 raise ValueError("Release download failed verification.")
             raw = body[offset:]
+        else:
+            raise ValueError("Unexpected release response.")
+    if expected_size is not None and size != expected_size:
+        raise ValueError("Unexpected release size.")
     if total is not None and total != size:
         raise ValueError("Release changed during download.")
     if not token:

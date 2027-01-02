@@ -29,10 +29,33 @@ export async function stageFile(request, job, progress) {
 
 export async function stageRelease(request, job, progress) {
   do {
-    const { url, sha256, token } = job
-    const result = await request('github', { url, sha256, token })
+    const { id, url, sha256, token } = job
+    const result = id
+      ? await request('download', { id, sha256, token })
+      : await request('github', { url, sha256, token })
     job.token = result.token
+    if (job.cancelled) return
     progress(Math.floor(100 * result.offset / result.size))
     if (result.offset === result.size) return
   } while (!job.cancelled)
+}
+
+// Each release is verified before activation. A failed transfer leaves earlier
+// completed installs available for retry without changing any game or defaults.
+export async function installSelection(request, rows, job, report) {
+  const total = rows.reduce((sum, row) => sum + row.bytes, 0)
+  let finished = 0
+  for (const row of rows) {
+    if (job.cancelled) return
+    job.id = row.pin.id
+    job.sha256 = row.sha256
+    job.token = null
+    await stageRelease(request, job, percent => {
+      report({ name: row.name, value: finished + row.bytes * percent / 100, total })
+    })
+    if (job.cancelled) return
+    await request('install', { token: job.token, sha256: job.sha256 })
+    job.token = null
+    finished += row.bytes
+  }
 }

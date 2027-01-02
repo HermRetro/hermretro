@@ -11,7 +11,6 @@ import io
 import json
 import os
 import platform
-import shutil
 import stat
 import subprocess
 import tarfile
@@ -24,7 +23,7 @@ from pathlib import Path
 
 from ..system import engine_check, engine_tree, host_os, node_discovery, paths
 from ..system.locks import LockBusy, file_lock
-from . import copy_lease
+from . import copy_lease, hardware_files
 
 __all__ = [
     "CLI_DIR",
@@ -109,9 +108,7 @@ def host_target(node_path: str | None = None) -> dict:
 
 
 def cli_pins(target: str) -> dict:
-    raw = (paths.ENGINE_ROOT / CLI_DIR / "PROVENANCE.json").read_bytes()
-    if hashlib.sha256(raw).hexdigest() != _common_files()["PROVENANCE.json"]:
-        raise ProvisionError("PIN_INVALID", "The CLI provenance does not match the loaded engine.")
+    raw = _device_file("PROVENANCE.json")
     record = json.loads(raw)
     files = [f for f in record["files"] if f["target"] == _RUST_TARGETS[target]]
     executable = next(f for f in files if f["kind"] == "executable")
@@ -122,9 +119,15 @@ def cli_pins(target: str) -> dict:
     return {"version": record["version"], "package": package, "executable": executable, "notice": notice}
 
 
+def _device_file(name: str) -> bytes:
+    try:
+        return hardware_files.read(name)
+    except (OSError, ValueError) as error:
+        raise ProvisionError("PIN_INVALID", f"Cannot verify device file {name}.") from error
+
+
 def _common_files() -> dict[str, str]:
-    expected = {e["path"]: e["sha256"] for e in engine_check.loaded_entries()}
-    return {name: expected[f"{CLI_DIR}/{name}"] for name in ("NOTICE.md", "PROVENANCE.json", "SBOM.json")}
+    return {name: hardware_files.DIGESTS[name] for name in ("NOTICE.md", "PROVENANCE.json", "SBOM.json")}
 
 
 def cli_root(target: str, pins: dict) -> Path:
@@ -287,8 +290,7 @@ def install_device_cli(
     if host["target"] is None:
         raise ProvisionError("UNSUPPORTED_HOST", host["reason"])
     target = host["target"]
-    require_loaded_engine()  # first, and before the download: a gateway an engine change left stale says so at once
-    _require_bundled_engine()
+    _check_installation()
     pins = cli_pins(target)
     if reviewed is not None and reviewed != device_download(pins):
         raise ProvisionError("DOWNLOAD_CHANGED", "The Chromatic software changed. Review the download again.")
@@ -309,12 +311,7 @@ def install_device_cli(
 
 def _resolve(root: Path, node_path: str | None = None) -> dict:
     # This module uses only Node builtins. Pin the bytes Node imports even during a plugin update.
-    script = "scripts/chromatic-runtime.mjs"
-    data = (paths.ENGINE_ROOT / script).read_bytes()
-    if hashlib.sha256(data).hexdigest() != next(
-        e["sha256"] for e in engine_check.loaded_entries() if e["path"] == script
-    ):
-        raise ProvisionError("ENGINE_NOT_VERIFIED", "The engine's CLI resolver changed during installation.")
+    data = _device_file("chromatic-runtime.mjs")
     with tempfile.TemporaryDirectory(prefix="resolver-", dir=paths.DEPS_ROOT) as folder:
         runtime = Path(folder) / "chromatic-runtime.mjs"
         runtime.write_bytes(data)
@@ -336,21 +333,13 @@ def _installed(target: str, pins: dict) -> dict:
         "executable": resolved["executable"],
         "executable_sha256": pins["executable"]["sha256"],
         "downloaded_from": pins["package"]["url"],
-        "engine_root": str(paths.ENGINE_ROOT),
+        "engine_root": str(root),
         "receipt": str(root / "receipt.json"),
     }
 
 
 def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-
-
-def _require_bundled_engine() -> None:
-    bundled = engine_check.check_bundled_engine()
-    if not bundled["verified"]:
-        raise ProvisionError(
-            "ENGINE_NOT_VERIFIED", "The bundled engine does not match its manifest: " + bundled["detail"]
-        )
 
 
 ENGINE_CHANGED = "hermretro's engine changed after Hermes started. Restart Hermes, then try again."
@@ -362,6 +351,16 @@ IN_USE = "A game is running from hermretro's engine copy. Close the chats that a
 def require_loaded_engine() -> None:
     if paths.engine_identity() != paths.ENGINE_IDENTITY:
         raise ProvisionError("ENGINE_CHANGED", ENGINE_CHANGED)
+
+
+def _check_installation() -> None:
+    require_loaded_engine()
+    # During development a partial rebuild must never publish a new device install.
+    # A studio without a bundled worker verifies the host device files independently.
+    if not paths.EXTERNAL_ENGINE:
+        bundled = engine_check.check_bundled_engine()
+        if not bundled["verified"]:
+            raise ProvisionError("ENGINE_NOT_VERIFIED", "Engine verification failed: " + bundled["detail"])
 
 
 def publish(stage: Path, destination: Path) -> None:
@@ -384,14 +383,13 @@ def _prepare(
     target: str, pins: dict, executable: bytes, notice: bytes, node_path: str | None = None, **dates: str | None
 ) -> None:
     """The caller holds the provision lock. Neither the worker runtime nor an earlier install is edited."""
-    require_loaded_engine()
-    _require_bundled_engine()
+    _check_installation()
     with tempfile.TemporaryDirectory(prefix="cli.staging-", dir=paths.DEPS_ROOT) as folder:
         stage = Path(folder) / "installation"
         vendor = stage / CLI_DIR
         vendor.mkdir(parents=True)
         for name in _common_files():
-            shutil.copyfile(paths.ENGINE_ROOT / CLI_DIR / name, vendor / name)
+            (vendor / name).write_bytes(_device_file(name))
             (vendor / name).chmod(0o644)
         for pin, data in ((pins["executable"], executable), (pins["notice"], notice)):
             destination = vendor / pin["path"]

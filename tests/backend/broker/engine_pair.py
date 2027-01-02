@@ -5,6 +5,7 @@ from dataclasses import replace
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import shutil
 import unittest
 from unittest.mock import patch
@@ -12,6 +13,7 @@ from unittest.mock import patch
 from backend.broker.lane import Denied, LaneManager
 from backend.build.gateway import build_rpcs
 from backend.hermes import host
+from backend.setup import engine_rpcs
 from backend.system import engine_api, engines, flags, official_engines, paths
 from tests.backend.broker.test_new_game_kind import BrokerCase
 
@@ -27,9 +29,39 @@ class EnginePair(BrokerCase):
             )
             self.enterContext(patch.object(Path, "home", return_value=self.home.base))
             self.enterContext(patch.object(paths, "EXTERNAL_ENGINE", True))
-            for name in ("modretro-engine.hre", "hermretro-engine.hre"):
-                official_engines.install((Path(packages) / name).read_bytes())
-            official_engines.choose([engine_api.V3.id, engine_api.ORIGINAL.id])
+            if packages == "github":
+                self.install_releases()
+            else:
+                for name in ("modretro-engine.hre", "hermretro-engine.hre"):
+                    official_engines.install((Path(packages) / name).read_bytes())
+                official_engines.choose([engine_api.V3.id, engine_api.ORIGINAL.id])
+
+    def install_releases(self):
+        rpc = engine_rpcs.rpc_engines(SimpleNamespace(profile_name="hermretro"))
+
+        def request(action, **params):
+            result = rpc({"action": action, **params})
+            self.assertTrue(result["ok"], result)
+            return result
+
+        catalog = request("list")["official"]
+        self.assertEqual(len(catalog), 2)
+        for row in catalog:
+            self.assertFalse(row["available"])
+            key = row["pin"]["id"]
+            digest = row["sha256"]
+            token = None
+            offset = 0
+            while offset < row["bytes"]:
+                part = request("download", id=key, sha256=digest, token=token)
+                self.assertGreater(part["offset"], offset)
+                self.assertEqual(part["size"], row["bytes"])
+                offset, token = part["offset"], part["token"]
+            self.assertEqual(request("install", token=token, sha256=digest)["added"], key)
+            print("Verified release", key, digest, flush=True)
+        ids = [row["pin"]["id"] for row in catalog]
+        self.assertEqual(request("select", ids=ids)["selected"], ids)
+        self.assertTrue(all(row["available"] for row in request("list")["official"]))
 
     def start_chat(self, chat, key):
         params = {"action": "start", "stored": chat}

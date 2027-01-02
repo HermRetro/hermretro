@@ -25,6 +25,28 @@ class Installed:
         return self.players[pin]
 
 
+# The installed studio trusts only component inventories reviewed with this plugin.
+# A development checkout can exercise new SDK packages before a catalog submission.
+REVIEWED_COMPONENTS: frozenset[str] = frozenset()
+
+
+def development() -> bool:
+    root = paths.PLUGIN_ROOT
+    if root.parent.name == "plugins" or (root / ".hermes-catalog.json").exists():
+        return False
+    if (root / ".git").exists():
+        return True
+    try:
+        return paths.development_selection() is not None
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def _require_review(components):
+    if not development() and any(item.sha not in REVIEWED_COMPONENTS for item in components):
+        raise ValueError("This package requires a HermRetro development checkout.")
+
+
 def _registry(base: api.Registry, items: list[Component]) -> Installed:
     engines = list(base.releases.values())
     players = {}
@@ -48,7 +70,7 @@ def _home():
     return paths.hermretro_home() / "extensions"
 
 
-def _read(path: Path, base: api.Registry) -> Installed:
+def _read(path: Path, base: api.Registry, *, visible_only=False) -> Installed:
     raw, _ = safe_io.read_nofollow(path, max_bytes=MAX_INDEX)
     doc = parse(raw)
     rows = doc.get("components")
@@ -62,19 +84,25 @@ def _read(path: Path, base: api.Registry) -> Installed:
         if row.get("sha256") != component.sha:
             raise ValueError("Extension receipt changed")
         items.append(component)
+    if visible_only and not development():
+        items = [item for item in items if item.sha in REVIEWED_COMPONENTS]
     return _registry(base, items)
 
 
 @lru_cache(maxsize=8)
 def _snapshot(path, base, stamp):
-    return _read(path, base)
+    return _read(path, base, visible_only=True)
 
 
 def installed() -> Installed:
     path = _home() / "registry.json"
     try:
         st = path.lstat()
-        return _snapshot(path, api.CATALOG, (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns))
+        return _snapshot(
+            path,
+            api.CATALOG,
+            (development(), REVIEWED_COMPONENTS, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns),
+        )
     except (OSError, ValueError):
         # A missing or unreadable local index must not disable the built-in profiles.
         return Installed(api.CATALOG, {}, {})
@@ -96,6 +124,7 @@ def _merge(existing: Installed, package: Package) -> Installed:
 
 def validate(raw: bytes) -> Package:
     package = Package.decode(raw)
+    _require_review(package.components)
     _merge(installed(), package)
     return package
 
@@ -146,6 +175,7 @@ def _store_blob(path: Path, data: bytes):
 def install(raw: bytes) -> Package:
     """Only a local, explicit install publishes packages. No project or worker may call this."""
     package = Package.decode(raw)
+    _require_review(package.components)
     folder = _home()
     registry = folder / "registry.json"
     with locks.file_lock(folder / "install.lock", dir_mode=0o700):
@@ -181,6 +211,7 @@ def change(sha: str, *, remove: bool, protected: set[str]) -> None:
         if not isinstance(sha, str) or sha not in current.components:
             raise ValueError("Refresh the installed releases.")
         item = current.components[sha]
+        _require_review([item])
         items = [c for c in current.components.values() if c.sha != sha]
         if remove:
             if sha in protected:

@@ -20,6 +20,14 @@ class Distribution:
     release: api.Manifest
     title: str
     archive: str
+    repository: str
+    commit: str
+    size: int
+
+    @property
+    def url(self) -> str:
+        # Release assets are content-addressed. Never resolve a branch or "latest".
+        return f"https://github.com/HermRetro/{self.repository}/releases/download/hr-{self.archive[:16]}/{self.repository}.hre"
 
     @property
     def folder(self) -> Path:
@@ -32,12 +40,20 @@ class Distribution:
             "name": self.title,
             "pin": self.release.pin(),
             "sha256": self.archive,
+            "source": f"https://github.com/HermRetro/{self.repository}/tree/{self.commit}",
+            "bytes": self.size,
+            "downloadable": self.release.adapter != api.BUNDLED or paths.EXTERNAL_ENGINE,
             "available": (self.folder / "scripts/start-mcp.mjs").is_file(),
         }
 
 
 ORIGINAL = Distribution(
-    api.ORIGINAL, "Original ModRetro", "2294237a962387aeb2bc301e0cffd3638f22608e55883b06cd58b9bdda4cabdc"
+    api.ORIGINAL,
+    "Original ModRetro",
+    "2294237a962387aeb2bc301e0cffd3638f22608e55883b06cd58b9bdda4cabdc",
+    "modretro-engine",
+    "548fd8686cf35715542ec92b0c457a692e58599a",
+    10_169_289,
 )
 V3_ARCHIVE = "52c63c695395c99006ae86be1e179da25a1c3fdcf3182dc56046536be86c6ca2"
 
@@ -45,7 +61,16 @@ V3_ARCHIVE = "52c63c695395c99006ae86be1e179da25a1c3fdcf3182dc56046536be86c6ca2"
 def catalog():
     rows = [ORIGINAL]
     if api.V3:
-        rows.append(Distribution(api.V3, "HermRetro V3", V3_ARCHIVE))
+        rows.append(
+            Distribution(
+                api.V3,
+                "HermRetro V3",
+                V3_ARCHIVE,
+                "hermretro-engine",
+                "6bf10d80d8ca5bcb44f7e8b3d0b53ecbe17b2c88",
+                17_761_243,
+            )
+        )
     return {row.release.id: row for row in rows}
 
 
@@ -54,7 +79,7 @@ def identify(raw: bytes) -> Distribution | None:
         return None
     digest = hashlib.sha256(raw).hexdigest()
     for row in catalog().values():
-        if row.archive == digest:
+        if row.size == len(raw) and row.archive == digest:
             return row
     raise ValueError("This official package is not in the reviewed catalog.")
 
@@ -124,12 +149,20 @@ def selected() -> list[str] | None:
     return []
 
 
-def upstream_tools() -> bool:
+def upstream_tools(ids: list[str] | None = None) -> bool:
     """An Original-only installation can prepare and check the SDK with its own worker."""
-    return paths.EXTERNAL_ENGINE and selected() == [api.ORIGINAL.id] and not paths.ENGINE_ROOT.exists()
+    return (
+        paths.EXTERNAL_ENGINE
+        and (selected() if ids is None else ids) == [api.ORIGINAL.id]
+        and not paths.ENGINE_ROOT.exists()
+    )
 
 
 def choose(ids: list[str]) -> None:
-    if not isinstance(ids, list) or not all(isinstance(key, str) and key in catalog() for key in ids):
+    if (
+        not isinstance(ids, list)
+        or not all(isinstance(key, str) and key in catalog() for key in ids)
+        or len(ids) != len(set(ids))
+    ):
         raise ValueError("Choose a listed engine.")
     safe_io.atomic_write_json(paths.hermretro_home() / "extensions/selection.json", list(dict.fromkeys(ids)))

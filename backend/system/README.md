@@ -144,7 +144,9 @@ It is absent from the production catalog.
 
 Run `python -B tools/engine/audit_original.py PLUGIN` on the unpacked distribution. The report lists
 each path, byte count, SHA-256, local staging status and review category. The reviewed distribution has
-512 files. Its 495-file local runtime includes items that still require review before public hosting.
+512 files. The 495-file optional local copy includes device artwork and a compiled example.
+The published 489-file archive excludes both. The packaging checks validate the 15 sample images
+and both source files against the retained artwork inventory.
 
 | Group | Handling for a separate distribution |
 | --- | --- |
@@ -155,4 +157,7 @@ each path, byte count, SHA-256, local staging status and review category. The re
 | Vendor CLI and drivers | Exclude the entire vendor payload. The supplier notice names the official Codex distribution. HermRetro offers the separate device download through Settings. |
 | Host integration | Exclude Codex registration and branding. Review host-specific guides and setup instructions separately. |
 
-This is a local inventory and distribution review. It does not authorize publishing an archive.
+The approved archive, byte count, source commit and exact release URL live in
+`official_engines.py`. Review the public build attestation, inventory and live contract
+before adopting a new archive. An installed studio checks portable component digests at
+installation and when reopening the registry. The SDK authoring workflow runs from source.

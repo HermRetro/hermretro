@@ -4,12 +4,14 @@ from ..system import engine_check, engines, extensions, flags, node_discovery, o
 from ..toolchain import first_run_store, original_available, prepare_original
 
 
-def official():
+def official(*, verify=False):
     rows = []
     for item in official_engines.catalog().values():
         row = item.row()
         if item == official_engines.ORIGINAL:
-            row["available"] = original_available()
+            row["available"] = original_available(verify=verify)
+        elif verify and row["available"]:
+            row["available"] = engine_check.check_bundled_engine()["verified"]
         rows.append(row)
     return rows
 
@@ -111,7 +113,13 @@ def inventory():
     if legacy:
         default = engines.of(flags.read().engine)
         chosen = [item.release.id for item in official_engines.catalog().values() if default.release == item.release]
-    return {"official": official(), "selected": chosen, "installed": items, "legacy": legacy}
+    return {
+        "development": extensions.development(),
+        "official": official(verify=True),
+        "selected": chosen,
+        "installed": items,
+        "legacy": legacy,
+    }
 
 
 def _references(value):

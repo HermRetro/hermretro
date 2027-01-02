@@ -1,4 +1,4 @@
-"""Optional Mac recorder. Only the engine's reviewed release list (preferred first) authorizes code."""
+"""Optional Mac recorder. Only the host's reviewed release list (preferred first) authorizes code."""
 
 from __future__ import annotations
 
@@ -17,15 +17,15 @@ import zipfile
 from functools import lru_cache
 from pathlib import Path
 
-from ..system import engine_check, host_os, paths
+from ..system import host_os, paths
 from ..system.safe_io import read_nofollow
-from . import copy_lease, provision
+from . import copy_lease, hardware_files, provision
 from .provision import ProvisionError
 
 __all__ = ["available", "change", "lease", "status"]
 
 NAME = "hermretro-recorder"
-MANIFEST = "native/capture/macos/recorder.json"
+MANIFEST = "recorder.json"
 SOURCE = "https://github.com/HermRetro/hermretro-recorder/releases/download"
 MEMBERS = {NAME: 16 << 20, "LICENSE": 64 << 10, "ENGINE-LICENSE": 64 << 10}
 MAX_ARCHIVE = 18 << 20
@@ -37,10 +37,10 @@ def supported() -> bool:
 
 
 def _pins() -> list[dict]:
-    data, _ = read_nofollow(paths.ENGINE_ROOT / MANIFEST, max_bytes=16384)
-    expected = next((entry["sha256"] for entry in engine_check.loaded_entries() if entry["path"] == MANIFEST), None)
-    if hashlib.sha256(data).hexdigest() != expected:
-        raise ProvisionError("PIN_INVALID", "Recorder releases have changed.")
+    try:
+        data = hardware_files.read(MANIFEST)
+    except (OSError, ValueError) as error:
+        raise ProvisionError("PIN_INVALID", "Recorder releases have changed.") from error
     releases = json.loads(data)["releases"]
     for pin in releases:
         version = pin["version"]

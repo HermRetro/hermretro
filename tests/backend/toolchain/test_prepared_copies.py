@@ -495,14 +495,20 @@ class TheRealBuild(Refresh):
 
     def test_an_update_during_admission_cannot_replace_the_resolver(self):
         original = provision._resolve
+        metadata = self.base / "host-hardware"
+        shutil.copytree(provision.hardware_files.ROOT, metadata)
 
         def updated(root, node_path):
-            (paths.ENGINE_ROOT / "scripts/chromatic-runtime.mjs").write_text("updated")
+            (metadata / "chromatic-runtime.mjs").write_text("updated")
             original(root, node_path)
 
-        with mock.patch.object(provision, "_resolve", updated), self.assertRaises(provision.ProvisionError) as raised:
+        with (
+            mock.patch.object(provision.hardware_files, "ROOT", metadata),
+            mock.patch.object(provision, "_resolve", updated),
+            self.assertRaises(provision.ProvisionError) as raised,
+        ):
             provision._prepare(TARGET, PINS, EXE, NOTICE)
-        self.assertEqual(raised.exception.code, "ENGINE_NOT_VERIFIED")
+        self.assertEqual(raised.exception.code, "PIN_INVALID")
         self.assertFalse(provision.cli_root(TARGET, PINS).exists())
 
     def test_an_interrupted_repair_restores_the_complete_installation(self):

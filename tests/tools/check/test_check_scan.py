@@ -50,6 +50,10 @@ class ScannerPython(unittest.TestCase):
         self.target.mkdir()
         for name, text in (
             ("tools/plugin_guard.py", GUARD),
+            (
+                "hermes_cli/plugin_sdk/admission.py",
+                'def sdk_issues(root): return ["private API"] if (root / "bad-sdk.py").exists() else []',
+            ),
             ("scripts/scan_plugin_payloads.py", "def scan(root): return []"),
             ("scripts/ci/catalog_validate_pinned_entries.py", CATALOG),
             (
@@ -74,6 +78,19 @@ def desktop_surface_hits(root, findings=None):
         ):
             (self.source / name).parent.mkdir(parents=True, exist_ok=True)
             (self.source / name).write_text(text, encoding="utf-8")
+
+    @unittest.skipUnless(sys.platform == "linux", "The catalog scan runs on Linux")
+    def test_strict_admission_scans_installer_and_studio(self):
+        (self.source / "recorded").write_text(str(self.environment()), encoding="utf-8")
+        for root in (self.target, self.target / "skills"):
+            with self.subTest(package=root.name):
+                root.mkdir(exist_ok=True)
+                marker = root / "bad-sdk.py"
+                marker.touch()
+                done = scan.run_scan(self.source, self.target)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn(f"Marketplace Python SDK check failed in {root.name}: private API", done.stderr)
+                marker.unlink()
 
     def environment(self) -> Path:
         environment = self.source / "environment"

@@ -6,7 +6,11 @@ the Hermes-side Setup page RPCs, tools, hooks, profile management, and factory r
 
 ## Modules
 
-- `original.py` — Stage and recheck a private copy of the pinned local Chromatic 1.0.35 release for Original ModRetro.
+- `original.py` — Stage and recheck verified Chromatic 1.0.35 files. The separate studio copy substitutes
+  only the host installer and adds the pinned emulator wheel lock from `upstream/`. The server,
+  authoring operations and game files remain byte-identical to the released worker.
+- `hardware_files.py` verifies the host's `hardware/` notices, device resolver and recorder metadata.
+  These files remain available when no game engine is installed.
   Only the listed files enter the cache. The proprietary CLI, drivers and native capture helpers stay out.
 - `provision.py` — Install the ModRetro CLI with its receipt, independently of the worker runtime.
 - `recorder.py` — Optional Mac recorder, reviewed GitHub release pins, verified staging, worker leases and removal.

@@ -120,13 +120,13 @@ def _studio_route(route, target, profile):
     return route == (str(target), profile["profile"]) and profile["state"] == "owned" and _served_copy(target)
 
 
-def _preflight():
+def _preflight(ids=None):
     if host_os.unsupported_reason() or host_os.native_arch() not in {"arm64", "x64"}:
         return {"code": "UNSUPPORTED_PLATFORM", "error": "Requires Linux (x64 or arm64) or macOS on Apple Silicon."}
     node = node_discovery.find_node()
     if not node["ok"]:
         return {"code": "NODE_REQUIRED", "error": f"{node_discovery.node_requirement()} required."}
-    space = recovery.free_space(paths.setup_root())
+    space = recovery.free_space(paths.setup_root(), ids=ids)
     if not space["enough"]:
         return {
             "code": "NO_SPACE",
@@ -327,7 +327,7 @@ def _select_engines(route, target, params):
                 or _state(current, profile) != "installing"
             ):
                 raise store.FirstRunError("SETUP_CHANGED", "The installation changed. Check again.")
-            if params.get("ids") and (blocker := _preflight()):
+            if params.get("ids") and (blocker := _preflight(params["ids"])):
                 raise store.FirstRunError(blocker["code"], blocker["error"])
             try:
                 engine_catalog.setup(current, params)

@@ -7,7 +7,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from ..system import paths
+from ..system import official_engines, paths
 
 __all__ = ["TERMINAL", "free_space", "read_journal", "recovered", "worker_left"]
 
@@ -235,9 +235,14 @@ def _reusable(root: Path) -> bool:
     return False
 
 
-def free_space(root: Path) -> dict:
+def free_space(root: Path, *, ids: list[str] | None = None) -> dict:
     """``enough`` is False only when even the estimate cannot fit; ``warning`` says when the fit is uncertain (a
     lowered estimate, or no measurement)."""
+    # The upstream SDK builds its own compiler and managed Python environment.
+    # Both workers share the smaller prepared toolchain when V3 is installed.
+    upstream = official_engines.upstream_tools(ids)
+    required = 3_000_000_000 if upstream else FRESH_HEADROOM
+    megabytes = required // 1_000_000
     probe = Path(root)
     while not probe.exists() and probe.parent != probe:
         probe = probe.parent
@@ -246,16 +251,16 @@ def free_space(root: Path) -> dict:
     except OSError:
         return {
             "free_bytes": None,
-            "needed_bytes": FRESH_HEADROOM,
+            "needed_bytes": required,
             "enough": True,
             "estimate": "unknown",
-            "warning": "The free disk space could not be measured; the game tools need up to about 750 MB.",
+            "warning": f"The free disk space could not be measured. Allow {megabytes} MB for game tools.",
         }
     if not _reusable(root):
         return {
             "free_bytes": free,
-            "needed_bytes": FRESH_HEADROOM,
-            "enough": free >= FRESH_HEADROOM,
+            "needed_bytes": required,
+            "enough": free >= required,
             "estimate": "fresh",
         }
     answer = {
@@ -264,9 +269,9 @@ def free_space(root: Path) -> dict:
         "enough": free >= REPAIR_HEADROOM,
         "estimate": "reuse",
     }
-    if answer["enough"] and free < FRESH_HEADROOM:
+    if answer["enough"] and free < required:
         answer["warning"] = (
-            "Finished parts are reused, so this may fit, but a full install needs about 750 MB and less is free. "
+            f"Finished parts are reused, so this may fit, but a full install needs about {megabytes} MB and less is free. "
             "If it stops with a full disk, free some space and try again."
         )
     return answer

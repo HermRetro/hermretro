@@ -8,8 +8,13 @@ The studio gateway accepts `list`, `select` with official `ids`, `player` for th
 player, and `activate` or `remove` with a component `sha256`. Changes to defaults affect new games.
 Saved pins remain authoritative. Removal checks the library and every installed dependency.
 
+For each missing official worker, `download` accepts a catalog `id`, its archive `sha256` and
+an optional resume token. The backend supplies the release URL and byte count. Continue until
+`offset` equals `size`, then call `install` with the token and that same digest. Save the selection
+only after all requested installations succeed. Failed transfers do not change defaults.
+
 Use `begin` with a file name and size, then `append` with the returned token, byte offset and base64
-data (192 KiB maximum per decoded chunk). Alternatively, `github` takes a public release asset URL
+data (192 KiB maximum per decoded chunk). In a development checkout, `github` takes a public release asset URL
 and the expected SHA-256. Both paths yield a transfer token. `review` returns the digest, size,
 source and either the components or the compatible players. `install` and `import` require the
 token and the reviewed digest. An import also requires the exact player choice. `cancel` discards

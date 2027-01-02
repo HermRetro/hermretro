@@ -24,17 +24,15 @@ class RecorderPins(unittest.TestCase):
         isolated_home(self)
         self.pin, _ = recorder_archive()
 
-    def test_pin_must_match_loaded_engine(self):
+    def test_pin_must_match_host_digest(self):
         raw = json.dumps({"releases": [self.pin]}).encode()
         digest = hashlib.sha256(raw).hexdigest()
         with (
-            patch.object(recorder, "read_nofollow", return_value=(raw, None)),
-            patch.object(
-                recorder.engine_check, "loaded_entries", return_value=[{"path": recorder.MANIFEST, "sha256": digest}]
-            ),
+            patch.object(recorder.hardware_files.safe_io, "read_nofollow", return_value=(raw, None)),
+            patch.dict(recorder.hardware_files.DIGESTS, {recorder.MANIFEST: digest}),
         ):
             self.assertEqual(self.read_pins(), [self.pin])
-            with patch.object(recorder, "read_nofollow", return_value=(raw + b" ", None)):
+            with patch.object(recorder.hardware_files.safe_io, "read_nofollow", return_value=(raw + b" ", None)):
                 with self.assertRaises(recorder.ProvisionError):
                     self.read_pins()
 

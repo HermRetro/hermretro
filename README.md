@@ -68,6 +68,18 @@ Setup creates a separate Hermes profile named `hermretro` for game chats, tools 
 the plugin you installed. Your usual profile keeps its settings. If the studio profile needs attention,
 HermRetro offers a repair option.
 
+### Choose engines
+
+Select **Original ModRetro**, **HermRetro V3**, both, or **Play only**. Continue installs missing
+engines and keeps future projects on the selected releases. Change the selection later in
+**Settings → Studio → Engines**. Existing games keep their engine and player versions.
+
+For offline setup, transfer the matching release archive from
+[Original ModRetro](https://github.com/HermRetro/modretro-engine/releases) or
+[HermRetro V3](https://github.com/HermRetro/hermretro-engine/releases), then choose **Add package**.
+The studio verifies it against the release catalog in the installed plugin. Setup can reuse a matching
+local installation. No GitHub account or Codex installation is needed to get the official engines.
+
 ### Game tools
 
 Hermes normally includes the required version of Node.js (22 or later). Setup and repair reuse
@@ -81,6 +93,9 @@ compatible tools and download missing ones as needed.
 - **Automated playtesting.** HermRetro gets [uv](https://github.com/astral-sh/uv) from GitHub to set up
   a separate Python environment. If it can’t reuse a compatible Python installation, uv downloads
   CPython from Astral’s Python builds. PyBoy, Pillow, NumPy, PySDL2 and PySDL2-DLL come from PyPI.
+- **Original-only installation.** Without V3, Original uses its own locked npm runtime, the GB Studio
+  and GBVM sources, and Yarn from the npm registry to build the compiler. The host supplies a reviewed
+  emulator wheel lock. The optional desktop editor is separate.
 - **Optional compiler rebuild.** Developers who run setup with `--build-from-source` also download
   GB Studio and GBVM source archives from GitHub and use Yarn to install dependencies from npm.
 
@@ -88,8 +103,9 @@ HermRetro checks downloads against pinned SHA-256 hashes and keeps verified file
 Opening the demo compiles its included C source with GBDK in a temporary directory. Local games and
 builds work offline after setup.
 
-Check the download and disk estimates before you start. On Linux x64, the tools typically need a 64–137 MB
-download and 210–360 MB once installed, depending on how Python is installed and cached.
+Allow 750 MB for the shared toolchain or 3 GB for a fresh Original-only toolchain. The official
+engine archives add about 10 MB for Original and 18 MB for V3 before installation. Play only skips
+the compiler and model setup.
 
 You can leave during setup and reopen HermRetro to continue. Choose **Pause** to stop the download and
 **Resume install** to pick up where you left off. [Find your games and downloads](#where-your-games-and-downloads-live).
@@ -113,6 +129,18 @@ operations. It checks the plugin installer lock and install metadata for readine
 It reads the local session database for chat history, usage and deletion checks. Hermes handles
 the chat deletions you request. Your Hermes approval preferences stay in place.
 
+**Engine files.** To find a compatible Original engine, HermRetro checks the local ModRetro Chromatic
+plugin cache in Codex. It can copy and verify matching runtime files. It never reads Codex credentials.
+Official workers run as local Node.js processes with ordinary user access to projects, tools and
+temporary files. They can start compilers and emulators. Selecting an engine limits the operations
+available in that game chat. Agents cannot install engine packages through these operations.
+
+**Development checkouts.** The [engine SDK](sdk/README.md) can import local packages or fetch a public
+GitHub release with an independently supplied checksum. Package descriptions and results can reach
+the model. Portable workers require Bubblewrap on Linux or sandbox-exec on macOS. They can write game
+data and temporary files. Player JavaScript and optional WebAssembly run in isolated browser workers.
+An installed studio accepts only reviewed components, including when opening existing projects.
+
 **Background tasks.** A Python service starts Node.js workers to run compilers and emulators.
 These processes can stay running between builds and shut down when idle. The player serves games
 through a token-protected HTTP server that listens only on the local computer.
@@ -120,7 +148,10 @@ through a token-protected HTTP server that listens only on the local computer.
 ### What goes online
 
 HermRetro sends no product analytics or usage reports. [Setup and repair](#game-tools) contact
-software distributors to download tools.
+software distributors to download tools. When you continue with selected engines, HermRetro downloads
+missing archives from HermRetro’s public GitHub releases. Each URL, byte count and SHA-256 is pinned in
+the plugin. Archives are verified outside the plugin directory. Hermes controls changes to trusted releases.
+The shared Game Boy player fetches a pinned Binjgb WebAssembly file from GB Studio on GitHub.
 
 **AI features.** Hermes can send your prompts, project content, images and tool results to your chosen
 model and image providers. Benchmark runs can send the same prompt to several models. Provider charges
@@ -149,6 +180,8 @@ verify ModRetro’s device software from npm to detect devices, install drivers,
 cartridges. Writing a cartridge erases the previous game and can destroy saves.
 Chat actions follow your Hermes approval settings. **Install on Chromatic** and the Emulator’s
 **Chromatic** button ask every time. Recording requires separate camera and USB audio permissions.
+On supported Apple Silicon Macs an optional recorder can be downloaded from a pinned
+[HermRetro Recorder release](https://github.com/HermRetro/hermretro-recorder/releases) when available.
 
 </details>
 

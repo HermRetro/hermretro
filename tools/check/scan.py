@@ -22,7 +22,12 @@ surfaces = None
 if sys.platform == "linux":
     from hermes_cli.plugin_validate_core_override import core_override_findings
     from hermes_cli.plugin_validate_private_imports import private_attribute_findings, private_import_findings
+    from hermes_cli.plugin_sdk.admission import sdk_issues
     root = Path(sys.argv[2])
+    for package in (root, root / "skills"):
+        issues = sdk_issues(package)
+        if issues:
+            sys.exit("Marketplace Python SDK check failed in " + package.name + ": " + ", ".join(issues))
     surfaces = {"overrides": core_override_findings(root), "imports": private_import_findings(root),
                 "attributes": private_attribute_findings(root)}
     # Only the promotion notice is advisory. The upstream private findings above remain mandatory.
@@ -116,6 +121,25 @@ def run_scan(source: Path, target: Path) -> subprocess.CompletedProcess:
         ) from error
 
 
+def check_admission(args) -> str:
+    """Run the same isolated registration checks as the compatibility workflow."""
+    source = Path(args.hermes_source or os.environ.get("HERMES_SOURCE") or Path.home() / ".hermes/hermes-agent")
+    python = os.environ.get("HERMES_RUNTIME_PY") or scanner_python(source)
+    try:
+        result = subprocess.run(
+            [python, "-I", "-B", str(ROOT / "tests/integration/hermes/sdk_admission.py")],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=420,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise AssertionError(f"{error}\nFIX: check HERMES_RUNTIME_PY and the Hermes runtime") from error
+    if result.returncode:
+        raise AssertionError(tail(result.stdout + result.stderr) + "\nFIX: check both manifests and HERMES_RUNTIME_PY")
+    return "installer and studio registrations passed strict Hermes validation"
+
+
 def check_scan(args) -> str:
     source = Path(args.hermes_source or os.environ.get("HERMES_SOURCE") or Path.home() / ".hermes" / "hermes-agent")
     if not (source / "tools" / "plugin_guard.py").is_file():
@@ -128,6 +152,8 @@ def check_scan(args) -> str:
             shutil.copy2(ROOT / name, destination, follow_symlinks=False)
         result = run_scan(source, target)
     if result.returncode:
+        if "Marketplace Python SDK check failed" in result.stderr:
+            raise AssertionError(tail(result.stderr) + "\nFIX: use public hermes_sdk APIs and relative local imports")
         if "Marketplace Desktop SDK check failed" in result.stderr:
             raise AssertionError(
                 tail(result.stderr) + "\nFIX: use public SDK calls and plugin-owned selectors (catalog rule 8)"
@@ -154,7 +180,7 @@ def check_scan(args) -> str:
         )
     verify_probes(report["probes"])
     catalog = (
-        ", Marketplace self-updater check passed, payload check passed, Desktop SDK check passed, "
+        ", Marketplace self-updater check passed, payload check passed, Python and Desktop SDK checks passed, "
         + check_surfaces(report["surfaces"])
         + public_candidates(source, report["surfaces"].get("public", []))
         if sys.platform == "linux"

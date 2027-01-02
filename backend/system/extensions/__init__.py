@@ -2,7 +2,7 @@
 
 from .manifests import Player
 from .packages import MAX_BYTES, Package, from_folder
-from .store import change, dependencies, install, installed, payload, validate
+from .store import change, dependencies, development, install, installed, payload, validate
 
 __all__ = [
     "MAX_BYTES",
@@ -10,6 +10,7 @@ __all__ = [
     "Player",
     "change",
     "dependencies",
+    "development",
     "from_folder",
     "install",
     "installed",

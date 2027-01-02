@@ -470,7 +470,7 @@ def parser() -> argparse.ArgumentParser:
         prog="python tools/dev", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     commands = top.add_subparsers(dest="command", required=True)
-    from tools.dev import engine_sdk
+    import engine_sdk
 
     engine_sdk.register(commands)
     commands.add_parser("setup").set_defaults(run=cmd_setup)

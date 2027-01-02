@@ -19,6 +19,7 @@ class EngineSDK(unittest.TestCase):
                 self.root / folder,
                 ignore=shutil.ignore_patterns("__pycache__"),
             )
+        (self.root / ".git").mkdir()  # local fork, never a Marketplace installation
         (self.root / "skills").mkdir()
         for name in ("plugin.yaml", "skills/plugin.yaml"):
             shutil.copyfile(paths.PLUGIN_ROOT / name, self.root / name)
