@@ -25,7 +25,6 @@
                     studio profile (run, which waits for them all), what each cost (report), and each game against
                     an earlier run's (compare: exit 1 when one got clearly worse, 2 when one could not be judged).
                     repair runs one seeded prototype and checks its ROM. repair --run FOLDER only checks it again.
-                    guided makes one Guided game with a scripted user and says how long each card took.
 
 Standard library only; Linux and macOS.
 """
@@ -379,23 +378,6 @@ def ready_studio(root: Path) -> str:
     return bench.prepare_studio(hermes.STUDIO)
 
 
-def cmd_bench_guided(args) -> int:
-    import bench
-    from bench import guided
-
-    root = hermes.hermes_root()
-    profile = root / "profiles" / hermes.STUDIO
-    if args.folder:
-        print(guided.report(profile, Path(args.folder).resolve()))
-        return 0
-    prompt = Path(args.prompt).resolve() if args.prompt else bench.games([args.game])[0]
-    ready_studio(root)
-    with bench.no_pictures(hermes.STUDIO):
-        folder = guided.run(prompt, hermes.STUDIO, profile, TOP, args.think, edit=args.edit)
-    print(guided.report(profile, folder))
-    return 0
-
-
 def positive_jobs(text: str) -> int:
     jobs = int(text)
     if jobs < 1:
@@ -549,13 +531,6 @@ def parser() -> argparse.ArgumentParser:
     )
     repair.add_argument("--run", dest="folder", help="score this existing repair run without a chat")
     benchmark.set_defaults(run=cmd_bench)
-    guided = verbs.add_parser("guided", description="Make one Guided game with a scripted user and time every card.")
-    guided.add_argument("game", nargs="?", default="lantern", help="the benchmark game to make (default: lantern)")
-    guided.add_argument("--prompt", help="make the game this text file asks for instead")
-    guided.add_argument("--edit", help="ask for this change after the game is delivered")
-    guided.add_argument("--think", type=int, default=60, help="seconds the user takes over each card (default: 60)")
-    guided.add_argument("--run", dest="folder", help="report this existing Guided run without a chat")
-    guided.set_defaults(run=cmd_bench_guided)
     return top
 
 

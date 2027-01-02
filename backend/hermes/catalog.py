@@ -3,30 +3,29 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 import re
 import textwrap
 from copy import deepcopy
-from functools import lru_cache, partial
+from functools import partial
 
-from ..system import engine_api, engines, modretro
+from ..build import modes
 from ..library import Access
-from ..build import modes, pipeline, plan_stages
+from ..system import engine_api, engines, modretro
 from . import (
-    deferred,
-    deferred_forms,
-    iteration,
-    tool_hints,
     api,
     authoring,
+    deferred,
+    deferred_forms,
     file_feedback,
     guides,
-    guided_tools,
     host,
+    iteration,
     project_files,
     prompt,
     results,
     scope,
-    stage_context,
+    tool_hints,
 )
 
 
@@ -79,8 +78,6 @@ def _present_game(schema, policy):
         fields.pop("unfinished", None)
     elif "unfinished" in fields:
         description = "Short reason for a playable work-in-progress preview. Continue working after preview."
-        if policy.mode == modes.GUIDED:
-            description = "Reason for a working sample or playable review."
         if engines.of(policy.engine).game_plugins and (limit := fields["unfinished"].get("maxLength")):
             result["description"] = (
                 f'Preview with {{"unfinished":"Final boss untested"}} (reason string ≤{limit}). '
@@ -92,12 +89,7 @@ def _present_game(schema, policy):
 
 def _scoped(policy):
     engine = engines.of(policy.engine)
-    return (
-        policy.mode == modes.GUIDED
-        or engine.native_chat
-        or engine.game_plugins
-        or bool(engine.release and engine.release.operations)
-    )
+    return engine.native_chat or engine.game_plugins or bool(engine.release and engine.release.operations)
 
 
 def _listed(text, policy):
@@ -229,8 +221,6 @@ def _schema(name, schema, policy):
     engine = engines.of(policy.engine)
     if not engine.game_plugins:
         schema = _legacy_schema(name, schema, engine)
-    if name in ("chromatic_plan_ask", "chromatic_plan_review"):
-        schema = guided_tools.schema(name, schema, policy)
     if name == "chromatic_project_create" and not engines.of(policy.engine).open_design:
         schema = deepcopy(schema)
         schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("foundation", None)
@@ -242,8 +232,6 @@ def _schema(name, schema, policy):
     if name == "chromatic_emulator_run" and not engines.of(policy.engine).game_checks:
         schema = deepcopy(schema)
         schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("verify", None)
-    if name == "chromatic_build_report" and policy.mode == modes.GUIDED and not engines.of(policy.engine).open_design:
-        return {**schema, "description": guides.guided_finish(schema.get("description", ""))}
     return authoring.of(policy.engine).schema(name, schema, policy)
 
 
@@ -275,30 +263,13 @@ def _turn_reminder(policy, count, turn_id):
     # Use Hermes's per-turn model call count, not the number of tool calls.
     if type(count) is not int or count <= 0:
         return ""
-    guided = policy.mode == modes.GUIDED
     limit = policy.turn_limit
-    if guided:
-        stages = policy.stages
-        if not turn_id or not stages or stages["closed"] or plan_stages.open_stage(stages):
-            return ""
-        limit = _turn_limit(host.profile_home(), turn_id)
     if type(limit) is not int or count > limit or count * 4 < 3 * limit:
         return ""
     # Stable within each band so the prompt prefix remains cacheable.
     if count * 10 >= 9 * limit:
-        left = f"About 10% or less of this turn's {limit} configured calls remain." if guided else "Near the run limit."
+        left = "Near the run limit."
         return left + " Verify the final ROM, report gaps and deliver the tested work."
-    if guided:
-        left = f"About 25% or less of this turn's {limit} configured calls remain. "
-        if policy.root and pipeline.has_plan(policy.root):
-            return left + (
-                "Bind observed checks now. Use chromatic_playtest action status for gaps and recorded steps. "
-                "Reserve time for replay and delivery."
-            )
-        return left + (
-            "Play once each level you have not tested. "
-            "Reserve time for a build from the real start and delivery. Report any gap in untested."
-        )
     return "At least three quarters of the run budget used. Reserve time for fixes, a fresh boot and delivery."
 
 
@@ -362,13 +333,8 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                     and policy.components
                     and parent,
                 )
-            if policy.mode == modes.GUIDED and policy.stages:
-                played = stage_context.shorten_playtests(filtered[key])
-                filtered[key] = stage_context.trim(played, policy.stages, shorten)
             if shorten:
                 filtered[key] = iteration.attach(shorten(filtered[key]), tip)
-            if parent and policy.mode == modes.GUIDED and policy.stages:
-                filtered[key] = stage_context.decision_cues(filtered[key], policy.stages)
     return {"request": filtered}
 
 

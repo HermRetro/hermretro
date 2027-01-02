@@ -10,17 +10,16 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from backend.build import modes, plan_stages
+from backend.build import modes
 from backend.features import FEATURES
 from backend.hermes import catalog, chat_state, declare, guides, results, workflow
 from backend.library import Access
 from backend.system import engines
 from tests.support import isolated_home
-from tests.backend.build.interview import saved_stages
 
 RECORDED = Path(__file__).with_name("modretro_recorded.json")
 SKILLS = Path(__file__).resolve().parents[3] / "skills"
-MODES = (modes.BUILD, modes.GUIDED, modes.UNATTENDED)
+MODES = (modes.BUILD, modes.UNATTENDED)
 CALLS = [
     ("rom_build", {}),
     ("emulator_run", {}),
@@ -41,14 +40,8 @@ REPLIES = [
 
 
 def chats():
-    """Each mode, and a Guided chat at its first review and with every review approved."""
     for mode in MODES:
         yield mode, Access(engines.MODRETRO, mode=mode)
-    for name, approved in (("first review", ()), ("reviews approved", plan_stages.GUIDED)):
-        record = {}
-        record["stages"] = saved_stages(None)
-        record["stages"]["approved"] = list(approved)
-        yield name, Access(engines.MODRETRO, mode=modes.GUIDED, stages=plan_stages.own(record, None))
 
 
 class ModRetroRecorded(unittest.TestCase):

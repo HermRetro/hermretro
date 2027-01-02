@@ -29,16 +29,6 @@ function sessionFor(key) {
   return session
 }
 
-export function levelReport(card) {
-  const prompts = card?.playtest
-  if (!prompts?.length) return null
-  return {
-    level: true,
-    untested: prompts,
-    questions: prompts.map(question => ({ check: question, question, works: 'Yes', issues: ['No'] }))
-  }
-}
-
 export function playtestChecks(ctx, record, report) {
   const saved = savedChecks(ctx, record)
   const ids = new Map(report?.checks?.map(check => ['#' + check.id.toLowerCase(), check.id]))

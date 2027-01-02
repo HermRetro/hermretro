@@ -489,11 +489,11 @@ g.write()
     }
 
 
-@step("NK11", "Guided V2 compares real frames from passive bare C and delivers an observation without a finish")
+@step("NK11", "V2 builds passive bare C and delivers an observation without a finish")
 def make_passive(check, studio):
     stored = PASSIVE_CHAT["session_id"]
     with studio.selection("hermretro_v2"):
-        started = studio.rpc("build", {"action": "start", "stored": stored, "plan": True})
+        started = studio.rpc("build", {"action": "start", "stored": stored})
     if not started.get("ok"):
         raise ToolFailure("build", started.get("code"), started.get("error"))
     context = turn(studio, "Show dawn without input or ending.", first=True)
@@ -523,32 +523,12 @@ void main(void) {
         raise ToolFailure("rom_build", "V2_BARE", built.get("diagnostics") or built.get("error"))
     tests = built.get("routeChecks", {}).get("results") or []
     card = studio.call("chromatic_game_info", {"title": "Dawn", "controls": {}})
-    preview = studio.call("chromatic_present_game", {"unfinished": "Watch the sunrise."})
-    asked = studio.call(
-        "chromatic_plan_ask",
-        {
-            "topics": ["Light"],
-            "questions": ["Which part of dawn should linger?"],
-            "bases": ["play:120:45"],
-            "choices": [["Blue|Hold twilight|@120", "Rose|Hold sunrise|@230"]],
-        },
-    )
-    plan = studio.rpc("build", {"action": "plan", "stored": stored})["plan"]
-    if not preview.get("ok") or not asked.get("ok") or not plan["trySample"]:
-        raise ToolFailure("plan_ask", "V2_PLAY", dict(preview=preview, asked=asked))
-    clips = plan["choices"][0]
-    picked = studio.rpc("build", {"action": "answer", "stored": stored, "review": plan["review"], "answers": [1]})
-    saved = (root / "docs/game/GAME-DESIGN.md").read_text()
     shown = studio.call("chromatic_present_game")
     report = studio.call(
         "chromatic_build_report", {"title": "Dawn", "summary": "Daybreak.", "tested": ["Watch the light change."]}
     )
     check(
-        "Mode: Guided" in context
-        and picked.get("ok")
-        and clips[0]["image"] != clips[1]["image"]
-        and clips[1]["frames"] > 1
-        and "Rose" in saved
+        "Mode: Build It" in context
         and not (root / "src/core.c").exists()
         and len(tests) == 1
         and tests[0]["status"] == "passed"

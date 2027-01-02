@@ -1,5 +1,4 @@
 import { Codicon, jsx, jsxs, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
-import { CompareVersions } from './compare-versions.jsx'
 import { assetVisit, useAsset, useAssetRetry, usePutBack } from '#pages/build/assets/cache.js'
 import { canSendAssetChange } from '#pages/build/assets/changes.js'
 import { useImage } from '#pages/build/assets/images.js'
@@ -37,7 +36,7 @@ export function useAssetPopup(game, stored, root) {
   return [opened?.scope === scope ? opened.value : null, open]
 }
 
-export function AssetPopup({ inline = false, review, onStale, assets, index, state: openState = null, opener, chat, game, notes, onNotes, onSend, onClose }) {
+export function AssetPopup({ assets, index, state: openState = null, opener, chat, game, onSend, onClose }) {
   const catalog = useAssetCatalog(game)
   const project = catalog.items
   const lastChange = chat?.lastAssetChange
@@ -93,13 +92,9 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
   const backdrop = backgrounds.find(entry => entry.key === backdropKey) ?? backgrounds[0] ?? null
   const scene = scenes[sceneIndex] ?? scenes[0] ?? null
   const working = chat?.assetChange?.path === path
-  const planning = Boolean(onNotes)
   const current = isCurrent(loaded, info)
-  const [comparing, compare] = useState(null)
-  const previous = inline && current ? info.versions[info.versions.findIndex(entry => entry.current) - 1] : null
-  const comparingNow = Boolean(previous && comparing === path)
-  const box = useBoxSize(stageRef, !comparingNow)
-  const canWrite = current && (planning || Boolean(onSend && canSendAssetChange(chat)))
+  const box = useBoxSize(stageRef, true)
+  const canWrite = current && Boolean(onSend && canSendAssetChange(chat))
   const name = piece?.name ?? loaded?.name ?? baseName(path)
   const spriteName = sprite?.name || name
   const title = kind === 'sprite' ? [spriteName, states.length > 1 ? shownState?.name : ''].filter(Boolean).join(' ') : name
@@ -115,7 +110,7 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
 
   useEffect(() => setFrame(0), [stateIndex, facing])
 
-  useVisibleInterval(animating && playing && Boolean(image) && !comparingNow, spriteFrameMs(sprite?.animSpeed) / speed, () => {
+  useVisibleInterval(animating && playing && Boolean(image), spriteFrameMs(sprite?.animSpeed) / speed, () => {
     setFrame(value => (value + 1) % frames.length)
   })
 
@@ -145,7 +140,7 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
   }
 
   const scale = zoom === 'fit' ? fitScale(box, ...size) : zoom
-  const zoomable = !comparingNow && (shownView !== 'In game' || kind !== 'cover')
+  const zoomable = (shownView !== 'In game' || kind !== 'cover')
   const showView = next => {
     setView(next)
     setZoom('fit')
@@ -178,7 +173,7 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
       const next = delta > 0 ? zoomIn(scale) : zoomOut(scale)
       if (next !== scale) setZoom(next)
     } : null
-  }, inputRef, inline ? dialog : null)
+  }, inputRef, null)
 
   let stage
 
@@ -213,25 +208,16 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
     ? jsx(Segment, { className: 'cs-v-states', labels: states.map(entry => entry.name || spriteName), onPick: setStateIndex, value: states.indexOf(shownState) })
     : null
 
-  const saveNote = text => {
-    const { [path]: _gone, ...rest } = notes
-
-    onNotes(text ? { ...rest, [path]: { name, text } } : rest)
-
-    if (inline) onClose()
-    return true
-  }
-
   return jsx('div', {
-    className: inline ? 'cs-gd-viewer' : 'cs-b-dim',
-    onClick: inline ? undefined : onClose,
+    className: 'cs-b-dim',
+    onClick: onClose,
     children: jsxs('div', {
       'aria-label': title,
-      'aria-modal': inline ? undefined : 'true',
+      'aria-modal': 'true',
       className: 'cs-v',
       onClick: event => event.stopPropagation(),
       ref: dialog,
-      role: inline ? 'region' : 'dialog',
+      role: 'dialog',
       tabIndex: -1,
       children: [
         jsxs('div', {
@@ -240,7 +226,6 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
             jsx('span', { className: 'cs-v-crumb', children: kind === 'sprite' ? `Sprites / ${spriteName}` : (sectionName(kind) ?? KIND_NAMES[kind] ?? 'Image') }),
             jsx('h2', { className: 'cs-v-name', title: path, children: title }),
             jsx('span', { className: 'cs-grow' }),
-            previous ? jsx('button', { type: 'button', className: 'cs-v-b', onClick: () => compare(comparingNow ? null : path), children: comparingNow ? 'Back' : 'Compare' }) : null,
             jsx('button', { 'aria-label': 'Close', className: 'cs-b-x', onClick: onClose, type: 'button', children: jsx(Codicon, { name: 'close', size: 16 }) })
           ]
         }),
@@ -248,7 +233,6 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
           className: 'cs-v-cols',
           children: [
             jsx(PieceList, {
-              notes,
               onPick: pick,
               sections,
               selected: piece,
@@ -265,7 +249,7 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
                       children: [views.length > 1 ? jsx(Segment, { labels: views, onPick: position => showView(views[position]), value: views.indexOf(shownView) }) : null, statePicker, jsx('span', { className: 'cs-grow' }), options]
                     })
                   : null,
-                comparingNow ? jsx(CompareVersions, { path, previous, current: loaded, game, review, onStale, onClose }, `compare:${path}`) : jsx(StageViewport, {
+                jsx(StageViewport, {
                   dark: shownView === ON_BACKGROUND,
                   frameTag: sideFrames ? `Frame ${shownFrame + 1} / ${frames.length}` : null,
                   onStep: moving ? stepPiece : null,
@@ -280,9 +264,7 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
                 sideFrames
                   ? jsx(PlaybackBar, { frame: shownFrame, frames: frames.length, onFrame: value => { setPlaying(false); setFrame(value) }, onPlaying: setPlaying, onSpeed: setSpeed, onStep: stepFrame, playing, speed })
                   : null,
-                planning
-                  ? jsx(NoteBar, { path, action: 'Save note', disabled: !canWrite, initial: notes[path]?.text ?? '', inputRef, onSubmit: saveNote, placeholder: 'Note on this piece' }, 'note')
-                  : jsx(NoteBar, { path, action: 'Send', disabled: !canWrite, inputRef, onSubmit: text => Boolean(text) && onSend(text, text, [{ path, name: loaded?.name ?? baseName(path) }]), placeholder: 'Ask for a change' }, 'change'),
+                jsx(NoteBar, { path, action: 'Send', disabled: !canWrite, inputRef, onSubmit: text => Boolean(text) && onSend(text, text, [{ path, name: loaded?.name ?? baseName(path) }]), placeholder: 'Ask for a change' }, 'change'),
                 jsx(HintBar, {
                   hints: [
                     moving ? ['↑ ↓', 'Pieces'] : null,
@@ -290,7 +272,7 @@ export function AssetPopup({ inline = false, review, onStale, assets, index, sta
                     animating ? ['Space', 'Play'] : null,
                     zoomable ? ['+ −', 'Zoom'] : null,
                     views.includes(ON_BACKGROUND) ? ['B', 'Background'] : null,
-                    canWrite ? ['N', planning ? 'Note' : 'Change'] : null,
+                    canWrite ? ['N', 'Change'] : null,
                     ['Esc', 'Close']
                   ].filter(Boolean)
                 })

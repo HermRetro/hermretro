@@ -8,7 +8,7 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.hermes import project_feedback, results
 from backend.game import freshness, project
-from backend.build import finish_run, pipeline, plan_checks, plan_stages, playtest, playtest_run
+from backend.build import finish_run, pipeline, plan_checks, playtest, playtest_run
 from backend.build.gateway import playtest_tools, report_tools
 from backend.library import games as library
 from backend.library.gateway import present
@@ -279,13 +279,7 @@ class Tools(unittest.TestCase):
 
     def setUp(self):
         self.home = isolated_home(self)
-        self.game, self.root = make_library_game(self.home, "Lantern", chat="c1")
-        registry = hermes_host.registry()
-        data = registry.load()
-        data["games"][self.game].update(
-            mode="guided", initialPlan=True, stages={"guided": True, "approved": list(plan_stages.GUIDED)}
-        )
-        registry.save(data)
+        self.game, self.root = make_library_game(self.home, "Lantern", chat="c1", c=True)
         self.sha = finish_run.current_rom(self.root)[1]
         self.plan("| T1 | the lamp lights | not run |\n")
         write_recording(self.root / "artifacts" / "playtests" / "t1")
@@ -320,12 +314,9 @@ class Tools(unittest.TestCase):
         return (hermes_host.registry().get(self.game) or {}).get("presented")
 
     def test_native_chat_can_present_a_fresh_rom_with_an_old_plan(self):
-        registry = hermes_host.registry()
-        data = registry.load()
-        entry = data["games"][self.game]
-        entry.pop("stages")
-        entry.update(mode="build_it", initialPlan=False)
-        registry.save(data)
+        hermes_host.registry().unbind(self.game, "c1", hermes_host.profile_identity())
+        self.game, self.root = make_library_game(self.home, "Native", chat="c1")
+        self.plan("| T1 | the lamp lights | not run |\n")
         self.assertTrue(self.present()["ok"])
         (self.root / "build/game.gbc").write_bytes(b"changed")
         self.assertEqual(self.present()["code"], "BUILD_FIRST")
@@ -360,9 +351,9 @@ class Tools(unittest.TestCase):
         self.assertNotIn("unfinished", self.presented())
 
     def test_asked_for_as_it_is_the_last_intact_copy_is_shown_as_not_current(self):
-        self.passed()
-        scene = self.root / "project" / "scene.gbsres"
-        scene.write_text('{"broken": true}')  # an edit after the build, not built yet
+        hermes_host.registry().unbind(self.game, "c1", hermes_host.profile_identity())
+        self.game, self.root = make_library_game(self.home, "Native", chat="c1")
+        (self.root / "project" / "scene.gbsres").write_text('{"broken": true}')
         held = self.present()
         self.assertEqual(held["code"], "BUILD_FIRST")
         shown = self.present(unfinished=UNFINISHED)
@@ -444,8 +435,8 @@ class Tools(unittest.TestCase):
     def test_a_change_to_the_sources_after_the_build_holds_both(self):
         self.passed()
         self.assertTrue(self.report()["ok"])
-        (self.root / "project" / "scenes" / "extra.gbsres").parent.mkdir(parents=True, exist_ok=True)
-        (self.root / "project" / "scenes" / "extra.gbsres").write_text("{}")
+        (self.root / "src" / "extra.c").parent.mkdir(parents=True, exist_ok=True)
+        (self.root / "src" / "extra.c").write_text("{}")
         self.assertEqual(self.report()["code"], "BUILD_FIRST")
 
     def test_an_unbind_that_takes_away_a_failure_says_so(self):

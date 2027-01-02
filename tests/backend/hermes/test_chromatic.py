@@ -18,7 +18,7 @@ class Chromatic(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
         self.direct = Access(engines.MODRETRO, mode=modes.BUILD)
-        self.guided = Access(engines.MODRETRO, mode=modes.GUIDED)
+        self.unattended = Access(engines.MODRETRO, mode=modes.UNATTENDED)
 
     def test_published_tools_match_live_and_deferred_schemas(self):
         source = paths.PLUGIN_ROOT / "backend/system/chromatic-1.0.35.json"
@@ -131,7 +131,7 @@ class Chromatic(unittest.TestCase):
             self.assertIs(send(encoded), encoded)
 
     def test_modes_do_not_change_the_native_engine(self):
-        for policy in (self.direct, self.guided):
+        for policy in (self.direct, self.unattended):
             self.assertTrue(scope.permitted(policy, "chromatic_emulator_step", {"buttons": [], "frames": 8}))
             for tool, args in (
                 ("emulator_step", {"route": []}),
@@ -151,9 +151,9 @@ class Chromatic(unittest.TestCase):
                 wrapped = {"calls": [{"name": name, "arguments": args}]}
                 self.assertFalse(scope.permitted(policy, "tool_call", wrapped), name)
             for name in ("chromatic_playtest", "chromatic_build_report"):
-                self.assertEqual(policy.visible(name), policy == self.guided)
+                self.assertEqual(policy.visible(name), policy == self.unattended)
             system = catalog._system(workflow.SYSTEM_PROMPT_SECTION, policy)
-            self.assertEqual("hermretro:game-delivery" in system, policy == self.guided)
+            self.assertEqual("hermretro:game-delivery" in system, policy == self.unattended)
             self.assertIn("hardware", system)
         for engine in (engines.SCRATCH, engines.HERMRETRO):
             self.assertTrue(engines.permits(engine, "emulator_step", {"route": []}))
@@ -216,47 +216,6 @@ class Chromatic(unittest.TestCase):
             self.assertTrue(step.startswith(published))
             self.assertIn("different sampleCount", step.removeprefix(published))
             self.assertFalse(scope.permitted(policy, "chromatic_emulator_step", {"inputs": "a:4 -:8 a:4"}))
-
-    def test_guided_modretro_advertises_one_compact_sequence_without_other_worker_features(self):
-        name = "chromatic_emulator_step"
-        raw = contracts.hermes_schema(
-            next(tool for tool in contracts.pinned_tools() if tool["name"] == "emulator_step")
-        )
-        args = {"inputs": "select:4 -:120 a:4 left:4 a:4 down:4 a:4 right:4 a:4 -:420", "includeImages": False}
-        self.assertIsNone(schema_problem(raw["parameters"], args, name))
-        for engine in (engines.MODRETRO, engines.MODRETRO_C):
-            policy = Access(engine, mode=modes.GUIDED)
-            guided = catalog._schema(name, raw, policy)
-            params = guided["parameters"]
-            self.assertIn("a:4 -:8 a:4", guided["description"])
-            self.assertIsNone(schema_problem(params, args, name))
-            self.assertIsNone(schema_problem(params, {"buttons": [], "frames": 6}, name))
-            self.assertEqual(params["properties"]["inputs"]["type"], "string")
-            self.assertFalse(params["properties"].keys() & {"debug", "route", "watch", "find"})
-            self.assertFalse(engines.permits(engine, "emulator_step", args))
-            with patch.object(catalog, "_policy", return_value=policy):
-                deferred = catalog.discovery(
-                    "tool_describe", {"names": [name]}, lambda _: json.dumps({"tools": {name: raw}})
-                )
-                self.assertEqual(json.loads(deferred)["tools"][name], guided)
-            for change in (
-                {},
-                {"inputs": []},
-                {"inputs": " "},
-                {"inputs": "a" * 4097},
-                {"route": []},
-                {"frames": 20},
-                {"buttons": []},
-                {"sampleCount": 1},
-                {"detail": "full"},
-                {"find": {}},
-            ):
-                fields = {**args, **change}
-                self.assertEqual(scope.permitted(policy, name, fields), not change, fields)
-                wrapped = {"calls": [{"name": name, "arguments": fields}]}
-                self.assertEqual(scope.permitted(policy, "tool_call", wrapped), not change, fields)
-        self.assertNotIn("inputs", modretro.tools()["emulator_step"]["inputSchema"]["properties"])
-        self.assertIn("route", raw["parameters"]["properties"])
 
     def test_native_defaults_allow_explicit_overrides(self):
         for tool, key, default, override in (

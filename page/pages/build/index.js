@@ -1,6 +1,3 @@
-import { STUDIO_CSS } from './plan/studio.css.js'
-import { GUIDED_CSS } from './plan/guided.css.js'
-import { EXAMPLE_CSS } from './plan/examples/examples.css.js'
 import { chatless } from '#core/chat-insert.js'
 import { keepCatalogs, registerDrafts } from '#areas/models/index.js'
 import { notePresented } from '#areas/player/index.js'
@@ -9,7 +6,6 @@ import { Build } from './build-entry.js'
 import { watchBuildChats } from './chat/events.js'
 import { forgetDeletedChats, injectBuildDraft } from './chat/store.js'
 import { MENTIONS_CSS } from './composer/composer.css.js'
-import { PLAN_CSS } from './plan/plan.css.js'
 import { INLINE_PLAYER_CSS, PLAYTEST_CSS } from './player/player.css.js'
 import { BUILD_CARD_CSS, CARDS_CSS, HELPERS_CSS, TRANSCRIPT_CSS } from './transcript/transcript.css.js'
 import { VIEWER_CSS } from './viewer/viewer.css.js'
@@ -50,16 +46,12 @@ export const BUILD_PAGE = {
     MENTIONS_CSS,
     BUILD_GLASS_CSS,
     HELPERS_CSS,
-    PLAN_CSS,
-    GUIDED_CSS,
-    STUDIO_CSS,
-    EXAMPLE_CSS,
     PLAYTEST_CSS,
     BUILD_RESPONSIVE_CSS
   ],
   register: ctx => {
     watchBuildChats(ctx)
-    registerDrafts(ctx)
+    registerDrafts()
     keepCatalogs(ctx)
   },
   slots: {

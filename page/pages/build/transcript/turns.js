@@ -1,6 +1,5 @@
 import { visibleWords } from '#pages/build/chat/tool-markup.js'
 import { mergeUnfinished } from '#pages/build/chat/report.js'
-import { isApproval } from '#pages/build/plan/plan-view.js'
 import { replyAssets } from './reply.js'
 import { assetKind, capturedFrames, BUILD_STEPS, shortTool, stepFilter, stepImages, stepWords } from './step-words.js'
 
@@ -243,7 +242,7 @@ export function buildHistory(turns) {
     }
 
     const said = String(turn.user?.text ?? '').trim()
-    const asked = isApproval(said) ? '' : said.split('\n')[0]
+    const asked = said.split('\n')[0]
 
     builds.push({
       n: builds.length + 1,

@@ -76,8 +76,7 @@ def runtime_dir() -> Path:
 
 
 def flags() -> str:
-    # The scripted Guided fixtures need the picker. An explicit empty selection tests the public start.
-    asked = (name.strip() for name in os.environ.get("HERMRETRO_FLAGS", "guided").split(","))
+    asked = (name.strip() for name in os.environ.get("HERMRETRO_FLAGS", "").split(","))
     return ",".join(dict.fromkeys([*FLAGS, *(name for name in asked if name)]))
 
 

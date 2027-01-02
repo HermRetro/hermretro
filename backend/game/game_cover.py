@@ -16,15 +16,10 @@ from .shelf_reads import stamp
 __all__ = [
     "COVER_FILE",
     "MAX_COVER_BYTES",
-    "PngError",
     "check_cover",
-    "check_cover_bytes",
-    "copied_asset",
     "cover_image",
     "cover_path",
     "decode_png",
-    "png_size",
-    "sample_png",
 ]
 
 COVER_FILE = "cover.png"

@@ -12,10 +12,6 @@ export const TOOL_WORDS = {
     "Running engine operation",
     "Ran engine operation"
   ],
-  "event_examples": [
-    "Checking game events",
-    "Checked game events"
-  ],
   "game_contribute": [
     "Checking contributions",
     "Checked contributions"
@@ -28,9 +24,6 @@ export const TOOL_WORDS = {
     "Preparing to share",
     "Prepared to share"
   ],
-  "plan_ask": null,
-  "plan_progress": null,
-  "plan_review": null,
   "playtest": [
     "Running the test plan",
     "Ran the test plan"

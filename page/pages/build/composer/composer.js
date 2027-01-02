@@ -16,7 +16,7 @@ export function attachToBuild(stored, attachments, text = '') {
 }
 
 /** What is typed and attached but not sent is kept with this game or chat, and never follows into another conversation. */
-export function BuildComposer({ closePlayer, busy, stopping, disabled, draftOnly = false, awaitingModel = false, placeholder, onSend, onStop, stored = null, status = null, picker = null, game = null, ask = null, review = null, ctx, conversation }) {
+export function BuildComposer({ closePlayer, busy, stopping, disabled, draftOnly = false, awaitingModel = false, placeholder, onSend, onStop, stored = null, status = null, picker = null, game = null, ask = null, ctx, conversation }) {
   const { text, setText, attachments, setAttachments, submit } = useMessageDraft(ctx, conversation, game)
   const [mention, setMention] = useState(null)
   const [pick, setPick] = useState(0)
@@ -157,7 +157,6 @@ export function BuildComposer({ closePlayer, busy, stopping, disabled, draftOnly
     className: 'cs-b-comp',
     children: [
       status,
-      review,
       showing ? jsx(MentionPicker, { id: listId, catalog, index, items: matches, onHover: setPick, onPick: choose, query: mention.query }) : null,
       attachments.length
         ? jsx('div', {

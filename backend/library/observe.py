@@ -8,10 +8,18 @@ import time
 from pathlib import Path
 
 from .. import runs
+from ..game import (
+    direct_play,
+    freshness,
+    game_card,
+    layout,
+    licence,
+    platforms,
+    project,
+)
 from ..system import engine_api, engines
 from ..system.safe_io import same_folder
-from . import bindings, build_record, guided, verification
-from ..game import direct_play, freshness, game_card, layout, licence, platforms, project
+from . import bindings, build_record, verification
 from .shelf import ERROR_CHARS
 
 SELECTORS = engines.PROJECT_SELECTORS
@@ -102,16 +110,7 @@ def observe_call(
             scaffold(Path(root))
             if worker_release and not engine and "engineRelease" in entry:
                 game_card.set_fields(Path(root), {"engineRelease": entry["engineRelease"]})
-            if owns:
-                guided.start(registry, entry)
         return entry
-    if not failed and lane_root and conversation_id:
-        ids = [conversation_id, *sessions_seen]
-        if tool == "emulator_step":
-            return guided.observe_input(registry, profile, ids, lane_root, structured, chat)
-        if tool not in ("rom_build", "web_preview"):
-            guided.record(registry, profile, ids, lane_root, tool)
-            return None
     if tool == "rom_build":
         root = lane_root or structured.get("projectRoot")
         if not isinstance(root, str):

@@ -1,3 +1,3 @@
-"""Building's Hermes side: the build RPC, the plan, playtest and build report tools and the plan stage guard."""
+"""Build conversations, playtests and build reports in Hermes."""
 
 __all__: list[str] = []

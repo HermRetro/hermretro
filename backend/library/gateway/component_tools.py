@@ -4,21 +4,19 @@ import json
 from functools import partial
 
 from ... import runs
-from ...build import plan_stages
 from ...hermes import host
 from ...hermes.declare import Tool
 from ...hermes.tool_args import tool_error
 from ...system import engines
-from .. import access, source_files, workspace
-from ..components.game_plugins import inspect_plugins, project_action
-from ..components.packages import Packages
+from .. import access, source_files, workspace, write_guard
 from ..components.catalog import Catalog, key, names
-from ..components.inventory import FOLDERS, inventory
-from ..components.resource_index import lookup
 from ..components.discovery import from_plan, search
-from ..components.shipped import SHIPPED
+from ..components.game_plugins import inspect_plugins, project_action
+from ..components.inventory import FOLDERS, inventory
+from ..components.packages import Packages
 from ..components.project import Project, locked
-from .. import write_guard
+from ..components.resource_index import lookup
+from ..components.shipped import SHIPPED
 
 PREFIX = "chromatic_component_"
 STRING = {"type": "string"}
@@ -115,9 +113,6 @@ def dispatch(action, args, session_id, conversation_id):
     def authorize(files, *, removed=()):
         if access.resolve(registry, profile, ids) != scope:
             raise ValueError("Game selection changed.")
-        _, bound = registry.binding_for(profile, ids)
-        if reason := plan_stages.refusal(plan_stages.own(bound, profile), PREFIX + action):
-            raise ValueError(reason)
         targets = [(str(scope.root / p), action == "remove" or p in removed) for p in files]
         if not all(workspace.allowed(scope.root, scope.engine, p, write=True) for p, _ in targets):
             raise ValueError("Use editable source files in this game.")

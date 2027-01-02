@@ -110,7 +110,7 @@ await (async () => {
     registerDrafts({ storage })
     const draft = newGameDraft({ storage })
     assert.equal(draft.value.get().idea, 'a moth who collects lamps')
-    assert.equal(draft.value.get().plan, true)
+    assert.equal(draft.value.get().plan, undefined)
   })
 
   test('a started game clears the draft, in memory and in storage', () => {
@@ -118,10 +118,10 @@ await (async () => {
 
     registerDrafts({ storage })
     const draft = newGameDraft({ storage })
-    draft.edit({ idea: 'something', plan: true })
+    draft.edit({ idea: 'something' })
     draft.clear(draft.value.get())
     assert.equal(draft.value.get().idea, '')
-    assert.equal(draft.value.get().plan, false)
+    assert.equal(draft.value.get().plan, undefined)
     assert.equal(kept.buildNewGame, null)
   })
 
@@ -130,24 +130,24 @@ await (async () => {
 
     registerDrafts({ storage })
     const draft = newGameDraft({ storage })
-    draft.edit({ idea: 'the idea being sent', plan: false })
+    draft.edit({ idea: 'the idea being sent' })
     const sent = draft.value.get()
 
     draft.edit({ idea: 'a second idea, written while the first one started' })
     draft.clear(sent)
     assert.equal(draft.value.get().idea, 'a second idea, written while the first one started')
-    assert.deepEqual(kept.buildNewGame, { idea: 'a second idea, written while the first one started', plan: false })
+    assert.deepEqual(kept.buildNewGame, { idea: 'a second idea, written while the first one started' })
   })
 
-  test('New Game opens with the saved Start with, and goes back to it after a start', () => {
+  test('New Game ignores an obsolete start preference before and after a start', () => {
     const { kept, storage } = memory({ buildStartWith: 'plan' })
 
     registerDrafts({ storage })
     const draft = newGameDraft({ storage })
-    assert.equal(draft.value.get().plan, true)
-    draft.edit({ idea: 'a heron who fishes at night', plan: false })
+    assert.equal(draft.value.get().plan, undefined)
+    draft.edit({ idea: 'a heron who fishes at night' })
     draft.clear(draft.value.get())
-    assert.equal(draft.value.get().plan, true)
+    assert.equal(draft.value.get().plan, undefined)
     assert.equal(kept.buildNewGame, null)
 
     registerDrafts({ storage: memory({}).storage })

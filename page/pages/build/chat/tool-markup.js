@@ -1,10 +1,6 @@
 // Provider control text can arrive as ordinary assistant prose, even in a stored reply.
 // Only recognize the envelope and tool name. Never deserialize or dispatch its contents.
 const envelope = /<\s*(?:[|｜]\s*(?:DSML\s*[|｜]\s*(calls|function_calls|tool_calls?|invoke)?|D(?:S(?:ML?)?)?$)|(tool_calls?|function_calls)(?=[\s>]|$)|(invoke)\s+name\s*=)|<\/\s*(?:[|｜]\s*DSML\s*[|｜]\s*)?(calls|function_calls|tool_calls?|invoke)\s*>/gi
-const request = /^Retry Guided (questions|review) \(([a-z]+), revision (\d+)\)\.$/
-
-export const isRetry = text => request.test(text)
-
 // Pair like tags before deciding where a broken block ends. An unmatched close
 // can then end that block without consuming the next, independently paired call.
 function* envelopes(text) {
@@ -76,34 +72,4 @@ export function visibleWords(items) {
     }
   }
   return visible
-}
-
-export function missingCard(items) {
-  const end = items.at(-1)
-  if (end?.kind !== 'end' || end.status === 'interrupted') return null
-  let text = ''
-  for (let i = items.length - 2; i >= 0; i--) {
-    const item = items[i]
-    if (item.kind === 'user') {
-      if (item.followup || item.notice) return null
-      const retry = request.exec(item.text)
-      if (retry) return { kind: retry[1], stage: retry[2], revision: Number(retry[3]), automatic: false, end }
-      break
-    }
-    if (item.kind === 'end') break
-    if (item.kind === 'assistant') text = item.text + text
-  }
-  let kind
-  let last = 0
-  let malformed = false
-  for (const [start, finish, mismatch] of envelopes(text)) {
-    malformed ||= mismatch
-    const match = /(?:\bname\s*=|["']name["']\s*:)\s*["'](chromatic_plan_ask|chromatic_plan_review)["']/.exec(text.slice(start, finish))
-    if (match) {
-      kind = match[1] === 'chromatic_plan_ask' ? 'questions' : 'review'
-      last = finish
-    }
-  }
-  if (!kind) return null
-  return { kind, automatic: !malformed && !end.history && end.status === 'complete' && !text.slice(last).trim(), end }
 }

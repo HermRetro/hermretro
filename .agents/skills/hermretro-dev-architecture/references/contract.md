@@ -11,7 +11,7 @@ Use the following references for the full request and result shapes.
 | [Maintenance](maintenance.md) | `install`, `remove_tools`, `reset_plan`, `reset`, `releases` and `page_art` |
 | [Games and hardware](installed-games.md) | Downloaded games, delete, install on Chromatic, broker holds, test builds, saves, captures and `chromatic_present_game` |
 | [Benchmark](benchmark.md) | Setup, saved prompts and lineups, running a batch, reading the results and keeping a game |
-| [Build workflow](build-workflow.md) | `chromatic_c_check`, guided reviews and sound recordings, `chromatic_build_report` and the pipeline gate |
+| [Build workflow](build-workflow.md) | `chromatic_c_check`, `chromatic_build_report` and the pipeline gate |
 | [Playtesting](playtesting.md) | `chromatic_emulator_input_test`, `chromatic_emulator_trials`, `chromatic_playtest`, evidence, replay and recording retention |
 | [Game data](game-data.md) | Publishing, build history, the game card and [the game object](game-data.md#the-game-object) |
 
@@ -135,8 +135,6 @@ event, so a renamed event goes unheard there. Another feature that announces one
   `chromatic_present_game` (shows the built game in the Studio emulator beside the chat; see
   `.agents/skills/hermretro-dev-page/references/player.md`), `chromatic_game_info` ([the game card](game-data.md)), `chromatic_playtest`
   ([replayed checks](playtesting.md)), `chromatic_build_report` ([the build card](build-workflow.md)),
-  `chromatic_event_examples` (local GB Studio catalog for live Guided),
-  `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` ([planning](build-workflow.md)) and
   `chromatic_game_publish` and `chromatic_game_contribute` ([publishing and contributions](game-data.md)).
 - Skills are loaded as `skill_view("hermretro:<skill>")`:
   `setup`, `game-planning`, `game-design`, `game-development`, `c-game-development`, `engine-v2`, `from-scratch`, `game-delivery`, `pixel-art`, `rom-debugging`, `deployment`, `hermretro-game-uploading`.
@@ -224,7 +222,7 @@ a job changes it (it is not removed).
 `recoveryFolders` lists absolute paths for interrupted changes the studio could not resolve before reading
 the library. Other profiles leave recovery to the studio and return an empty list.
 Each public pending record has `storedId`, `name` (up to 120 characters or null), `createdAt`
-(finite seconds or null), `exists`, and `stages` (as a game's `stages`, null unless it is a Guided one).
+(finite seconds or null) and `exists`.
 The `build` [prepare action](build-workflow.md#before-a-build-conversation) waits for an active default plugin install before creating or resuming a session.
 The `build` start reply includes `pending.storedId`, `pending.name`, and the registry's `pending.createdAt` before Desktop sends the first message.
 The pending record captures the default engine for new games as `engine` and the project format as `kind`.

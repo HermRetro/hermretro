@@ -19,7 +19,7 @@ SKILL_DESCRIPTIONS = {
     "game-design": "Design mechanics, controls, levels and progression.",
     "game-delivery": "Present a tested game, update its card and report changes.",
     "game-development": "Create or edit native Game Boy and Game Boy Color games.",
-    "game-planning": "Plan games, review stages and define acceptance tests.",
+    "game-planning": "Plan and verify unattended game builds.",
     "hermretro-game-uploading": "Export locally or publish a game to GitHub.",
     "pixel-art": "Create sprites, backgrounds, animations and covers.",
     "rom-debugging": "Playtest and debug ROM controls, visuals and mechanics.",

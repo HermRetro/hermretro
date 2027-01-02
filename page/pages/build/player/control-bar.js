@@ -19,7 +19,7 @@ export function BarButton({ icon, label, text = null, onClick, pressed, disabled
   })
 }
 
-export function ControlBar({ game, portable, sending, image, note, guided, modes, panelOpen, setPanelOpen, hasList, prefs, setPrefs, skins, finish, fits, frame, ready, onAsk, onAnnotate, onShot, onMore, onFull, onClose }) {
+export function ControlBar({ game, portable, sending, image, note, modes, panelOpen, setPanelOpen, hasList, prefs, setPrefs, skins, finish, fits, frame, ready, onAsk, onAnnotate, onShot, onMore, onFull, onClose }) {
   const skin = skins.find(entry => entry.id === finish)
 
   return jsxs('div', {
@@ -37,7 +37,6 @@ export function ControlBar({ game, portable, sending, image, note, guided, modes
         ]
       }) : null,
 
-      guided ? jsx(BarButton, { icon: 'location', label: 'Pin feedback', text: 'Pin feedback', disabled: !ready, onClick: () => setPanelOpen('issue') }) : null,
       prefs.view === 'device'
         ? skin
           ? jsx(BarMenu, {
@@ -61,7 +60,7 @@ export function ControlBar({ game, portable, sending, image, note, guided, modes
           ...(prefs.view === 'device' ? [] : SCALES.map(scale => ({
             id: scale, checked: prefs.scale === scale, disabled: !fits.includes(scale), label: scaleLabel(scale)
           }))),
-          { id: 'issue', icon: 'flag', label: guided ? 'Pin feedback' : 'Report issue' },
+          { id: 'issue', icon: 'flag', label: 'Report issue' },
           ...(hasList ? [{ id: 'checks', icon: 'checklist', label: 'All checks' }] : []),
           ...(frame.history ? [{ id: 'history', icon: 'history', label: 'Saved states', disabled: frame.recording }] : []),
           { id: 'annotate', icon: 'inspect', label: 'Annotate' },

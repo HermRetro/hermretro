@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import base64
-from contextlib import suppress
 import hashlib
-from functools import lru_cache
 import json
 import os
+from contextlib import suppress
+from functools import lru_cache
 from pathlib import Path
 
 from .. import game
@@ -70,8 +70,7 @@ def rpc_asset(ctx):
         try:
             params = params if isinstance(params, dict) else {}
             raw = str(params.get("path") or "")
-            if raw.startswith("file://"):
-                raw = raw[len("file://") :]
+            raw = raw.removeprefix("file://")
             candidate = Path(raw).expanduser()
             if not raw or not candidate.is_absolute():
                 return {"ok": False, "code": "INVALID", "error": "An absolute image path is required."}
@@ -293,9 +292,9 @@ def rpc_asset_restore(ctx):
             real, root = found
             if _is_frames(root):
                 return {"ok": False, "code": "INVALID", "error": "Playtest frames are not restored."}
-            if "guided" in params and not isinstance(params["guided"], dict):
+            if "guided" in params:
                 raise RestoreConflict("This art review is no longer current.")
-            versions = _restore_version(real, root, wanted, guided=params.get("guided"))
+            versions = _restore_version(real, root, wanted)
             if versions is None:
                 return {"ok": False, "code": "MISSING", "error": "That version is no longer kept."}
             return {"ok": True, "path": str(real), "versions": versions}

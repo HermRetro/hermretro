@@ -13,11 +13,10 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from . import authoring, chat_state, image_access
 from ..system import engines
 from ..system.locks import file_lock
 from ..toolchain import recorder
-
+from . import authoring, chat_state, image_access
 
 # Where the chat stands after a context compaction (``chat_state``), carried by the next result.
 CONTEXT_KEY = "hermretroContext"
@@ -213,10 +212,6 @@ def encode(
         # The broker still needs the original flag for idle retirement.
         structured = {key: value for key, value in structured.items() if key != "deviceCaptureActive"}
     if isinstance(structured, dict):
-        if tool == "chromatic_emulator_step" and structured.get("guidedPlaytest"):
-            structured = dict(structured)
-            payload["guidedPlaytest"] = structured.pop("guidedPlaytest")
-            payload["nextStep"] = "Playtest opened. End your turn and wait."
         chosen = authoring.of(response.get("engine"))
         structured, text = chosen.reply(tool, structured, text, result.get("isError"))
     if result.get("isError"):

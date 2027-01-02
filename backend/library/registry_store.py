@@ -10,10 +10,11 @@ from functools import cached_property, lru_cache, partial
 from pathlib import Path
 from stat import S_ISREG
 
-from . import bindings
+from ..build import modes
 from ..game import ownership, shelf_reads
 from ..system.locks import file_lock
 from ..system.safe_io import atomic_write_bytes as atomic_write
+from . import bindings
 
 VERSION = 1
 
@@ -128,6 +129,7 @@ class RegistryStore:
         if not isinstance(data.get("presentations", []), list) or not isinstance(data.get("pending", {}), dict):
             raise ValueError("Invalid presentations or pending records.")
         # Preserve unknown keys and individual records, even if a reader skips malformed metadata.
+        modes.retire_reviews(data)
         parsed = _Snapshot({"version": VERSION, "presentations": [], "pending": {}, **data})
         with _CACHE_LOCK:
             _CACHE[key] = parsed

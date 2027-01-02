@@ -10,12 +10,12 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from stat import S_ISDIR
 
-from ..build import plan_stages
-from ..hermes import host
 from ..game import ownership
+from ..hermes import host
 from ..system.locks import file_lock, history_lock
 from ..system.paths import write_json_atomic
-from ..system.safe_io import FileTooLarge, atomic_write_bytes, read_nofollow, same_folder as _same_folder
+from ..system.safe_io import FileTooLarge, atomic_write_bytes, read_nofollow
+from ..system.safe_io import same_folder as _same_folder
 from . import fence
 from .writer_lock import RestoreConflict, project_writer_lock
 
@@ -165,8 +165,7 @@ def _shown_in(root: Path, game_root) -> bool:
 
 def _asset_file(raw, game_root=None, *, any_game=False, find_root=_image_root) -> tuple[Path, Path] | None:
     raw = str(raw or "")
-    if raw.startswith("file://"):
-        raw = raw[len("file://") :]
+    raw = raw.removeprefix("file://")
     candidate = Path(raw).expanduser()
     # Cheap checks first: this runs after every tool call.
     if not raw or not candidate.is_absolute() or candidate.suffix.lower() not in ASSET_SUFFIXES:
@@ -353,35 +352,8 @@ def _keep_version(real: Path, root: Path) -> None:
         logger.debug("hermretro could not lock image history", exc_info=True)
 
 
-@contextmanager
-def _art_review(root, guided):
-    if guided is None:
-        yield
-        return
-
-    registry = host.registry()
-    with registry.locked():
-        bound = registry.load()["games"].get(str(guided.get("game") or ""))
-        plan = plan_stages.own(bound, host.profile_identity())
-        if (
-            not plan
-            or not plan["guided"]
-            or plan["closed"]
-            or not plan["held"]
-            or plan["shown"] != "art"
-            or plan_stages.open_stage(plan) != "art"
-            or type(guided.get("review")) is not int
-            or plan["review"] != guided["review"]
-            or not guided.get("stored")
-            or (bound.get("session") or {}).get("storedId") != guided["stored"]
-            or not _shown_in(root, bound.get("projectRoot"))
-        ):
-            raise RestoreConflict("This art review is no longer current.")
-        yield
-
-
-def _restore_version(real: Path, root: Path, wanted: str, *, guided=None) -> list[dict] | None:
-    with project_writer_lock(root), _version_lock(real), _art_review(root, guided):
+def _restore_version(real: Path, root: Path, wanted: str) -> list[dict] | None:
+    with project_writer_lock(root), _version_lock(real):
         folder = _versions_dir(real, root)
         selected = folder / f"{wanted}{real.suffix.lower()}"
         try:
@@ -399,10 +371,6 @@ def _restore_version(real: Path, root: Path, wanted: str, *, guided=None) -> lis
             raise OSError(
                 f"The current image is larger than {size_text(ASSET_MAX_BYTES)} and could not be backed up."
             ) from error
-        if guided is not None and (
-            guided.get("current") != str(stat.st_mtime_ns) or guided.get("digest") != hashlib.sha256(live).hexdigest()
-        ):
-            raise RestoreConflict("The image changed. Compare the latest revision before restoring.")
         backup, added = _save_image_bytes(folder, folder / f"{stat.st_mtime_ns}{real.suffix.lower()}", live)
         try:
             write_json_atomic(pending, [selected.stem, backup.stem])
@@ -473,7 +441,7 @@ def _keep_paths(values) -> None:
     owners: AssetOwners | None = None
     for value in values:
         if isinstance(value, str) and value:
-            candidate = Path(value[len("file://") :] if value.startswith("file://") else value).expanduser()
+            candidate = Path(value.removeprefix("file://")).expanduser()
             if not candidate.is_absolute() or candidate.suffix.lower() not in ASSET_SUFFIXES:
                 continue
             if owners is None:

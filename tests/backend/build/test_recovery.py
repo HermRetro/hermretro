@@ -41,7 +41,7 @@ class Recovery(PlaytestCase):
         direct = Access(engines.MODRETRO, self.root, mode="build_it")
         with patch.object(scope, "current", return_value=direct):
             self.assertEqual(catalog.discovery("patch", {}, lambda _: response), response)
-        access = Access(engines.MODRETRO, self.root, mode="guided")
+        access = Access(engines.MODRETRO, self.root, mode="unattended")
         with patch.object(scope, "current", return_value=access):
             for tool in ("patch", "write_file"):
                 answer = catalog.discovery(tool, {"path": plan}, lambda _: response, session_id="main")

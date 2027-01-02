@@ -8,11 +8,10 @@ from pathlib import Path
 from unittest import mock
 
 from backend.features import FEATURES
-from backend.hermes import authoring, declare, workflow
+from backend.hermes import declare, workflow
 from backend.hermes import host as hermes_host
 from backend.library import bindings
 from backend.contributions import hooks as contributions_hooks
-from backend.build import plan_stages
 from backend.build.gateway import build_rpcs
 from backend.system import engines
 from backend.system import flags as experiments
@@ -23,7 +22,6 @@ ROOT = Path(__file__).resolve().parents[3]
 
 C_WORDS = ("gbdk.json", "c-game-development", "graphics_to_c", "hermretro:from-scratch")
 GB_STUDIO_CREATORS = ("chromatic_project_create_blank", 'template "starter"', "GB Studio")
-STAGES = plan_stages.STAGES
 
 
 def new_context(name: str | None, start: str, kind: str, workspace: Path | None = None) -> str:
@@ -34,8 +32,6 @@ def new_context(name: str | None, start: str, kind: str, workspace: Path | None 
     )
     called = f' called "{name}"' if name else ""
     intro = f"[hermretro] New game{called}. Engine: {engines.of(kind).name}. "
-    if start == workflow.PLAN_START:
-        return intro + authoring.of(kind).development + " " + start
     if start == workflow.BUILD_START:
         start = workflow.preview(start, kind)
         if workspace:
@@ -56,31 +52,12 @@ def game_context(title: str, root: Path, guidance: str, engine: str) -> str:
     )
 
 
-def review_context(approved: list[str], stage: str) -> str:
-    return workflow.stage_guidance(stage) + " Approved: " + ", ".join(approved) + "."
-
-
 def new_game_cases() -> dict[str, tuple[dict, bool, str]]:
     """Every New Game turn the context builder tells apart: ``(record, first turn, what it says to start)``."""
     cases = {
         "build it, first turn": ({"plan": False}, True, workflow.BUILD_START),
         "build it, later turn": ({"plan": False}, False, workflow.BUILD_START),
-        "guided, first turn": ({"plan": True, "stages": {"approved": []}}, True, workflow.PLAN_START),
-        "guided, later turn": ({"plan": True, "stages": {"approved": []}}, False, workflow.PLAN_START),
-        "guided, every stage approved": (
-            {"plan": True, "stages": {"approved": list(STAGES)}},
-            False,
-            workflow.PLAN_PROJECT + workflow.PLAN_BUILD + " Approved: " + ", ".join(STAGES) + ".",
-        ),
     }
-    for index, stage in enumerate(STAGES[1:], 1):
-        approved = list(STAGES[:index])
-        guidance = workflow.PLAN_PROJECT + review_context(approved, stage)
-        cases[f"guided, {stage} review"] = (
-            {"plan": True, "stages": {"approved": approved}},
-            False,
-            guidance,
-        )
     return cases
 
 
@@ -105,15 +82,12 @@ class Context(unittest.TestCase):
         with (
             mock.patch.object(hermes_host, "registry", return_value=registry),
             mock.patch.object(hermes_host, "profile_identity", return_value=None),
-            mock.patch.object(plan_stages, "answered"),
         ):
             return contributions_hooks.build_context(session_id="s", is_first_turn=first)["context"]
 
     def told(self, record: dict, case: tuple[dict, bool, str]) -> str:
         fields, first, _start = case
         entry = {**record, **fields}
-        if "mode" in entry:
-            entry["mode"] = "guided" if fields["plan"] else "build_it"
         return self.context("pending", entry, first)
 
 
@@ -136,11 +110,7 @@ class SwitchOff(Context):
             self.assertIn("custom C scene", told, case_name)
             self.assertIn("project-local extension", told, case_name)
             self.assertIn("standalone GBDK", told, case_name)
-            if case[2] == workflow.PLAN_START:
-                self.assertNotIn("hermretro:game-development", told)
-                self.assertNotIn("chromatic_project_create", told)
-            else:
-                self.assertIn('chromatic_project_create with template "c"', told)
+            self.assertIn('chromatic_project_create with template "c"', told)
             for word in C_WORDS:
                 self.assertNotIn(word, told, case_name)
             # A chat's C file can be in src/ without granting any of the other workflows' tools.
@@ -167,23 +137,12 @@ class SwitchOn(Context):
                     self.assertIn("From Scratch.", told)
                     self.assertIn("standalone GBDK project", told)
                     self.assertNotIn("custom C scene", told)
-                    if case[2] == workflow.PLAN_START:
-                        self.assertNotIn("hermretro:c-game-development", told)
-                        self.assertNotIn("chromatic_project_create", told)
-                        self.assertIn("Engine: From Scratch", told)
-                    else:
-                        self.assertIn("hermretro:from-scratch", told)
+                    self.assertIn("hermretro:from-scratch", told)
                     for word in GB_STUDIO_CREATORS:
                         self.assertNotIn(word, told)
                     self.assertEqual(foreign("gbdk", told), [])
 
-    def test_stage_procedures_live_in_the_review_reference(self):
-        review = (ROOT / "skills/game-planning/references/review.md").read_text()
-        for stage in set(STAGES).union(plan_stages.GUIDED):
-            self.assertIn(f"**{stage}**", review)
-            self.assertIn(f"Stage: {stage}.", workflow.stage_guidance(stage))
-        for tool in ("chromatic_asset_import", "chromatic_graphics_preview_scene", "chromatic_graphics_to_c"):
-            self.assertNotIn(tool, review)
+    def test_engine_skills_name_their_own_graphics_tools(self):
         studio = (ROOT / "skills/game-development/references/tools/handing-over.md").read_text()
         self.assertIn("chromatic_asset_import", studio)
         self.assertIn("chromatic_graphics_preview_scene", studio)
@@ -207,7 +166,7 @@ class SwitchOn(Context):
         read = self.selection
         build = build_rpcs.rpc_build(mock.Mock())
         self.selection.return_value = experiments.Selection(engine="gbdk")
-        first = build({"action": "start", "stored": "again", "name": "Lily Run", "plan": True})
+        first = build({"action": "start", "stored": "again", "name": "Lily Run", "plan": False})
         before = hermes_host.registry().binding_for(hermes_host.profile_identity(), ["again"])[1]
         self.selection.return_value = experiments.Selection(engine="gbstudio")
         read.reset_mock()
@@ -216,9 +175,7 @@ class SwitchOn(Context):
         after = hermes_host.registry().binding_for(hermes_host.profile_identity(), ["again"])[1]
         self.assertEqual(second, first)
         self.assertEqual(after, before)
-        self.assertEqual((after["kind"], after["plan"]), ("gbdk", True))
-        self.assertIsNotNone(plan_stages.state(before))
-        self.assertEqual(plan_stages.state(after), plan_stages.state(before))
+        self.assertEqual((after["kind"], after["plan"]), ("gbdk", False))
 
 
 class ExistingGame(Context):
@@ -251,13 +208,6 @@ class ExistingGame(Context):
             "first turn": ({}, True, workflow.EDIT_GAME),
             "presented": ({"presented": {"t": 2}}, False, workflow.EDIT_GAME),
         }
-        for index, stage in enumerate(STAGES[1:], 1):
-            approved = list(STAGES[:index])
-            cases[f"{stage} review"] = (
-                {"stages": {"approved": approved}},
-                False,
-                review_context(approved, stage),
-            )
         return cases
 
     def test_a_gb_studio_game_hears_the_studio_rules(self):
@@ -303,14 +253,8 @@ class ExistingGame(Context):
         for kind in engines.ENGINES:
             self.assertEqual(foreign(kind, workflow.SYSTEM_PROMPT_SECTION), [])
             self.assertEqual(foreign(kind, planning.split("\n---\n", 1)[1]), [])
-            for entry, _first, guidance in self.cases().values():
-                if "stages" in entry:
-                    self.assertIn("chromatic_plan_review", guidance)
-                    self.assertIn("with no build report", guidance)
-                    self.assertNotIn("chromatic_build_report", guidance)
-                    self.assertEqual(foreign(kind, guidance), [])
-            for stage in ("style", "art", "title", "cover"):
-                self.assertIn("hermretro:pixel-art", workflow.stage_guidance(stage))
+            for _entry, _first, guidance in self.cases().values():
+                self.assertEqual(foreign(kind, guidance), [])
 
 
 C_SKILL = (ROOT / "skills/c-game-development/SKILL.md").read_text()

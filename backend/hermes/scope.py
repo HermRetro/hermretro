@@ -7,10 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 
 from .. import library
-from ..build import plan_stages
 from ..system import engines, paths
 from . import host, image_access, tool_hints
-from .guides import allowed as skill_allowed, reference_hint
+from .guides import allowed as skill_allowed
+from .guides import reference_hint
 
 
 def identity(session_id=None, conversation_id=None):
@@ -117,12 +117,6 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
         source = cover.removeprefix("file://")
         if not access.root or source.startswith("~") or not local_image(str(access.root / source)):
             return False
-    if tool == "plan_review":
-        for group in ("options", "title", "cover"):
-            for option in args.get(group, []):
-                source = option["image"].removeprefix("MEDIA:").strip()
-                if not source or not access.root or not local_image(str(access.root / source)):
-                    return False
     if args.get("project") is not None and (not access.root or Path(args["project"]) != access.root):
         return False
     if tool in ("project_create", "project_create_blank"):
@@ -169,8 +163,6 @@ def _retry(access, name, args):
         name, args = wrapped(args)
     if access.unavailable:
         return engines.RECOVERY
-    if access.starting_guided and not access.visible(name):
-        return "New Guided game. Create the selected engine’s project with select:true first."
     if not access.visible(name):
         return engines.REFUSAL
     if reason := access.refusal(name, args):
@@ -183,8 +175,6 @@ def _retry(access, name, args):
             return "Pass cover as a PNG path such as art/cover.png."
         if access.root / cover.removeprefix("file://") == access.root / "cover.png":
             return "The studio manages cover.png. Save a distinct PNG under art/ and pass its path, e.g. art/cover.png."
-    if name == "chromatic_emulator_step" and access.guided_inputs and "inputs" in args:
-        return 'Use inputs like "a:4 -:8 a:4" alone or with image options. Omit buttons, frames and sampleCount.'
     if name == "tool_describe":
         names = args.get("names")
         if isinstance(names, list):
@@ -232,8 +222,7 @@ def _retry(access, name, args):
         if name == "search_files" and engines.of(access.engine).game_plugins:
             return "Search inside the selected game. Omit path to search src/ or give a game-relative subfolder."
         retry = f"Use an absolute path inside {root} without '..'."
-        source = access.studio_engine if name != "write_file" else None
-        return f"{retry} GB Studio's own C is in {source}/src and {source}/include, to read only." if source else retry
+        return retry
     parts = path.relative_to(root).parts
     if any(part.startswith(".") for part in parts):
         return "Hidden paths are private. Use a visible game file or a temporary file under scratch/."
@@ -250,8 +239,6 @@ def _retry(access, name, args):
             return "This path is a file. Use read_file here or search_files on a readable subfolder."
         return "Search a game subfolder containing only readable files. For one file use read_file."
     if name == "write_file":
-        if library.workspace.allowed(root, access.engine, value, write=True):
-            return plan_stages.KEPT
         return "Write a regular source file or use scratch/ for temporary files. Avoid managed paths, links and nested games."
     if path == root or library.workspace.allowed(root, access.engine, value, directory=True):
         return "This path is a folder. Choose a file for read_file or use search_files on a readable subfolder."
@@ -262,12 +249,7 @@ def _retry(access, name, args):
 
 def guard_engine(tool_name=None, args=None, session_id=None, conversation_id=None, **_kwargs):
     # The host also calls approval hooks without a conversation. The tool handler checks dispatch separately.
-    if (
-        not (session_id or conversation_id)
-        and tool_name
-        and tool_name.removeprefix("chromatic_") in engines.COMMON
-        and not tool_name.startswith("chromatic_plan_")
-    ):
+    if not (session_id or conversation_id) and tool_name and tool_name.removeprefix("chromatic_") in engines.COMMON:
         return None
     return authorize(tool_name, args, session_id, conversation_id)
 

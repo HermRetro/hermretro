@@ -62,12 +62,6 @@ export function PlaytestPanel(props) {
   const prompt = general ? { text: issue.text, replies: [] } : item.prompt
   const review = page === 'review' && answers.length > 0
   const list = page === 'list' || (!review && !chosen && !pending.length && items.length > 0)
-  const pinned = props.guided && open && general && !review && !list && draft.pin
-  useLayoutEffect(() => {
-    if (!pinned) return undefined
-    props.onPinned({ image: draft.image, pin: pinned })
-    return () => props.onPinned(null)
-  }, [pinned, draft.image, props.onPinned])
   const index = pending.findIndex(entry => entry.draftKey === item.draftKey)
   const following = !editing && !general && pending.slice(index + 1).find(entry => !drafts.get(entry.draftKey)?.text.trim())
   const count = answers.length
@@ -129,7 +123,7 @@ export function PlaytestPanel(props) {
   }
   const reportIssue = () => {
     select(issue)
-    if (ready && (props.guided || !drafts.get(null)?.image)) void capture(Boolean(props.guided), issue)
+    if (ready && !drafts.get(null)?.image) void capture(false, issue)
   }
   const cancelIssue = () => {
     update(null, originalIssue.current)
@@ -176,8 +170,8 @@ export function PlaytestPanel(props) {
 
   return <fieldset className="cs-pt-panel" disabled={busy} aria-label="Playtest">
     <div className="cs-pc-heading">
-      <b>{review ? 'Review feedback' : list ? 'All checks' : pinned ? 'Pinned feedback' : general ? 'Report issue' : 'Questions'}</b>
-      {(review || pinned) && build ? <span className="cs-b-bn">Build #{build}</span> : null}
+      <b>{review ? 'Review feedback' : list ? 'All checks' : general ? 'Report issue' : 'Questions'}</b>
+      {review && build ? <span className="cs-b-bn">Build #{build}</span> : null}
       <span className="cs-grow" />
       {!list && !review && index >= 0 ? <span className="cs-pt-progress">{index + 1} / {pending.length}</span> : null}
       <button type="button" className="cs-ip-btn" aria-label="Back to free play" onClick={() => setOpen(false)}><Codicon name="chevron-right" size={14} /></button>
@@ -199,8 +193,7 @@ export function PlaytestPanel(props) {
             )}
           </div>
         </> : null}
-        {pinned && <div className="cs-pt-pinned"><Thumbnail answer={draft}/></div>}
-        {!pinned && <div className="cs-pt-row">
+        <div className="cs-pt-row">
           <button type="button" className="cs-ip-btn" disabled={!ready} onClick={() => void capture(true)}>
             <Codicon name="location" size={14} />{draft.pin ? 'Edit pin' : 'Pinpoint'}
           </button>
@@ -210,28 +203,21 @@ export function PlaytestPanel(props) {
           {!showingInput && draft.choice ? <button type="button" className="cs-ip-btn" onClick={() => change({ addNote: true })}>
             <Codicon name="note" size={14} />Add note
           </button> : null}
-        </div>}
+        </div>
         {showingInput ? <div className="cs-pt-entry">
-          {!pinned && <Thumbnail answer={draft} />}
-          <textarea ref={input} aria-label="Playtest feedback" maxLength={1000} placeholder="What happened?" rows={pinned ? 4 : 2}
+          <Thumbnail answer={draft} />
+          <textarea ref={input} aria-label="Playtest feedback" maxLength={1000} placeholder="What happened?" rows={2}
             value={draft.note ?? ''} onChange={event => change({ note: event.target.value, addNote: true })} />
-          {draft.image && !pinned ? <button type="button" className="cs-ip-btn" aria-label="Remove frame" onClick={() => change({ image: '', pin: null })}>
+          {draft.image ? <button type="button" className="cs-ip-btn" aria-label="Remove frame" onClick={() => change({ image: '', pin: null })}>
             <Codicon name="close" size={14} />
           </button> : null}
         </div> : null}
         <div className="cs-pt-row">
-          {pinned && <button type="button" className="cs-ip-btn" disabled={!ready} onClick={() => void capture(true)}>
-            <Codicon name="location" size={14} />Edit pin
-          </button>}
           {general ? <button type="button" className="cs-ip-btn" onClick={cancelIssue}>Cancel</button>
             : draft.text ? <button type="button" className="cs-ip-btn" onClick={() => update(item.draftKey, null)}>Clear</button>
               : <button type="button" className="cs-ip-btn" onClick={next}>Skip</button>}
           <span className="cs-grow" />
-          {pinned && drafts.size === 1 && !editing ? (
-            <button type="button" className="cs-b-pm-btn go" disabled={!enabled || !draft.text.trim()} onClick={submit}>
-              Send feedback<Codicon name="send" size={14} />
-            </button>
-          ) : !general || draft.text.trim() ? <button type="button" className="cs-b-pm-btn go" disabled={!draft.text.trim()} onClick={next}>
+          {!general || draft.text.trim() ? <button type="button" className="cs-b-pm-btn go" disabled={!draft.text.trim()} onClick={next}>
             {following || !draft.text.trim() ? 'Next' : 'Review'}<Codicon name="arrow-right" size={14} />
           </button> : null}
         </div>

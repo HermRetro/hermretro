@@ -58,16 +58,18 @@ class FormerSessions(unittest.TestCase):
         self.registry.forget_chats({"second"})
         self.assertEqual(self.former(), ["second"])
 
-    def test_forget_game_chats_lets_go_of_every_chat_and_keeps_a_first_plan_owed(self):
+    def test_forget_game_chats_keeps_archived_choices_off_the_active_session(self):
         self.registry.bind(self.game, "second", self.profile, replace="first")
         data = self.registry.load()
-        data["games"][self.game]["session"]["plan"] = True
+        stages = {"approved": ["brief"]}
+        data["games"][self.game].update(mode="guided", initialPlan=True, stages=stages)
         self.registry.save(data)
         self.registry.forget_game_chats(self.game)
         entry = self.registry.load()["games"][self.game]
         for key in ("session", "formerSessions", "chat"):
             self.assertNotIn(key, entry)
-        self.assertIs(entry["initialPlan"], True)
+        self.assertFalse(entry["initialPlan"])
+        self.assertEqual(entry["archivedReview"], stages)
 
     def test_remove_takes_the_game_its_presentations_and_its_thumbnail(self):
         self.registry.present(str(self.root), chat={"sessionId": "first", "conversationId": "first"})

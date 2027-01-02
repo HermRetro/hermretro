@@ -251,33 +251,6 @@ def gbdk_header(name: str) -> Path | None:
     return None
 
 
-def _studio_entry(value: str, *, directory=False) -> bool:
-    home, local, path = paths.studio_engine(), paths.toolchain_local(), Path(value)
-    if not path.is_relative_to(home) or ".." in path.parts:
-        return False
-    try:
-        return (
-            path.relative_to(home).parts[:1] in (("src",), ("include",))
-            and path.resolve() == local.resolve() / path.relative_to(local)
-            and ordinary(path, directory=directory)
-        )
-    except (OSError, ValueError):
-        return False
-
-
-def studio_source(value: str, *, search=False) -> bool:
-    """GB Studio's own C, to read and never to write. The rest of the toolchain stays closed."""
-    return _studio_entry(value) or (
-        search
-        and _studio_entry(value, directory=True)
-        and all(
-            _studio_entry(str(Path(parent, name)), directory=name in dirs)
-            for parent, dirs, files in os.walk(value)
-            for name in dirs + files
-        )
-    )
-
-
 def read_route(root: Path, engine: str, value: str) -> bytes:
     """Route files are editable project inputs. Never accept external or managed paths."""
     if not isinstance(value, str) or not value.startswith("scratch/") or not value.endswith(".json"):

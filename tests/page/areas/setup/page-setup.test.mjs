@@ -312,11 +312,10 @@ await runScenarios([
       scenario.byMethod['prompt.submit'] = params => { submits.push(params); return { ok: true } }
       scenario.byMethod['plugin.hermretro.build'] = params => { builds.push(params); return { ok: true } }
       await render()
-      await click('Guided', doc.querySelector('.cs-b-new'))
       await act(async () => { doc.querySelector('.cs-b-new .cs-b-send').click() })
       await settle()
-      check('send starts a planning New Game with the words as written, then the kept draft is cleared', () => {
-        assert.deepEqual(builds.at(-1), { action: 'start', stored: 'st-first', name: null, plan: true })
+      check('send starts a New Game with the words as written, then the kept draft is cleared', () => {
+        assert.deepEqual(builds.at(-1), { action: 'start', stored: 'st-first', name: null })
         assert.equal(submits.at(-1).text, 'a frog who delivers mail across a flooded town, with boats')
         assert.equal(scenario.storage.buildNewGame, null)
       })
@@ -333,7 +332,7 @@ await runScenarios([
       check('a start that fails keeps the idea in the box and in storage', () => {
         assert.match(scenario.notices.at(-1).message, /Could not start the conversation: gateway is restarting/)
         assert.equal(second.querySelector('.cs-b-new textarea').value, 'a moth who collects lamps')
-        assert.deepEqual(scenario.storage.buildNewGame, { idea: 'a moth who collects lamps', plan: false })
+        assert.deepEqual(scenario.storage.buildNewGame, { idea: 'a moth who collects lamps' })
       })
       // Hermes opened the conversation but refused its first message: the game did not start, so the idea stays too.
       scenario.byMethod['session.create'] = () => ({ session_id: 'rt-refused', stored_session_id: 'st-refused', info: { model: 'gpt-x', provider: 'openai-codex' }, messages: [] })
@@ -343,7 +342,7 @@ await runScenarios([
       check('a first message Hermes refused keeps the idea in the box and in storage, and the start is undone', () => {
         assert.match(scenario.notices.at(-1).message, /Could not start the conversation: Hermes did not take the first message/)
         assert.equal(second.querySelector('.cs-b-new textarea').value, 'a moth who collects lamps')
-        assert.deepEqual(scenario.storage.buildNewGame, { idea: 'a moth who collects lamps', plan: false })
+        assert.deepEqual(scenario.storage.buildNewGame, { idea: 'a moth who collects lamps' })
         assert.deepEqual(builds.at(-1), { action: 'cancel', stored: 'st-refused' })
       })
       await act(async () => { secondRoot.unmount() }); second.remove()

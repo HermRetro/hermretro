@@ -12,8 +12,8 @@ from contextlib import nullcontext
 from pathlib import Path
 
 from . import leases, routing
-from .idle import shutdown_if_idle
 from .engine import EngineError, EngineProcess
+from .idle import shutdown_if_idle
 from .lane import Denied, Lane
 
 PREVIEW_IDLE_SECONDS = 2 * 60 * 60
@@ -51,10 +51,6 @@ class BrokerControl:
             return broker.holds.game_hold(request)
         if op == "test_build":
             return broker.installed.test_build(request)
-        if op == "guided_variants":
-            from . import draft_build
-
-            return draft_build.variants(broker, request)
         if op == "attach_rom":
             return broker.attachments.accept(request)
         if op == "discard_rom":

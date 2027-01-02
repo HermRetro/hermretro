@@ -122,7 +122,7 @@ class GuideAccess(unittest.TestCase):
                                 installed and engines.of(engine).native_chat,
                             )
 
-    def view(self, engine, request, payload, components=True, mode="guided"):
+    def view(self, engine, request, payload, components=True, mode="unattended"):
         access = Access(engine=engine, components=components, mode=mode)
         with patch.object(catalog.scope, "current", return_value=access):
             return json.loads(catalog.discovery("skill_view", request, lambda _: json.dumps(payload)))
@@ -134,7 +134,7 @@ class GuideAccess(unittest.TestCase):
                 continue
             skill, *relative = file.relative_to(SKILLS).parts
             args = {"name": f"hermretro:{skill}", "file_path": "/".join(relative)}
-            audience = [e for e in engines.PROFILES if guides.allowed(e, args, mode="guided")]
+            audience = [e for e in engines.PROFILES if guides.allowed(e, args, mode="unattended")]
             self.assertTrue(audience, file)
             if file.suffix != ".md":
                 continue
@@ -210,14 +210,6 @@ class GuideAccess(unittest.TestCase):
                 self.assertEqual(self.view(engine, {**args, "file_path": "./SKILL.md"}, payload), shown)
                 denied = {**args, "file_path": links[1 if studio else 0]}
                 self.assertIn("error", self.view(engine, denied, payload))
-
-    def test_the_script_pages_are_only_for_a_guided_modretro_game(self):
-        for script in ("gb-studio-routes", "gb-studio-sound"):
-            page = {"name": "hermretro:game-planning", "file_path": f"references/{script}.md"}
-            for engine in engines.ENGINES:
-                for mode in ("guided", "unattended", "build_it"):
-                    shown = engine == engines.MODRETRO and mode == "guided"
-                    self.assertEqual(guides.allowed(engine, page, mode=mode), shown, (script, engine, mode))
 
     def test_unknown_shared_page_is_not_implicitly_available(self):
         with patch.object(guides, "_SHARED", {}):

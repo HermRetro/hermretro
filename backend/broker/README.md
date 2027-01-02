@@ -7,12 +7,11 @@ or local code (`tests/repo/test_broker_imports.py`). The broker never emits even
 
 | Owner | Responsibilities |
 | --- | --- |
-| `CallDispatcher` in `dispatch.py` | Tool calls through `Broker.call`, including validation and worker dispatch. Guided GB Studio edits resolve local GBVM references in `script_inputs.py`. See also `operations_file.py` and `leases.py`. |
+| `CallDispatcher` in `dispatch.py` | Tool calls through `Broker.call`, including validation and worker dispatch. See also `operations_file.py` and `leases.py`. |
 | `LaneManager` in `lane.py` | The lane table, writer leases and engine workers (`engine.py`). |
 | `portable_worker.py` | Stage verified modules and check the private worker contract for each operation. |
 | `portable.py` and `worker_sandbox.py` | Run one reviewed portable operation with a private worker and verified data directory. |
 | `routing.py` and `original.py` | Resolve a saved [engine release](../system/README.md#hermretro-engine-api-v1) for chat and page calls, check the worker contract and launch the private Original ModRetro adapter. |
-| `draft_build.py` | Guided settings comparisons in a temporary copy and a separate pinned worker. The game lane and current build stay intact. |
 | `RomAttachments` in `attachments.py` | Up to eight ROMs from fresh Build chats in memory for ten minutes. A worker with one temporary file runs only `rom_inspect` and closes without changing the chat's project or worker. |
 | `SelectionGuard` in `selection.py`, `InstalledGameGuard` in `installed.py` | Project ownership, installed game restrictions and test builds. |
 | `BrokerControl` in `control.py` | Control operations through `Broker.control`, idle worker cleanup and recording pruning. |

@@ -17,8 +17,6 @@ import { ChatModelPicker, DraftModelPicker } from './composer/model-picker.js'
 import { HelperPanel } from './helper-panel/helper-panel.js'
 import { useHelperWidth, widthStyle } from './helper-panel/helper-width.js'
 import { BuildNewGame } from './new-game/new-game.js'
-import { usePlanSession } from './plan/plan-session.js'
-import { PlanQuiet, PlanView } from './plan/plan-view.js'
 import { InlinePlayer } from './player/inline-player.js'
 import { canPlayInBuild, PlayCard } from './player/play-card.js'
 import { BuildSwitcher } from './header/switcher.js'
@@ -30,7 +28,7 @@ import { useBuildConversation } from './chat/use-build-conversation.js'
 import { AssetPopup, useAssetPopup } from './viewer/asset-popup.js'
 import { OpenAsset } from './viewer/stage.js'
 
-export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, playerVisit, hardwareOn = false, backendReady = true, updating = false, canAttachRom = false, engineChoices, manageEngines }) {
+export function BuildPage({ ctx, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, playerVisit, hardwareOn = false, backendReady = true, updating = false, canAttachRom = false, engineChoices, manageEngines }) {
   const helperPanel = useValue(BUILD_HELPER_PANEL)
   const [helperWidth, setHelperWidth] = useHelperWidth(ctx)
   // A turn to scroll to (the Builds menu's Show).
@@ -64,11 +62,9 @@ export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendin
     selected,
     title
   })
-  const plan = usePlanSession({ builds, liveBuilds: turnBuilds, onShowGames, stop: () => void stopBuildChat(shownStored), chat: shownChat, ctx, game, hardwareOn, onLibraryChanged, onPlay, pending: pendingItem, playing: playerOpen, send })
-  const reply = plan?.answer ?? send
   // A turn that has not changed keeps the handler it was drawn with.
-  const latest = useRef(reply)
-  latest.current = reply
+  const latest = useRef(send)
+  latest.current = send
   const sendFromTurn = (text, shown, attachments, options) => latest.current(text, attachments ?? [], shown ?? text, options)
   const contributions = useContributions(ctx, !elsewhere && backendReady && !updating ? game : null, shownStored, shownChat?.busy)
   const [buildCheck, setBuildCheck] = useState(null)
@@ -84,8 +80,8 @@ export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendin
           children: [
             switcher,
             contributions.header,
-            plan ? plan.track : jsx(BuildPill, { builds, chat: shownChat, game, checked }),
-            plan ? null : jsx('span', { className: 'cs-grow' }),
+            jsx(BuildPill, { builds, chat: shownChat, game, checked }),
+            jsx('span', { className: 'cs-grow' }),
             game && !elsewhere ? jsx(Slot, { name: 'build.gameActions', props: { ctx, game, busy: updating, conversation: conv } }) : null,
             game && !elsewhere
               ? jsx(BuildsMenu, {
@@ -165,12 +161,11 @@ export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendin
         children: [
           emptyState,
           contributions.inline,
-          plan?.view.tail,
           (playerOpen || canPlayInBuild(game)) && !opening
             ? jsxs('div', {
                 className: 'cs-b-her',
                 children: [
-                  (plan?.view.session && !plan.view.allowPlay) || !canPlayInBuild(game) ? null : jsx(PlayCard, { ctx, game, hardwareOn, onPlay }),
+                  !canPlayInBuild(game) ? null : jsx(PlayCard, { ctx, game, hardwareOn, onPlay }),
                   playerOpen
                   ? jsx(InlinePlayer, { delivery: null, ctx, game, onSend: sendFromTurn, note: null, onClose: onClosePlayer, onFrame, stored: shownStored }, `player:${game.id}`)
                   : null
@@ -213,7 +208,7 @@ export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendin
     disabled: Boolean(blocked || shownChat?.opening || (!fresh && !shownChat?.runtime)),
     awaitingModel: fresh ? !modelReady : Boolean(shownChat?.pickConfirm),
     draftOnly: Boolean(!blocked && shownStored && opening && game?.session?.exists !== false),
-    onSend: reply,
+    onSend: send,
     onStop: () => void stopBuildChat(shownStored),
     picker: elsewhere || shownChat?.missing
       ? null
@@ -228,10 +223,9 @@ export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendin
         ? 'Starting the conversation…'
         : shownChat?.busy
           ? `Reply to ${AGENT}…`
-          : (plan?.placeholder ?? `Tell ${AGENT} what to change in ${title}…`),
+          : `Tell ${AGENT} what to change in ${title}…`,
     status: shownChat ? jsx(BuildStatus, { chat: { ...shownChat, stored: shownStored }, onStop: () => void stopBuildChat(shownStored) }) : null,
-    ask: openPrompt && shownStored ? jsx(BuildPromptCard, { item: openPrompt, stored: shownStored }, openPrompt.requestId ?? 'prompt') : (plan?.ask ?? null),
-    review: plan?.review ?? null,
+    ask: openPrompt && shownStored ? jsx(BuildPromptCard, { item: openPrompt, stored: shownStored }, openPrompt.requestId ?? 'prompt') : null,
     stored: shownStored,
     ctx,
     conversation: stored
@@ -257,11 +251,9 @@ export function BuildPage({ ctx, onShowGames, games, selection, onSelect, pendin
             jsxs('div', {
               className: 'cs-b-body',
               children: [
-                ...(plan
-                  ? [jsxs('div', { className: 'cs-b-plan', children: [jsxs('div', { className: 'cs-b-plan-main', children: [jsx(PlanView.Provider, { value: plan.view, children: jsx(PlanQuiet.Provider, { value: plan.quiet, children: body }) }, 'body'), composer] }, 'main'), plan.sheet] }, 'plan')]
-                  : [body, composer]),
+                body, composer,
                 popup
-                  ? jsx(AssetPopup, { ...popup, chat: shownChat, game, notes: plan?.notes, onClose: () => setPopup(null), onNotes: plan?.onNotes,
+                  ? jsx(AssetPopup, { ...popup, chat: shownChat, game, onClose: () => setPopup(null),
                       onSend: shownStored ? (...args) => sendAssetChange(shownStored, ...args) : null }, 'popup')
                   : null
               ]

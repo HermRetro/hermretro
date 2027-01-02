@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-
 from ... import runs
+from ...build import modes
 from ...hermes import host, workflow
 from ...system import engines
 from .. import access, bindings, file_guard, write_guard
-from ...build import modes, plan_stages
 from . import studio_commands
 
 
@@ -42,8 +41,6 @@ def guard_patch(tool_name=None, args=None, conversation_id=None, session_id=None
         named = file_guard.targets(args)
         if named and all(scope.writable(path, entry=entry) for path, entry in named):
             return None
-        if plan_stages.draft_only(scope.stages):
-            message = plan_stages.KEPT
     except Exception:
         host.logger.warning("Could not establish patch ownership", exc_info=True)
     return {"action": "block", "message": message}
@@ -51,32 +48,17 @@ def guard_patch(tool_name=None, args=None, conversation_id=None, session_id=None
 
 def game_context(source_guidance):
     def build_context(session_id=None, is_first_turn=False, user_message=None, **_kwargs):
-        retry = plan_stages.retry_request(user_message)
-        unavailable = {"action": "block", "message": "That Guided review is no longer available."} if retry else None
         if not isinstance(session_id, str) or not session_id or host.is_child(session_id):
-            return unavailable
+            return None
         try:
             profile = host.profile_identity()
             registry = host.registry()
-            find = bindings.plan_in(profile, ids=[session_id])
-            kind, bound = registry.binding_for(profile, [session_id])
+            kind, bound = bindings.turn_binding(registry, profile, session_id)
             mode = modes.recorded(bound, profile) if kind else None
             if kind and not mode:
                 return {"context": "[hermretro] " + modes.INVALID}
-            if retry:
-                if mode != modes.GUIDED:
-                    return unavailable
-                return {"context": plan_stages.recover(registry, find, retry)}
-            plan = plan_stages.own(bound, profile) if kind else None
-            if (
-                plan
-                and not plan["closed"]
-                and (not plan["guided"] or plan["retryTool"] or plan_stages.delivered(bound, plan))
-            ):
-                plan_stages.answered(registry, find)
-                kind, bound = registry.binding_for(profile, [session_id])
         except Exception:
-            return unavailable
+            return None
         if kind not in ("game", "pending"):
             return None
         source = bindings.standalone_workspace(bound) if kind == "pending" else None
@@ -98,11 +80,9 @@ def make_chat_context(ctx):
             parent_access = access.resolve(host.registry(), host.profile_identity(), [parent])
             if not parent_access.engine:
                 return {"context": "[hermretro] No parent project is available. Stop authoring."}
-            mode = {modes.BUILD: "Build It", modes.GUIDED: "Guided", modes.UNATTENDED: "Unattended"}[parent_access.mode]
-            stage = plan_stages.open_stage(parent_access.stages)
+            mode = {modes.BUILD: "Build It", modes.UNATTENDED: "Unattended"}[parent_access.mode]
             return {
                 "context": f"[hermretro] Assist the parent game chat. Mode: {mode}. "
-                + (f"Stage: {stage}. Leave decisions to the parent. " if stage else "")
                 + workflow.rules(parent_access.engine, parent_access.components)
             }
         try:
@@ -133,13 +113,13 @@ def follow_rotation(session_id=None, old_session_id=None, **_kwargs):
     under the new id too, before that session's first turn, whose hooks know only that id."""
     try:
         if session_id and host.rotate_child(old_session_id, session_id):
-            return None
+            return
         if session_id and old_session_id and runs.session_of([old_session_id]):
             runs.batches.follow_session(old_session_id, session_id)
-            return None
+            return
         host.registry().note_alias(host.profile_identity(), str(old_session_id or ""), str(session_id or ""))
     except Exception:
-        return None
+        return
 
 
 HOOKS = (

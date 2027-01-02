@@ -30,13 +30,13 @@ await runScenarios([
       })
       scenario.status = answered({ ...status, flags: ['guided'] })
       await render()
-      assert.equal(form().querySelector('[data-mode="plan"]').getAttribute('aria-checked'), 'true')
+      assert.ok(!form().querySelector('[data-mode]'))
       scenario.status = answered({ ...status, flags: [] })
       await render()
       await act(async () => { form().querySelector('.cs-b-send').click() })
       await settle()
       check('turning Guided off starts a saved Guided draft directly with the original idea', () => {
-        assert.deepEqual(starts, [{ action: 'start', stored: 'st', name: null, plan: false }])
+        assert.deepEqual(starts, [{ action: 'start', stored: 'st', name: null }])
         assert.deepEqual(prompts, [idea])
         assert.equal(scenario.storage.buildStartWith, 'plan')
       })
@@ -76,7 +76,6 @@ await runScenarios([
         await settle()
       }
       buildScenario()
-      scenario.status.data.flags = ['guided']
       const lib14 = [frogPost()]
       scenario.games = answered({ games: lib14, device: { hardwareEnabled: false, skipped: true } })
       const submits = []
@@ -98,16 +97,12 @@ await runScenarios([
       await tab('Build')
       let menu14 = await gamesMenu(build14)
       const shelf14 = await libraryMenu(build14)
-      check('Build opens on New Game: one centred composer and two explained choices, no name field, genre chips or hardware choice', () => {
+      check('Build opens on New Game: one centred composer, no name field, genre chips or hardware choice', () => {
         const page = build14.node.querySelector('.cs-b-new')
         assert.match(page.querySelector('h1').textContent, /^What are we making\?$/)
         assert.ok(page.querySelector('.cs-b-comp textarea[aria-label="Your game idea"]'), 'the Build page composer')
         assert.ok(!page.querySelector('input'), 'no name field')
-        const opts = [...page.querySelectorAll('[role="radiogroup"] [role="radio"]')]
-        assert.deepEqual(opts.map(o => o.querySelector('b').textContent), ['Build it', 'Guided'])
-        assert.deepEqual(opts.map(o => o.getAttribute('aria-checked')), ['true', 'false'], 'Build it is the default')
-        assert.match(opts[0].textContent, /Build and refine your game directly in chat/)
-        assert.match(opts[1].textContent, /Shape your game with choices and playtests/)
+        assert.ok(!page.querySelector('[data-mode]'))
         assert.ok(!/Game Boy\b(?! Color)/.test(page.textContent.replace('Game Boy Color', '')), 'no hardware choice')
         assert.equal(build14.node.querySelector('.cs-b-sw h2').textContent, 'New game')
       })
@@ -118,15 +113,6 @@ await runScenarios([
         assert.ok(!build14.node.querySelector('.cs-b-sw-pop'), 'Escape backs out of the list, then closes the menu')
       })
       await typeInto(build14.node.querySelector('textarea[aria-label="Your game idea"]'), 'a lighthouse keeper in a storm')
-      build14.node.querySelector('[role="radio"][data-mode="plan"]').click()
-      await settle()
-      check('choosing Guided checks it and names the start button', () => {
-        assert.equal(build14.node.querySelector('[data-mode="plan"]').getAttribute('aria-checked'), 'true')
-        assert.equal(build14.node.querySelector('[data-mode="build"]').getAttribute('aria-checked'), 'false')
-        assert.equal(build14.node.querySelector('.cs-b-new .cs-b-send').getAttribute('aria-label'), 'Start Guided mode')
-      })
-      build14.node.querySelector('[role="radio"][data-mode="build"]').click()
-      await settle()
       // The real gateway answers a New Game's first message "queued" (its own queue, nothing ahead): it starts at once.
       const plainSubmit14 = scenario.byMethod['prompt.submit']
       scenario.byMethod['prompt.submit'] = params => { submits.push(params); return { status: 'queued', forwarded: true } }
@@ -139,7 +125,7 @@ await runScenarios([
       })
       check('sending makes a hidden New game session, records it as a New Game with no name, then sends the idea as written', () => {
         assert.deepEqual(scenario.lastCreate, { hidden: true, source: 'gui', provider: 'test', model: 'script' })
-        assert.deepEqual(buildCalls.at(-1), { action: 'start', stored: 'st-new-1', name: null, plan: false })
+        assert.deepEqual(buildCalls.at(-1), { action: 'start', stored: 'st-new-1', name: null })
         assert.equal(submits.at(-1).session_id, 'rt-new-1'); assert.match(submits.at(-1).submission_id, /^[0-9a-f-]{36}$/)
         assert.equal(submits.at(-1).text, 'a lighthouse keeper in a storm', 'the backend tells the agent how to start')
       })

@@ -1,34 +1,51 @@
-"""Conversation identity is independent of the engine, review progress and project files."""
+"""Only ordinary game chats and isolated, unattended runs can author projects."""
 
 from __future__ import annotations
 
-from . import plan_stages
-
-__all__ = ["BUILD", "GUIDED", "UNATTENDED", "INVALID", "recorded", "selected"]
+__all__ = ["BUILD", "INVALID", "UNATTENDED", "recorded", "retire_reviews"]
 
 BUILD = "build_it"
-GUIDED = "guided"
 UNATTENDED = "unattended"  # Only the run store may grant this.
-INVALID = "The saved conversation mode or review state is inconsistent. Stop authoring and restore the conversation."
+INVALID = "The saved conversation mode is inconsistent. Stop authoring and restore the conversation."
 
 
-def selected(plan: bool) -> str:
-    return GUIDED if plan else BUILD
+def retire_reviews(data: dict) -> None:
+    """Adapt the parsed registry in memory. Only the next normal save writes the archive."""
+    for section in ("games", "pending"):
+        for record in data.get(section, {}).values():
+            if not isinstance(record, dict) or record.get("mode", "guided") != "guided":
+                continue
+            session = record.get("session")
+            stages = record.get("stages")
+            if not isinstance(stages, dict) or not isinstance(stages.get("approved"), list):
+                continue
+            owner = session if isinstance(session, dict) else record
+            if stages.get("profile") not in (None, owner.get("profile")) and owner.get("profile") is not None:
+                continue
+            if any(
+                source.get(key, True) is not True
+                for source, key in ((record, "plan"), (record, "initialPlan"), (owner, "plan"))
+            ):
+                continue
+            record["archivedReview"] = record.pop("stages")
+            # A pre-mode record may only have a kind. Do not invent an engine for it.
+            if "mode" in record:
+                record["mode"] = BUILD
+            if section == "games":
+                record["initialPlan"] = False
+            if "plan" in record:
+                record["plan"] = False
+            if isinstance(session, dict):
+                session.pop("plan", None)
 
 
 def recorded(bound: dict, profile: str | None) -> str | None:
-    """Accept old bindings, but never reinterpret damaged Guided state as a direct build."""
+    """Malformed records and unattended claims never grant interactive editing."""
     session = bound.get("session")
-    flags = [bound[k] for k in ("initialPlan", "plan") if k in bound]
-    if isinstance(session, dict) and "plan" in session:
-        flags.append(session["plan"])
-    legacy = selected(flags[0]) if flags else (GUIDED if "stages" in bound else BUILD)
-    mode = bound.get("mode", legacy)
-    if mode not in (BUILD, GUIDED) or any(type(v) is not bool or selected(v) != mode for v in flags):
+    if bound.get("mode", BUILD) != BUILD or "stages" in bound:
         return None
-    if mode == BUILD:
-        return None if "stages" in bound else BUILD
-    stages = plan_stages.own(bound, profile)
-    if not stages or stages["closed"]:
+    if bound.get("initialPlan", False) is not False or bound.get("plan", False) is not False:
         return None
-    return GUIDED
+    if isinstance(session, dict) and session.get("plan", False) is not False:
+        return None
+    return BUILD

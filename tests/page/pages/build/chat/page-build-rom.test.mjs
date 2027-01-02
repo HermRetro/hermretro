@@ -4,7 +4,6 @@ import { runScenario } from '../../../harness.mjs'
 
 await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page, scenario, settle, typeInto }) => {
   buildScenario()
-  scenario.status.data.flags = ['guided']
   scenario.status.data.default_engine = 'gbstudio'
   scenario.games = answered({ games: [] })
   scenario.models = answered({ provider: 'test', model: 'script', providers: [{ slug: 'test', authenticated: true, models: ['script'] }] })
@@ -78,17 +77,12 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page
   await press(chip().querySelector('button'))
   assert.ok(!chip() && send().disabled)
   await choose(file)
-  await press(element('[data-mode="plan"]'))
-  assert.ok(!picker() && !chip())
-  await press(element('[data-mode="build"]'))
-  assert.ok(!chip())
-  await choose(file)
   scenario.status = answered({ ...scenario.status.data, default_engine: 'gbdk' })
   await view.rerender()
   assert.ok(!picker() && !chip())
   scenario.status = answered({ ...scenario.status.data, default_engine: 'gbstudio' })
   await view.rerender()
-  check('removal, Guided and other engines forget the attachment without opening a session', () => {
+  check('removal and other engines forget the attachment without opening a session', () => {
     assert.ok(picker() && !chip() && send().disabled)
     assert.equal(session, 0)
     assert.deepEqual(uploads, [])

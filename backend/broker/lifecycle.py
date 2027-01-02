@@ -27,7 +27,6 @@ WORK_OPS = frozenset(
         "first_run_doctor",
         "doctor",
         "test_build",
-        "guided_variants",
         "hold_game",
         "grant_lease",
         "page_flash",

@@ -5,7 +5,7 @@ The Hermes layer: the one door to Hermes itself (`api.py`, every Hermes name in 
 The shared studio profile supplies the voice. `workflow.py` holds universal rules and renders a game's engine,
 scope, active review and approved choices from the library. A benchmark gets the same engine rules from
 `backend/benchmark/driver.py`. The skills under `skills/` own procedures. Use `game-design` for gameplay,
-`game-planning` for reviews and documents, `rom-debugging` for playtests and `game-delivery` for the card,
+`game-planning` for unattended planning, `rom-debugging` for playtests and `game-delivery` for the card,
 presentation and report. Successful builds return evidence and player state. Failures still give recovery steps. A lost broker reply or an unknown dispatch state returns
 `OUTCOME_UNKNOWN` with `dispatched: null`. Only a confirmed refusal or failure before dispatch can report
 `dispatched: false`. Check an interrupted hardware operation using its original request ID.
@@ -105,12 +105,11 @@ still has its own independent contract. Keep additions there out of ModRetro.
 - `backend/system/modretro.py` limits calls to the native options and restores full responses,
   opt-in source debugging and four samples per held-button step. The broker selects
   those defaults from the chat binding and sets `hermretro/modretro` in request metadata.
-  Guided can replay its checks internally. Build It uses the native preview actions in the studio player.
 - The main authoring guide is `game-development/SKILL.md`. The other four native entry pages
   live at `references/chromatic.md` under pixel-art, rom-debugging, setup and deployment.
   The chat's skill index and linked pages follow its engine and Recorder availability.
   Build It uses the player and ordinary chat for delivery.
-  Guided and benchmarks keep their own review and reporting procedures. Studio file access,
+  Benchmarks keep their own reporting procedures. Studio file access,
   project ownership, hardware approval, toolchain preparation and recording retention still apply.
 
 The HermRetro C guide groups built-ins by task in its final optional section. Keep the section heading
@@ -123,16 +122,10 @@ A timeout or failed script discards that run's changes.
 
 For HermRetro, `file_feedback.py` shortens successful single-file patch diffs and exact repeated reads in the outgoing model request. Each read still runs. A duplicate needs the original arguments and full result in the same context. The stored transcript stays intact.
 
-In a Guided chat, `stage_context.py` shortens the work behind settled stages and uses `design_cues.py` to
-attach timely suggestions to successful tool results in the parent's outgoing request. Drafts can
-prompt layout comparisons. Handling waits for actual emulator progress. Later steps in that turn
-skip reminder processing. See the
-[Guided session](../../.agents/skills/hermretro-dev-architecture/references/build-workflow.md).
-
-File tools use the current project only, except that a Guided GB Studio chat may also read GB Studio's own C. The studio blocks unrestricted shell and code tools.
+File tools respect the selected project's scope.
 `chromatic_project_script` runs a Python helper from `scratch/` or `art/` on a temporary copy, offline, using
 bubblewrap at `/usr/bin/bwrap` with user namespaces on Linux or `/usr/bin/sandbox-exec` on macOS.
-A missing or unusable sandbox refuses the helper. After success, the gateway checks the binding, plan,
+A missing or unusable sandbox refuses the helper. After success, the gateway checks the binding,
 file ownership and source contents again before publishing regular files. Only the game converter
 can retire obsolete, unchanged generated files. Other deletions stay in the copy.
 

@@ -5,10 +5,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from ..system import engines, paths
-from ..toolchain import recorder
 from ..build import modes
 from ..library import Access
+from ..system import engines, paths
+from ..toolchain import recorder
 from . import authoring, chromatic
 
 
@@ -21,7 +21,7 @@ def _references(*names):
 _SHARED = {
     "deployment": _references("chromatic-device-testing", "eligibility", "operations", "recovery"),
     "game-design": _references("difficulty", "game-design", "solvability"),
-    "game-planning": _references("documents", "review", "review-tools")
+    "game-planning": _references("documents")
     | {f"templates/{name}.md" for name in ("BACKLOG", "DECISIONS", "GAME-BRIEF", "TEST-PLAN")},
     "pixel-art": _references(
         "genre-art-direction",
@@ -34,8 +34,6 @@ _SHARED = {
     "rom-debugging": _references("hardware-and-cartridge"),
     "setup": _references("dependencies", "setup"),
 }
-# Planning pages about the user's reviews and Guided's own way of playing. An unattended game has neither.
-_GUIDED_ONLY = _references("gb-studio-routes", "gb-studio-sound", "review", "review-tools")
 
 
 def descriptions(engine):
@@ -90,8 +88,6 @@ def allowed(engine, args, components=True, mode=None):
     if not target.is_file() or target.resolve() != target:
         return False
     page = target.relative_to(folder).as_posix()
-    if skill == "game-planning" and mode == modes.UNATTENDED and page in _GUIDED_ONLY:
-        return False
     if page == "SKILL.md":
         return True
     chosen = authoring.of(engine, components)
@@ -100,32 +96,12 @@ def allowed(engine, args, components=True, mode=None):
     if skill == "deployment" and page == "references/chromatic-capture.md":
         return page in chosen.pages.get(skill, ()) and recorder.available()
     if chosen.whole_guide and skill == engines.of(engine).guide:
-        if page == "references/guided.md":
-            return mode == modes.GUIDED
         if page in {"references/plan.md", "references/brief.md"}:
-            return mode in (modes.GUIDED, modes.UNATTENDED)
+            return mode == modes.UNATTENDED
         return True
     if page in _SHARED.get(skill, ()) or page in chosen.pages.get(skill, ()):
         return True
-    return mode in (modes.GUIDED, modes.UNATTENDED) and page in chosen.planned_pages.get(skill, ())
-
-
-# Guided plays each level on its own. A whole run is only for a user who asks for one, or a plan that lists it.
-_GUIDED_FINISH = {
-    "Use F1 for a requested finish, even without a plan.": "Without a plan, use F1 only for a requested run from "
-    "power-on to the ending. Report levels played separately in tested.",
-    "For a requested finish, report F1 with a continuous final-ROM run.": "For a requested run from power-on to the "
-    "ending, report F1 with it. Report levels played separately in `tested`.",
-    "For a requested complete game or finish\ntest, [record one run]": "For a requested run from start to\n"
-    "end, [record one run]",
-    "For a requested finish, use check F1.": "For a requested run from power-on to the ending, use check F1.",
-}
-
-
-def guided_finish(text):
-    for whole, own in _GUIDED_FINISH.items():
-        text = text.replace(whole, own)
-    return text
+    return mode == modes.UNATTENDED and page in chosen.planned_pages.get(skill, ())
 
 
 def filter_view(guide, args, engine, components, mode=None):
@@ -188,7 +164,5 @@ def filter_view(guide, args, engine, components, mode=None):
         content = chromatic.original_guide(
             skill, chosen.entry_pages.get(skill, page) if page == "SKILL.md" else page, content
         )
-    guide["content"] = (
-        guided_finish(content) if mode == modes.GUIDED and not engines.of(engine).open_design else content
-    )
+    guide["content"] = content
     return guide

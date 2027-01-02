@@ -1,10 +1,8 @@
-"""The Build page's work on a game: its plan, playtests and build reports. Its Hermes side is gateway/."""
+"""Build pipelines, playtests and build reports."""
 
-from . import authoring, pipeline, tuning
-from . import plan_activity, plan_stages, modes
-from . import recordings
+from . import authoring, modes, pipeline, recordings
 from .playtest_run import replay_build
 
-__all__ = ["authoring", "pipeline", "modes", "plan_activity", "plan_stages", "recordings", "replay_build", "tuning"]
+__all__ = ["authoring", "modes", "pipeline", "recordings", "replay_build"]
 
 EVENTS: dict[str, str] = {}

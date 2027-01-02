@@ -4,12 +4,13 @@ import time
 from collections.abc import Sequence
 
 from ... import player as player_server
-from ...hermes import api as hermes_api, host
+from ...game import game_card, game_id, ownership, shelf_reads, thumbnails, valid_id
+from ...hermes import api as hermes_api
+from ...hermes import host
 from ...hermes.declare import rpc
 from ...system import paths
-from .. import games as library, shelf
-from ...build import modes
-from ...game import game_card, game_id, ownership, shelf_reads, thumbnails, valid_id
+from .. import games as library
+from .. import shelf
 from . import game_workers, jobs
 
 logger = host.logger
@@ -118,8 +119,6 @@ def _route_games(
         item.pop("profile", None)
         item["exists"] = None if existing is None else item["storedId"] in existing
     for game, chat in zip(listed, links, strict=True):
-        if modes.recorded(entries.get(game["id"]) or {}, here) != modes.GUIDED:
-            game["stages"] = None
         if game.get("source") is False:
             game["chat"] = game["session"] = None
             continue

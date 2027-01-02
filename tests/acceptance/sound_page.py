@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-PAGE = Path(__file__).resolve().parents[2] / "skills/game-planning/references/gb-studio-sound.md"
+PAGE = Path(__file__).resolve().parents[2] / "tests/engine/fixtures/authoring/gb-studio-sound.md"
 SCRIPT = re.search(r"```python\n(.*?)```", PAGE.read_text(), re.S)[1]
 EVENTS = re.search(r"```\n(\.globl.*?)\n```", PAGE.read_text(), re.S)[1]
 

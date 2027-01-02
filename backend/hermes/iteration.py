@@ -45,8 +45,6 @@ def notice(access, session, conversation, count, limit):
         if not tip and (limit < 40 or left not in {limit // 3, limit // 6, limit // 20, 20, 8}):
             return None
         bound = host.bound_game(conversation, session) or {}
-        if build.plan_stages.open_stage(access.stages):
-            return None
         record = bound if bound.get("projectRoot") == str(access.root) else host.registry().entry_for(str(access.root))
         progress = build.authoring.progress(
             access.root, (record or {}).get("lastBuild"), remaining=left, budget_only=not tip

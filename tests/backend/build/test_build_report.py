@@ -365,7 +365,7 @@ class BuildReport(unittest.TestCase):
         self.assertTrue(answer["ok"], answer)
         self.assertEqual(answer["report"]["questions"][0]["check"], "M1")
 
-    def test_guided_questions_are_bound_to_real_checks_with_distinct_replies(self):
+    def test_playtest_questions_are_bound_to_real_checks_with_distinct_replies(self):
         question = {
             "check": "Sound",
             "question": "Can you hear the robin?",

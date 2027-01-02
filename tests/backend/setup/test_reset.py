@@ -477,7 +477,9 @@ class Reset(unittest.TestCase):
         ):
             library = self.places.home / "library" / "games.json"
             games = json.loads(library.read_text())
-            games["games"]["aaaaaaaaaaaa"].update(chat={"sessionId": "c0"}, session={"storedId": "c0", "plan": True})
+            games["games"]["aaaaaaaaaaaa"].update(
+                chat={"sessionId": "c0"}, session={"storedId": "c0", "plan": True}, stages={"approved": []}
+            )
             games["pending"] = {"c7": {"storedId": "c7"}}
             library.write_text(json.dumps(games))
             self.assertTrue(reset.clear("chats", self.data, [])["ok"])
@@ -485,7 +487,8 @@ class Reset(unittest.TestCase):
         frog = after["games"]["aaaaaaaaaaaa"]
         self.assertNotIn("chat", frog, "no game points at a deleted chat")
         self.assertNotIn("session", frog)
-        self.assertTrue(frog["initialPlan"], "a first plan still owed stays owed")
+        self.assertFalse(frog["initialPlan"])
+        self.assertNotIn("stages", frog)
         self.assertEqual(after["pending"], {})
 
     def test_a_hermretro_profile_hermretro_did_not_make_keeps_its_chats(self):

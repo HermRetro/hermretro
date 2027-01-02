@@ -160,7 +160,7 @@ export function useBuildConversation({
   }
 
   // True once the conversation holds the idea (New Game then clears its kept draft); false leaves the draft as it is.
-  const startGame = async ({ idea, name, plan, rom, onProgress, engineRelease }) => {
+  const startGame = async ({ idea, name, rom, onProgress, engineRelease }) => {
     if (refuseWhileUpdating()) {
       return false
     }
@@ -175,7 +175,7 @@ export function useBuildConversation({
       if (!current()) throw new Error('The studio connection changed.')
       // The backend tells the agent each turn that this is a New Game conversation (and how to start), so
       // the idea is sent as the user wrote it.
-      const recorded = await buildRpc({ action: 'start', stored: id, name: name.trim() || null, plan, ...(engineRelease ? { engineRelease } : {}) })
+      const recorded = await buildRpc({ action: 'start', stored: id, name: name.trim() || null, ...(engineRelease ? { engineRelease } : {}) })
       const firstTurn = await playerSelection(id, recorded?.pending?.createdAt)
       if (rom) upload = await attachRom(id, rom, onProgress)
       if (!current()) throw new Error('The studio connection changed.')

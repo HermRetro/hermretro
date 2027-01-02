@@ -9,12 +9,10 @@ from backend.hermes import host as hermes_host
 from backend.hermes import workflow
 from backend.game import project
 from backend.library import bindings, games
-from backend.build import plan_stages
 from backend.contributions import hooks as contributions_hooks
 from backend.library.gateway import rpcs as library_rpcs
 from backend.build.gateway import build_rpcs
 from backend.system import engines
-from tests.backend.build.interview import complete_interview, saved_chat
 from tests.support import isolated_home, make_c_game, make_project
 
 PROFILE = "/profiles/studio"
@@ -72,9 +70,22 @@ class Binding(unittest.TestCase):
         self.assertEqual(self.registry.pending(PROFILE), [])
         self.assertEqual(self.registry.library()[0]["session"]["storedId"], "st-new")
 
-    def test_modretro_c_creation_preserves_guided_reviews_and_session_aliases(self):
-        pending = self.registry.build_start("st-plan", PROFILE, plan=True)
+    def test_pending_review_can_claim_a_modretro_c_project_and_keep_chat_aliases(self):
+        pending = self.registry.build_start("st-plan", PROFILE)
+        stages = {"profile": PROFILE, "approved": [], "held": True, "review": 3}
+        with self.registry.locked():
+            data = self.registry.load()
+            draft = data["pending"]["st-plan"]
+            draft.update(mode="guided", plan=True, stages=stages)
+            draft.pop("sourceWorkspace")
+            self.registry.save(data)
         self.registry.note_alias(PROFILE, "st-plan", "st-live")
+        self.assertIsNone(library.engine_access(self.registry, PROFILE, ["st-live"]).workspace)
+        _, restored = bindings.turn_binding(self.registry, PROFILE, "st-live")
+        workspace = bindings.standalone_workspace(restored)
+        self.assertIsNotNone(workspace)
+        self.assertFalse(workspace.exists())
+        self.assertEqual(library.engine_access(self.registry, PROFILE, ["st-plan"]).workspace, workspace)
         root = make_c_game(self.base, "Lamplight")
         entry = self.registry.observe(
             "project_create",
@@ -86,13 +97,14 @@ class Binding(unittest.TestCase):
             profile=PROFILE,
         )
         self.assertEqual(entry["session"]["storedId"], "st-plan")
-        self.assertEqual(entry["stages"], pending["stages"])
+        self.assertEqual(entry["archivedReview"], stages)
+        self.assertNotIn("stages", entry)
+        self.assertEqual(entry.get("engineRelease"), pending.get("engineRelease"))
         for chat in ("st-plan", "st-live"):
             access = library.engine_access(self.registry, PROFILE, [chat])
-            self.assertEqual((access.engine, access.mode, access.native_chat), (engines.MODRETRO_C, "guided", False))
-            self.assertIsNone(plan_stages.open_stage(access.stages))
-            self.assertTrue(access.visible("chromatic_plan_ask"))
-            self.assertTrue(access.visible("chromatic_plan_review"))
+            self.assertEqual((access.engine, access.mode), (engines.MODRETRO_C, "build_it"))
+            self.assertFalse(access.visible("chromatic_plan_ask"))
+            self.assertFalse(access.visible("chromatic_plan_review"))
 
     def test_build_it_without_a_delivery_flag_uses_the_last_presentation(self):
         edit = workflow.preview(workflow.EDIT_GAME, "gbstudio")
@@ -105,7 +117,7 @@ class Binding(unittest.TestCase):
             game["presented"] = {"t": 3, "preview": True}
             self.assertIn(build, workflow.context("game", game, PROFILE, resuming=True))
 
-    def test_reopening_a_legacy_chat_shows_the_preview_only_for_build_it(self):
+    def test_pre_mode_chats_can_preview_after_reopening(self):
         for guided in (False, True):
             with self.subTest(guided=guided):
                 with self.registry.locked():
@@ -113,13 +125,13 @@ class Binding(unittest.TestCase):
                     game = data["games"][self.game]
                     game.update(initialPlan=guided, session={"storedId": "st-old", "profile": PROFILE, "plan": guided})
                     if guided:
-                        plan_stages.begin(game, PROFILE)
+                        game["stages"] = {"approved": [], "profile": PROFILE}
                     self.registry.save(data)
                 self.registry.bind(self.game, "st-old", PROFILE)
                 self.registry.present(str(self.root), preview=True)
                 cards, _ = self.registry.library_listing(summary=True)
                 self.assertIn("presentedAt", cards[0])
-                self.assertEqual(cards[0].get("preview"), None if guided else True)
+                self.assertTrue(cards[0].get("preview"))
 
     def test_preview_preserves_an_older_build_it_record_of_pending_delivery(self):
         self.registry.build_start("st-new", PROFILE, plan=False)
@@ -148,51 +160,35 @@ class Binding(unittest.TestCase):
         self.assertEqual(entry["lastDeliveredAt"], 1)
         self.assertIn("unfinished", entry["presented"])
 
-    def test_saved_interview_keeps_the_explicit_approval_gate_after_the_project_claims_the_chat(self):
-        self.registry.build_start("st-plan", PROFILE, "Lamplight", plan=True)
-        saved_chat(self.registry, "st-plan")
-        self.registry.note_alias(PROFILE, "st-plan", "st-live")
-        with (
-            mock.patch.object(hermes_host, "registry", return_value=self.registry),
-            mock.patch.object(hermes_host, "profile_identity", return_value=PROFILE),
-        ):
-            pending = contributions_hooks.build_context(session_id="st-plan", is_first_turn=True)["context"]
-            self.assertIn("Create no project until they approve the brief", pending)
-            self.registry.observe(
-                "project_create_blank",
-                {"select": True},
-                {"projectRoot": str(self.root)},
-                False,
-                lane_root=None,
-                conversation_id="st-plan",
-                sessions_seen=["st-live"],
-                profile=PROFILE,
-            )
-            self.assertEqual(self.registry.pending(PROFILE), [])
-            before_brief = contributions_hooks.build_context(session_id="st-plan")["context"]
-            self.assertIn("Still open: play, look, name, cover, start", before_brief)
-            brief = self.root / "docs" / "game" / "GAME-BRIEF.md"
-            brief.parent.mkdir(parents=True, exist_ok=True)
-            brief.write_text("- Status: proposed\n")
-            bound = contributions_hooks.build_context(session_id="st-plan")["context"]
-            self.assertIn("Create no project until they approve the brief", bound)
-            self.assertNotIn("create the project", bound)
-            self.assertEqual(contributions_hooks.build_context(session_id="st-live")["context"], bound)
-            self.registry.upsert(str(self.root), build={"ok": True})
-            self.assertEqual(contributions_hooks.build_context(session_id="st-plan")["context"], bound)
-            self.registry.unbind(self.game, "st-plan", PROFILE)
-            self.registry.bind(self.game, "st-reopened", PROFILE)
-            self.assertEqual(contributions_hooks.build_context(session_id="st-reopened")["context"], bound)
-            complete_interview("st-reopened", "Lamplight")
-            session = bindings.plan_in(PROFILE, game=self.game)
-            shown = plan_stages.show(self.registry, session, "brief", {}, None)
-            with self.assertRaisesRegex(plan_stages.StageError, "conversation changed"):
-                plan_stages.approve(self.registry, session, "brief", shown["review"], stored="st-plan", rest=True)
-            plan_stages.approve(self.registry, session, "brief", shown["review"], stored="st-reopened", rest=True)
-            self.registry.present(str(self.root))
-            delivered = contributions_hooks.build_context(session_id="st-reopened")["context"]
-            self.assertIn(workflow.GUIDED_EDIT, delivered)
-            self.assertNotIn("Build It", delivered)
+    def test_saved_reviews_reopen_in_direct_chat_without_changing_the_pin_or_project(self):
+        self.registry.bind(self.game, "st-old", PROFILE)
+        self.registry.note_alias(PROFILE, "st-old", "rotated")
+        files = {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
+        for status in ({"held": True, "shown": "style"}, {"finishedAt": 1, "closed": True}):
+            with self.subTest(status=status):
+                stages = {"approved": ["brief"], "profile": PROFILE, "review": 4, **status}
+                with self.registry.locked():
+                    data = self.registry.load()
+                    game = data["games"][self.game]
+                    game.update(engines.snapshot(engines.ORIGINAL), mode="guided", initialPlan=True, stages=stages)
+                    game["session"]["plan"] = True
+                    self.registry.save(data)
+                before = self.registry.path.read_bytes()
+                kind, reopened = self.registry.binding_for(PROFILE, ["rotated"])
+                self.assertEqual(self.registry.path.read_bytes(), before)
+                self.assertEqual(reopened["session"]["storedId"], "st-old")
+                self.assertEqual(reopened["engineRelease"], game["engineRelease"])
+                self.assertEqual(reopened["archivedReview"], stages)
+                self.assertNotIn("stages", reopened)
+                self.assertNotIn("plan", reopened["session"])
+                self.assertEqual(reopened["mode"], "build_it")
+                note = workflow.context(kind, reopened, PROFILE, resuming=True)
+                self.assertIn("Mode: Build It", note)
+                self.assertNotIn("chromatic_plan_", note)
+                self.assertIn("Earlier review cards are inactive", workflow.restored(kind, reopened, PROFILE))
+                self.registry.bind(self.game, "st-old", PROFILE)
+                self.assertEqual(self.registry.get(self.game)["archivedReview"], stages)
+                self.assertEqual(files, {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()})
 
     def test_edit_does_not_treat_an_imported_games_notes_as_a_new_game_brief(self):
         entry = self.registry.bind(self.game, "st-edit", PROFILE)
@@ -409,10 +405,8 @@ class RpcAndContext(unittest.TestCase):
         self.assertIn('called "Lamplight"', context)
         self.assertIn("Mode: Build It", context)
         self.assertNotIn("their message is the idea", contributions_hooks.build_context(session_id="st-new")["context"])
-        self.rpc({"action": "start", "stored": "st-plan", "plan": True})
-        self.assertIn(
-            "select:true",
-            contributions_hooks.build_context(session_id="st-plan", is_first_turn=True)["context"],
-        )
+        for action in ("start", "plan", "approve"):
+            response = self.rpc({"action": action, "stored": "st-plan", "plan": True})
+            self.assertEqual(response["code"], "INVALID")
         self.assertIsNone(contributions_hooks.build_context(session_id="plain-chat"))
         self.assertIsNone(contributions_hooks.build_context())

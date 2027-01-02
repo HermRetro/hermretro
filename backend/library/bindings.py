@@ -8,10 +8,10 @@ import uuid
 from collections.abc import Set
 from pathlib import Path
 
+from ..build import modes
+from ..game import ownership, project
 from ..system import engine_api, engines, flags, paths
 from ..system.errors import CodedError
-from ..game import ownership, project
-from ..build import modes, plan_stages
 
 __all__ = [
     "creation_kind",
@@ -19,7 +19,6 @@ __all__ = [
     "initial_plan",
     "kind",
     "new_game_kind",
-    "plan_in",
     "standalone_workspace",
 ]
 
@@ -88,10 +87,7 @@ def _let_go(entry: dict, binding: dict) -> None:
 
 
 def forget_game_chats(entry: dict) -> None:
-    """A first plan still owed stays owed."""
-    session = entry.pop("session", None)
-    if isinstance(session, dict) and session.get("plan") is True:
-        entry.setdefault("initialPlan", True)
+    entry.pop("session", None)
     entry.pop("formerSessions", None)
     entry.pop("chat", None)
 
@@ -165,7 +161,7 @@ def new_game_kind(pending: dict, *, creating: str | None = None) -> str:
             raise BindingError("ENGINE_RELEASE_UNAVAILABLE", engines.RECOVERY)
         raise BindingError("ENGINE_UNKNOWN", "The saved engine does not match the project format.")
     # Only an explicit creation can refine the saved engine. Legacy bindings stay in their original format.
-    if creating and pending.get("mode") in (modes.BUILD, modes.GUIDED) and "kind" in pending:
+    if creating and pending.get("mode") == modes.BUILD and "kind" in pending:
         return engines.for_creation(chosen, creating) or chosen
     return chosen
 
@@ -177,6 +173,22 @@ def _reserve_source(record: dict) -> None:
         # A broker can outlive the gateway and have a different default games directory.
         root = paths.games_dir().resolve() / f"ModRetro-{uuid.uuid4().hex}"
         record["sourceWorkspace"] = str(root / "src")
+
+
+def turn_binding(registry, profile: str | None, session_id: str):
+    """Reserve a standalone C workspace on the first direct turn of a former review chat."""
+    kind, bound = registry.binding_for(profile, [session_id])
+    if kind != "pending" or "archivedReview" not in bound or "sourceWorkspace" in bound:
+        return kind, bound
+    if bound.get("mode") != modes.BUILD or not engines.of(engines.recorded(bound)).standalone:
+        return kind, bound
+    with registry.locked():
+        data = registry.load()
+        kind, current = matched_record(data, profile, frozenset({session_id}))
+        if kind == "pending" and current == bound:
+            _reserve_source(current)
+            registry.save(data)
+        return kind, current
 
 
 def standalone_workspace(record: dict | None) -> Path | None:
@@ -235,25 +247,20 @@ def build_start(
             if engine_release is not None and engine_release != existing.get("engineRelease"):
                 raise BindingError("ENGINE_MISMATCH", engines.REFUSAL)
             return existing
-        if plan is not None and type(plan) is not bool:
+        if plan is not None and plan is not False:
             raise BindingError("INVALID", "Choose a valid game mode.")
         kept = kept_record(data, profile, {stored})
         selection = _start_engine(kept, kind, engine_release)
-        release = engines.release_for(selection)
-        if plan and release and release.adapter == engine_api.PORTABLE:
-            raise BindingError("INVALID", "This engine does not support Guided mode.")
         record = {
-            "mode": modes.selected(plan is True),
+            "mode": modes.BUILD,
             "storedId": stored,
             "profile": profile,
             "createdAt": time.time(),
             "name": _pending_name(name),
-            "plan": plan is True,
+            "plan": False,
             **selection,
         }
         _reserve_source(record)
-        if plan is True:
-            plan_stages.begin(record, profile)
         data["pending"][stored] = record
         _keep_newest(data["pending"], max_pending)  # an abandoned New Game should not linger forever
         registry.save(data)
@@ -357,10 +364,6 @@ def bind(registry, identifier: str, stored: str, profile: str | None, *, replace
         entry["session"] = {"storedId": stored, "profile": profile, "createdAt": time.time(), "aliases": []}
         if kind == "pending":
             _adopt(entry, other)
-        elif isinstance(current, dict) and current.get("plan") is True:
-            entry.setdefault("initialPlan", True)
-        if entry.get("initialPlan") is True:
-            entry["session"]["plan"] = True
         elif kind != "pending" and entry.get("initialPlan") is None:
             entry["session"]["edit"] = True
         mode = modes.recorded(entry, profile)
@@ -391,8 +394,6 @@ def unbind(registry, identifier: str, stored: str, profile: str | None) -> bool:
             raise BindingError("OTHER_PROFILE", "This game's conversation lives in another Hermes profile.")
         if not _session_matches(current, profile, {stored}):
             return False
-        if current.get("plan") is True:
-            entry.setdefault("initialPlan", True)
         _let_go(entry, current)
         del entry["session"]
         registry.save(data)
@@ -436,8 +437,9 @@ def _adopt(entry: dict, record: dict, created: str | None = None) -> None:
         raise BindingError("INVALID_MODE", modes.INVALID)
     _claim_engine(entry, record, created)
     entry["mode"] = mode
-    entry.setdefault("initialPlan", mode == modes.GUIDED)
-    plan_stages.carry(entry, record)
+    entry.setdefault("initialPlan", False)
+    if "archivedReview" in record:
+        entry.setdefault("archivedReview", record["archivedReview"])
     if modes.recorded(entry, record.get("profile")) != mode:
         raise BindingError("INVALID_MODE", modes.INVALID)
 
@@ -450,8 +452,6 @@ def _claim_new(data: dict, entry: dict, record: dict, created: str | None = None
         "createdAt": time.time(),
         "aliases": record.get("aliases", []),
     }
-    if entry["initialPlan"] is True:
-        entry["session"]["plan"] = True
     _chat_follows_session(entry)
     data["pending"].pop(record["storedId"], None)
 
@@ -492,7 +492,7 @@ def claim_in(
 def forget_chats(registry, kept: set[str] | None = None) -> None:
     """Games let go of conversations that are gone (the factory reset deleted the studio's chats): a Build
     session, a chat link, a New Game conversation not yet claimed and a chat's kept kind, unless named in ``kept``
-    (the session ids still there; None: none are). A first plan still owed stays owed."""
+    (the session ids still there; None: none are)."""
     if not registry.path.exists():
         return
     kept = kept or set()
@@ -503,8 +503,6 @@ def forget_chats(registry, kept: set[str] | None = None) -> None:
                 continue
             session, chat = entry.get("session"), entry.get("chat")
             if isinstance(session, dict) and not ({session.get("storedId"), *session_aliases(session)} & kept):
-                if session.get("plan") is True:
-                    entry.setdefault("initialPlan", True)
                 del entry["session"]
             if isinstance(chat, dict) and not ({chat.get("sessionId"), chat.get("conversationId")} & kept):
                 del entry["chat"]
@@ -548,14 +546,6 @@ def _aliased(binding: dict, ids) -> bool:
     return bool(added)
 
 
-def plan_in(profile: str | None, *, game: str | None = None, ids=()):
-    def find(data: dict):
-        bound = data["games"].get(game) if game else _binding_in(data, profile, set(ids))[2]
-        return bound if bound and modes.recorded(bound, profile) == modes.GUIDED else None
-
-    return find
-
-
 def _binding_in(data: dict, profile: str | None, wanted: Set[str]) -> tuple[str | None, str | None, dict | None]:
     for identifier, entry in data["games"].items():
         if (
@@ -578,7 +568,6 @@ def pending(registry, profile: str | None = None, *, snapshot: dict | None = Non
             "name": _pending_name(r.get("name")),
             "createdAt": project.timestamp(r.get("createdAt"), None),
             "profile": r.get("profile"),
-            "stages": plan_stages.public(r) if modes.recorded(r, r.get("profile")) == modes.GUIDED else None,
         }
         for r in data["pending"].values()
         if isinstance(r, dict)

@@ -11,13 +11,12 @@ import { AnnotateBar, AnnotatePanel } from './annotate-panel.js'
 import { sendMarks, useAnnotate } from './annotate.js'
 import { ControlBar } from './control-bar.js'
 import { playtestRecord } from './playtest-records.js'
-import { levelReport, playtestChecks, playtestKey } from './use-playtest.js'
+import { playtestChecks, playtestKey } from './use-playtest.js'
 import { PlaytestPanel } from './playtest-panel.jsx'
-import { Pin, PinEditor } from './pin-editor.jsx'
+import { PinEditor } from './pin-editor.jsx'
 import { PcControls } from './pc-controls.jsx'
 import { askAboutMoment } from './report-flow.js'
 import { playerSize } from '#shared/player/scale.js'
-import { PlanView } from '#pages/build/plan/plan-view.js'
 
 function usePopupSize(view, scale, panel, full) {
   const measure = () => ({ width: window.innerWidth - 40, height: window.innerHeight - 40 })
@@ -112,26 +111,19 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     }
   }, [frameId, requestsAllowed])
 
-  const [pinned, setPinned] = useState(null)
   const [mark, setMark] = useState(null)
   const pin = mark && mark.frame === frameId && live ? mark : null
-  const bridge = usePlayerBridge({ ctx, gameId: game?.id, frameKey: frameId, frameRef, scopeRef: rootRef, visible: live && !pin && !pinned })
+  const bridge = usePlayerBridge({ ctx, gameId: game?.id, frameKey: frameId, frameRef, scopeRef: rootRef, visible: live && !pin })
   const annotate = useAnnotate(bridge)
-  const { aside, guided, session } = useContext(PlanView)
-  if (guided) {
-    report = levelReport(session.cards.level) ?? report
-    if (build?.n) note = 'Build ' + String(build.n).padStart(2, '0')
-  }
   const record = playtestRecord(ctx, game, build, stored, player.data)
   const { items, pending } = playtestChecks(ctx, record, report)
   const hasChecks = pending.length > 0
-  const [panelOpen, setPanelOpen] = useState(() => !aside && prefs.panel && hasChecks)
+  const [panelOpen, setPanelOpen] = useState(() => prefs.panel && hasChecks)
   const [sending, setSending] = useState(false)
   const testing = Boolean(player.data?.url && live && panelOpen && !pin && !annotate.active)
   const full = useFullScreen(screenRef)
-  const beside = Boolean(aside) && !annotate.active && !panelOpen
   const portable = Boolean(player.data?.player)
-  const { size, narrow, rail, width } = usePopupSize(portable ? 'screen' : prefs.view, prefs.scale, testing || beside || annotate.active, full)
+  const { size, narrow, rail, width } = usePopupSize(portable ? 'screen' : prefs.view, prefs.scale, testing || annotate.active, full)
   const sessionKey = playtestKey(target, game.id, stored, build?.n, record.identity)
   const chosenPanel = useRef(prefs.panel)
 
@@ -246,14 +238,14 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   }
   const done = () => handoff(options => sendMarks({ ...options, build: build?.n ?? null, notes: annotate.notes }))
 
-  const controls = game.card?.controls ?? (guided ? Object.fromEntries((session.cards.brief?.controls ?? []).map(c => [c.button, c.action])) : null)
+  const controls = game.card?.controls
   const keys = !annotate.active ? jsx(PcControls, {
     controls, bindings: bridge.frame.buttons, frameRef,
-    active: ready && !pin && !pinned && !bridge.frame.paused
+    active: ready && !pin && !bridge.frame.paused
   }, frameKey) : null
 
   const feedback = player.data?.url && jsx(PlaytestPanel, {
-    bridge, guided, onPinned: setPinned, build: build?.n, canUseBackend, ctx, enabled: requestsAllowed && ready, frameRef,
+    bridge, build: build?.n, canUseBackend, ctx, enabled: requestsAllowed && ready, frameRef,
     game, onSend, open: panelOpen, ready, record, items, pending, sessionKey, setOpen: setPanelOpen,
     onPin: capture => setMark({ ...capture, frame: frameId })
   }, sessionKey)
@@ -267,7 +259,6 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
         game,
         image,
         note,
-        guided,
         modes: live && hasChecks && !pin,
         panelOpen,
         setPanelOpen,
@@ -301,10 +292,6 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
               style: { width: `${size.width}px`, height: `${size.height}px` },
               children: [
                 jsx(PlayerStage, { ctx, frameKey: frameId, frameRef: setFrame, game, onLoad, player, query, ready, retryFrame, visible: true }, 'game'),
-                guided && pinned && testing ? jsxs('div', {
-                  className: 'cs-pt-frozen',
-                  children: [jsx('img', { src: pinned.image, alt: 'Pinned frame' }), jsx(Pin, { point: pinned.pin })]
-                }, 'pinned') : null
               ]
             })
           }),
@@ -331,7 +318,6 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
         className: 'cs-ip-body',
         children: [
           jsxs('div', { className: 'cs-ip-game', tabIndex: -1, children: [stage, keys] }),
-          beside ? jsx('div', { className: 'cs-ip-aside', children: aside }) : null,
           annotate.active ? jsx(AnnotatePanel, { annotate, layout: narrow ? 'tabs' : 'side' }) : null,
           jsx('div', { className: 'cs-ip-feedback', hidden: Boolean(pin || annotate.active || !live), children: feedback })
         ]

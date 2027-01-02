@@ -41,22 +41,17 @@ export const INLINE_PLAYER_CSS = `
 .cs-ip-body { display: flex; }
 .cs-ip.testing:not(.narrow) .cs-ip-body { min-height: min(510px, 100dvh - 130px); }
 .cs-ip-game { display: flex; flex: 1; flex-direction: column; min-width: 0; outline: none; }
-.cs-ip.testing .cs-ip-feedback:not([hidden]), .cs-ip-aside { background: var(--ui-bg-secondary); border-left: 1px solid var(--ui-stroke-tertiary); display: flex; flex: none; flex-direction: column; overflow-y: auto; width: var(--cs-ip-rail); }
+.cs-ip.testing .cs-ip-feedback:not([hidden]) { background: var(--ui-bg-secondary); border-left: 1px solid var(--ui-stroke-tertiary); display: flex; flex: none; flex-direction: column; overflow-y: auto; width: var(--cs-ip-rail); }
 .cs-ip:not(.testing,.narrow) .cs-ip-body { flex-wrap: wrap; }
 .cs-ip:not(.testing) .cs-ip-feedback:not([hidden]):not(:empty) { flex-basis: 100%; padding: 4px 12px 10px; text-align: right; }
 .cs-ip:not(.testing) .cs-ip-feedback .cs-b-link { background: var(--ui-bg-secondary); border-radius: 5px; padding: 6px 10px; }
-.cs-ip.testing:not(.narrow) .cs-ip-feedback, .cs-ip:not(.narrow) :is(.cs-ip-aside,.cs-ip-panel) { contain: size; }
-.cs-ip-aside { padding: 14px; }
+.cs-ip.testing:not(.narrow) .cs-ip-feedback, .cs-ip:not(.narrow) .cs-ip-panel { contain: size; }
 .cs-ip.narrow .cs-ip-body { flex-direction: column; }
-.cs-ip.narrow :is(.cs-ip-feedback,.cs-ip-aside) { border-left: 0; border-top: 1px solid var(--ui-stroke-tertiary); width: 100%; }
+.cs-ip.narrow .cs-ip-feedback { border-left: 0; border-top: 1px solid var(--ui-stroke-tertiary); width: 100%; }
 .cs-ip-stage { align-items: center; background: color-mix(in srgb, var(--ui-bg-editor) 70%, black); display: flex; flex: 1; flex-direction: column; justify-content: center; min-height: 200px; min-width: 0; padding: 22px 12px; }
 .cs-ip-screen { flex: none; max-width: 100%; position: relative; }
 .cs-ip-screen[data-view=screen] { border-radius: 4px; box-shadow: 0 0 0 1px color-mix(in srgb, white 8%, transparent), 0 20px 50px color-mix(in srgb, black 55%, transparent); overflow: hidden; }
 .cs-ip-screen:fullscreen { align-items: center; background: black; border-radius: 0; display: flex; height: 100%; justify-content: center; width: 100%; }
-.cs-pt-frozen {position:absolute; inset:0; z-index:1; background:var(--ui-bg-editor);}
-.cs-pt-frozen img {width:100%; height:100%; image-rendering:pixelated;}
-.cs-pt-pinned {align-self:center; margin:12px auto;}
-.cs-pt-pinned .cs-pt-thumb {display:block;width:200px;}
 .cs-ip-fit { position:relative; flex: none; max-width: 100%; }
 .cs-ip-fit > .cs-rp-stage { height: 100%; width: 100%; }
 .cs-ip-panel { background: var(--ui-bg-secondary); border-left: 1px solid var(--ui-stroke-tertiary); display: flex; flex: none; flex-direction: column; gap: 4px; font-size: 12.5px; overflow-y: auto; padding: 12px 14px; width: var(--cs-ip-rail); }
@@ -83,6 +78,17 @@ export const INLINE_PLAYER_CSS = `
 `
 
 export const PLAYTEST_CSS = `
+.cs-b-pm-eyebrow { color: var(--ui-text-tertiary); font: 700 10px/1 ${MONO}; letter-spacing: .14em; text-transform: uppercase; }
+.cs-b-pm-card { background: var(--ui-bg-secondary); box-shadow: inset 0 0 0 1px var(--ui-stroke-secondary); display: flex; flex-direction: column; font-size: 13.5px; gap: 12px; padding: 14px 16px; position: relative; }
+.cs-b-pm-row { align-items: center; display: flex; gap: 8px; }
+.cs-b-pm-btn { appearance: none; background: transparent; border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--ui-stroke-secondary); color: var(--ui-text-primary); cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1; padding: 8px 13px; }
+.cs-b-pm-btn.go { background: var(--ui-accent); box-shadow: none; color: var(--ui-bg-editor); }
+.cs-b-pm-btn:disabled { cursor: default; opacity: .45; }
+.cs-b-pm-ready { align-items: center; border-radius: 5px; flex-flow: row wrap; gap: 16px; padding: 12px 18px 12px 12px; width: 100%; }
+.cs-b-pm-ready > .cs-grow { display: grid; flex: 1 1 160px; gap: 8px; overflow-wrap: anywhere; }
+.cs-b-pm-ready .cs-b-pm-row { flex-wrap: wrap; margin-left: auto; }
+.cs-b-pm-ready .cs-b-pc-go { align-items: center; border-radius: 5px; display: inline-flex; gap: 7px; padding: 10px 16px; }
+.cs-b-pm-ready .cs-cart { flex: none; pointer-events: none; width: 80px; }
 .cs-pc { align-items: center; border-top: 1px solid var(--ui-stroke-tertiary); display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: center; max-height: 180px; min-height: 54px; overflow-y: auto; padding: 10px 12px; }
 .cs-pc-heading { align-items: center; display: flex; gap: 6px; }
 .cs-pc-heading b { font: 400 18px/1.2 ${DISPLAY}; letter-spacing: .03em; text-transform: uppercase; }

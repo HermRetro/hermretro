@@ -5,12 +5,14 @@ from pathlib import Path
 from stat import S_ISREG
 from typing import NamedTuple
 
-from ..system import paths
+from ..build import modes, pipeline
+from ..device import device_records, flash_rules
 from ..game import (
     build_output,
     direct_play,
     freshness,
     game_card,
+    game_cover,
     layout,
     layout_check,
     ownership,
@@ -18,13 +20,11 @@ from ..game import (
     portable_build,
     project,
     release,
-    game_cover,
     shelf_reads,
     thumbnails,
 )
-from ..device import device_records, flash_rules
 from ..install import install_build, install_previous, install_updates
-from ..build import modes, pipeline, plan_stages
+from ..system import paths
 
 # A failed build's error, as recorded in lastBuild and answered by the games RPC.
 ERROR_CHARS = 240
@@ -151,7 +151,6 @@ def game_details(entry: dict, identifier: str, root: Path, artifacts: dict, stat
         "flash": None if state == "unchecked" else flash_rules.advisory(root, state, artifacts, entry.get("lastBuild")),
         "chat": chat if isinstance(chat, dict) else None,
         "session": public_session(entry.get("session")),
-        "stages": plan_stages.public(entry),
     }
 
 

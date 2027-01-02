@@ -11,7 +11,6 @@ from .components.recipes import mechanic_hint
 from .file_guard import patch_context, project_patch
 from .games import Registry, reset_places
 from .shelf import public_session
-from .source_files import read as read_source, remove as remove_source, write as write_source
 
 __all__ = [
     "Access",
@@ -29,10 +28,7 @@ __all__ = [
     "engine_access",
     "compatible_engine",
     "public_session",
-    "read_source",
-    "remove_source",
     "reset_places",
-    "write_source",
 ]
 
 # What the library tells other features (backend/system/events.py); payloads are keyword arguments.

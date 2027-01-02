@@ -277,14 +277,8 @@ class Components(unittest.TestCase):
             self.call("search", chat=chat, ok=False)
             self.call("add", chat=chat, names=["input"], ok=False)
 
-    def test_refused_mutations_and_linked_storage_never_publish(self):
+    def test_linked_storage_can_never_publish(self):
         self.call("add", names=["input"])
-        with patch.object(component_tools.plan_stages, "refusal", return_value="waiting"):
-            self.call("add", names=["body"], ok=False)
-            self.call("remove", name="input", ok=False)
-            self.call("save", name="copy", files=["src/input.h"], description="header", ok=False)
-        self.assertFalse((self.source / "body.c").exists())
-        self.assertTrue((self.source / "input.h").exists())
         self.local.parent.mkdir(exist_ok=True, parents=True)
         self.local.symlink_to(self.source, target_is_directory=True)
         self.call("save", name="copy", files=["src/input.h"], description="header", ok=False)

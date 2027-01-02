@@ -6,7 +6,7 @@ from backend.hermes import host
 from backend.system import paths
 from backend.history import snapshots
 from backend.game import layout_check
-from backend.build import plan_checks
+from backend.build import finish_run, plan_checks, playtest, playtest_run
 from tests.acceptance.fixture import BrokerClient, structured
 from tests.acceptance.art import coin
 from tests.acceptance.audio import wav
@@ -32,18 +32,6 @@ PLAN = """# Test plan
 # Frames from power-on before the route starts, as the route was measured (emulator_run's default, given so the route
 # does not move with it).
 BOOT_FRAMES = 120
-# The build report of the rebuild, as the agent gives it.
-CARD = {
-    "title": "Golden Path",
-    "summary": "A door that leads to the goal scene.",
-    "changes": [{"kind": "added", "text": "The door and the goal scene.", "asset": "assets/sprites/door.png"}],
-    "tested": ["Walked into the door from power-on."],
-    "checks": [
-        {"id": "T1", "text": "Walking into the door shows the goal scene.", "result": "passed"},
-        {"id": "F1", "text": "Played from power-on to the goal scene.", "result": "passed"},
-    ],
-    "difficulty": "Under a second of walking right; nothing to tune.",
-}
 # The user's request to see the game before its checks pass (chromatic_present_game's unfinished).
 UNFINISHED = "Show me the door now."
 # Walk right from the start tile into the door two tiles away, then wait out the fade into the goal scene.
@@ -69,14 +57,14 @@ def exercise_game(suite, studio, root):
         author(suite, studio, root, sprite, song, chime)
         first = build(suite, studio, root)
         played = play(suite, studio, first)
-        bind_plan(suite, studio, first, played)
+        bind_plan(suite, root, first, played)
         with BrokerClient(broker) as client:
             finish = replay_on_rebuild(suite, studio, client, root, first, played)
-            check_audio(suite, studio, client)
-        present_unfinished(suite, studio, root, finish)
-        replay_plan(suite, studio, root)
+            check_audio(suite, studio, client, root)
+        present_unfinished(suite, studio, root)
+        replay_plan(suite, root)
         present(suite, studio, root)
-        report(suite, studio, root, played, finish)
+        verify_finish(suite, root, played, finish)
     except Stopped:
         pass
     finally:
@@ -86,7 +74,7 @@ def exercise_game(suite, studio, root):
 
 @step(
     "GP1",
-    "Golden path, create: the player chooses a real sprite in the selected project, with the chat linked",
+    "Golden path, create: direct chat selects one project and links the conversation",
 )
 def create(check, studio, root):
     def build(action, **params):
@@ -95,7 +83,7 @@ def create(check, studio, root):
             raise ToolFailure("build", answer.get("code"), answer)
         return answer
 
-    build("start", plan=True)
+    build("start")
     studio.first_turn("gbstudio")
     made = studio.engine(
         "chromatic_project_create_blank",
@@ -111,40 +99,19 @@ def create(check, studio, root):
         raise ToolFailure("chromatic_project_create_blank", "NO_PROJECT", made)
     (root / "art").mkdir(exist_ok=True)
     (root / "art" / "door.png").write_bytes(encode_png(16, 16, coin))
-    asked = studio.call(
-        "chromatic_plan_ask",
-        {
-            "topics": ["Art direction"],
-            "questions": ["Which style marks the exit?"],
-            "bases": ["art/door.png"],
-            "choices": [["Forest|Green glass|=", "Dusk|Amber glow|310,b52,fea"]],
-        },
-    )
-    plan = build("plan")["plan"]
-    if not asked.get("ok") or not plan["live"] or not plan["choices"][0][0].get("image"):
-        raise ToolFailure("chromatic_plan_ask", "NO_ART", asked)
-    picked = build("answer", review=plan["review"], answers=[0])
-    build("preferences", review=picked["stages"]["review"], skip=[], finish=True)
     (root / plan_checks.PLAN_FILE).parent.mkdir(parents=True, exist_ok=True)
     (root / plan_checks.PLAN_FILE).write_text(PLAN)  # the agent's own file write, as game-planning has it
     entry = host.registry().get(game.game_id(root)) or {}
-    stages = entry.get("stages") or {}
     plan = plan_checks.read_plan(root)
     check(
         not made.get("isError")
         and studio.engine("chromatic_session_status").get("projectRoot") == str(root)
         and layout_check.check(root)["ok"]
-        and entry.get("mode") == "guided"
-        and stages.get("approved") == []
-        and len(list((root / "art/guided").glob("*.png"))) == 1
-        and stages.get("finish") is True
-        and not stages.get("delegated")
-        and "Forest" in (root / "docs/game/GAME-DESIGN.md").read_text()
+        and entry.get("mode") == "build_it"
+        and "stages" not in entry
         and (entry.get("chat") or {}).get("conversationId") == CHAT["conversation_id"]
         and plan is not None
         and plan.checks == ["T1", "F1"],
-        approved=stages.get("approved"),
-        delegated=stages.get("delegated"),
         made=made.get("error") or made.get("projectRoot"),
         chat=entry.get("chat"),
     )
@@ -152,7 +119,7 @@ def create(check, studio, root):
 
 @step("GP2", "Golden path, art: a drawn sprite imports with its default palette slot")
 def import_art(check, studio, root):
-    sprite = next((root / "art/guided").glob("*.png"))
+    sprite = root / "art" / "door.png"
     imported = studio.engine(
         "chromatic_asset_import",
         {
@@ -332,33 +299,33 @@ def scene_name(debugged: dict):
     return (debugged.get("scene") or {}).get("name")
 
 
-@step(
-    "GP11",
-    "Golden path, bind: the test plan's checks are bound to the run as it passed, and chromatic_playtest replays them "
-    "on its ROM: both pass",
-)
-def bind_plan(check, studio, rom, played):
-    """T1 (the walk into the goal scene, every frame as recorded) and F1 (the whole run, stopped as passed) bound to
-    the one recorded run, then replayed on the ROM it played."""
-    bound = [
-        studio.call("chromatic_playtest", {"action": "bind", "check": check_id, "recording": played["recording"]})
-        for check_id in ("T1", "F1")
-    ]
-    ran = studio.call("chromatic_playtest")
+def run_checks(root, recording=None):
+    """Exercise stored checks through the broker without adding extra tools to native chat."""
+    owner = {"profile": host.profile_identity(), "conversation_id": CHAT["conversation_id"]}
+    with BrokerClient(paths.runtime_dir()) as client:
+
+        def call(tool, args):
+            return client.call(owner, tool, args)
+
+        if recording:
+            _, problems = playtest.bind_many(root, call, recording, [{"check": "T1"}, {"check": "F1"}])
+            if problems:
+                raise ToolFailure("bind", "INVALID_BINDING", problems)
+        answer, error = playtest_run.run(root, call, lambda result: [])
+        return answer or {"error": error}
+
+
+@step("GP11", "Golden path, bind and replay both checks against the first build")
+def bind_plan(check, root, rom, played):
+    ran = run_checks(root, played["recording"])
     check(
-        all(answer.get("ok") is True for answer in bound)
-        and (ran.get("rom") or {}).get("sha256") == rom["sha256"]
+        (ran.get("rom") or {}).get("sha256") == rom["sha256"]
         and ran.get("counts") == {"passed": 2, "sampled": 0, "failed": 0, "error": 0, "stale": 0, "unbound": 0},
-        bound=[answer.get("problems") or answer.get("bound") for answer in bound],
         ran=ran.get("error") or ran.get("counts"),
     )
 
 
-@step(
-    "GP7",
-    "Golden path, rebuild: after a fix that changes nothing on screen, the build names the checks whose results it "
-    "left on the earlier ROM, and the recorded run replays onto the new ROM frame for frame and is recorded again there",
-)
+@step("GP7", "Golden path, rebuild and replay the earlier recording on the new ROM")
 def replay_on_rebuild(check, studio, client, root, first, played):
     """A fix that changes nothing on screen (the door's name), a rebuild, and the recorded run replayed onto it:
     the replay is recorded as a run of its own, from power-on of the new ROM."""
@@ -372,7 +339,7 @@ def replay_on_rebuild(check, studio, client, root, first, played):
     check(
         not renamed.get("isError")
         and rebuilt.get("success") is True
-        and (answer.get("testPlan") or {}).get("staleResults") == ["T1", "F1"]
+        and "testPlan" not in answer
         and rom["sha256"] not in (None, first["sha256"])
         and replayed.get("romSha256") == rom["sha256"]
         and replay.get("status") == "matched"
@@ -390,13 +357,19 @@ def replay_on_rebuild(check, studio, client, root, first, played):
 
 @step(
     "GP8",
-    "Golden path, audio: at the end of the replayed run the sound hardware is on and playing the song, and the "
-    "run is stopped as passed",
+    "Golden path, audio: the door route plays the song with sound emulation enabled",
 )
-def check_audio(check, studio, client):
-    """The song the start scene began still plays where the run ends; then the replayed run is stopped as passed."""
-    audio = worker(client, "emulator_audio", {})
+def check_audio(check, studio, client, root):
+    # Direct ModRetro recordings omit sound emulation. Stop the replay before booting an audio session.
     stopped = studio.engine("chromatic_emulator_recording", {"action": "stop", "outcome": "passed"})
+    worker(
+        client,
+        "emulator_run",
+        {"romPath": str(root / game.project.canonical_rom(root)), "restart": True, "initialFrames": BOOT_FRAMES},
+    )
+    for step_input in ROUTE:
+        worker(client, "emulator_step", step_input)
+    audio = worker(client, "emulator_audio", {})
     active = [channel.get("channel") for channel in audio.get("channels") or [] if channel.get("active")]
     check(
         audio.get("power") is True
@@ -411,10 +384,9 @@ def check_audio(check, studio, client):
 
 @step(
     "GP12",
-    "Golden path, gates: with the game card filled in, presenting and reporting the rebuild wait until its checks "
-    "pass on it, naming them; the user's request to see it as it is shows it unfinished, and the library keeps that",
+    "Golden path, direct chat can present an unfinished game without a review",
 )
-def present_unfinished(check, studio, root, finish):
+def present_unfinished(check, studio, root):
     (root / "art" / "cover.png").write_bytes(encode_png(160, 144, cover))
     card = studio.call(
         "chromatic_game_info",
@@ -426,33 +398,24 @@ def present_unfinished(check, studio, root, finish):
             "cover": "art/cover.png",
         },
     )
-    held = studio.call("chromatic_present_game", {"note": "Walk right."})
-    unreported = studio.call("chromatic_build_report", {**CARD, "finishRun": finish})
     shown = studio.call("chromatic_present_game", {"note": "Walk right.", "unfinished": UNFINISHED})
     entry = host.registry().get(game.game_id(root)) or {}
     check(
         card.get("ok") is True
-        and held.get("code") == unreported.get("code") == "PLAYTEST_FIRST"
-        and "T1, F1 have no result on this ROM." in held.get("error", "")
-        and "T1 has no result on this ROM." in unreported.get("error", "")  # F1 shown by the report's finish run
-        and "chromatic_playtest {}" in held.get("nextStep", "")
         and (shown.get("unfinished") or {}).get("request") == UNFINISHED
-        and (shown.get("unfinished") or {}).get("notVerified") == ["T1, F1 have no result on this ROM."]
         and (entry.get("presented") or {}).get("unfinished") == shown.get("unfinished")
         and (entry.get("presented") or {}).get("note") == "Walk right.",
         card=card.get("problems") or card.get("missing") or card.get("error"),
-        held=held.get("error"),
-        unreported=unreported.get("error"),
         shown=shown.get("error") or shown.get("unfinished"),
     )
 
 
 @step(
     "GP13",
-    "Golden path, replay the plan: chromatic_playtest replays the bound checks on the rebuild, and both pass",
+    "Golden path, replay both saved checks on the rebuild",
 )
-def replay_plan(check, studio, root):
-    ran = studio.call("chromatic_playtest")
+def replay_plan(check, root):
+    ran = run_checks(root)
     check(
         (ran.get("rom") or {}).get("sha256") == game.file_sha256(root / game.project.canonical_rom(root))
         and ran.get("counts") == {"passed": 2, "sampled": 0, "failed": 0, "error": 0, "stale": 0, "unbound": 0},
@@ -482,27 +445,15 @@ def cover(x, y):
     return [(24, 40, 80, 255), (240, 200, 80, 255), (120, 200, 120, 255)][(x // 16 + y // 16) % 3]
 
 
-@step(
-    "GP10",
-    "Golden path, report: the build report takes the replay on this ROM as its finish run, with every check of "
-    "the test plan, and refuses the run recorded on the earlier ROM",
-)
-def report(check, studio, root, played, finish):
-    """The report names the replay's recording as its finish run; the first run, made on the earlier ROM, is no
-    finish run of this build."""
-    earlier = studio.call("chromatic_build_report", {**CARD, "finishRun": played["recording"]})
-    reported = studio.call("chromatic_build_report", {**CARD, "finishRun": finish})
-    run = (reported.get("report") or {}).get("finishRun") or {}
+@step("GP10", "Golden path, only the recording on the current ROM qualifies as a finish run")
+def verify_finish(check, root, played, finish):
+    _, refused = finish_run.read_run(root, played["recording"])
+    run, why = finish_run.read_run(root, finish)
     check(
-        earlier.get("code") == "INVALID_REPORT"
-        and studio.outcomes[-2:] == [("chromatic_build_report", "error"), ("chromatic_build_report", "ok")]
-        and "another ROM" in " ".join(earlier.get("problems") or [])
-        and reported.get("ok") is True
-        and reported.get("project") == str(root)
+        "another ROM" in (refused or "")
+        and not why
         and run.get("outcome") == "passed"
-        and Path(run.get("recordingPath", "")) == Path(finish).resolve()
-        and not reported.get("warnings"),
-        earlier=earlier.get("problems"),
-        outcomes=studio.outcomes[-2:],
-        reported=reported.get("problems") or reported.get("warnings") or run,
+        and Path(run["recordingPath"]) == Path(finish).resolve(),
+        earlier=refused,
+        verified=why or run,
     )

@@ -28,14 +28,7 @@ class AssetRestore(unittest.TestCase):
         self.cover.write_bytes(data)
         os.utime(self.cover, ns=(seconds * 10**9, seconds * 10**9))
 
-    def test_guided_restore_requires_the_same_review_conversation_and_displayed_bytes(self):
-        registry = assets_versions.host.registry()
-        with registry.locked():
-            data = registry.load()
-            game = data["games"][self.key]
-            game["session"] = {"storedId": "chat"}
-            game["stages"] = {"approved": ["brief", "style"], "held": True, "shown": "art", "review": 3, "guided": True}
-            registry.save(data)
+    def test_retired_review_cannot_restore_a_version(self):
         self.write(PNG_A, 1000)
         original = self.asset(self.params)
         self.write(PNG_B, 2000)
@@ -48,17 +41,8 @@ class AssetRestore(unittest.TestCase):
             "digest": current["digest"],
         }
         params = {**self.params, "version": original["versionId"], "guided": guard}
-        for change in ({"stored": "other"}, {"review": 2}, {"game": "other"}, {"current": "1"}):
-            result = self.restore({**params, "guided": {**guard, **change}})
-            self.assertEqual(result.get("code"), "CONFLICT", result)
-            self.assertEqual(self.cover.read_bytes(), PNG_B)
-        self.write(PNG_A + b"edited", 2000)
         self.assertEqual(self.restore(params)["code"], "CONFLICT")
-        self.assertEqual(self.cover.read_bytes(), PNG_A + b"edited")
-        self.write(PNG_B, 2000)
-        result = self.restore(params)
-        self.assertTrue(result["ok"], result)
-        self.assertEqual(self.cover.read_bytes(), PNG_A)
+        self.assertEqual(self.cover.read_bytes(), PNG_B)
 
     def test_a_read_only_lock_directory_only_disables_history(self):
         self.write(PNG_A, 1000)

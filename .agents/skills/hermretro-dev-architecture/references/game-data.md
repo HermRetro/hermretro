@@ -253,7 +253,6 @@ One entry of the `games` RPC's `games[]` (`describe` in `backend/library/shelf.p
 | card | `game_card.public()` (`backend/game/game_card.py`), or null without `game.json`: `title`, `tagline`, `description`, `about` (text or null), `genres`, `tags` (lists of text), `controls` (`{ button: what it does }`, `{}` when none), `license` (one of `licence.LICENSES`, or null when the card names none or not one of those), `complete`, `missing` (the fields still needed for publication), `hasCover`, `coverForBuild` (the ROM sha the cover was set for, or null) |
 | chat | `{ sessionId, title, conversationId, profile, thisProfile }` of the chat working on it (the last to select it), or null |
 | session | The Build conversation bound to it: `{ storedId, createdAt, thisProfile, profileName, exists }`, or null |
-| stages | The [Guided session](build-workflow.md) from `plan_stages.public` has `{ all, guided, continuous, delegated, finish, approved, shown, review, questions, building }`. With `continuous`, `all` lists available review kinds, `shown` identifies the open card, `questions` lists pending questions and `building` means no decision blocks progress. The session survives delivery. Other games return null. |
 
 The Build page's rail gets the same objects (`shell.gameList`, `page/app/studio-page.js`), with `title` replaced by
 `displayTitle`, `session` null once the page released it, and `buildSession` (the bound stored session id) added

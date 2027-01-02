@@ -157,8 +157,8 @@ class Standalone(BrokerCase):
         self.assertEqual(self.access("first"), self.access("later"))
 
     def test_no_new_file_grant_for_other_modes(self):
-        for engine, guided in ((engines.MODRETRO, True), (engines.HERMRETRO, False), (engines.SCRATCH, False)):
-            self.registry.build_start(engine, self.profile, plan=guided, kind=lambda engine=engine: engine)
+        for engine in (engines.HERMRETRO, engines.SCRATCH):
+            self.registry.build_start(engine, self.profile, kind=lambda engine=engine: engine)
             self.assertIsNone(self.access(engine).workspace)
             with self.assertRaises(Denied):
                 self.build(engine, sourcePath="main.c")

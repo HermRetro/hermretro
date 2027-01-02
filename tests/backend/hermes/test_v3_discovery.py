@@ -129,7 +129,7 @@ class Discovery(unittest.TestCase):
         shown = "chromatic_rom_build"
         hidden = "chromatic_emulator_debug"
         original = {"names": [shown, hidden, "terminal"]}
-        for mode in (modes.GUIDED, modes.UNATTENDED, modes.BUILD):
+        for mode in (modes.UNATTENDED, modes.BUILD):
             policy = Access(engines.HERMRETRO_V3, mode=mode)
             with self.subTest(mode=mode), patch.object(scope, "current", return_value=policy):
                 sent = catalog.describe_request(original, "chat", None, {})

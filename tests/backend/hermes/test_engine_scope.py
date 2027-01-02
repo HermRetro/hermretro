@@ -482,20 +482,11 @@ class EngineScope(unittest.TestCase):
         self.assertEqual(template["enum"], ["starter", "c"])
 
     def test_cover_review_and_recording_paths_are_owned_by_the_chat(self):
-        # Both chats can review images. Ownership still restricts the paths.
-        with self.games.locked():
-            data = self.games.load()
-            for game in data["games"].values():
-                game.update(mode="guided", initialPlan=True, stages={"approved": ["brief"]})
-            self.games.save(data)
         cover = self.custom / "cover.png"
         cover.write_bytes(b"picture")
         for chat in ("three", "two"):
             allowed = chat == "three"
             self.assertEqual(self.allowed(chat, "chromatic_game_info", cover=cover.as_uri()), allowed)
-            for group in ("options", "title", "cover"):
-                pictures = {group: [{"image": f"MEDIA:{cover}"}]}
-                self.assertEqual(self.allowed(chat, "chromatic_plan_review", **pictures), allowed)
         folder = self.custom / "artifacts" / "record"
         folder.mkdir(parents=True)
         self.assertTrue(self.allowed("three", "chromatic_emulator_replay", recordingPath=str(folder)))
@@ -748,7 +739,7 @@ class EngineScope(unittest.TestCase):
             return json.loads(reply)["tools"]
 
         for engine in engines.PROFILES:
-            for mode, wanted in ((modes.BUILD, names), (modes.GUIDED, names[:11])):
+            for mode, wanted in ((modes.BUILD, names), (modes.UNATTENDED, names)):
                 policy = catalog.Access(engine, mode=mode)
                 with self.subTest(engine=engine, mode=mode), patch.object(scope, "current", return_value=policy):
                     tools = lookup(wanted)

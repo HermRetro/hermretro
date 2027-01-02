@@ -64,8 +64,6 @@ class Iterations(unittest.TestCase):
         (self.root / "src/main.c").write_text("void main(void) { for (;;) {} }")
         self.assertIn("No current build", self.notice(50, max_turns=100))
         self.assertIn("No current build", workflow.context("game", self.game, host.profile_identity()))
-        with patch.object(iteration.build.plan_stages, "open_stage", return_value="brief"):
-            self.assertIsNone(self.notice(50, max_turns=100))
         host.on_subagent_start(child_session_id="child", parent_session_id="chat")
         self.addCleanup(host.on_subagent_stop, "child")
         self.assertIsNone(self.notice(90, session="child", max_turns=100))

@@ -11,7 +11,6 @@ from backend.broker.broker import Denied
 from backend.broker.lane import canonical_hash
 from backend.hermes import host
 from backend.build.gateway import build_rpcs
-from backend.build import modes
 from backend.game.project import game_kind
 from backend.system import engines, paths
 from backend.system import flags as experiments
@@ -144,28 +143,13 @@ class NewGameKind(BrokerCase):
         self.assertEqual(denied.exception.code, "ENGINE_MISMATCH")
         self.assertFalse(self.engines)
 
-    def test_guided_sequence_arrives_once_in_order_without_the_single_hold_default(self):
+    def test_direct_chat_rejects_retired_input_sequences(self):
         chat = self.start(False, engine=engines.MODRETRO)
         self.assertTrue(self.create(chat, CREATORS["gbstudio"][1])["ok"])
         request = {"conversation": chat, "tool": "emulator_step", "origin": {"studio": True}}
         route = {"inputs": "select:4 -:120 a:4 left:4 a:4 down:4 a:4 right:4 a:4 -:420"}
         with self.assertRaises(Denied):
             self.broker.call({**request, "arguments": route})
-        game = self.binding(chat)[1]
-        policy = library.Access(engines.MODRETRO, root=Path(game["projectRoot"]), mode=modes.GUIDED)
-        with mock.patch.object(library, "engine_access", return_value=policy):
-            start = self.worker_calls()
-            for extras in ({"sampleCount": 2}, {"inputs": []}, {"routePath": "scratch/check.json"}):
-                with self.assertRaises(Denied):
-                    self.broker.call({**request, "arguments": {**route, **extras}})
-            self.assertEqual(self.worker_calls(), start)
-            self.broker.call({**request, "arguments": route})
-            self.assertEqual(self.worker_calls(), start + 1)
-            worker = self.engines[-1]
-            self.assertEqual(worker.calls[-1], ("emulator_step", {**route, "detail": "full"}))
-            self.assertTrue(worker.meta["hermretro/modretro"])
-            self.broker.call({**request, "arguments": {"buttons": [], "frames": 10}})
-            self.assertEqual(worker.calls[-1][1]["sampleCount"], 4)
 
     def test_the_worker_hears_what_the_chats_agent_lacks_and_nothing_for_the_studios_own_calls(self):
         for engine in engines.ENGINES:

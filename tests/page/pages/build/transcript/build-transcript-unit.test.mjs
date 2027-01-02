@@ -49,62 +49,50 @@ test('an identical rebuild in another chat needs the live file and matching play
 })
 
 test('provider markup is hidden across segments without changing ordinary chat or the original messages', async () => {
-  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
+  const { visibleWords } = await import('#pages/build/chat/tool-markup.js')
   const user = { kind: 'user', text: 'Explain <tool_call>.' }
   const before = { kind: 'assistant', text: '2 < 3. <｜DS', at: 12 }
-  const after = { kind: 'assistant', text: 'ML｜ calls><｜DSML｜ invoke name="chromatic_plan_review">...</｜DSML｜ calls>Done.', at: 13 }
+  const after = { kind: 'assistant', text: 'ML｜ calls><｜DSML｜ invoke name="chromatic_project_inspect">...</｜DSML｜ calls>Done.', at: 13 }
   const thought = { kind: 'thought', text: '<tool_call>{"name":"chromatic_rom_build"}</tool_call>' }
   const end = { kind: 'end', status: 'complete' }
   const items = [user, before, after, thought, end]
   assert.deepEqual(visibleWords([before]), [{ ...before, text: '2 < 3. ' }])
   assert.deepEqual(visibleWords(items), [user, { ...before, text: '2 < 3. ' }, { ...after, text: 'Done.' }, end])
   assert.equal(before.text, '2 < 3. <｜DS')
-  assert.equal(missingCard(items).automatic, false)
-  assert.equal(missingCard([user, before, after, { ...end, status: 'interrupted' }]), null)
-  assert.equal(missingCard([user, { ...thought, kind: 'assistant' }, end]), null)
-  assert.equal(missingCard([user, { ...after, text: '<tool_call>{"name":"other","note":"chromatic_plan_ask"}' }, end]), null)
 })
 
 test('recovery checks every envelope and preserves prose following a standalone invocation', async () => {
-  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
-  const end = { kind: 'end', status: 'complete' }
+  const { visibleWords } = await import('#pages/build/chat/tool-markup.js')
   const first = '<tool_call>{"name":"read_file"}</tool_call>'
-  const second = '<tool_call>{"name":"chromatic_plan_review"}</tool_call>'
+  const second = '<tool_call>{"name":"chromatic_project_inspect"}</tool_call>'
   const item = { kind: 'assistant', text: first + second }
   assert.deepEqual(visibleWords([item]), [])
-  assert.deepEqual(missingCard([item, end]), { kind: 'review', automatic: true, end })
   for (const tag of ['invoke', '｜DSML｜ invoke']) {
-    const text = first + '<' + tag + ' name="chromatic_plan_ask">...</' + tag + '>Still here.'
+    const text = first + '<' + tag + ' name="chromatic_project_create">...</' + tag + '>Still here.'
     assert.deepEqual(visibleWords([{ ...item, text }]), [{ ...item, text: 'Still here.' }])
-    assert.deepEqual(missingCard([{ ...item, text }, end]), { kind: 'questions', automatic: false, end })
   }
 })
 
-test('a mismatched terminator preserves the question and only offers manual recovery', async () => {
-  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
-  const end = { kind: 'end', status: 'complete' }
-  const call = '<tool_call>{"name":"chromatic_plan_review"}</tool_calls>'
+test('a mismatched terminator preserves the question', async () => {
+  const { visibleWords } = await import('#pages/build/chat/tool-markup.js')
+  const call = '<tool_call>{"name":"chromatic_project_inspect"}</tool_calls>'
   for (const suffix of ['', 'Which style do you prefer?']) {
     const item = { kind: 'assistant', text: call + suffix }
     assert.deepEqual(visibleWords([item]), suffix ? [{ ...item, text: suffix }] : [])
-    assert.deepEqual(missingCard([item, end]), { kind: 'review', automatic: false, end })
   }
-  const malformed = { kind:'assistant', text:'<tool_call><invoke name="chromatic_plan_review">...</tool_calls>Choose?' }
+  const malformed = { kind:'assistant', text:'<tool_call><invoke name="chromatic_project_inspect">...</tool_calls>Choose?' }
   assert.deepEqual(visibleWords([malformed]), [{ ...malformed, text:'Choose?' }])
-  assert.equal(missingCard([malformed, end]).automatic, false)
-  const nested = '<tool_calls><tool_call>{"name":"chromatic_plan_ask"}</tool_call>private</tool_calls>'
+  const nested = '<tool_calls><tool_call>{"name":"chromatic_project_create"}</tool_call>private</tool_calls>'
   assert.deepEqual(visibleWords([{ kind:'assistant', text:nested+'Done.' }]), [{ kind:'assistant', text:'Done.' }])
 })
 
-test('a malformed nested call cannot expose or consume the Guided call after it', async () => {
-  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
-  const end = { kind: 'end', status: 'complete' }
+test('a malformed nested call cannot expose or consume the tool call after it', async () => {
+  const { visibleWords } = await import('#pages/build/chat/tool-markup.js')
   const broken = '<tool_call><invoke name="read_file">...</tool_calls>'
-  const review = '<tool_call>{"name":"chromatic_plan_review"}</tool_call>'
+  const review = '<tool_call>{"name":"chromatic_project_inspect"}</tool_call>'
   for (const prefix of [broken, broken.repeat(3)]) {
     const item = { kind: 'assistant', text: prefix + 'Choose?' + review }
     assert.deepEqual(visibleWords([item]), [{ ...item, text: 'Choose?' }])
-    assert.deepEqual(missingCard([item, end]), { kind: 'review', automatic: false, end })
   }
 })
 
@@ -456,17 +444,14 @@ await (async () => {
     assert.deepEqual(items.filter(item => item.kind === 'call').map(item => item.took), [null, null, 2])
   })
 
-  test('a build made after an approval is not named after the approval', () => {
+  test('a new build keeps the first line of the direct request', () => {
     const payload = { ...deferred, tool_id: callId }
     const built = text => {
       const started = reduceChat({ items: [{ kind: 'user', text }], busy: true }, { type: 'tool.start', payload })
       return buildsFor(reduceChat(started, { type: 'tool.complete', payload: { ...payload, result: JSON.stringify({ buildRef: ref }) } }).items)[0].title
     }
 
-    assert.equal(built('Approved: cover (The leap).'), 'Build 1')
-    assert.equal(built('Approved: presentation (title #2 Noon, cover #3 Night).'), 'Build 1')
     assert.equal(built('Make the frog faster'), 'Make the frog faster')
-    assert.equal(built('Approved: style (Dusk). Skip the rest of the reviews and build the game.'), 'Build 1')
     assert.equal(built('Approved: add the dash'), 'Approved: add the dash')
     assert.equal(built('Approved: build.'), 'Approved: build.')
     assert.equal(built('Approved: cover.\nAnd make the frog faster'), 'Approved: cover.')

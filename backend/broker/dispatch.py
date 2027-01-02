@@ -104,7 +104,7 @@ def _guard_conversion(lane: Lane, access, delegated: bool, expected) -> None:
 
 
 def worker_options(access, contracts, tool, arguments):
-    """Keep ordinary calls and private Guided builds on the same authoring profile."""
+    """Apply the bound authoring profile to a worker call."""
     chosen = engines.of(access.engine)
     if not chosen.studio_metadata:
         return arguments, {}
@@ -112,9 +112,6 @@ def worker_options(access, contracts, tool, arguments):
     meta = {"hermretro/withheld": engines.withheld(access.engine, contracts)}
     if chosen.native_chat:
         meta["hermretro/modretro"] = True
-        if tool == "emulator_step" and access.guided_inputs and "inputs" in arguments:
-            # The four-sample default belongs to single holds. A sequence samples its final frame.
-            arguments.pop("sampleCount", None)
         if tool == "emulator_run" and access.visible("chromatic_playtest"):
             meta["hermretro/audio"] = True
     if chosen.runtime_version is not None and tool in (
@@ -272,7 +269,6 @@ class CallDispatcher:
     ) -> dict:
         """Keep the worker reserved through selection, the call, and any automatic player refresh."""
         from .. import game
-        from ..build import plan_activity
 
         broker = self.broker
         session_id = origin.get("session_id")
@@ -307,7 +303,7 @@ class CallDispatcher:
                 raise Denied("REVIEW_REQUIRED", reason)
             if access.workspace and source_build:
                 access, arguments = self._start_standalone(lane, access, arguments, delegated)
-            # Guided check replay is an internal operation, whether or not the agent has the tool.
+            # Check replay is an internal operation, whether or not the agent has the tool.
             replay = (
                 tool in engines.of(access.engine).studio_tools
                 and policy.get("plan_replay") is True
@@ -371,13 +367,6 @@ class CallDispatcher:
                     raise Denied("PROJECT_PATH", "Select this game before inspecting its project.")
                 arguments = {}
             arguments, meta = worker_options(access, broker.tools, tool, arguments)
-            if (
-                tool == "emulator_step"
-                and engines.of(access.engine).studio_metadata
-                and not delegated
-                and plan_activity.observes(access.stages, tool)
-            ):
-                meta["hermretro/guided"] = True
         if tool == "emulator_step":
             from .route_file import step_arguments
 
@@ -389,14 +378,6 @@ class CallDispatcher:
             arguments = scene_apply_arguments(
                 lane.selected_root, arguments, scratch if isinstance(scratch, str) else None
             )
-        if (
-            tool in ("script_edit", "scene_apply", "project_resource")
-            and access
-            and access.visible("chromatic_event_examples")
-        ):
-            from . import script_inputs
-
-            script_inputs.prepare(access, arguments)
         writes = kind == "project-write"
         if writes:
             broker.lanes.acquire_writer(lane)
@@ -516,11 +497,6 @@ class CallDispatcher:
             and (result.get("structuredContent") or {}).get("success") is not False
         )
         direct_receipt, build_sources = take_build_meta(result) if tool == "rom_build" else (None, None)
-        evidence = {}
-        if tool == "emulator_step" and isinstance(result.get("_meta"), dict):
-            evidence = result["_meta"].pop("hermretro/guided", {})
-            if not result["_meta"]:
-                del result["_meta"]
         try:
             lane.remember(
                 tool,
@@ -532,27 +508,6 @@ class CallDispatcher:
                 direct_receipt if live_player else None,
                 build_sources,
             )
-            if (
-                not delegated
-                and access
-                and not arguments.get("dryRun")
-                and not result.get("isError")
-                and plan_activity.observes(access.stages, tool)
-            ):
-                payload = result.get("structuredContent") or {}
-                if payload.get("success") is not False:
-                    observed = broker.games.observe(
-                        tool,
-                        arguments,
-                        {**payload, **evidence} if evidence else payload,
-                        False,
-                        lane_root=lane.selected_root,
-                        profile=lane.owner[0],
-                        conversation_id=lane.owner[1],
-                        sessions_seen=lane.sessions_seen,
-                    )
-                    if observed and tool == "emulator_step":
-                        payload["guidedPlaytest"] = True
         except Exception as error:  # display bookkeeping must never fail a call
             broker.trace(event="activity_record_failed", error=str(error)[:200])
         if selection_succeeded:

@@ -228,34 +228,17 @@ test('the page colour is set on the area, where the title and the frosted compos
   assert.equal(t.host.style.getPropertyValue('--cs-at-bg'), '', 'removed on stop')
 })
 
-test('the composer and the two frosted choice states are glass over the level, from the Build stylesheet', () => {
+test('the composer is glass over the level', () => {
   const t = setup()
   const style = t.doc.createElement('style')
   style.textContent = BUILD_CSS
   t.doc.head.append(style)
-  const opt = cls => {
-    const el = t.doc.createElement('button')
-    el.className = cls
-    t.form.append(el)
-    return el
-  }
-  const plain = opt('cs-b-opt'), selected = opt('cs-b-opt on')
   const css = el => t.dom.window.getComputedStyle(el)  // the cascaded rule, in the page's own order
   const bg = el => css(el).getPropertyValue('background').replace(/\s+/g, ' ').trim()
-  for (const [name, el] of [
-    ['.cs-b-new .cs-b-comp', t.doc.querySelector('.cs-b-new .cs-b-comp')],
-    ['.cs-b-opt (unselected)', plain],
-    ['.cs-b-opt.on (selected)', selected]
-  ]) {
-    assert.match(css(el).getPropertyValue('backdrop-filter'), /blur\(/, `${name} blurs the level behind it`)
-  }
+  const composer = t.doc.querySelector('.cs-b-new .cs-b-comp')
+  assert.match(css(composer).getPropertyValue('backdrop-filter'), /blur\(/)
+  assert.equal(css(composer).position, 'relative')
   assert.equal(bg(t.doc.querySelector('.cs-b-new .cs-b-comp')), 'var(--cs-at-glass)', 'the composer is see-through page colour')
-  assert.equal(bg(plain), 'var(--cs-at-glass)', 'an unselected choice is see-through page colour')
-  assert.equal(
-    bg(selected),
-    'color-mix(in srgb, var(--ui-accent) 10%, var(--cs-at-glass))',
-    'a selected choice tints the glass with the accent, not the plain form colour'
-  )
   t.stop()
 })
 
@@ -286,19 +269,5 @@ test('the header (and the game switcher\'s menu) stays above the form; the level
   const z = sel => Number(t.dom.window.getComputedStyle(t.doc.querySelector(sel)).zIndex)
   assert.ok(z('.cs-b-head') > z('.cs-b-new'), `header ${z('.cs-b-head')} over form ${z('.cs-b-new')}`)
   assert.ok(z('.cs-b-new') > z('.cs-bg'), 'the form over the level')
-  t.stop()
-})
-
-test('the composer stays above the frosted choice cards, so its model picker opens over them', () => {
-  const t = setup()
-  const style = t.doc.createElement('style')
-  style.textContent = BUILD_CSS
-  t.doc.head.append(style)
-  const opt = t.doc.createElement('button')
-  opt.className = 'cs-b-opt'
-  t.form.append(opt)
-  const css = sel => t.dom.window.getComputedStyle(t.doc.querySelector(sel))
-  assert.equal(css('.cs-b-comp').position, 'relative', 'the composer is positioned')
-  assert.ok(Number(css('.cs-b-comp').zIndex) > (Number(css('.cs-b-opt').zIndex) || 0), `composer ${css('.cs-b-comp').zIndex} over the cards ${css('.cs-b-opt').zIndex}`)
   t.stop()
 })

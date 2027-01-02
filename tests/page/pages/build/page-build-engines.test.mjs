@@ -11,8 +11,8 @@ await runScenarios([{
     const pin = { api: 1, id: 'hermretro.v3', version: '3', sha256: 'a'.repeat(64), contract: 'c'.repeat(64) }
     const original = { ...pin, id: 'modretro', sha256: 'b'.repeat(64) }
     scenario.status = answered({ ...scenario.status.data, default_engine: 'hermretro_v3', flags: ['guided'], engine_choices: [
-      { name: 'V3', pin, guided: true, attachRom: false },
-      { name: 'Original', pin: original, guided: true, attachRom: true }
+      { name: 'V3', pin, attachRom: false },
+      { name: 'Original', pin: original, attachRom: true }
     ] })
     const starts = []
     scenario.byMethod['session.create'] = info => ({ info, session_id: 'rt', stored_session_id: 'st', messages: [] })
@@ -26,17 +26,16 @@ await runScenarios([{
       engine.value = id
       engine.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
     })
-    await act(async () => field('[data-mode="build"]').click())
+    assert.ok(!field('[data-mode]'))
     assert.ok(!field('[aria-label="Attach ROM"]'))
     await select(original.sha256)
     assert.ok(field('[aria-label="Attach ROM"]'))
-    await act(async () => field('[data-mode="plan"]').click())
-    assert.ok(!field('[aria-label="Attach ROM"]'))
     await select(pin.sha256)
+    assert.ok(!field('[aria-label="Attach ROM"]'))
     await act(async () => field('.cs-b-send').click())
     await settle()
-    check('Guided starts a managed game on the selected release', () => {
-      assert.deepEqual(starts, [{ action: 'start', stored: 'st', name: null, plan: true, engineRelease: pin }])
+    check('a legacy draft starts in chat on the selected release', () => {
+      assert.deepEqual(starts, [{ action: 'start', stored: 'st', name: null, engineRelease: pin }])
     })
   }
 }, {
@@ -65,12 +64,12 @@ await runScenarios([{
     })
     scenario.status = answered({ ...status, engine_choices: choices })
     await render()
-    assert.ok(form().querySelector('.cs-b-opts'))
+    assert.ok(!form().querySelector('.cs-b-opts'))
     await act(async () => {
       engine().value = pin.sha256
       engine().dispatchEvent(new dom.window.Event('change', { bubbles: true }))
     })
-    check('installed engines disable incompatible modes and keep the idea', () => {
+    check('switching engines keeps the idea', () => {
       assert.equal(engine().value, pin.sha256)
       assert.equal(form().querySelector('textarea').value, 'Catch the stars')
       assert.ok(!form().querySelector('.cs-b-opts'))
@@ -92,7 +91,7 @@ await runScenarios([{
     await act(async () => { form().querySelector('.cs-b-send').click() })
     await settle()
     check('the New Game binding receives the exact pin before the prompt', () => {
-      assert.deepEqual(starts, [{ action: 'start', stored: 'st', name: null, plan: false, engineRelease: pin }])
+      assert.deepEqual(starts, [{ action: 'start', stored: 'st', name: null, engineRelease: pin }])
     })
   }
 }])

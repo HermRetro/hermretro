@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import io
 import json
-from pathlib import Path
 import secrets
 import shutil
 import tempfile
 import zipfile
+from dataclasses import dataclass
+from pathlib import Path
 
-from . import engine_api as api, engine_check, locks, paths, safe_io
+from . import engine_api as api
+from . import engine_check, locks, paths, safe_io
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,6 @@ class Distribution:
         return {
             "name": self.title,
             "pin": self.release.pin(),
-            "guided": True,
             "attachRom": self.release == api.ORIGINAL,
         }
 

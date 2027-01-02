@@ -284,11 +284,3 @@ def setup_root() -> Path:
 
 def toolchain_local() -> Path:
     return setup_root() / "toolchain/.local"
-
-
-def studio_engine() -> Path:
-    """The C that GB Studio builds every game with, in its ``src`` and ``include``. The copy is the one the engine
-    picks (``cliCandidates`` in engine/src/platform.js)."""
-    copies = [toolchain_local() / name for name in ("vendor/gb-studio", "apps/GB Studio.app/Contents/Resources/app")]
-    studio = next((copy for copy in copies if (copy / "out/cli/gb-studio-cli.js").exists()), copies[0])
-    return studio / "appData/engine/gbvm"

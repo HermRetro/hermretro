@@ -4,9 +4,7 @@
 
 The Build page drives an ordinary Hermes session itself instead of sending prompts to the chat:
 this game's conversation, where the game also plays, with the New Game idea box. New games use **Build it**.
-The private `guided` flag enables the **Build it** and **Guided** choices. Existing Guided sessions stay accessible
-regardless of that flag. There is no games rail (user picked mockup B to give the chat room beside
-Hermes's own sidebar): the title in the header is the game switcher. Its menu (user picked mockups
+The game title in the header opens the game switcher. Its menu (user picked mockups
 A1 + A2 + E) lists New game, Edit a game, then "Editing now": New Game conversations still being set
 up and the games that have a conversation (plus the game just picked, until its first message makes
 one), each with its screen, status (working, needs your answer, new reply) and Ctrl+1…9 (Hermes binds
@@ -53,19 +51,19 @@ menu, Escape closes the right-click menu, then the library list, then the menu. 
   (`select_bound_game`) and the result's `notice` says so. A failed attempt is not repeated for the
   same worker; a failed status sync after a good select still records the selection.
 - **Per-turn context:** a `pre_llm_call` hook tells a game's conversation which game it is, and a New
-  Game conversation how to start (name, Guided, and in a GBDK project when Full Custom was selected at the start). The page
+  Game conversation how to begin on the selected engine. The page
   therefore sends the user's own words.
 
 ### Binding (`games.json`)
 
 `games[id].session = {storedId, profile, createdAt, aliases}` (aliases: live session ids after
 compression rotates them, noted on each compaction and engine tool call) and `pending[storedId] = {storedId, profile, name,
-plan, createdAt, aliases, stages?}` (`stages`: the Guided session, which moves to its game; New Game conversations whose project does not exist yet; the newest `games.MAX_PENDING` are kept).
+createdAt, aliases, engine, engineRelease?}`. The newest `games.MAX_PENDING` conversations are kept.
 The first project a pending conversation creates is bound to it (`observe` → `claim_pending`);
 selecting an existing game does not claim it. Unknown top-level keys in `games.json` are kept, since
 every hermretro copy shares the file.
 The `games` RPC returns `games[].session = {storedId, createdAt, thisProfile, profileName, exists} |
-null` and `pending: [{storedId, name, createdAt, exists, stages}]` for this profile (`stages` as the game object's). `exists` is read from
+null` and `pending: [{storedId, name, createdAt, exists}]` for this profile. `exists` is read from
 the profile's session database (`null` when unknown).
 
 ### `build` RPC
@@ -75,14 +73,8 @@ with `{action: "prepare"}` returns `{ok, waited}` or `INSTALLING` on timeout. A 
 on retry even if the installer has since exited. Resuming keeps the saved model and requires the same connection.
 
 Params name the session `stored`, never `session_id` (the gateway would authorize it as live):
-`{action: "start", stored, name?, plan?}` → `{ok, pending}` (`plan: true` is Guided: the record gets a
-Guided session); `{action: "plan", game | stored}` → `{ok, plan}` (the session with its cards, or null) and
-`{action: "approve" | "revisit", game?, stored, stage, review, decision?, pick?, rest?, skip?, delegate?, audio?, topics?}` → `{ok, stages}`.
-Brief approval sends the topics the user kept or added in `plan/topics.jsx`. During the build, choosing
-one of the remaining `openTopics` sends a single request to discuss it. It stays open until answered.
-For continuous Guided sessions, `answer` takes the same target and revision plus `answers`, `preferences` takes
-`skip` and, for `live` sessions, optional `topics` and `finish`. `withdraw` takes just the target and revision. See the [Guided session](../../hermretro-dev-architecture/references/build-workflow.md)
-for decision and approval checks. `{action: "bind", game, stored,
+`{action: "start", stored, name?, engineRelease?}` → `{ok, pending}`. An existing game's chat keeps its
+pinned release. `{action: "bind", game, stored,
 replace?}` → `{ok, game, session}` (`replace` is the stored id of the conversation the page saw was
 removed, and the swap happens only while the game is still bound to exactly that one; omit it otherwise);
 `{action: "cancel", stored}` → `{ok, cancelled}`; `{action: "unbind", game, stored}` → `{ok, unbound}`
@@ -154,8 +146,7 @@ Within each asset folder, paths are sorted by component. `truncated` is true onl
 was left out. In that case the RPC also returns `next`. Send it back as `after` with the same game or root.
 A malformed marker returns `INVALID`. An unknown game returns `NO_GAME`. Build shares each walk across
 mounted views of the same game and revision, retries failed pages in place, and shows a partial count if an
-older studio omits `next`. Guided's sprite samples request a positive integer `limit` (capped at 400)
-with room for the optional cover. A larger view can resume the same walk. The page loads image data through `asset`.
+older studio omits `next`. The page loads image data through `asset`.
 
 ### Page
 
@@ -304,7 +295,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   and every `asset`, `asset_info` and `asset_restore` call sends it as `root`. A file put back (a build card's Undo)
   goes through `forgetAsset(path, answer.path)`: every picture of that file on screen loads it
   again, whichever spelling of its path it asked for.
-- **The art popup** (approved mockup `chromatic-studio-mockups/art-final`). The Guided Art card opens the viewer inline with comparison against the previous saved version. Other pictures open it over the page body. On the left, the game's pieces (the `assets` RPC) under Sprites, Backgrounds and Interface, after
+- **The art popup** opens over the page. The left column lists the game's pieces under Sprites, Backgrounds and Interface, after
   This turn when the turn's pictures include others (covers, playtest frames); the open sprite unfolds its states
   (an animation per direction becomes one state, with Right/Left/Up/Down beside the views), each with its first
   frame. A row or background choice holds its picture only while near view; a popup narrower than 640 px hides the list and the key hints and
@@ -314,9 +305,8 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   In game (scenes picked by position). Fit uses the largest whole zoom up to 16×, scaling down when needed.
   Use the buttons or wheel to zoom, drag to pan and arrows to move between pieces. The background animation
   keeps one native 160×144 canvas at every zoom. Retry can reload just the missing details or images.
-  The bar keeps a separate draft per piece until the popup closes. It saves a note on the piece while a Guided review shows the Art card, from any opener (`Save note`,
-  into the session's notes; empty removes it), or asks for a change elsewhere (`Send`, into the conversation naming
-  the image; disabled while the agent works). Either works only on the current version (the `asset_info` entry
+  The bar keeps a separate draft per piece until the popup closes. Send asks for a change in the
+  conversation and names the image. It works only on the current version (the `asset_info` entry
   matching the shown `versionId` with `current`, `viewer/pieces.js`). A live image whose numeric `versionId`
   is higher than the current entry's counts too: a rewrite with identical bytes keeps the last kept copy marked
   current under its older id, while the live file answers with its new modification time. An earlier version, a
@@ -326,16 +316,6 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   in the stage, the list and behind a sprite. A piece opened at an earlier version keeps it until a change to it
   ends while the popup is open. Keys: ↑/↓ pieces, ←/→ frames (or pieces), Space, +/−, B, N, Esc (the hints show
   those that apply). With the scrubber focused, the arrows step frames and Home/End select the first/last.
-- **The Art card** (approved mockups N1 + N2, `chromatic-studio-mockups/art-many`, `page/pages/build/plan/art-card.js`).
-  Guided mode's art review: a rail of All, Sprites, Backgrounds, Interface, New (changed since the user's last
-  message, by the `assets` list's `modifiedAt`) and Noted (a Guided note on it), each with its count, and beside it the
-  pieces, scrolling inside a card of fixed height so dozens of pieces never stretch the transcript. A sprite is one
-  row of its animations (the popup's states, each playing its first direction), its `asset_info` read only once the
-  row comes near view; a sprite without any is one tile. Backgrounds and Interface are tiles, each holding its picture
-  only while near view. A card scrolled away in the chat drops its pictures and stops its animations, keeping its
-  place in the list; a new category starts at the top, and one left empty (the last note removed) goes back to All. All, New and Noted show each kind under its name. A tile opens the art popup on its piece,
-  an animation on that state (`OpenAsset`'s request takes `state`, a state's name). Below 520 px the rail is a row
-  above the pieces.
 - **The game, in the conversation** (user: "for now it should only ever show up when the agent has
   finished and the user can play test the game").
   A presentation refreshes the cartridge in the conversation. Play Test opens a modal over the
@@ -378,19 +358,6 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   quiet for N minutes, may be stuck" with Open full chat and Stop; "waiting for your answer";
   "Reconnecting…" after three failed polls. The game switcher shows a spinner, "Needs
   your answer" or a new-reply dot per game.
-- **Guided choices** appear in the transcript in `plan/examples/choice-deck.jsx`. Number keys, custom
-  answers and delegation update a single decision for a new `live` game. Game design lets the player
-  reserve topics, delegate them or skip the remaining choices with one preferences call. No chat
-  submission is needed. Older saved sessions can still receive a batch of questions. The page saves it before sending one short reply. The plan
-  RPC supplies the current options' exact lines, PNGs and positioned labels. Keep unsent answers when
-  switching Compare, Focus and Round. Verify that typing a name updates the cover, and that Back from
-  a brief pick restores the draft with its chosen topics. Check follow-up choices with `studio scenario guided-dialogue`.
-  Decode each strip once and play the frames
-  on one clock. Reduced motion starts paused. Never infer media from a name or request it from the
-  model on selection or replay. Check tile routes in `studio scenario guided-choices`.
-  Check the inline player on a choice card in `studio scenario guided-sample` and later decisions
-  in `studio scenario guided-edit`. The active game uses the host panel height.
-  Scroll the transcript on a short panel and verify that both headers and the composer stay visible.
 - **Hermes questions** take over the message box. While one is open the box is the question (the oldest
   first), its choices a numbered list (number keys pick), "(Recommended)" shown as a grey Suggested, an
   own-answer field, Send answer once every question has one, and Stop while the agent works. Answered,
@@ -400,8 +367,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   its place. An unconfirmed delivery waits for an explicit retry. Other replies go through
   `prompt.submit` in order when idle, including after reopening the conversation. Messages already
   held by Hermes (`pending` rows with status `queued`) wait for their own `message.start` as before.
-  Guided discussion leaves the current card open. An explicit revision request calls `withdraw` before sending
-  or steering. A refused withdrawal cancels the send. Playtest feedback stays with the player until it lands.
+  Playtest feedback stays with the player until it lands.
   Edit, move and remove act only on local replies that have never been sent. An open editor
   suspends delivery and restores its own draft on reload. Save (Ctrl/Cmd+Enter) or Cancel (Escape)
   leaves the queue paused if the turn ended. Dismiss on a failed submit parks later messages.

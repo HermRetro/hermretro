@@ -11,8 +11,6 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.hermes import results, workflow
 from backend.contributions import hooks as contributions_hooks
-from backend.build import plan_stages
-from backend.build.gateway import stage_tools
 from backend.library.gateway import present
 from tests.backend.library.kind_words import foreign
 from tests.support import complete_card, isolated_home, make_library_game
@@ -23,14 +21,7 @@ SOURCE = {"gbdk": "src", "gbstudio": "project"}
 GUIDANCE = {
     "first turn": ({}, True),
     "presented": ({"presented": {"t": 2}}, False),
-    "guided, bound": ({"initialPlan": True}, False),
     "build it, bound": ({"initialPlan": False}, False),
-    "planned, building": ({"stages": {"approved": list(plan_stages.STAGES), "finishedAt": 1}}, False),
-    **{
-        f"{stage} review": ({"stages": {"approved": list(plan_stages.STAGES[:index])}}, False)
-        for index, stage in enumerate(plan_stages.STAGES)
-        if index
-    },
 }
 BUILT = {"ok": True, "result": {"content": [], "structuredContent": {"success": True}}}
 
@@ -54,7 +45,6 @@ class KindHints(unittest.TestCase):
         with (
             mock.patch.object(hermes_host, "registry", return_value=registry),
             mock.patch.object(hermes_host, "profile_identity", return_value=None),
-            mock.patch.object(plan_stages, "answered"),
         ):
             return contributions_hooks.build_context(session_id=CHAT, is_first_turn=first)["context"]
 
@@ -88,12 +78,6 @@ class KindHints(unittest.TestCase):
         for player in ({"ready": True}, None):
             built = {**BUILT, **({"player": player} if player else {})}
             found[f"rom_build, player {player}"] = results.encode(built, "chromatic_rom_build", None, False)
-        found.update({f"plan, {code}": text for code, text in stage_tools.NEXT_STEPS.items()})
-        held = {"approved": [], "held": True}
-        found["plan, held"] = plan_stages.refusal(plan_stages.state({"stages": held}), "write_file")
-        found["plan, waiting"] = plan_stages.refusal(
-            plan_stages.state({"stages": {"approved": []}}), "chromatic_project_create"
-        )
         return found
 
     def test_no_hint_names_the_other_kinds_ways(self):
@@ -109,10 +93,6 @@ class KindHints(unittest.TestCase):
         self.assertIn(".gbsproj, its project/ folder", gb_studio["present, layout"])
         self.assertIn(workflow.rules("gbdk"), c_game["context, first turn"])
         self.assertIn(workflow.rules("gbstudio"), gb_studio["context, first turn"])
-        for stage in ("art", "levels"):
-            for hints in (c_game, gb_studio):
-                self.assertIn(f"Stage: {stage}", hints[f"context, {stage} review"])
-                self.assertIn("references/review.md", hints[f"context, {stage} review"])
         self.assertIn("chromatic_rom_build", c_game["present, stale"])
         self.assertIn("chromatic_web_preview", gb_studio["present, stale"])
         self.assertIn("chromatic_game_info", c_game["present, card incomplete"])

@@ -41,7 +41,6 @@ __all__ = [
     "MAX_TAGS",
     "MAX_TAG_CHARS",
     "MIN_COVER_COLOURS",
-    "RECORD_DIR",
     "card_path",
     "card_text",
     "cover_data_url",

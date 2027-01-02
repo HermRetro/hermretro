@@ -177,10 +177,6 @@ TOOLS = [
     "chromatic_game_info",
     "chromatic_playtest",
     "chromatic_build_report",
-    "chromatic_plan_ask",
-    "chromatic_plan_review",
-    "chromatic_plan_progress",
-    "chromatic_event_examples",
     "chromatic_game_publish",
     "chromatic_game_contribute",
 ]
@@ -195,7 +191,6 @@ HOOKS = [
             ("approve_device_cli_install", False),
             ("guard_game_record", False),
             ("guard_patch", False),
-            ("guard_plan_stage", False),
             ("approve_publish", False),
         ],
     ),
@@ -203,7 +198,6 @@ HOOKS = [
         "post_tool_call",
         [
             ("remember", False),
-            ("keep_brief", False),
             ("keep_inspected_images", False),
             ("snapshot_after_build", False),
             ("record_tool_call", False),

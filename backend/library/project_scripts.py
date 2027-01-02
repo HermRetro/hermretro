@@ -10,10 +10,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from ..build import plan_stages
 from ..system import engines, script_runner
-from .components.catalog import ART_FILES
 from . import access, script_diagnostics, source_files, workspace, write_guard
+from .components.catalog import ART_FILES
 
 __all__ = ["ART_SCRIPT", "NAME", "ScriptError", "run"]
 
@@ -173,7 +172,7 @@ def _publish(scope, work, before, registry, profile, ids, *, artwork=False):
     targets = [*changes, *retired]
     current = _check(scope, registry, profile, ids, artwork=artwork)
     if not all(current.writable(str(path)) for path in targets):
-        raise ValueError(plan_stages.KEPT)
+        raise ValueError("Use editable source files in this game.")
     message = write_guard.refusal([(str(path), False) for path in targets], registry, profile, ids)
     if message:
         raise ValueError(message)

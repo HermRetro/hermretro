@@ -242,17 +242,16 @@ await runScenarios([
         await settle()
       }
       const gear = async () => { await act(async () => { doc.querySelector('.cs-opt-gear').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) }) }
-      const mode = () => doc.querySelector('.cs-b-opts [aria-checked="true"]')?.dataset.mode ?? null
       const chip = () => doc.querySelector('.cs-b-new .cs-b-mp-chip').textContent
 
-      check('New Game starts with Build it when nothing is saved', () => assert.equal(mode(), 'build'))
+      assert.ok(!doc.querySelector('.cs-b-opts'))
 
       await gear()
       await settle()
-      assert.deepEqual([...doc.querySelectorAll('.cs-opt-heading')].map(node => node.textContent), ['New games', 'AI models', 'After each successful build'])
+      assert.deepEqual([...doc.querySelectorAll('.cs-opt-heading')].map(node => node.textContent), ['AI models', 'After each successful build'])
       check('Build is the first tab, with Hermes\'s default model shown but not saved', () => {
         assert.equal(doc.querySelector('.cs-opt-tabs [aria-selected="true"]').textContent, 'Build')
-        assert.deepEqual(rows(), ['First step: Build now', 'New chat model: Claude Opus 5.5', 'Reasoning effort: Default', 'Model providers: 2 connected', 'Refresh playable copy: Off'])
+        assert.deepEqual(rows(), ['New chat model: Claude Opus 5.5', 'Reasoning effort: Default', 'Model providers: 2 connected', 'Refresh playable copy: Off'])
         assert.equal(current(), null)
         assert.deepEqual(hints(), ['↑↓Move', '←→Change', '↵Open', 'EscBack'])
         assert.equal(scenario.storage.buildModel, undefined)
@@ -266,7 +265,6 @@ await runScenarios([
         assert.equal(title(), 'Settings')
         assert.equal(current(), 'New chat model')
       })
-      await press('ArrowUp')
       await act(async () => { [...doc.querySelectorAll('.cs-opt-row')].find(row => row.querySelector('b').textContent === 'New chat model').querySelector('button').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, detail: 1 })) })
       await settle()
       await press('Escape')
@@ -274,15 +272,6 @@ await runScenarios([
         assert.equal(title(), 'Settings')
         assert.equal(current(), 'New chat model')
       })
-      await press('ArrowUp')
-
-      await press('ArrowRight')
-      check('Start with is saved, and the untouched New Game follows it', () => {
-        assert.equal(scenario.storage.buildStartWith, 'plan')
-        assert.ok(rows().includes('First step: Guided'))
-      })
-
-      await press('ArrowDown')
       await press('ArrowDown')
       await press('ArrowRight')
       check('Effort steps over the levels the model allows and saves the default for new chats', () => {
@@ -331,7 +320,7 @@ await runScenarios([
       check('Enter picks a model and goes back, and Fast shows for a model that offers it', () => {
         assert.equal(title(), 'Settings')
         assert.equal(current(), 'New chat model')
-        assert.deepEqual(rows(), ['First step: Guided', 'New chat model: GPT-6.2 Sol', 'Reasoning effort: Minimal', 'Fast mode: Off', 'Model providers: 2 connected', 'Refresh playable copy: Off'])
+        assert.deepEqual(rows(), ['New chat model: GPT-6.2 Sol', 'Reasoning effort: Minimal', 'Fast mode: Off', 'Model providers: 2 connected', 'Refresh playable copy: Off'])
         assert.deepEqual(scenario.storage.buildModel, { model: 'gpt-6.2-sol', provider: 'openai-codex', effort: 'minimal' })
         assert.ok(menu().contains(doc.activeElement))
       })
@@ -355,15 +344,15 @@ await runScenarios([
       await settle()
       check('a click on a model picks it; Fast is hidden and turned off for a model without it', () => {
         assert.equal(title(), 'Settings')
-        assert.deepEqual(rows(), ['First step: Guided', 'New chat model: GPT-5 Mini', 'Reasoning effort: Minimal', 'Model providers: 2 connected', 'Refresh playable copy: Off'])
+        assert.deepEqual(rows(), ['New chat model: GPT-5 Mini', 'Reasoning effort: Minimal', 'Model providers: 2 connected', 'Refresh playable copy: Off'])
         assert.deepEqual(scenario.storage.buildModel, { model: 'gpt-5-mini', provider: 'openai-codex', effort: 'minimal', fast: false })
       })
 
-      const playable = () => doc.querySelectorAll('.cs-opt-row')[4]
+      const playable = () => doc.querySelectorAll('.cs-opt-row')[3]
       scenario.status = { isPending: true, isFetching: true, data: undefined }
       await render()
       check('before the status arrives Playable copy shows nothing and cannot change', () => {
-        assert.equal(rows()[4], 'Refresh playable copy: ')
+        assert.equal(rows()[3], 'Refresh playable copy: ')
         assert.equal(playable().querySelectorAll('button').length, 0)
       })
       withStatus({ live_player: false })
@@ -382,42 +371,25 @@ await runScenarios([
 
       await press('Escape')
       await settle()
-      check('New Game shows the saved Start with and the default model picked in Options', () => {
+      check('New Game shows the default model picked in Options', () => {
         assert.ok(menu() === null)
-        assert.equal(mode(), 'plan')
         assert.match(chip(), /GPT-5 Mini/)
         assert.match(chip(), /Minimal/)
       })
 
-      withStatus({ flags: [] })
-      await render()
-      await gear()
-      await settle()
-      check('disabling Guided hides the mode cards and First step without resetting the preference', () => {
-        assert.ok(menu())
-        assert.ok(!rows().some(row => row.startsWith('First step')))
-        assert.ok(!doc.querySelector('.cs-b-opts'))
-        assert.equal(scenario.storage.buildStartWith, 'plan')
-      })
-      await press('Escape')
-      withStatus({ live_player: false })
-      await render()
-      assert.equal(mode(), 'plan')
-      await click('Build it', doc.querySelector('.cs-b-opts'))
       await typeInto(doc.querySelector('textarea[aria-label="Your game idea"]'), 'a lighthouse game')
       await act(async () => { doc.querySelector('.cs-b-new .cs-b-send').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
       await settle()
       check('the game starts the way it was chosen, on the default model', () => {
         assert.deepEqual(calls.map(([step, params]) => step === 'build' ? params.action : step), ['prepare', 'create', 'start'])
-        assert.equal(calls[2][1].plan, false)
+        assert.equal(calls[2][1].plan, undefined)
         assert.equal(calls[1][1].model, 'gpt-5-mini')
       })
 
       await act(async () => { doc.querySelector('.cs-b-sw').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
       await act(async () => { doc.querySelector('.cs-b-sw-pop .cs-b-sw-new').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
       await settle()
-      check('after a start New Game goes back to the saved Start with', () => {
-        assert.equal(mode(), 'plan')
+      check('after a start New Game clears the idea', () => {
         assert.equal(doc.querySelector('textarea[aria-label="Your game idea"]').value, '')
       })
     }

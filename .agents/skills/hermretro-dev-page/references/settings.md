@@ -47,7 +47,7 @@ A screen opened by a mouse click (`detail > 0`) starts hidden, one opened by a k
 
 The four built-in tabs are:
 
-- **Build** groups First step (with the `guided` flag), New chat model, Reasoning effort and Fast mode when supported, Model providers, and Refresh playable copy after each successful build.
+- **Build** groups New chat model, Reasoning effort and Fast mode when supported, Model providers, and Refresh playable copy after each successful build.
 - **Player** shows Screen scale for Screen only, Device skin and Open skins folder for Chromatic, and the Playtest panel preference for both. The newest game with a picture supplies the preview. Only the Chromatic view requests the demo player for its skins.
 - **Chromatic** has Allow hardware tools, the verified Device software download, the Firmware & activation guide and HermRetro Recorder.
 - **Studio** has Engines (official selections, reviewed packages, player installs and compiled game imports), the background and its preview, Allow image generation, Hermes image settings when enabled, Studio version and Tools & reset. That screen holds checks, repairs, Remove downloaded tools and Factory reset. Reset uses the studio page's `#app/reset/use-reset.js` with typed confirmation. Its progress and result stay up when the menu closes.

@@ -695,12 +695,9 @@ These jobs also run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/discovery_
 Changes under `tests/integration/` select the full Hermes checks on Linux.
 Run the same command locally with the matching Hermes Python. Two processes
 share a temporary Studio profile with lazy installs off. The first loads this checkout, checks exact search and
-description for every regular tool, and checks concurrent chats with different toolsets. It calls Guided review
-during a forced plugin reload, when Hermes may temporarily withdraw the tool. Only the explicit unknown-name
-error before any review permits one exact lookup and retry. A second process reopens the saved chat and asks
-for a later stage. The Guided handler must reject it with `WAITING`, since that brief is still open.
-The brief keeps its proposed topics across reload and restart. Progress stays hidden until approval.
-After approval the check looks up progress and verifies that questions can target the player's reserved topics.
+description for the visible tools, and checks concurrent chats with different toolsets.
+It checks `chromatic_game_info` during plugin reload and verifies that the saved chat
+keeps its engine-specific catalog in a second process.
 It needs no model or device.
 
 ### Python SDK migration
@@ -890,20 +887,6 @@ the copy and prompt only. Build the copy, then run the toolchain's PyBoy Python 
 To build and score the broken, partially fixed and clean examples together, run
 `GB_STUDIO_TOOLCHAIN_ROOT=<setup root>/toolchain node --import ./tests/engine/register.mjs --test tests/tools/dev/bench/repair-real.mjs`
 after `python tools/dev setup`. This uses no account.
-
-### Guided
-
-`python tools/dev bench guided [GAME]` makes **one real Guided game** with a scripted user and says how long each card
-took. Add `--edit "Make jumping easier"` to request a change in the same Guided chat after delivery.
-`tools/dev/bench/guided.mjs` chooses the recommendation or first option and sends one reply for a batch of
-questions after `--think` seconds (60), even when the agent is still working. It asks the agent to continue when
-a turn ends with no card (three times at most). The chat uses the profile's own model and effort. `--prompt FILE` makes
-another game than a benchmark one. The run keeps `run.json` and `events.jsonl` in `notes/bench-guided/<time>/`, and
-`--run FOLDER` reports it again from the same studio home. The report times the first decision and first playable
-presentation. Each row runs from an answer to the next card or delivery. Its model calls, input, output and cache
-counts include work while that card was open. Compare runs with the same prompt, model, engine, effort and
-`--think`, and only in a separate Hermes home when another chat could be using the studio. One run is one sample.
-`tests/tools/dev/bench/test_guided.py` covers the report without a gateway.
 
 ### New games
 

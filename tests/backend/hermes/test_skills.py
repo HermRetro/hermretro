@@ -126,16 +126,6 @@ class SkillsTest(unittest.TestCase):
         self.assertIn("omit sourcePath", build)
         self.assertIn("single C file", build)
         self.assertIn("chromatic_rom_build {}", (SKILLS / "c-game-development/SKILL.md").read_text())
-        review = schemas["chromatic_plan_review"]["parameters"]["properties"]
-        tasks = schemas["chromatic_plan_progress"]["parameters"]["properties"]["tasks"]
-        guide = (SKILLS / "game-planning/references/review.md").read_text()
-        for key, field in (
-            ("brief details", review["brief"]["properties"]["details"]),
-            ("progress tasks", tasks),
-            ("images", review["options"]),
-        ):
-            self.assertIn(f"{field['maxItems']} {key}", guide)
-        self.assertIn("group maps", guide)
 
     def test_no_bare_engine_tool_calls(self):
         names = engine_tools(plugin_tools())
@@ -217,7 +207,7 @@ class SkillsTest(unittest.TestCase):
 
         for engine in engines.PROFILES:
             for page in links:
-                for mode in ("build_it", "guided"):
+                for mode in ("build_it", "unattended"):
                     if available(engine, page, mode):
                         if page.name == "SKILL.md" and page.parent.name in authoring.of(engine).entry_pages:
                             # Native entry content and its links are checked on the source page below.
@@ -241,14 +231,9 @@ class SkillsTest(unittest.TestCase):
             for (skill, entry), page in chosen.local_pages.items():
                 self.assertIn(SKILLS / skill / entry, links)
                 local = SKILLS / engines.of(engine).guide / page
-                self.assertTrue(available(engine, local, "guided"))
+                self.assertTrue(available(engine, local, "unattended"))
                 pending.append(local)
-        for page in (
-            "game-development/references/tools/handing-over.md",
-            "game-planning/references/gb-studio-routes.md",
-            "game-planning/references/gb-studio-sound.md",
-        ):
-            pending.append(SKILLS / page)
+        pending.append(SKILLS / "game-development/references/tools/handing-over.md")
         seen = set()
         while pending:
             page = pending.pop()
@@ -326,8 +311,6 @@ class ToolGuideTest(unittest.TestCase):
         studio = sorted((self.GUIDE / "references" / "tools").glob("*.md"))
         for page in [
             *studio,
-            SKILLS / "game-planning/references/gb-studio-routes.md",
-            SKILLS / "game-planning/references/review-tools.md",
             SKILLS / "pixel-art/references/c-graphics.md",
             SKILLS / "c-game-development/references/components.md",
             SKILLS / "c-game-development/references/building.md",
@@ -394,12 +377,6 @@ class ToolGuideTest(unittest.TestCase):
         listed.extend(
             (name, "components.md") for name in self.permanent_tools() if name.startswith("chromatic_component_")
         )
-        planning = (SKILLS / "game-planning/SKILL.md").read_text()
-        self.assertIn("](references/review-tools.md)", planning)
-        for name in self.permanent_tools():
-            if name.startswith("chromatic_plan_"):
-                self.assertIn(name, planning)
-                listed.append((name, "review-tools.md"))
         examples = self.examples()
         for name, page in listed:
             self.assertEqual(examples[name][0], page, name)

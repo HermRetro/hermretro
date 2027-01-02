@@ -221,18 +221,6 @@ class ConvertAndBuild(unittest.TestCase):
         self.assertEqual(self.art.read_text(), "# concurrent edit")
         self.compile.assert_not_called()
 
-    def test_held_review_blocks_the_combined_action_before_conversion(self):
-        entry = host.registry().game_for_root(str(self.root))
-        registry = host.registry()
-        with registry.locked():
-            data = registry.load()
-            stages = {"guided": True, "approved": ["brief", "style", "art"], "held": True, "shown": "level"}
-            data["games"][entry["id"]].update(stages=stages, mode="guided", initialPlan=True)
-            registry.save(data)
-        self.assertEqual(self.invoke({"convert": True})["code"], "REVIEW_REQUIRED")
-        self.script.assert_not_called()
-        self.compile.assert_not_called()
-
     def test_a_broker_refusal_keeps_the_conversion_receipt(self):
         self.compile.return_value = ({"denied": {"message": "Project changed.", "code": "PROJECT_CHANGED"}}, None)
         response = self.invoke({"convert": True})

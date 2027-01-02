@@ -9,7 +9,7 @@ const LOADING = { ...EMPTY, loading: true }
 
 // Share one walk only while the game is being viewed. A failed page resumes at its own cursor.
 function startCatalog(key, game) {
-  const listeners = new Map()
+  const listeners = new Set()
   const paths = new Set()
   const cursors = new Set()
   let after, root, reading = false
@@ -17,18 +17,14 @@ function startCatalog(key, game) {
 
   function publish(result) {
     entry.result = result
-    for (const listener of listeners.keys()) listener()
+    for (const listener of listeners) listener()
   }
 
   async function read() {
     if (reading) return
     while (entry.result.loading && listeners.size && catalogs.get(key) === entry) {
       const { items } = entry.result
-      // A sample can pause here. Opening the picker resumes from the same cursor.
-      const remaining = Math.max(...listeners.values()) - items.length
-      if (remaining <= 0) return
       const params = after ? { game, after } : { game }
-      if (Number.isFinite(remaining)) params.limit = remaining
       reading = true
       const answer = await callStudioOnly(RPC_ASSETS, params, 20_000).catch(() => null)
       reading = false
@@ -64,28 +60,22 @@ function startCatalog(key, game) {
   return entry
 }
 
-export function useAssetCatalog(game, limit = Infinity) {
+export function useAssetCatalog(game) {
   const root = useContext(AssetGame)
   const id = game?.id
   const key = id && JSON.stringify([assetVisit(), id, game.gameIdentity, root ?? game.projectRoot, game.sourceDigest])
   const subscribe = useCallback(listener => {
     if (!key) return () => {}
     const entry = catalogs.get(key) ?? startCatalog(key, id)
-    entry.listeners.set(listener, limit)
+    entry.listeners.add(listener)
     queueMicrotask(entry.read)
     return () => {
       entry.listeners.delete(listener)
       if (!entry.listeners.size) catalogs.delete(key)
     }
-  }, [key, id, limit])
+  }, [key, id])
 
   return useSyncExternalStore(subscribe, () => key ? catalogs.get(key)?.result ?? LOADING : EMPTY)
-}
-
-// The optional cover precedes sprites. Older studios may return a whole page for a sample.
-export function useSpriteSample(game, count) {
-  const { items } = useAssetCatalog(game, count + 1)
-  return items.slice(0, count + 1).filter(item => item.kind === 'sprite').slice(0, count)
 }
 
 export function assetCount(catalog, count) {

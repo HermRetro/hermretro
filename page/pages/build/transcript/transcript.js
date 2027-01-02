@@ -29,7 +29,6 @@ import { firstSend, placeLimit, readingPlace, returnToPlace, settleEntries, trac
 import { TurnMemo } from './turn-view.js'
 import { playtestFor, turnBuilt } from './turns.js'
 import { FOLD } from './worked.js'
-import { PlanView } from '#pages/build/plan/plan-view.js'
 
 const TURN_PAGE = 40
 const atEnd = element => element.scrollHeight - element.scrollTop - element.clientHeight < 64
@@ -44,7 +43,6 @@ function sameValue(a, b) {
 }
 
 export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled, turns, turnBuilds }) {
-  const plan = useContext(PlanView)
   const items = chat?.items ?? []
   const busy = Boolean(chat?.busy)
   // Each turn's build (#n), the same object while it is unchanged so finished turns do not re-render.
@@ -335,14 +333,13 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
               ? jsxs('div', {
                   className: 'cs-b-her',
                   children: [
-                    (plan.session && !plan.allowPlay) || !canPlayInBuild(game) ? null : jsx(PlayCard, { ...playtest, ctx, game, stored, hardwareOn, onPlay }),
+                    !canPlayInBuild(game) ? null : jsx(PlayCard, { ...playtest, ctx, game, stored, hardwareOn, onPlay }),
                     playerOpen
                     ? jsx(InlinePlayer, { ...playtest, delivery: null, onSend, ctx, game, note: null, onClose: onClosePlayer, onFrame, stored }, `player:${game.id}`)
                     : null
                   ]
                 })
               : null,
-            plan.tail
           ]
         })
       }),

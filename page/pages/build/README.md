@@ -22,14 +22,13 @@ and model against a new studio catalog before creating the session. Opening or r
 conversation also waits before resuming it, keeping its existing model. Attached chats and status checks
 skip the wait. This cannot prevent a manual reload or a new install that starts after the check.
 
-New games start in **Build it**. The private `guided` flag enables the mode picker in setup and on New Game,
-and the First step setting. When the flag is off, a remembered Guided preference or draft cannot start
-a Guided conversation. The draft text, preference and existing Guided conversations are preserved.
+New games start in direct chat on the chosen engine release. Old drafts keep their idea and
+ignore the former mode selection. Saved games reuse their conversation and pinned engine.
 
 In a fresh ModRetro **Build it** draft, `new-game/rom-picker.jsx` accepts one .gb or .gbc file up to 8 MiB.
 The selection stays in memory until the first message. After the studio reserves the conversation,
 `chat/rom.js` transfers the bytes through `game_inspect` in 192 KiB chunks. The model receives a
-read-only inspection handle for this conversation. Switching to Guided or another engine clears
+read-only inspection handle for this conversation. Switching engines clears
 the selection. A failed transfer or definite refusal leaves the draft ready to retry in a fresh session.
 A missing acknowledgement keeps the same conversation, submission ID and inspection handle.
 
@@ -64,7 +63,7 @@ Its Publish tab follows the same Discover setting as Share on Games.
 (Tool-result helpers `toolResultObject` and `unwrapCalls` live in `#core/tool-results.js`.)
 
 **Starts with the plugin** (`register`): `watchBuildChats(ctx)`, the gateway listeners that keep a conversation
-streaming while the page is closed, and `registerDrafts(ctx)`, which restores the saved new game preference.
+streaming while the page is closed, and `registerDrafts()`, which clears in-memory drafts before reading the active workspace.
 Replacing the listeners preserves queued tokens, open-request checks and the retained profile connection.
 Final disposal cancels queued renders and prompt timers and releases each connection, including handles
 still being acquired. Replies from those checks cannot update the chat, apply held model choices or
@@ -126,7 +125,7 @@ The agent receives the test plan ID alongside a custom question. Answers sharing
 refer to one file by item number. Annotations share the build and frame details when the message is sent,
 so removing the first mark leaves the others in context.
 
-**Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the Settings menu's Build tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft), `buildStartWith` (`build` or `plan`, how New Game starts, set in the Build tab), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the Settings menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
+**Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the Settings menu's Build tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the Settings menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
 
 **Tests:** `tests/page/pages/build/page-build.test.mjs` (New Game, streamed conversation, selection, redirects and the shelf),
 `tests/page/pages/build/chat/page-build-rom.test.mjs` and `tests/page/pages/build/chat/rom.test.mjs` (ROM selection, transfer, retry, connection changes and history),
@@ -136,12 +135,11 @@ so removing the first mark leaves the others in context.
 `tests/page/pages/build/transcript/build-transcript-unit.test.mjs` (call history, traces, turn keys and steps),
 `tests/page/pages/build/transcript/build-thought.test.mjs` (a thought's two lines and its fold),
 `tests/page/pages/build/player/page-build-inline-player.test.mjs` (playing builds and keyboard focus),
-`tests/page/pages/build/player/page-build-feedback.test.mjs` (guided feedback, game controls and frame pins),
+`tests/page/pages/build/player/page-build-feedback.test.mjs` (playtest feedback, game controls and frame pins),
 `tests/page/pages/build/player/page-build-player-flow.test.mjs` (presentations, binding, reconnects, game switches, speed, saves and artwork),
 `tests/page/pages/build/page-build-models.test.mjs` (model picker, routing, fallbacks, gateway switching, selected providers and logos),
-`tests/page/pages/build/page-build-plan.test.mjs` (Guided mode, cards, switching, contributions and plugin install),
 `tests/page/pages/build/page-build-history.test.mjs` (Builds menu, missing and unbound snapshots, history restores and Undo redraw),
-`tests/page/pages/build/page-build-viewer.test.mjs` (art popup, asking for changes, Guided mode Art card and report images),
+`tests/page/pages/build/page-build-viewer.test.mjs` (art popup, asking for changes, report images),
 `tests/page/areas/models/build-model-player-unit.test.mjs` (model catalog reads and player frame helpers),
 `tests/page/app/page-shell-return.test.mjs` (model/provider recovery and live reopen),
 `tests/page/areas/setup/first-run/page-first-run-models.test.mjs` (first-edit sign-out and catalog retries),
@@ -187,65 +185,6 @@ Every one of these calls failing (an older Hermes) leaves today's step row and n
 
 It focuses the dialog on open and returns focus to the opening button on close when the button is still present.
 `viewer/in-game.js` requests the background and actor images for the selected scene when its canvas is shown.
-
-## The Guided session
-
-A Guided game (a game or a pending conversation whose row has `stages`) is drawn as a Guided session by
-`plan/plan-session.js` `usePlanSession`, which `build-page.js` calls once; every other game gets `null` from it and
-the usual chat. It reads the session with the `build` RPC's `plan` action (again whenever the turn starts, ends or
-gains a step, including emulator input that can open a playtest). New `live` sessions begin with project creation and take one decision at a time.
-Game design can reserve or delegate topics while the agent works, or pause decisions for the request.
-Earlier `continuous` sessions retain their initial brief and reviews. Both support edits on finished games. The page saves one batch of answers with `answer` or settles a review with `approve`,
-then sends one chat reply. Asking for advice leaves the card open. Request changes calls `withdraw` before sending.
-`plan/topics.jsx` keeps topic selection local until approval or a revisit. The build card shows the remaining
-choices in `openTopics`. Ask now uses the chat's existing steering queue. The choice deck identifies the
-current question with `subjects`, and sends one reply for the batch.
-When a pending conversation acquires its project, the plan reloads from the new target.
-The same conversation and review keep the choice card mounted, including any unsent picks.
-
-In an active game the shell fills the available panel. The two headers and the composer sit outside
-the scrolling transcript. `plan/examples/choice-deck.jsx` keeps one set of picks across Compare, Focus
-and Round. Short panels open on a single question. `illustration.jsx` displays game images, frames,
-exact text or a typeset name. Title labels follow the player's input locally. `brief-choices.jsx` links
-each answer back to its saved options. Back restores the proposed brief without sending a prompt.
-`plan/examples/playback.js` decodes each sheet once. A single local clock
-advances every clip and its frame labels together. Reduced motion starts paused. Folding stops playback. A damaged snapshot offers
-Refresh choices. Custom answers, navigation and replay stay local. `plan/choice-reply.js` sends the picks in order.
-The original form remains available for questions saved without choices.
-When `trySample` is set, the same card opens the inline player. The user's picks stay with the card.
-
-| Part | File | Where it goes |
-|---|---|---|
-| Guided controls, Show work and Game design | `plan/plan-view.js`, `plan/game-design.jsx` | header and beside the chat (`.cs-b-plan`) |
-| Questions with choices, custom answers and delegation | `plan/guided-questions.jsx`, `plan/examples/` | end of transcript, above the composer |
-| Inline cards, sound and Finish for me | `plan/guided-review.jsx`, `plan/plan-cards.js` and `plan/sound.jsx` | end of transcript (`PlanView.tail`) |
-| Current decisions, history, revisit and preferences | `plan/decisions.jsx` | Decisions in the header and design sheet |
-| The Art card: its rail, a sprite's row of animations, a tile | `plan/art-card.js` | inside the stage's card |
-| Progress, recovery and delivery | `plan/guided-build.jsx` | the end of the transcript |
-
-`PlanView` (`plan/plan-view.js`) is the context the transcript and the player read. `PlanQuiet` hides each finished turn's
-Worked section until Show work and starts the running turn's folded, `tail` is drawn after the last turn, and only older sessions use `aside` for tuning.
-A Guided test build has a compact invitation in the chat. Its player opens in a dialog and uses the level's
-yes/no questions before a report exists. Feedback, including captured pins, returns to the same conversation.
-Only a delivered game gets the cartridge and game actions. Sound studio keeps a selection per cue in a standalone review or a playtest.
-`plan/sound-preview.js` plays the captured stereo samples, with Solo and In game takes for effects.
-Changing the mix restarts a playing cue. Switching tabs or leaving the review closes its audio context.
-The chat summaries, visual design sheet and player invitation use `plan/studio.css.js`. Styles: `plan/plan.css.js` (`.cs-b-pm-*` and Art card).
-
-`chat/tool-markup.js` hides provider tool markup in assistant text and thoughts, including restored turns.
-For a missing Guided question or review, `plan/guided-recovery.jsx` waits for an idle chat and a fresh
-session lookup before requesting the card once. Restored failures and failed retries offer Try again.
-The original conversation stays in Hermes.
-
-Sessions predating grouped presentation keep their original review sequence and composer controls until delivery.
-New Guided reviews use `plan/guided.css.js` and keep the chat composer available. The Art card opens
-the viewer inline, with `viewer/compare-versions.jsx` when a previous image is available.
-
-The Art card (approved mockups N1 + N2, `chromatic-studio-mockups/art-many`) has a rail (All, Sprites, Backgrounds,
-Interface, New, Noted, each with its count; New is a piece changed since the user's last message, Noted one with a
-Guided note) beside its pieces, which scroll inside a card of fixed height. A sprite is a row of its animations (the
-popup's states), playing, read from its `asset_info` only once the row comes near view; Backgrounds and Interface
-are tiles. A piece opens the art popup on it, an animation on that state (the open request's `state`).
 
 ## The header
 

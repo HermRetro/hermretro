@@ -358,7 +358,7 @@ class EngineManagement(unittest.TestCase):
         self.assertTrue(self.request("select", ids=[v3.id])["selected"])
         row = engines.choices("gbstudio")[0]
         self.assertEqual(row["pin"], v3.pin())
-        self.assertTrue(row["guided"])
+        self.assertNotIn("guided", row)
         self.assertFalse(row["attachRom"])
         self.assertEqual(engines.of(engines.preferred("gbstudio")).release, v3)
         with patch("backend.setup.engine_catalog.prepare_original", side_effect=ValueError()):

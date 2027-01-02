@@ -1,6 +1,5 @@
 import json
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -9,8 +8,6 @@ from pathlib import Path
 TOP = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(TOP / "tools" / "dev"))
 from backend.build import modes
-from backend.build.gateway import stage_tools
-from tests.backend.build.test_plan_stages import PlanFixture
 from backend.library import Access
 from backend.system import engines
 from studio import state_files
@@ -51,15 +48,6 @@ class StateFilesTest(unittest.TestCase):
                 "timed-setup",
                 "library-error",
                 "turn-error",
-                "plan",
-                "plan-working",
-                "guided-ahead",
-                "guided-board",
-                "guided-choices",
-                "guided-complete",
-                "guided-dialogue",
-                "guided-edit",
-                "guided-sample",
             },
         )
         for name, state in states.items():
@@ -260,177 +248,3 @@ class StateFilesTest(unittest.TestCase):
         self.assertEqual(loaded["scripts"][0]["steps"], [{"say": "Go."}, {"say": "Almost."}, {"say": "Done."}])
         self.assertEqual(loaded["scripts"][1]["steps"], [{"say": "Almost."}, {"say": "Done."}])
         self.assertIsNot(loaded["scripts"][0]["steps"][1], loaded["scripts"][1]["steps"][0])
-
-
-class GuidedOpening(PlanFixture, unittest.TestCase):
-    live = True
-    legacy = False
-
-    def test_mystery_alternates_choices_with_work(self):
-        scripts = state_files.read()["guided-dialogue"]["scripts"]
-        self.create_project()
-        for script, topic in zip(scripts[:2], ["Story tone", "Final transmission"], strict=True):
-            for step in script["steps"]:
-                for call in step.get("call", []):
-                    if call["tool"] == "chromatic_plan_progress":
-                        self.assertTrue(self.call(stage_tools.plan_progress_handler, call["args"])["ok"])
-                    if call["tool"] == "chromatic_plan_ask":
-                        self.assertEqual(self.plan()["openTopics"], [topic])
-                        result = self.call(stage_tools.plan_ask_handler, call["args"])
-                        self.assertTrue(result.get("ok"), result)
-                        self.assertEqual(self.plan()["subjects"], [topic])
-                        self.assertIn("line", self.plan()["choices"][0][0])
-                        self.assertTrue(self.answer(0)["ok"])
-        self.assertEqual([r["subject"] for r in self.plan()["decisions"]], ["Story tone", "Final transmission"])
-        self.assertFalse(self.plan()["openTopics"])
-
-
-class PlanStatesTest(unittest.TestCase):
-    def script(self, said):
-        scripts = state_files.scripts(state_files.read())
-        return next(script for script in scripts if script["match"].lower() in said.lower())
-
-    def calls(self, said):
-        return [call for step in self.script(said)["steps"] for call in step.get("call", [])]
-
-    def covers(self, said):
-        return [Path(call["args"]["cover"]).name for call in self.calls(said) if call["tool"] == "chromatic_game_info"]
-
-    def test_guided_demo_stages_its_art_then_reaches_the_finished_game(self):
-        turns = [
-            "A frog delivers letters across a pond",
-            "My picks\n1. Dusk",
-            "Approved: playtest.",
-            "My picks\n1. Round 2",
-            "My picks\n1. Ripples",
-            "My picks\n1. The letter",
-        ]
-        steps = [step for turn in turns for step in self.script(turn)["steps"]]
-        self.assertFalse(any(step.get("hold") for step in steps))
-        calls = [call for step in steps for call in step.get("call", [])]
-        tools = [call["tool"] for call in calls]
-        self.assertNotIn("terminal", tools)
-        self.assertEqual(
-            tools[:4], ["chromatic_project_create", "write_file", "chromatic_project_script", "chromatic_plan_ask"]
-        )
-        self.assertEqual(tools.count("chromatic_project_create"), 1)
-        cards = [call["args"] for call in calls if call["tool"] == "chromatic_plan_ask"]
-        self.assertEqual([card["topics"] for card in cards], [["Pond atmosphere"], ["Layout"], ["start"], ["cover"]])
-        self.assertTrue(all(len(card["questions"]) == 1 for card in cards))
-        self.assertEqual(
-            [call["args"]["stage"] for call in calls if call["tool"] == "chromatic_plan_review"], ["level"]
-        )
-        previews = [call["args"] for call in calls if call["tool"] == "chromatic_present_game"]
-        self.assertTrue(previews[0]["unfinished"])
-        self.assertNotIn("unfinished", previews[1])
-        self.assertEqual(tools[-3:], ["chromatic_plan_progress", "chromatic_build_report", "chromatic_present_game"])
-
-        write, run = calls[1]["args"], calls[2]["args"]
-        self.assertEqual(write["path"], "{PROJECT}/" + run["script"])
-        with tempfile.TemporaryDirectory() as directory:
-            art = Path(directory, "art")
-            art.mkdir()
-            Path(directory, run["script"]).write_text(write["content"])
-            subprocess.run([sys.executable, "-I", run["script"]], cwd=directory, check=True, timeout=10)
-            images = {item.split("|")[2] for card in cards for item in card["choices"][0]}
-            self.assertEqual(images, {"art/" + file.name for file in art.glob("*.png")})
-            fixtures = state_files.FOLDER / "art"
-            self.assertEqual(
-                {image.name: image.read_bytes() for image in art.glob("*.png")},
-                {image.name: image.read_bytes() for image in fixtures.glob("plan-*.png")},
-            )
-
-    def test_the_held_planning_turn_waits_for_what_its_script_says_while_held(self):
-        state = state_files.read()["plan-working"]
-        self.assertEqual(state["steps"][0], "click Something else")
-        held = self.script(state["steps"][1])["steps"][0]
-        self.assertEqual(state["from"], "plan")
-        self.assertTrue(held.get("hold"))
-        self.assertIn(held["say"], state["steps"][-1])
-
-    def test_post_delivery_edits_ask_only_about_open_design_choices(self):
-        edit = state_files.read()["guided-edit"]
-        calls = [call for script in edit["scripts"] for step in script["steps"] for call in step.get("call", [])]
-        self.assertEqual(
-            [call["tool"] for call in calls],
-            [
-                "chromatic_plan_ask",
-                "chromatic_game_info",
-                "chromatic_present_game",
-                "chromatic_game_info",
-                "chromatic_plan_ask",
-            ],
-        )
-        cover = calls[0]["args"]
-        self.assertEqual(cover["topics"], ["cover"])
-        self.assertEqual(calls[1]["args"], {"cover": cover["choices"][0][0].split("|")[2]})
-        self.assertEqual(calls[3]["args"], {"tagline": "Hop across the pond with the evening mail."})
-        self.assertEqual(self.calls("Set the tagline to Hop across the pond with the evening mail."), [calls[3]])
-        self.assertEqual(self.calls("My picks\n1. Extra time"), [])
-
-    def test_the_guided_game_calls_only_tools_its_engine_offers(self):
-        scripts = state_files.read()["plan"]["scripts"]
-        calls = [call for script in scripts for step in script["steps"] for call in step.get("call", [])]
-        for call in calls:
-            if call["tool"].startswith("chromatic_"):
-                with self.subTest(call["tool"]):
-                    self.assertTrue(engines.permits(engines.MODRETRO, call["tool"][10:], call["args"]))
-
-    def test_the_first_level_presents_the_sounds_it_was_built_with(self):
-        calls = self.calls("My picks\n1. Dusk")
-        self.assertEqual(
-            [call["tool"] for call in calls],
-            [
-                "chromatic_scene_apply",
-                "chromatic_rom_build",
-                "chromatic_present_game",
-                "chromatic_plan_review",
-            ],
-        )
-        card = calls[-1]["args"]
-        self.assertEqual(card["stage"], "level")
-        self.assertTrue(all(cue["solo"]["frames"] for cue in card["music"]))
-        effect = card["effects"][0]
-        self.assertLess(effect["solo"]["start"] + effect["solo"]["frames"], effect["inGame"]["start"])
-
-    def test_bird_race_begins_with_a_real_course_sheet(self):
-        create, progress, write, run, card = self.calls("Make a top-down bird race called Wingtip Cup")
-        self.assertEqual(create["tool"], "chromatic_project_create")
-        self.assertEqual(progress["args"]["tasks"], [{"name": "Course design", "state": "choose"}])
-        self.assertEqual(write["args"]["path"], "{PROJECT}/" + run["args"]["script"])
-        self.assertEqual(card["args"]["bases"], ["tiles:8 art/coast.png"])
-        self.assertEqual(card["args"]["topics"], ["Course design"])
-        self.assertEqual(len(card["args"]["choices"][0]), 2)
-
-    def test_the_card_of_the_working_ahead_state_is_shown_before_the_held_step(self):
-        state = state_files.read()["guided-ahead"]
-        self.assertEqual(state["steps"][0], "click Something else")
-        card, held, _end = self.script("Show me the next pond route.")["steps"]
-        self.assertEqual([call["tool"] for call in card["call"]], ["chromatic_plan_ask"])
-        self.assertTrue(held["hold"])
-
-    def test_the_puzzle_reuses_its_tiles_and_the_first_pick_leads_to_a_different_decision(self):
-        start = self.script("Make a lantern puzzle called Beacon Burrow")["steps"]
-        first = next(step for step in start if step.get("expectGuidance") == "independent")
-        ask = first["call"][0]["args"]
-        self.assertEqual(start[1]["call"][0]["args"]["tasks"], [{"name": "Board layout", "state": "choose"}])
-        self.assertEqual(ask["topics"], ["Board layout"])
-        self.assertEqual(ask["bases"], ["tiles:8 art/board_tiles.png"])
-        self.assertTrue(any(step.get("hold") for step in start[start.index(first) + 1 :]))
-        work, follow = self.calls("My picks\n1. Lantern court")
-        self.assertEqual(work["tool"], "chromatic_plan_progress")
-        self.assertEqual(follow["args"]["topics"], ["Challenge progression"])
-        self.assertEqual(follow["args"]["bases"], ask["bases"])
-
-    def test_a_story_can_discover_a_new_decision_after_the_last_planned_choice(self):
-        opening = self.calls("Make a branching radio mystery called North Relay")
-        self.assertEqual(opening[-1]["args"]["topics"], ["Story tone"])
-        work, ending = self.calls("My picks\n1. Old friend")
-        self.assertEqual(work["args"]["tasks"][-1], {"name": "Final transmission", "state": "choose"})
-        self.assertEqual(ending["args"]["topics"], ["Final transmission"])
-        self.assertEqual(ending["args"]["bases"], ["lines"])
-
-    def test_the_scripted_game_keeps_the_cover_the_user_approved(self):
-        for name, key in [("The leap", "leap"), ("The letter", "letter"), ("The round", "round")]:
-            self.assertEqual(self.covers("My picks\n1. " + name), ["plan-cover-" + key + ".png"])
-        self.assertFalse(self.covers("My picks\n1. Ripples"))

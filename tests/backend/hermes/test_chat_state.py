@@ -147,31 +147,6 @@ class ChatState(unittest.TestCase):
         self.assertNotIn("not the last build", text)
         self.assertIsNone(self.engine("emulator_observe", {"frame": 5620}))
 
-    def test_compaction_recovers_the_current_stage_and_picked_name_without_consuming_a_review(self):
-        plan = {
-            "approved": ["brief", "style"],
-            "cards": {"style": {"options": [{"name": "Dusk"}, {"name": "Dusk", "image": "large"}]}},
-            "picked": {"style": 1},
-            "held": True,
-            "shown": "art",
-            "profile": "p",
-        }
-        entry = {"projectRoot": "/games/Lantern", "stages": plan}
-        with (
-            mock.patch.object(host, "_chat_binding", return_value=("game", entry)),
-            mock.patch.object(host, "profile_identity", return_value="p"),
-            mock.patch.object(host, "ensure_broker", lambda **_: FakeBrokerClient(answered({"frame": 1}))),
-        ):
-            chat_state.compacted(session_id="s1", kind="summarize")
-            _, note = host.engine_call("emulator_observe", {}, {"session_id": "s1", "conversation_id": "c1"})
-        self.assertIn("Stage: art", note)
-        self.assertIn('style="Dusk" (option 2)', note)
-        self.assertIn("wait for the user", note)
-        self.assertNotIn("chromatic_plan_review", note)
-        self.assertNotIn("large", note)
-        self.assertTrue(plan["held"])
-        self.assertEqual(plan["shown"], "art")
-
     def test_compaction_keeps_build_it_scope_after_a_preview_even_when_checks_passed(self):
         entry = {
             "projectRoot": "/games/Lantern",

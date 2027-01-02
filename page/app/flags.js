@@ -2,7 +2,6 @@
 export const FLAGS = Object.freeze({
   discover: { hides: 'the Discover page, submissions and catalogue updates' },
   discover_hosting: { hides: 'temporary hosting consent for Discover releases' },
-  guided: { hides: 'the choice of Guided mode for new games' },
   benchmark: { hides: 'the Benchmark page' }
 })
 

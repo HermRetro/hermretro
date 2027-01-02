@@ -6,6 +6,7 @@ save it as `art/sound.py` and run it with `chromatic_project_script`. It needs `
 
 ```python
 """Writes this game's songs and effects as C for GB Studio's own music player."""
+
 from pathlib import Path
 
 ENGINE = Path("plugins/mygame/engine")
@@ -34,14 +35,22 @@ def cells(line, instrument):
 
 def song(name, tempo, *sections):
     data = {}
-    orders = [",".join(data.setdefault(cells(line, i), f"p{len(data)}") for line in part) for i, part in zip((2, 1, 1, 1), zip(*sections))]
-    save(name, f"hUGESong_t {name}", f"""static const hUGEDutyInstr_t duty[] = {{{{8,0x80,0xA4,0,0x80}},{{8,0,0x52,0,0x80}}}};
+    orders = [
+        ",".join(data.setdefault(cells(line, i), f"p{len(data)}") for line in part)
+        for i, part in zip((2, 1, 1, 1), zip(*sections))
+    ]
+    save(
+        name,
+        f"hUGESong_t {name}",
+        f"""static const hUGEDutyInstr_t duty[] = {{{{8,0x80,0xA4,0,0x80}},{{8,0,0x52,0,0x80}}}};
 static const hUGEWaveInstr_t wave[] = {{{{0,0x20,0,0,0x80}}}};
 static const hUGENoiseInstr_t noise[] = {{{{0xA1,0,0x80}},{{0x71,0,0x80}},{{0x31,0,0x80}}}};
 static const unsigned char waves[] = {{1,35,69,103,137,171,205,239,254,220,186,152,118,84,50,16}}, length = {2 * len(sections)};
-""" + "".join(f"static const unsigned char {p}[] = {{{c}}};\n" for c, p in data.items())
+"""
+        + "".join(f"static const unsigned char {p}[] = {{{c}}};\n" for c, p in data.items())
         + "".join(f"static const unsigned char *const order{i}[] = {{{o}}};\n" for i, o in enumerate(orders))
-        + f"BANKREF({name})\nconst hUGESong_t {name} = {{{tempo},&length,order0,order1,order2,order3,duty,wave,noise,0,waves}}")
+        + f"BANKREF({name})\nconst hUGESong_t {name} = {{{tempo},&length,order0,order1,order2,order3,duty,wave,noise,0,waves}}",
+    )
 
 
 def wait(ticks):

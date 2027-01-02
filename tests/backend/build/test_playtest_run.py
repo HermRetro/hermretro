@@ -432,11 +432,11 @@ class Tool(PlaytestCase):
             (engines.HERMRETRO, 2),
         ):
             descriptor.write_text(json.dumps({"hermretro": version}))
-            with mock.patch.object(scope, "current", return_value=Access(chat, self.root, mode="guided")):
+            with mock.patch.object(scope, "current", return_value=Access(chat, self.root, mode="build_it")):
                 self.assertEqual(self.tool(action="bind", recording=SESSION, **item)["code"], "INVALID_BINDING")
 
         descriptor.write_text('{"hermretro":2.0}')
-        with mock.patch.object(scope, "current", return_value=Access(engines.HERMRETRO_V2, self.root, mode="guided")):
+        with mock.patch.object(scope, "current", return_value=Access(engines.HERMRETRO_V2, self.root, mode="build_it")):
             for invalid in (
                 {"hero..x": 1},
                 {"a[-1]": 1},
@@ -629,7 +629,7 @@ class BuildReplay(PlaytestCase):
             emulator_replay=[replayed()],
         )
         client = FakeBrokerClient(lambda owner, name, args, **options: engine(name, args))
-        # Build-time replay is a C workflow. Native Guided runs its plan separately.
+        # Build-time replay is a C workflow.
         entry = {"projectRoot": str(self.root), "kind": "gbdk", "initialPlan": False}
         with (
             mock.patch.object(hermes_host, "_chat_binding", return_value=("game", entry)),

@@ -249,12 +249,8 @@ class RomAttachments(BrokerCase):
         self.assertTrue(self.access("plain").workspace)
         self.assertIsNone(self.access("plain").attachment_prefix)
         self.assertEqual(self.chunk(b"rom", stored="plain")["code"], "PROJECT_PATH")
-        for name, engine, guided in (
-            ("guide", engines.MODRETRO, True),
-            ("c", engines.SCRATCH, False),
-            ("library", engines.HERMRETRO, False),
-        ):
-            self.registry.build_start(name, self.profile, plan=guided, kind=lambda engine=engine: engine)
+        for name, engine in (("c", engines.SCRATCH), ("library", engines.HERMRETRO)):
+            self.registry.build_start(name, self.profile, kind=lambda engine=engine: engine)
             self.assertEqual(self.chunk(b"rom", stored=name)["code"], "PROJECT_PATH")
         self.assertEqual(self.chunk(b"rom", stored="unknown")["code"], "PROJECT_PATH")
         self.assertFalse(self.engines)

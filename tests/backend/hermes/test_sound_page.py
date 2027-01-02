@@ -1,16 +1,16 @@
-"""The song script a Guided ModRetro game copies from its page, run as the page gives it."""
+"""Check the GB Studio sound fixture used by the authoring suite."""
 
 import re
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 
-from tests.backend.hermes.test_skills import SKILLS
 from tests.support import isolated_home
 
 
 def script() -> str:
-    page = (SKILLS / "game-planning/references/gb-studio-sound.md").read_text()
+    page = (Path(__file__).resolve().parents[2] / "engine/fixtures/authoring/gb-studio-sound.md").read_text()
     return re.search(r"```python\n(.*?)```", page, re.S)[1]
 
 

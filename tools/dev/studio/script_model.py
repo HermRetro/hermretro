@@ -18,7 +18,6 @@ and waits until `POST /control/release`, so a turn can be photographed while it 
 answers with that HTTP status and its words as the error, so the turn fails (402 at once; Hermes tries a 500 again
 for minutes). A message no script matches gets one plain reply. Tool failures end the turn with a diagnostic.
 Only a ROM build marked "expectBuildFailure" may return a failed compiler result and continue to cleanup.
-Use "expectGuidance" on a tool step to require a phrase in Guided's advice before the next step runs.
 """
 
 from __future__ import annotations
@@ -110,9 +109,6 @@ def after_tools(script: dict, count: int, results: list[dict], step: dict) -> di
     for result in results:
         if problem := tool_problem(result, expected):
             return {"say": f"Sandbox tool failure in {where}: {problem}"}
-    phrase = previous.get("expectGuidance")
-    if phrase and not any(phrase in str(result.get(key, "")) for result in results for key in ("guided", "nextStep")):
-        return {"say": f"Sandbox tool failure in {where}: missing Guided advice about {phrase}"}
     if names == ["chromatic_project_create"]:
         details = results[0].get("structuredContent")
         root = details.get("projectRoot") if isinstance(details, dict) else None
