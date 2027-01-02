@@ -95,7 +95,7 @@ class BrokerSocket(SocketFixture, unittest.TestCase):
         self.assertIs(self.broker.hello["shutdown_if_idle"], True)
         self.assertEqual(self.broker.hello["protocol"], paths.PROTOCOL)
         self.assertEqual(self.broker.hello["code_fingerprint"], fingerprint.code_fingerprint())
-        self.assertEqual(self.broker.hello["loaded_code_fingerprint"], fingerprint.code_fingerprint())
+        self.assertEqual(self.broker.hello["loaded_contract_fingerprint"], fingerprint.code_fingerprint())
         self.assertEqual(self.broker.hello["loaded_fingerprint"], fingerprint.release_fingerprint())
         self.assertEqual(os.path.realpath(self.broker.hello["plugin_root"]), os.path.realpath(paths.PLUGIN_ROOT))
         self.assertEqual(self.state.stat().st_mode & 0o777, 0o700)

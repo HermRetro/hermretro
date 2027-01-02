@@ -34,7 +34,7 @@ class CodeFingerprint(unittest.TestCase):
         with mock.patch.object(
             fingerprint, "_file_stamp", lambda path: fingerprint.GONE if path == gone else real_stamp(path)
         ):
-            code, released = fingerprint.loaded_fingerprints()
+            code, released, _ = fingerprint.loaded_fingerprints()
         self.assertNotEqual(code, fingerprint.code_fingerprint())
         self.assertIsNone(released)
         self.assertIsNotNone(fingerprint.release_fingerprint())
@@ -51,7 +51,7 @@ class CodeFingerprint(unittest.TestCase):
         fingerprint._fingerprint_for.cache_clear()
         self.addCleanup(fingerprint._fingerprint_for.cache_clear)
         with mock.patch.object(Path, "read_bytes", read):
-            code, released = fingerprint.loaded_fingerprints()
+            code, released, _ = fingerprint.loaded_fingerprints()
         fingerprint._fingerprint_for.cache_clear()
         self.assertEqual(released, fingerprint.release_fingerprint())
         self.assertNotEqual(code, fingerprint.code_fingerprint())
@@ -67,7 +67,7 @@ class CodeFingerprint(unittest.TestCase):
             "_file_stamp",
             lambda path: fingerprint.UNREADABLE if path.resolve() == hidden else real_stamp(path),
         ):
-            code, released = fingerprint.loaded_fingerprints()
+            code, released, _ = fingerprint.loaded_fingerprints()
         self.assertEqual(released, fingerprint.release_fingerprint())
         self.assertNotEqual(code, fingerprint.code_fingerprint())
 

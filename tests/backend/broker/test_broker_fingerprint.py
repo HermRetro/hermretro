@@ -22,7 +22,7 @@ NEW_BUILD = "new-build-on-disk"
 REWRITTEN = {
     "code_fingerprint": lambda: NEW_BUILD,
     "release_fingerprint": lambda: NEW_BUILD,
-    "loaded_fingerprints": lambda: (NEW_BUILD, NEW_BUILD),
+    "loaded_fingerprints": lambda: fingerprint.Fingerprints(NEW_BUILD, NEW_BUILD, NEW_BUILD),
 }
 
 
@@ -101,7 +101,7 @@ class FingerprintOfTheLoadedBuild(unittest.TestCase):
         with mock.patch.multiple(fingerprint, **REWRITTEN):  # the update rewrote the files
             with client.BrokerClient(self.state) as connection:
                 self.assertEqual(connection.hello["code_fingerprint"], self.loaded)
-                self.assertEqual(connection.hello["loaded_code_fingerprint"], self.loaded)
+                self.assertEqual(connection.hello["loaded_contract_fingerprint"], self.loaded)
                 self.assertEqual(connection.hello["loaded_fingerprint"], self.released)
 
     def test_an_update_replaces_it_even_with_an_idle_connection_open(self):
@@ -126,7 +126,7 @@ class FingerprintOfTheLoadedBuild(unittest.TestCase):
                 self.assertEqual(again.hello["broker_generation"], started[0].broker.generation)
 
     def test_a_broker_of_an_older_build_is_replaced(self):
-        # Such a broker (no loaded_code_fingerprint: a release's, or one that named the files on disk) may answer
+        # Such a broker (no loaded_contract_fingerprint: a release's, or one that named the files on disk) may answer
         # with a fingerprint that matches this build's: only the missing field shows it runs older code.
         old = self.start()
         real = server.Handler.handle
@@ -135,7 +135,7 @@ class FingerprintOfTheLoadedBuild(unittest.TestCase):
             write = handler.wfile.write
 
             def drop_loaded(data):
-                return write(data.replace(b'"loaded_code_fingerprint":"' + self.loaded.encode() + b'",', b""))
+                return write(data.replace(b'"loaded_contract_fingerprint":"' + self.loaded.encode() + b'",', b""))
 
             handler.wfile.write = drop_loaded
             return real(handler)
@@ -151,11 +151,27 @@ class FingerprintOfTheLoadedBuild(unittest.TestCase):
         with mock.patch.object(client, "spawn_broker", spawn):
             with client.BrokerClient(self.state) as probe:
                 self.assertEqual(probe.hello["code_fingerprint"], self.loaded)
-                self.assertNotIn("loaded_code_fingerprint", probe.hello)
+                self.assertNotIn("loaded_contract_fingerprint", probe.hello)
             with client.ensure_broker(self.state, wait=10) as connection:
-                self.assertEqual(len(started), 1, "a broker without loaded_code_fingerprint was kept")
+                self.assertEqual(len(started), 1, "a broker without loaded_contract_fingerprint was kept")
                 self.assertEqual(connection.hello["broker_generation"], started[0].broker.generation)
         self.assertTrue(old.stopped.wait(5))
+
+    def test_bundled_gateway_recognizes_the_updated_broker_after_engine_removal(self):
+        digest = hashlib.sha256(f"protocol:{paths.PROTOCOL}".encode())
+        for name, path in fingerprint.backend_sources(paths.BACKEND_ROOT):
+            digest.update(name.encode())
+            digest.update(path.read_bytes())
+        for name in ("__init__.py", "plugin.yaml"):
+            digest.update(f"../{name}".encode())
+            digest.update((paths.PLUGIN_ROOT / name).read_bytes())
+        for name in ("package.json", "contract/manifest.json", "contract/tools.json"):
+            digest.update(f"../engine/{name}".encode())
+            digest.update(b"(missing)")
+        self.start()
+        with client.BrokerClient(self.state) as connection:
+            self.assertEqual(connection.hello["loaded_code_fingerprint"], digest.hexdigest()[:24])
+            self.assertNotEqual(connection.hello["loaded_contract_fingerprint"], digest.hexdigest()[:24])
 
     def test_loaded_fingerprint_follows_the_released_clients_rule(self):
         # The releases' code_fingerprint, which their clients compare loaded_fingerprint with: the protocol, the name
@@ -178,6 +194,7 @@ class FingerprintOfTheLoadedBuild(unittest.TestCase):
         with mock.patch.object(paths, "engine_identity", lambda: "9.9.9-changed000000"):
             self.start()
         with client.BrokerClient(self.state) as connection:
+            self.assertIsNone(connection.hello["loaded_contract_fingerprint"])
             self.assertIsNone(connection.hello["loaded_code_fingerprint"])
             self.assertIsNone(connection.hello["loaded_fingerprint"])
 

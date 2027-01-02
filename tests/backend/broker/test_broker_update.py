@@ -34,7 +34,7 @@ class OlderCodeBroker:
                             continue
                         answer = {
                             "ok": True,
-                            "loaded_code_fingerprint": "older",
+                            "loaded_contract_fingerprint": "older",
                             "plugin_root": str(client.paths.PLUGIN_ROOT),
                         }
                         stream.write((json.dumps(answer) + "\n").encode())

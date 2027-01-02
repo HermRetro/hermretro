@@ -4,15 +4,22 @@ import hashlib
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 from . import paths
+
+
+class Fingerprints(NamedTuple):
+    current: str
+    released: str | None
+    bundled: str
 
 
 def code_fingerprint() -> str:
     """The backend build ON DISK, read fresh (cached per file stamp) rather than once per process: a gateway that
     loaded the plugin before its files changed would otherwise shut down every broker the new files start, in a loop,
     until the plugin is reloaded."""
-    return loaded_fingerprints()[0]
+    return loaded_fingerprints().current
 
 
 def activation_fingerprint() -> tuple:
@@ -26,16 +33,16 @@ def release_fingerprint() -> str | None:
     compare a broker's ``loaded_fingerprint`` with it, so a broker reports this one there (backend/broker/server.py): a
     gateway of such a release, still running after an update to this one, keeps the broker the new files start. None
     when one of those files is missing, which the releases could not fingerprint either."""
-    return loaded_fingerprints()[1]
+    return loaded_fingerprints().released
 
 
-def loaded_fingerprints() -> tuple[str, str | None]:
-    """``(code_fingerprint(), release_fingerprint())`` from one reading of the files: a broker names the code it loaded
-    with both, and read apart, an update between the two readings could give each a different build."""
+def loaded_fingerprints() -> Fingerprints:
+    """Compute all published handshake rules from one snapshot, even across an in-place update."""
 
     def stamped() -> tuple:
         folder = paths.BACKEND_ROOT
-        sources = [*backend_sources(folder), *((f"../{rel}", folder.parent / rel) for rel in LOADED_FILES)]
+        files = dict.fromkeys((*LOADED_FILES, *BUNDLED_FILES))
+        sources = [*backend_sources(folder), *((f"../{rel}", folder.parent / rel) for rel in files)]
         return tuple((rel, *_file_stamp(path)) for rel, path in sources)
 
     try:
@@ -67,6 +74,15 @@ LOADED_FILES = (
     "plugin.yaml",
     "backend/system/gb-contract/manifest.json",
     "backend/system/gb-contract/tools.json",
+)
+# Gateways that shipped the engine include its old paths even after Git removes them.
+# Preserve the order, including the missing-file markers, for their handshake only.
+BUNDLED_FILES = (
+    "__init__.py",
+    "plugin.yaml",
+    "engine/package.json",
+    "engine/contract/manifest.json",
+    "engine/contract/tools.json",
 )
 # Those the published releases' rule covers too (release_fingerprint), as the fingerprint names them. A rule a release
 # has shipped never changes: its gateways compare by it. A new rule gets a new handshake field (backend/broker/server.py).
@@ -106,19 +122,26 @@ def _readable(path: Path) -> bytes | None:
 
 
 @lru_cache(maxsize=4)
-def _fingerprint_for(stamp: tuple) -> tuple[str, str | None]:
+def _fingerprint_for(stamp: tuple) -> Fingerprints:
     # The version comes in through plugin.yaml's bytes, read now, never the value this process imported.
     code = hashlib.sha256(f"protocol:{paths.PROTOCOL}".encode())
-    released = hashlib.sha256(f"protocol:{paths.PROTOCOL}".encode())
+    released = code.copy()
+    bundled = code.copy()
     complete = True
     folder = paths.BACKEND_ROOT
     for name, *state in stamp:
         state = tuple(state)
         data = b"(missing)" if state == GONE else None if state == UNREADABLE else _readable(folder / name)
-        code.update(name.encode())
-        code.update(b"(unreadable)" if data is None else data)
-        if not name.startswith("../") or name in RELEASED_FILES:  # a file the releases' rule covers
+        backend = not name.startswith("../")
+        relative = name.removeprefix("../")
+        for digest, files in ((code, LOADED_FILES), (bundled, BUNDLED_FILES)):
+            if backend or relative in files:
+                digest.update(name.encode())
+                digest.update(b"(unreadable)" if data is None else data)
+        if backend or name in RELEASED_FILES:
             complete = complete and state != GONE and data is not None
             released.update(name.encode())
             released.update(b"" if data is None else data)
-    return code.hexdigest()[:24], released.hexdigest()[:24] if complete else None
+    return Fingerprints(
+        code.hexdigest()[:24], released.hexdigest()[:24] if complete else None, bundled.hexdigest()[:24]
+    )

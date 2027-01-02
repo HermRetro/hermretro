@@ -91,9 +91,7 @@ class OneVersion(unittest.TestCase):
             self.assertTrue((ROOT / rel).is_file(), rel)
 
     def test_an_engine_change_moves_the_full_fingerprint_and_not_the_releases(self):
-        # The backend reads the engine's manifest as it loads (ENGINE_IDENTITY), and released gateways hash its
-        # package.json too: a change to either retires a running broker, while released gateways' own rule (backend/
-        # and plugin.yaml) sees none.
+        # Only current gateways read the external engine contracts when deciding to retire a broker.
         self.assertTrue(
             {"backend/system/gb-contract/tools.json", "backend/system/gb-contract/manifest.json"}
             <= set(fingerprint.LOADED_FILES)
@@ -113,10 +111,11 @@ class OneVersion(unittest.TestCase):
                         (base / rel).write_text(f"changed {number}\n", encoding="utf-8")
                         stamp = 1_700_000_000_000_000_000 + number * 100_000_000_000
                         os.utime(base / rel, ns=(stamp, stamp))
-                        code, released = fingerprint.loaded_fingerprints()
-                        self.assertNotEqual(code, before[0], rel)
-                        self.assertEqual(released, before[1], rel)
-                        before = (code, released)
+                        after = fingerprint.loaded_fingerprints()
+                        self.assertNotEqual(after.current, before.current, rel)
+                        self.assertEqual(after.released, before.released, rel)
+                        self.assertEqual(after.bundled, before.bundled, rel)
+                        before = after
                 finally:
                     fingerprint._fingerprint_for.cache_clear()
 

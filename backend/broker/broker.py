@@ -87,13 +87,15 @@ class Broker:
         # hello, a broker that `hermes plugins update` rewrote underneath would claim the new build's fingerprint, and
         # the new client would keep it instead of replacing it.
         try:
-            self.code_fingerprint, self.release_fingerprint = fingerprint.loaded_fingerprints()
+            loaded = fingerprint.loaded_fingerprints()
+            # A contract change between import and the snapshot invalidates every handshake.
+            if paths.engine_identity() != paths.ENGINE_IDENTITY:
+                loaded = None
         except OSError:  # files already moving under it: any client replaces it
-            self.code_fingerprint = self.release_fingerprint = None
-        # Read after the fingerprints, which cover the engine's package.json and manifest: an engine changed since paths
-        # named the one this process loaded (ENGINE_IDENTITY) would otherwise be named current with that old identity.
-        if paths.engine_identity() != paths.ENGINE_IDENTITY:
-            self.code_fingerprint = self.release_fingerprint = None
+            loaded = None
+        self.code_fingerprint = loaded.current if loaded else None
+        self.release_fingerprint = loaded.released if loaded else None
+        self.bundled_fingerprint = loaded.bundled if loaded else None
         self.engine_check = engine_check.verify_engine()
         self.library_dir = paths.library_dir_for(state_dir)
         self.trace_path = state_dir / "trace.jsonl"
