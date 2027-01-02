@@ -1,5 +1,7 @@
 """An SDK author can build a new platform without the first-party engine directory."""
 
+import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -51,10 +53,27 @@ class EngineSDK(unittest.TestCase):
         self.assertIn("local.screen-player", installed)
         self.cli("create", "stars", "--use-player", installed.split()[-1])
         self.cli("validate", "stars")
-        self.cli("package", "stars")
+        info = json.loads(self.cli("package", "stars", "--json"))
+        archive = (self.root / "engines/stars.hre").read_bytes()
+        self.assertEqual(info["file"], "stars.hre")
+        self.assertEqual(info["bytes"], len(archive))
+        self.assertEqual(info["sha256"], hashlib.sha256(archive).hexdigest())
+        self.assertEqual(info["externalPlayers"], [installed.split()[-1]])
+        self.assertEqual([entry["id"] for entry in info["components"]], ["local.stars"])
         self.assertIn("already exists", self.cli("package", "stars", success=False))
         self.assertIn("Built ", self.cli("test", "engines/stars.hre"))
         self.assertEqual(self.cli("list"), installed)
+
+    def test_combined_release_is_self_contained_and_reports_the_archive_digest(self):
+        self.cli("create", "garden")
+        output = self.cli("package", "garden")
+        archive = (self.root / "engines/garden.hre").read_bytes()
+        self.assertIn("Archive SHA-256 " + hashlib.sha256(archive).hexdigest(), output)
+        self.assertNotIn("Requires player", output)
+        info = json.loads(self.cli("package", "garden", "--output", "other.hre", "--json"))
+        self.assertEqual(info["externalPlayers"], [])
+        self.assertEqual({row["kind"] for row in info["components"]}, {"engine", "player"})
+        self.assertEqual((self.root / "other.hre").read_bytes(), archive)
 
     def test_work_in_progress_does_not_replace_the_installed_version(self):
         self.assertIn("reserved", self.cli("create", "playback", success=False))

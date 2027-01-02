@@ -109,7 +109,7 @@ file ownership and source contents again before publishing regular files. Only t
 can retire obsolete, unchanged generated files. Other deletions stay in the copy.
 
 In a HermRetro Engine parent chat, `chromatic_rom_build {"convert":true}` first runs the same offline
-project converter (`assets/art/make.py`) with no arguments. `build_options.py` validates the request before conversion.
+converter in the selected game’s art folder with no arguments. `build_options.py` validates the request before conversion.
 The broker checks the converted folder's path and identity against the selected game before compiling.
 For a type or value error, the compact reply points to the call in the script.
 Use `"detail":"full"` for the traceback. An unsuccessful conversion skips compilation. If compilation fails, the converted files remain.

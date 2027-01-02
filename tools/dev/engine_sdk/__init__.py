@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -27,6 +29,7 @@ def register(commands):
         command.add_argument("source", type=Path)
         if action == "package":
             command.add_argument("--output", type=Path)
+            command.add_argument("--json", action="store_true", help="print machine-readable release metadata")
         if action == "test":
             command.add_argument("--browser", action="store_true")
             command.add_argument("--upgrade", type=Path, help="test a second release and reopen the first game")
@@ -49,6 +52,34 @@ def _list(components):
     for item in components:
         kind, name, version = item.key
         print(f"{kind}  {name}  {version}  {item.sha}")
+
+
+def _package(package, destination, machine):
+    if destination.exists():
+        raise ValueError(f"Choose a new --output file: {destination} already exists")
+    archive = package.encode()
+    safe_io.atomic_write_bytes(destination, archive, replace=False)
+    digest = hashlib.sha256(archive).hexdigest()
+    players = sorted(package.external_players())
+    if machine:
+        components = []
+        for item in package.components:
+            kind, name, version = item.key
+            components.append({"kind": kind, "id": name, "version": version, "sha256": item.sha})
+        metadata = {
+            "file": destination.name,
+            "bytes": len(archive),
+            "sha256": digest,
+            "components": components,
+            "externalPlayers": players,
+        }
+        print(json.dumps(metadata, indent=2))
+    else:
+        _list(package.components)
+        for player in players:
+            print("Requires player", player)
+        print("Archive SHA-256", digest)
+        print(destination)
 
 
 def _test(package, browser, upgrade):
@@ -88,13 +119,10 @@ def run(args):
             package = extensions.Package.decode(raw)
         else:
             package = extensions.validate(raw)
-        _list(package.components)
         if args.verb == "package":
-            destination = args.output or path.parent / (path.name + ".hre")
-            if destination.exists():
-                raise ValueError(f"Choose a new --output file: {destination} already exists")
-            safe_io.atomic_write_bytes(destination, package.encode(), replace=False)
-            print(destination)
+            _package(package, args.output or path.parent / (path.name + ".hre"), args.json)
+            return 0
+        _list(package.components)
         if args.verb == "test":
             _test(package, args.browser, args.upgrade)
         return 0

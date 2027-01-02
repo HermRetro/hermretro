@@ -56,6 +56,54 @@ Commands use the current HermRetro data directory. Pass `--home PATH` to target 
 
 Install either a folder or a packaged snapshot. Changes in a source folder never change a running game. Raise the changed component's version before installing new contents. A different player pin also changes its engine. The last installed version is offered for new games. Existing games keep their exact versions. Reinstall the same package to repair missing or changed files.
 
+## Prepare a release
+
+`package` prints the whole archive SHA-256, which is the digest the GitHub import needs.
+Component digests identify individual engines and players. Choose `--json` for an archive
+name, byte count, SHA-256, exact component identities and the required external player digests.
+A combined release with no outside dependencies has an empty `externalPlayers` list.
+
+This GitHub Actions template builds a combined starter in a fork. Commit the engine source under
+`my-engine/` alongside the SDK and keep the output outside the source folder. The job creates a
+downloadable artifact for review. Publishing a release is a separate decision.
+
+```yaml
+name: Package engine
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - run: |
+          python tools/dev engine validate "$PWD/my-engine"
+          python tools/dev engine test "$PWD/my-engine"
+          python tools/dev engine package "$PWD/my-engine" --output game.hre --json > release.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: engine-release
+          path: |
+            game.hre
+            release.json
+```
+
+For studio review, provide the source revision, license and provenance of included files, the
+archive and metadata, supported systems, controls, a sample game, and browser and upgrade results.
+Document any separate player with its exact digest. Reviewers should reproduce the build,
+check licenses and package contents, test in a clean development studio, and verify that removing
+or changing a dependency stops the affected game without switching engines. Adding reviewed
+components requires a plugin change. Uploading a release alone cannot change the trusted list.
+
 ## Share a player
 
 ```sh
