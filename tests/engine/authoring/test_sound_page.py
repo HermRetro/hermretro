@@ -4,14 +4,9 @@ import re
 import subprocess
 import sys
 import unittest
-from pathlib import Path
 
+from tests.acceptance.sound_page import SCRIPT
 from tests.support import isolated_home
-
-
-def script() -> str:
-    page = (Path(__file__).resolve().parents[2] / "engine/fixtures/authoring/gb-studio-sound.md").read_text()
-    return re.search(r"```python\n(.*?)```", page, re.S)[1]
 
 
 class SoundPage(unittest.TestCase):
@@ -23,7 +18,7 @@ class SoundPage(unittest.TestCase):
         return subprocess.run([sys.executable, "-c", text], cwd=self.base, capture_output=True, text=True, timeout=60)
 
     def test_it_writes_every_song_and_effect_and_one_header_for_them(self):
-        ran = self.run_script(script())
+        ran = self.run_script(SCRIPT)
         self.assertEqual(ran.returncode, 0, ran.stderr)
         header = (self.engine / "include/sound.h").read_text()
         names = {path.stem for path in (self.engine / "src").glob("*.c")}
@@ -37,7 +32,7 @@ class SoundPage(unittest.TestCase):
         self.assertTrue(patterns[4].startswith("DN(18,1,0),"))  # the kick
 
     def test_a_line_of_the_wrong_length_says_how_long_it_is(self):
-        ran = self.run_script(script().replace("D6:12 x:4", "D6:12"))
+        ran = self.run_script(SCRIPT.replace("D6:12 x:4", "D6:12"))
         self.assertNotEqual(ran.returncode, 0)
         self.assertIn("60 steps, not 64: A5:4 D6:4", ran.stderr)
 
