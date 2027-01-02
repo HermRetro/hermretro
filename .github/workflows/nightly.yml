@@ -126,7 +126,7 @@ jobs:
           retention-days: 30
 
   checks:
-    name: Unit, bundle, engine, lint and page
+    name: Unit, bundle, contracts, lint and page
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule'
     timeout-minutes: 15
@@ -148,6 +148,8 @@ jobs:
         run: |
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned repository test tools from tools/npm/package-lock.json"; exit 1; }
           python tools/py/setup.py
+      - name: Prepare the reviewed worker fixture
+        run: python -B tools/engine/test_package.py
       - name: python tools/check.py unit bundle engine lint page
         env:
           CI_IMPACT_DIR: ${{ inputs.nightly && github.ref == 'refs/heads/dev' && 'notes/impact' || '' }}
@@ -193,7 +195,7 @@ jobs:
     uses: ./.github/workflows/advisories.yml
 
   unit-macos:
-    name: Unit and engine tests (macos-latest, Python 3.14)
+    name: Unit and contract tests (macos-latest, Python 3.14)
     runs-on: macos-latest
     if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 20

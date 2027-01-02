@@ -8,7 +8,7 @@
     },
     "serverInfo": {
       "name": "hermretro-engine",
-      "title": "hermretro engine"
+      "title": "HermRetro Engine"
     },
     "instructions": "Create an approved GB Studio game with project_create_blank or project_create (starter), a GBDK project with project_create (c). Select before editing. In Hermes, show completed, tested changes with chromatic_present_game (the hermretro emulator beside the chat); if the user cannot see that emulator, open studio.playerUrl from its result with desktop_preview, never web_preview URLs. Defer updates that could interrupt human play, saves or recordings; resolve unknown outcomes first. Do not arbitrarily reload or autoplay. Continue gameplay headlessly with public PyBoy emulator_run on the intended exact ROM, then emulator_step and emulator_observe; use emulator_review for retained evidence. Browser access is not a prerequisite for gameplay checks. If PyBoy is missing, follow the setup skill for the emulator component within existing authorization. Keep denials and uncertain actions scoped; never replay them. Native gameplay does not verify browser UI or annotations. Inspect the exact ROM before an approved device action. Close only temporary sessions you own when no longer needed, preserving user play and recordings."
   },
@@ -1769,7 +1769,7 @@
             "additionalProperties": false
           },
           "pocket": {
-            "description": "V3 only. Also build game.pocket for Analogue Pocket. Check pocket.success. Routes test the main ROM.",
+            "description": "HermRetro Engine only. Also build game.pocket for Analogue Pocket. Check pocket.success. Routes test the main ROM.",
             "type": "boolean"
           },
           "detail": {
@@ -2000,11 +2000,11 @@
             "additionalProperties": false
           },
           "includeImages": {
-            "description": "V3 only. Include the current frame with the boot result.",
+            "description": "HermRetro Engine only. Include the current frame with the boot result.",
             "type": "boolean"
           },
           "scale": {
-            "description": "V3 only. Scale the boot frame 1–6× when includeImages is true.",
+            "description": "HermRetro Engine only. Scale the boot frame 1–6× when includeImages is true.",
             "type": "integer",
             "minimum": 1,
             "maximum": 6
@@ -2383,7 +2383,7 @@
             ]
           },
           "feedback": {
-            "description": "V3 live inputs. Report screen changes and audio activity for the step or each route leg.",
+            "description": "HermRetro Engine live inputs. Report screen changes and audio activity for the step or each route leg.",
             "type": "boolean",
             "const": true
           },
@@ -2939,7 +2939,7 @@
             ]
           },
           "scale": {
-            "description": "Scale images 1–4×. V3 supports up to 6× for one individual frame.",
+            "description": "Scale images 1–4×. HermRetro Engine supports up to 6× for one individual frame.",
             "type": "integer",
             "minimum": 1,
             "maximum": 6
@@ -2992,7 +2992,7 @@
             ]
           },
           "scale": {
-            "description": "Scale images 1–4×. V3 supports up to 6× for one individual frame.",
+            "description": "Scale images 1–4×. HermRetro Engine supports up to 6× for one individual frame.",
             "type": "integer",
             "minimum": 1,
             "maximum": 6
@@ -3071,7 +3071,7 @@
     {
       "name": "emulator_input_test",
       "title": "Test tap response",
-      "description": "Test taps or profile frame pacing on a private copy of a C game. Give button and WRAM variable (u8 or x:i16). Defaults are 16 offsets, hold 1, within 6. profileFrames counts neutral joypad, vsync and render calls. V3 can do both and releases held buttons one frame before taps. No live advance.",
+      "description": "Test taps or profile frame pacing on a private copy of a C game. Give button and WRAM variable (u8 or x:i16). Defaults are 16 offsets, hold 1, within 6. profileFrames counts neutral joypad, vsync and render calls. HermRetro Engine can do both and releases held buttons one frame before taps. No live advance.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -3562,7 +3562,7 @@
             "description": "oam reads hardware sprite objects; memory and vram read a bounded byte range."
           },
           "rect": {
-            "description": "V3 screen pixels [x,y,width,height] inside 160×144. Repeat with rect:next for remaining rows. Omit for density and top colors.",
+            "description": "HermRetro Engine screen pixels [x,y,width,height] inside 160×144. Repeat with rect:next for remaining rows. Omit for density and top colors.",
             "minItems": 4,
             "maxItems": 4,
             "type": "array",

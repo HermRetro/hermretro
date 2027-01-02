@@ -63,6 +63,9 @@ class Player:
     width: int
     height: int
     fps: int
+    controls: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    audio: bool = False
+    save_bytes: int = 0
 
     def accepts(self, target: api.Target) -> bool:
         return api.Target(target.platform, target.artifact, target.suffix) in self.formats
@@ -74,9 +77,43 @@ def _items(values, maximum):
     return values
 
 
+def _controls(value):
+    if not isinstance(value, dict) or len(value) > 16:
+        raise ValueError("Expected up to sixteen button bindings")
+    assigned = set()
+    result = []
+    for name, aliases in value.items():
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,23}", name):
+            raise ValueError("Use a short lowercase button name")
+        keys = []
+        for alias in _items(aliases, 4):
+            key = label(alias, 12).lower()
+            if key in assigned or not re.fullmatch(r"[a-z0-9]|arrow(up|down|left|right)|enter|space", key):
+                raise ValueError("Choose a unique letter, digit, arrow, Enter or Space")
+            assigned.add(key)
+            keys.append(" " if key == "space" else key)
+        result.append((name, tuple(keys)))
+    return tuple(result)
+
+
 def player(spec: dict, sha: str) -> Player:
-    fields(spec, "api", "id", "version", "name", "formats", "width", "height", "fps")
+    if not isinstance(spec, dict):
+        raise ValueError("Expected a player manifest")
+    options = {"controls", "audio", "saveBytes"}
+    fields(
+        {k: v for k, v in spec.items() if k not in options},
+        "api",
+        "id",
+        "version",
+        "name",
+        "formats",
+        "width",
+        "height",
+        "fps",
+    )
     _identity(spec)
+    if type(spec.get("audio", False)) is not bool:
+        raise ValueError("Expected an audio flag")
     formats = tuple(_format(t) for t in _items(spec["formats"], 32))
     if len(set(formats)) != len(formats):
         raise ValueError("Duplicate player format")
@@ -87,6 +124,9 @@ def player(spec: dict, sha: str) -> Player:
         _integer(spec["width"], 1024),
         _integer(spec["height"], 1024),
         _integer(spec["fps"], 120),
+        _controls(spec.get("controls", {})),
+        spec.get("audio", False),
+        _integer(spec["saveBytes"], 65536) if "saveBytes" in spec else 0,
     )
 
 

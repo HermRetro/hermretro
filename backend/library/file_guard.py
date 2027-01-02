@@ -1,7 +1,7 @@
 """Check Hermes V4A operations without importing its private parser.
 
 Read Update, Add, Delete and Move File between Begin Patch and End Patch, or from
-the top if Begin is absent. Only V3 translates inline renames before authorization.
+the top if Begin is absent. Only HermRetro Engine translates inline renames before authorization.
 """
 
 from __future__ import annotations

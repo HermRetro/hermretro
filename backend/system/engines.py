@@ -11,15 +11,10 @@ from . import engine_api, modretro, official_engines
 
 PROJECT_SELECTORS = frozenset({"project_select", "project_create", "project_create_blank"})
 
-MODRETRO = "gbstudio"
 ORIGINAL = "original_modretro"
 ORIGINAL_C = "original_modretro_c"
-# Persisted only when a ModRetro chat creates a C game. Never a settings choice.
-MODRETRO_C = "modretro_c"
-SCRATCH = "gbdk"
-HERMRETRO = "hermretro"
-HERMRETRO_V2 = "hermretro_v2"
-HERMRETRO_V3 = "hermretro_v3"
+# A new ID keeps retired, unpinned HermRetro projects out of this release.
+HERMRETRO = "hermretro_engine"
 
 
 @dataclass(frozen=True)
@@ -70,14 +65,9 @@ class Engine:
         return self.release is None or "studio-metadata" in self.release.capabilities
 
     @property
-    def suggest_components(self) -> bool:
-        """A component search stays available even when automatic matching is off."""
-        return self.authoring_helpers and not self.open_design
-
-    @property
     def game_checks(self) -> bool:
         """The runtime can convert game rules and record checked controller routes."""
-        return self.runtime_version in (2, 3)
+        return self.runtime_version == 3
 
     @property
     def game_plugins(self) -> bool:
@@ -102,24 +92,19 @@ def of(engine: str | None) -> Engine:
     return UNCHOSEN
 
 
-def choices(default: str) -> list[dict]:
-    """Old workspaces keep their profile until they opt into managed releases."""
-    ids = official_engines.selected()
+def choices(default: str | None) -> list[dict]:
     catalog = official_engines.catalog()
-    rows = (
-        [{"name": of(default).name, "pin": None}]
-        if ids is None
-        else [catalog[key].choice() for key in ids if key in catalog]
-    )
+    rows = [catalog[key].choice() for key in official_engines.selected() if key in catalog]
     return rows + [{"name": m.display_name or m.id, "pin": m.pin()} for m in engine_api.catalog().portable.values()]
 
 
-def preferred(default: str) -> str | None:
-    if official_engines.selected() is None:
-        return default
+def preferred(default: str | None) -> str | None:
     options = choices(default)
     if not options:
         return None
+    chosen = of(default).release
+    if chosen and any(row["pin"] == chosen.pin() for row in options):
+        return default
     release = engine_api.resolve(options[0]["pin"])
     return imported(release.pin(), release.project).get("engine") if release else None
 
@@ -128,8 +113,6 @@ def for_creation(engine: str | None, kind: str) -> str | None:
     """Resolve the saved profile at creation only. Opening a game never infers permissions from its files."""
     if engine == ORIGINAL and kind == "gbdk":
         return ORIGINAL_C
-    if engine == MODRETRO and kind == "gbdk":
-        return MODRETRO_C
     return engine if of(engine).format == kind else None
 
 
@@ -162,15 +145,13 @@ def snapshot(engine: str, saved: dict | None = None) -> dict:
 
 
 def recorded(record: dict) -> str | None:
-    """Legacy records have only a kind. A legacy C project never opts in to the library."""
+    """Only resolve authoring authority from an explicit, supported saved binding."""
     if "engine" not in record and "engineRelease" in record:
         return imported(record["engineRelease"], record.get("kind")).get("engine")
-    if "mode" in record and "engine" not in record:
-        return None
-    kind = record.get("kind", "gbstudio")
-    engine = record.get("engine", kind)
+    kind = record.get("kind")
+    engine = record.get("engine")
     if isinstance(engine, str) and of(engine) is not UNCHOSEN and of(engine).format == kind:
-        if engine == HERMRETRO_V3 and engine_api.V3 is None:
+        if engine == HERMRETRO and engine_api.HERMRETRO is None:
             return None
         if "engineRelease" in record:
             manifest = release_for(record)
@@ -325,12 +306,12 @@ _C_HIDDEN = _HIDDEN_PATHS | {
 }
 
 
-def _v3_arguments(tool: str, args: dict) -> dict:
-    # The worker defaults to a scene inspection. V3 inspects the C source inventory.
+def _runtime_arguments(tool: str, args: dict) -> dict:
+    # The worker defaults to a scene inspection. HermRetro Engine inspects the C source inventory.
     return {"summary": True} if tool == "project_inspect" and not args else args
 
 
-def _v3_lacks(tool: str, options: Set[str]) -> Set[str]:
+def _runtime_lacks(tool: str, options: Set[str]) -> Set[str]:
     return options & {"rom_build": {"sourcePath"}, "emulator_run": {"testStart"}}.get(tool, set())
 
 
@@ -341,12 +322,7 @@ def _c_lacks(tool: str, options: Set[str]) -> Set[str]:
         "emulator_inspect": {"rect"},
         "emulator_step": {"feedback"},
     }
-    return _v3_lacks(tool, options) | (options & extra.get(tool, set()))
-
-
-def _scratch_lacks(tool: str, options: Set[str]) -> Set[str]:
-    extra = {"rom_build": {"quickCheck"}, "emulator_step": {"savedRoute", "trialPath", "find"}}
-    return _c_lacks(tool, options) | (options & extra.get(tool, set()))
+    return _runtime_lacks(tool, options) | (options & extra.get(tool, set()))
 
 
 def _accepts_c(tool: str, args: dict) -> bool:
@@ -379,99 +355,49 @@ def _accepts_c(tool: str, args: dict) -> bool:
 
 UNCHOSEN = Engine("", None, UNBOUND)
 ENGINES = {
-    MODRETRO: Engine(
-        "ModRetro",
+    ORIGINAL: Engine(
+        "Original ModRetro",
         "gbstudio",
-        (COMMON | STUDIO) - modretro.EXTENSIONS,
+        ((COMMON | STUDIO | {"engine_call"}) - modretro.EXTENSIONS)
+        - {
+            "project_resource",
+            "graphics_grid",
+            "device",
+            "setup",
+            "flash",
+            "play",
+            "device_capture",
+            "studio_device_cli",
+            "toolchain_prepare",
+        },
         guide="game-development",
-        new_project='chromatic_project_create_blank or chromatic_project_create with template "starter" or "c"',
-        other_format=("ENGINE_MISMATCH", REFUSAL),
-        lacks=modretro.lacks,
-        accepts=modretro.accepts,
-        hidden=frozenset({"graphics_grid.sourcePng"}),
-        worker_arguments=modretro.worker_arguments,
-        studio_tools=frozenset({"emulator_replay"}),
+        release=engine_api.ORIGINAL,
         native_chat=True,
         standalone=True,
+        new_project='chromatic_project_create_blank or chromatic_project_create with template "starter"',
+        other_format=("ENGINE_MISMATCH", REFUSAL),
+        lacks=modretro.original_lacks,
+        accepts=modretro.original_accepts,
     ),
     HERMRETRO: Engine(
-        "HermRetro",
+        "HermRetro Engine",
         "gbdk",
         COMMON | C_TOOLS | COMPONENTS | {"emulator_trials"},
+        guide="engine-authoring",
+        release=engine_api.HERMRETRO,
         authoring_helpers=True,
-        guide="c-game-development",
         new_project='chromatic_project_create, template "c"',
-        other_format=(
-            "MADE_IN_C",
-            'HermRetro uses C with GBDK. Use chromatic_project_create, template "c". Nothing was changed.',
-        ),
-        lacks=_c_lacks,
+        other_format=("MADE_IN_C", 'HermRetro Engine uses C with GBDK. Use chromatic_project_create, template "c".'),
         accepts=_accepts_c,
         hidden=_C_HIDDEN,
-    ),
-    SCRATCH: Engine(
-        "From Scratch",
-        "gbdk",
-        COMMON | C_TOOLS,
-        guide="from-scratch",
-        new_project='chromatic_project_create, template "c"',
-        other_format=(
-            "MADE_IN_C",
-            "From Scratch uses a C project with GBDK. Create the project with chromatic_project_create, "
-            'template "c". Keep the game in C if a build fails. Nothing was changed.',
-        ),
-        lacks=_scratch_lacks,
-        accepts=_accepts_c,
-        hidden=_C_HIDDEN,
+        lacks=_runtime_lacks,
+        worker_arguments=_runtime_arguments,
+        runtime_version=3,
+        open_design=True,
+        route_steps=16,
+        report=DETAILED_REPORT,
     ),
 }
-# The original worker owns GB Studio projects. The studio still manages setup and hardware.
-ENGINES[ORIGINAL] = replace(
-    ENGINES[MODRETRO],
-    name="Original ModRetro",
-    release=engine_api.ORIGINAL,
-    standalone=True,
-    tools=(ENGINES[MODRETRO].tools | {"engine_call"})
-    - {
-        "project_resource",
-        "graphics_grid",
-        "device",
-        "setup",
-        "flash",
-        "play",
-        "device_capture",
-        "studio_device_cli",
-        "toolchain_prepare",
-    },
-    new_project='chromatic_project_create_blank or chromatic_project_create with template "starter"',
-    lacks=modretro.original_lacks,
-    accepts=modretro.original_accepts,
-    worker_arguments=UNCHOSEN.worker_arguments,
-    hidden=frozenset(),
-    studio_tools=frozenset(),
-)
-ENGINES[HERMRETRO_V2] = replace(
-    ENGINES[HERMRETRO],
-    name="HermRetro V2",
-    guide="engine-v2",
-    runtime_version=2,
-    open_design=True,
-    other_format=("MADE_IN_C", 'HermRetro V2 uses C with GBDK. Use chromatic_project_create, template "c".'),
-)
-
-
-ENGINES[HERMRETRO_V3] = replace(
-    ENGINES[HERMRETRO_V2],
-    name="HermRetro V3",
-    release=engine_api.V3,
-    guide="engine-v3",
-    lacks=_v3_lacks,
-    worker_arguments=_v3_arguments,
-    runtime_version=3,
-    route_steps=16,
-    report=DETAILED_REPORT,
-    other_format=("MADE_IN_C", 'HermRetro V3 uses C with GBDK. Use chromatic_project_create, template "c".'),
-)
 
 
 # A standalone game keeps Chromatic's tools and defaults. It has no GB Studio resources
@@ -486,16 +412,6 @@ PROFILES = {
         new_project="chromatic_rom_build with sourcePath",
         lacks=modretro.original_c_lacks,
         accepts=modretro.original_c_accepts,
-    ),
-    MODRETRO_C: replace(
-        ENGINES[MODRETRO],
-        format="gbdk",
-        standalone=False,
-        tools=(COMMON - modretro.EXTENSIONS - {"project_refresh"}) | {"project_discover", "graphics_grid"},
-        new_project='chromatic_project_create with template "c"',
-        lacks=modretro.c_lacks,
-        accepts=modretro.c_accepts,
-        worker_arguments=modretro.c_arguments,
     ),
 }
 

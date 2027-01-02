@@ -115,7 +115,7 @@ part.
     itself is in the records):
     - `prompt.txt`: the text submitted: the batch's prompt, a blank line, then `workflow.unattended(engine)`
       (`backend/hermes/workflow.py`), which tells the model to make the whole game without asking (nobody answers).
-      HermRetro V2 checks the requested behavior and exclusions through observation, input or both.
+      HermRetro Engine checks the requested behavior and exclusions through observation, input or both.
       Each engine then gets its own creator (`new_project` in `backend/system/engines.py`) and authoring rules
       (`workflow.rules`) from `driver.kind_context`.
     - `run.json`: the pair, the effort and turn limit, `session`, `admission`, `started`; written before the prompt
@@ -182,9 +182,9 @@ The submitter and any reconnecting viewer explicitly detach before closing the s
 - A new project goes to the run's `game/` whatever was asked, and a taken folder is not retried under another name.
 - Selecting a project, or a plugin tool's `project`, is refused unless it is that `game/` (`BENCHMARK_GAME_ONLY`).
 - The broker checks the engine saved for the batch or trial condition. ModRetro can create a GB Studio
-  project or choose standalone C with `project_create` and `template: "c"`. The run's private registry
+  project or choose standalone C with `rom_build` and `sourcePath`. The run's private registry
   keeps that choice for later turns and for Keep. Comparisons still group both formats under ModRetro.
-  From Scratch and HermRetro require C. A command-line benchmark chat (`python tools/dev bench run`)
+  HermRetro Engine requires C. A command-line benchmark chat (`python tools/dev bench run`)
   uses the engine kept for its first turn.
 - The broker's hardware tools, `chromatic_game_publish` and the install of ModRetro's CLI
   (`chromatic_studio_device_cli`) are refused (`BENCHMARK_EMULATOR_ONLY`) before any approval.

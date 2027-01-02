@@ -6,12 +6,12 @@ import os
 import re
 import stat
 import time
-
 from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
+from ..system import engines
 from . import deletions, store, trials
 from .store import StoreError
 
@@ -160,15 +160,15 @@ def take_run_lock() -> int | None:
     return fd
 
 
-def _valid_batch(body) -> dict:
-    if not store.versioned(body, trials.VERSION) or not isinstance(body.get("runs"), list):
-        raise store.unavailable()
-    trials.validate(body)
-    return body
-
-
 def create(
-    request: str, prompt: dict, models: list[dict], effort: str, turns: int, kind: str = "gbstudio", *, trial=False
+    request: str,
+    prompt: dict,
+    models: list[dict],
+    effort: str,
+    turns: int,
+    kind: str = engines.ORIGINAL,
+    *,
+    trial=False,
 ) -> dict:
     """The caller holds the run lock."""
     planned = trials.plan(request, models, kind, trial)
@@ -219,7 +219,7 @@ def _meta(fd: int) -> dict:
     body = store.read_json(fd, BATCH)
     if body is store.ABSENT:
         raise _unknown()
-    return _valid_batch(body)
+    return trials.validated(body)
 
 
 def record(batch: str) -> dict:

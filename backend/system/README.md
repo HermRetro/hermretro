@@ -1,7 +1,7 @@
 # backend/system
 
 The machine, shared by every feature and the broker: locations (`paths.py`), cross-process file locking (`locks.py`: `file_lock`, `LockBusy`, `history_lock`), safe filesystem helpers (`safe_io.py`: `same_folder`, `file_sha256`, `atomic_write_bytes`, `atomic_write_json`, `read_nofollow`, `rename_unoccupied`, `remove_tree`, `folder_bytes`), finding Node and other commands
-(`node_discovery.py`), an engine folder against its manifest (`engine_tree.py`), the bundled engine and its prepared
+(`node_discovery.py`), an engine folder against its manifest (`engine_tree.py`), the installed engine and its prepared
 copy checked against the engine's manifest (`engine_check.py`), the code fingerprint that retires a broker of other
 code (`fingerprint.py`), every Linux/macOS difference and
 the supported-system check (`host_os.py`), file identities that are saved and compared after a restart (`file_identity.py`: compared without the device number), events between features (`events.py`), the Hermes home handed over
@@ -34,7 +34,7 @@ the Hermes layer (as `hermes_home.provide` is), never imported.
 
 ## HermRetro Engine API v1
 
-The external API is experimental. The host registers immutable release manifests in `engine_api.py`. Each manifest has an ID, an independent
+The host registers immutable release manifests in `engine_api.py`. Each manifest has an ID, an independent
 version, API major, package SHA-256, tool contract SHA-256, adapter, project format, capabilities and output
 targets. The registry rejects duplicate ID/version pairs. Versions are opaque. Every lookup must match the
 complete pin, including the API and both digests. Games and chats never provide an executable, directory,
@@ -43,12 +43,11 @@ contract or download URL.
 | ID | Version | Adapter | Project | Output |
 | --- | --- | --- | --- | --- |
 | `modretro.chromatic` | `1.0.35` | `chromatic-stdio` | `gbstudio` or a single C file | GB or GBC ROM |
-| `hermretro.v3` | `3+<manifest identity>` | `hermretro-stdio` | `gbdk` | GB or GBC ROM, optional Analogue Pocket companion |
+| `hermretro.engine` | `0.0.1` | `hermretro-stdio` | `gbdk` | GB or GBC ROM, optional Analogue Pocket companion |
 
 A platform identifies the output a player must support. It grants no tool or project permissions.
-The V3 version is content-derived while its runtime lives in this checkout. The older studio workflows
-use the bundled worker and keep their existing policies. Records predating release pins still resolve
-through their recorded workflow and format. A new game saves the pin on its first conversation record.
+The plugin includes contracts only. The studio downloads the selected workers, verifies the pinned
+archives and installs them under the workspace. A new game saves the pin on its first conversation record.
 Claiming the project transfers the pin under the library lock. The game owns it across new sessions.
 Changing the developer selection applies only to future chats. A missing or incompatible pin stops
 authoring until the recorded release is available. There is no automatic upgrade.
@@ -94,15 +93,15 @@ The studio can start without a development engine. `gb-contract/` holds the revi
 and inventory used in that configuration. Keep them aligned with the release accepted by
 `official_engines.py`. A complete archive SHA-256 identifies each privileged adapter before ZIP
 parsing. The installer stages it privately, publishes it under the workspace's `extensions/runtimes/`,
-and preserves damaged copies on repair. The development tree still supplies V3 when present.
+and preserves damaged copies on repair. The development tree uses the same verified packages.
 
 Original first checks the offline runtime (489 files), then a staged local copy, then an unpacked local package under
 `<dependency cache>/engine-packages/<original SHA-256>/`. Only if the package is absent does it look in
 the optional Codex cache. A damaged local package fails closed. Both sources use the allowlist in
 `backend/toolchain/original.py`, including notices. Its digest covers each
-relative path, a zero byte and the SHA-256 of that file, in deterministic traversal order. V3 uses the
+relative path, a zero byte and the SHA-256 of that file, in deterministic traversal order. HermRetro Engine uses the
 existing engine file manifest and leased prepared copy. Tool digests use compact sorted-key JSON and
-preserve array order. Original compares each name, description and input schema, V3 the full tool records.
+preserve array order. Original compares each name, description and input schema, HermRetro Engine the full tool records.
 
 ### Retention and source sharing
 
@@ -111,7 +110,7 @@ A newly imported source project can request that release if the descriptor agree
 bindings take precedence. A ROM can play without its development engine. Missing source requirements
 stop authoring and never instruct the host to fetch or execute anything.
 
-When a V3 worker passes its live contract check, the host keeps the verified file inventory beside its
+When a HermRetro Engine worker passes its live contract check, the host keeps the verified file inventory beside its
 leased runtime. Cleanup preserves marked copies. A cold start verifies the pin, inventory digest, files,
 run bits and live contract before operating on a game with an older release. These copies remain until
 explicit removal. A release that has never been staged or has already been removed needs restoration.

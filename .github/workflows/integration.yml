@@ -63,13 +63,8 @@ jobs:
         with:
           restore: ${{ inputs.restore }}
           save: ${{ !matrix.part || matrix.part == 'author' }}
-      # The engine's tests that CG1 runs (tests/acceptance/c_games.py) load zod, pngjs and the MCP SDK from
-      # tools/npm's pinned packages (tests/engine/resolve.mjs).
-      - name: Install the Node dev tools
-        if: "!matrix.part || matrix.part == 'compiler'"
-        shell: bash
-        run: |
-          npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned repository tools from tools/npm/package-lock.json"; exit 1; }
+      - name: Prepare the reviewed worker fixture
+        run: python -B tools/engine/test_package.py --both
       - name: python tools/check.py acceptance
         env:
           PART: ${{ matrix.part }}

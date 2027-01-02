@@ -5,9 +5,10 @@ import os
 import shutil
 from unittest.mock import patch
 
+from tests.engine_fixture import ENGINE
 from backend.library import source_files
 from backend.library.gateway import component_tools, project_script
-from backend.system import paths, script_runner
+from backend.system import script_runner
 
 from .plugin_fixture import ComponentCase
 
@@ -93,10 +94,14 @@ class PluginTools(ComponentCase):
 
     def test_migrated_converter_gets_compatible_helpers_not_unusable_plugin_packages(self):
         (self.one / "gbdk.json").write_text('{"hermretro":3,"converterVersion":2}')
-        self.assertEqual(self.call("inspect", name="loop")["needs"], ["input"])
-        self.call("add", names=["input"])
-        self.call("add", ok=False, names=["new:local.fall"])
-        self.assertIn("V2 converter", self.call("save", ok=False, name="local.fall")["error"])
+        for action, args in (
+            ("inspect", {"name": "loop"}),
+            ("add", {"names": ["input"]}),
+            ("add", {"names": ["new:local.fall"]}),
+            ("save", {"name": "local.fall"}),
+        ):
+            with self.subTest(action=action):
+                self.assertIn("error", self.call(action, ok=False, **args))
         self.assertFalse((self.one / "assets/plugins").exists())
 
     def test_search_and_save_reuse_an_immutable_version_under_a_new_binding(self):
@@ -182,7 +187,7 @@ class PluginTools(ComponentCase):
 
     def test_independent_builtin_and_custom_packages_converted_in_a_sandbox(self):
         root = self.one
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", root, dirs_exist_ok=True)
         self.new()
         make = root / "assets/art/make.py"
         make.write_text("from hermretro import Game\ng=Game()\ng.use('local.wind')\ng.build()\n")
@@ -208,7 +213,7 @@ class PluginTools(ComponentCase):
 
     def test_last_write_failure_restores_index_lock_source_and_retired_units(self):
         root = self.one
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", root, dirs_exist_ok=True)
         make = root / "assets/art/make.py"
         make.write_text("from hermretro import Game\ng=Game(apples=3)\ng.hud('Fresh')\ng.build()\n")
 
@@ -230,7 +235,7 @@ class PluginTools(ComponentCase):
 
     def test_game_edit_during_conversion_rejects_all_outputs(self):
         root = self.one
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", root, dirs_exist_ok=True)
         make = root / "assets/art/make.py"
 
         def edited(work, *_args):
@@ -264,7 +269,7 @@ class PluginTools(ComponentCase):
         self.assertFalse(third.exists())
 
     def test_mechanics_rank_by_intent_and_keep_recipes_in_the_selected_api(self):
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", self.one, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", self.one, dirs_exist_ok=True)
         for query, first, name in [
             ("one-step undo", "undo", "recipe:undo"),
             ("undo the last crate push", "push_history", "api:g.puzzle.undo"),
@@ -340,7 +345,7 @@ class PluginTools(ComponentCase):
 
     def test_search_reads_the_selected_games_supported_settings_and_moves(self):
         root = self.one
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", root, dirs_exist_ok=True)
         index = root / "src/baked/index.json"
         data = json.loads(index.read_text())
         data["manual"]["motion"]["ability"]["springboard"] = {}
@@ -402,7 +407,7 @@ class PluginTools(ComponentCase):
 
     def test_discovery_uses_the_project_api_without_loading_game_code_or_private_assets(self):
         root = self.one
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", root, dirs_exist_ok=True)
         (root / "assets/art/hermretro/game.py").write_text('raise RuntimeError("not a search index")')
         (root / "assets/plugins/motion/src/extra.c").write_text("do not read during search")
         with patch.object(source_files, "read", wraps=source_files.read) as reads:
@@ -517,7 +522,7 @@ class PluginTools(ComponentCase):
         self.call("inspect", ok=False, name="local.wind")
 
     def test_validate_active_checks_the_actual_lock_without_the_install_batch_limit(self):
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", self.one, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", self.one, dirs_exist_ok=True)
         names = [f"local.leaf{n}" for n in range(17)]
         self.call("add", names=["new:" + name for name in names[:16]])
         self.call("add", names=["new:" + names[16]])
@@ -543,7 +548,7 @@ class PluginTools(ComponentCase):
         self.assertFalse(package.exists())
 
     def test_buffer_preview_counts_defaults_and_validation_counts_converted_settings(self):
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", self.one, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", self.one, dirs_exist_ok=True)
         self.new(
             settings={"span": {"default": 3, "minimum": 1, "maximum": 100}},
             state={"count": "u8", "trace": {"type": "i16", "count": "span", "save": False, "restart": True}},
@@ -605,7 +610,7 @@ class PluginTools(ComponentCase):
         self.assertFalse((self.one / "assets/plugins/infrared").exists())
 
     def test_every_shipped_package_passes_the_same_preview_as_an_authored_one(self):
-        root = paths.PLUGIN_ROOT / "engine/examples/v3/assets/plugins"
+        root = ENGINE / "examples/runtime/assets/plugins"
         for path in sorted(root.glob("*/plugin.json")):
             name = path.parent.name
             with self.subTest(package=name):

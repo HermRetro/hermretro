@@ -15,11 +15,14 @@ PROFILE = "/profiles/studio"
 class Guards(unittest.TestCase):
     def setUp(self):
         self.base = isolated_home(self).base
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         self.registry = games.Registry(self.base / "lib")
         self.frog = make_project(self.base, "Frog Post")
         self.comet = make_project(self.base, "Comet Drift")
-        self.registry.upsert(str(self.frog))
-        self.registry.upsert(str(self.comet))
+        self.registry.upsert(str(self.frog), engine="original_modretro")
+        self.registry.upsert(str(self.comet), engine="original_modretro")
         self.registry.bind(project.game_id(self.frog), "st-frog", PROFILE)
         self.broker = bare_broker(games=self.registry)
 
@@ -96,7 +99,7 @@ class AutoSelect(unittest.TestCase):
         self.base = isolated_home(self).base.resolve()  # macOS: /var is a link to /private/var
         self.registry = games.Registry(self.base / "lib")
         self.frog = make_project(self.base, "Frog Post")
-        self.registry.upsert(str(self.frog))
+        self.registry.upsert(str(self.frog), engine="original_modretro")
         self.registry.bind(project.game_id(self.frog), "st-frog", PROFILE)
         self.broker = bare_broker(games=self.registry)
 

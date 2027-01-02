@@ -1,4 +1,4 @@
-"""Resolve V3 file shortcuts before Hermes checks and locks the native tool arguments."""
+"""Resolve HermRetro Engine file shortcuts before Hermes checks and locks the native tool arguments."""
 
 from __future__ import annotations
 

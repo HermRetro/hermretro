@@ -16,7 +16,7 @@ runs:
     - id: key
       shell: bash
       env:
-        INSTALLER: ${{ hashFiles('engine/scripts/**', 'backend/toolchain/**/*.py', 'engine/contract/**', 'tools/ci/toolchain_cache.py') }}
+        INSTALLER: ${{ hashFiles('backend/toolchain/**/*.py', 'backend/system/gb-contract/**', 'backend/system/official_engines.py', 'tools/ci/toolchain_cache.py') }}
       run: |
         platform="$(python -c 'import sys; print(sys.implementation.cache_tag)')-$(node -p 'process.versions.modules')"
         digest=$(printf '%s' "$INSTALLER-$platform-$ImageOS" | shasum -a 256 | cut -d' ' -f1)

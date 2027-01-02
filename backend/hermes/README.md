@@ -40,7 +40,7 @@ holds a copy of what a ModRetro chat gets, so work on another engine cannot chan
 The current game, pending chat
 or benchmark owns the selection. A delegated session follows its parent through compaction. `catalog.py` filters
 model requests and deferred discovery without mutating the shared tool registry. `scope.py` checks calls before
-approval and again at plugin dispatch. The broker checks the saved engine for studio calls, and tells the bundled worker what
+approval and again at plugin dispatch. The broker checks the saved engine for studio calls, and tells the selected worker what
 that chat's agent lacks (`engines.withheld`), so the worker's advice names only what it can call.
 
 `guides.py` assigns each shared reference to an audience and filters both direct reads and
@@ -48,26 +48,20 @@ Hermes's sibling and file listings. Keep common pages neutral. Put authoring pro
 the selected engine's guide. `test_guide_access.py` checks all pages against the tool policy.
 Benchmark reminders use the run's saved limit and the model call count when Hermes supplies it.
 
-### HermRetro V3
+### HermRetro Engine
 
-An opt-in C runtime with its own authoring guide and portable game plugins. New games capture the
-selected profile. The engine enables conversions and compiled game checks only for a matching
-descriptor version and broker capability. Existing games retain their original profile.
+The separately installed engine supplies a C runtime, a bare C foundation and game plugins.
+New games and pending conversations capture the selected release. The server checks both
+the capability and the descriptor format before conversion or compilation. A missing release
+does not authorize another worker. Retired projects have no automatic conversion.
 
-### HermRetro V2
-
-The private development choice keeps the C format and binds a new game to the V2 guide.
-The broker passes the saved engine's runtime version in worker metadata. The selected C template
-comes from `engine/examples/v2/` only for that version. Compilation checks both the capability and
-`"hermretro": 2` in `gbdk.json`. A file in a game cannot opt an existing chat into the runtime.
-A chat that already owns a V2 game keeps it through default changes and rotation.
 See [playtesting](../../.agents/skills/hermretro-dev-architecture/references/playtesting.md) for isolated
 routes and [build checks](../../.agents/skills/hermretro-dev-architecture/references/build-workflow.md#c-compile-checks-and-bank-budgets)
 for conversions, compiler checks and reuse.
 
 ### Original ModRetro
 
-This experimental choice runs the unchanged Chromatic 1.0.35 server. A Build It chat can make a blank
+This choice runs the unchanged Chromatic 1.0.35 server. A Build It chat can make a blank
 GB Studio game, Workshop, the optional Wrecklight template or a single-file GBDK game. Wrecklight needs
 the matching source tree in `templates/wrecklight` under the dependency cache. Its title renderer uses
 `chromatic_engine_call` with operation `native_graphics_update` and the upstream inputs. The host
@@ -76,7 +70,7 @@ reserves hardware and dependency installation for Settings and approved device a
 Original's first standalone `rom_build` takes a workspace `sourcePath` and optional `colorMode`.
 The host saves the relative file and mode in `gbdk.json` and binds the `original_modretro_c` workflow
 to the same release. Reopening restores that recipe. A pathless rebuild sends the saved source to
-the upstream compiler. The multi-file C template remains specific to the modified engine.
+the upstream compiler. HermRetro Engine owns the multi-file C template.
 
 The [local package and optional Codex import](../system/README.md#distribution-and-verification)
 use the same byte checks. The host checks all 81 published tool records at launch. A missing or
@@ -92,29 +86,14 @@ still has its own independent contract. Keep additions there out of ModRetro.
 
 - `chromatic.py` adapts the tool prefix, references, player and replies. The studio owns project
   selection and the canonical ROM. Discovery stays inside the selected game. The optional Wrecklight
-  sample and its title-specific renderer need a separate source project. The studio adds
-  `project_resource` for native file reads, revision-checked edits, reusable scripts and prefabs.
-  `graphics_grid` runs the sprite diagnostic normally provided by a desktop script.
+  sample and its title-specific renderer need a separate source project.
   On a vision-capable route, the tool middleware restores the studio's serialized image results
   so the model sees PNG frames. Text-only chats keep the saved file references.
-- A new ModRetro Build It conversation can create a multi-file C game with `template:"c"`
-  or build one C file in its reserved source folder with `sourcePath`. Before compiling,
-  the first build keeps the file and a `gbdk.json` recipe for the same target (DMG by default).
-  Both use the saved `modretro_c` profile. In an existing game a `sourcePath` build
-  remains a separate probe and leaves the library ROM alone.
-- `backend/system/modretro.py` limits calls to the native options and restores full responses,
-  opt-in source debugging and four samples per held-button step. The broker selects
-  those defaults from the chat binding and sets `hermretro/modretro` in request metadata.
-- The main authoring guide is `game-development/SKILL.md`. The other four native entry pages
-  live at `references/chromatic.md` under pixel-art, rom-debugging, setup and deployment.
-  The chat's skill index and linked pages follow its engine and Recorder availability.
-  Build It uses the player and ordinary chat for delivery.
-  Benchmarks keep their own reporting procedures. Studio file access,
-  project ownership, hardware approval, toolchain preparation and recording retention still apply.
+- The main authoring guide is `game-development/SKILL.md`. Shared pixel art and ROM debugging
+  references follow the upstream tool catalog. Hardware and package setup belong to the studio.
+- HermRetro Engine uses `engine-authoring/SKILL.md`. Its component tools operate on game
+  plugins under the same project access policy.
 
-The HermRetro C guide groups built-ins by task in its final optional section. Keep the section heading
-and index in sync with the catalog. The component-free trial omits that section. The guide lists reference
-pages instead of all template paths. Explicit source reads still use the same engine policy.
 HermRetro multi-name tool descriptions use signatures for large authoring schemas. A single-name
 lookup gives all fields and limits. The actual callable schemas retain the same validation.
 The optional `kit:search_batches` component checkpoints short, successful script runs in the game.
@@ -129,8 +108,8 @@ A missing or unusable sandbox refuses the helper. After success, the gateway che
 file ownership and source contents again before publishing regular files. Only the game converter
 can retire obsolete, unchanged generated files. Other deletions stay in the copy.
 
-In a V3 parent chat, `chromatic_rom_build {"convert":true}` first runs the same offline
-[project converter](../../engine/examples/v3/assets/art/make.py) with no arguments. `build_options.py` validates the request before conversion.
+In a HermRetro Engine parent chat, `chromatic_rom_build {"convert":true}` first runs the same offline
+project converter (`assets/art/make.py`) with no arguments. `build_options.py` validates the request before conversion.
 The broker checks the converted folder's path and identity against the selected game before compiling.
 For a type or value error, the compact reply points to the call in the script.
 Use `"detail":"full"` for the traceback. An unsuccessful conversion skips compilation. If compilation fails, the converted files remain.
@@ -139,7 +118,7 @@ Use the separate project script tool for reviewed plugin upgrades or script argu
 ## What it adds
 
 - RPCs: none.
-- Tools (`tools.py`): every engine tool in `engine/contract/tools.json`, each as `chromatic_<name>`. `chromatic_graphics_reduce` first has its picture made one the engine can take (`picture_source.py`): one outside the game, a JPEG or WebP (read with Hermes's Pillow), or a PNG not named `.png`, goes in the call as a PNG's bytes (`sourcePng`, an argument the agent's schema leaves out), and the engine keeps it beside the output as `<output>.source.png`. Nothing is written before the broker lets the call through.
+- Tools (`tools.py`): every engine tool in `backend/system/gb-contract/tools.json`, each as `chromatic_<name>`. `chromatic_graphics_reduce` first has its picture made one the engine can take (`picture_source.py`): one outside the game, a JPEG or WebP (read with Hermes's Pillow), or a PNG not named `.png`, goes in the call as a PNG's bytes (`sourcePng`, an argument the agent's schema leaves out), and the engine keeps it beside the output as `<output>.source.png`. Nothing is written before the broker lets the call through.
 - In a selected ModRetro game, `chromatic_graphics_grid` can copy the bundled sprite chart, stage a generated image or evaluate a keyed grid. The studio supplies the template or reads the bounded image through the same chat's delivery grant, checking the file identity before and after reading. The agent never supplies `sourcePng`. Project PNGs stay inside the worker. Every output is a new file under `art/`. Only GB Studio games offer the optional sprite shade mapping.
 - Hooks (`hooks.py`): `pre_tool_call` (hardware approvals; `image_generation.py`: Hermes's `image_generate` is blocked while the `image_generation` setting, "Image generation in the studio", is off, always in a benchmark run's chat, and in every studio chat while a `python tools/dev bench run` goes, each of which holds a lock on `paths.bench_lock()`), `subagent_start`, `subagent_stop`; `post_compaction` (`chat_state.py`: after a context compaction, the next engine result starts with `hermretroContext` unless a successful ROM build puts `buildRef` first for history matching. The context includes the project, last build, emulator ROM and frame, recording and current game guidance where bound).
 - Skills and the prompt section (`prompt.py`): every `skills/<name>/SKILL.md` with the matching `SKILL_DESCRIPTIONS` entry for the Hermes index, and the `hermretro.guide` section.

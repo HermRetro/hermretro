@@ -10,7 +10,7 @@ from backend.build import modes
 from backend.build.gateway.playtest_schema import PLAYTEST_TOOL
 from backend.features import FEATURES
 from backend.hermes import catalog, contracts, declare, host, image_access, scope, results
-from backend.library.gateway import component_tools, hooks
+from backend.library.gateway import hooks
 from backend.runs import batches, kinds
 from backend.system import engines
 from backend.system import flags as experiments
@@ -20,11 +20,14 @@ from tests.support import isolated_home, make_c_game, make_library_game, registe
 class EngineScope(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         self.enterContext(patch.object(host, "profile_identity", return_value="studio"))
         self.games = host.registry()
         _, self.studio = make_library_game(self.home, "Studio", chat="one")
         _, self.scratch = make_library_game(self.home, "Scratch", chat="two", c=True)
-        self.games.build_start("three", "studio", kind=lambda: "hermretro")
+        self.games.build_start("three", "studio", kind=lambda: engines.HERMRETRO)
         self.custom = make_c_game(self.home.base, "Third")
         self.games.observe(
             "project_create",
@@ -54,13 +57,13 @@ class EngineScope(unittest.TestCase):
 
     def test_shared_schemas_and_nested_dispatch_obey_the_same_engine(self):
         tools = [contracts.hermes_schema(t) for t in contracts.agent_tools() if t["name"] in engines.COMMON]
-        for session in ("one", "two", "three"):
+        for session in ("two", "three"):
             shown = catalog.request({"tools": tools}, session_id=session)["request"]["tools"]
             schema = {item["name"]: item["parameters"] for item in shown}
             run = schema["chromatic_emulator_run"]
             studio = session == "one"
             self.assertNotIn("testStart", run["properties"])
-            self.assertIn("romPath", run["required"])
+            self.assertIn("romPath", run["properties"])
             self.assertEqual("symbol" in schema["chromatic_emulator_inspect"]["properties"], not studio)
             for tool, args in [
                 ("emulator_run", {"testStart": {"sceneId": "cellar", "x": 4, "y": 6}}),
@@ -78,7 +81,7 @@ class EngineScope(unittest.TestCase):
     def test_the_worker_hears_of_every_option_an_agent_is_not_shown(self):
         contract = {tool["name"]: tool["inputSchema"]["properties"].keys() for tool in contracts.agent_tools()}
         tools = [contracts.hermes_schema(tool) for tool in contracts.agent_tools()]
-        for session, engine in (("one", engines.MODRETRO), ("two", engines.SCRATCH), ("three", engines.HERMRETRO)):
+        for session, engine in (("one", engines.ORIGINAL), ("two", engines.HERMRETRO), ("three", engines.HERMRETRO)):
             shown = {
                 item["name"].removeprefix(contracts.PREFIX): item["parameters"]["properties"].keys()
                 for item in catalog.request({"tools": tools}, session_id=session)["request"]["tools"]
@@ -112,7 +115,7 @@ class EngineScope(unittest.TestCase):
                 for tool, options in ((name, args), ("tool_call", {"calls": [{"name": name, "arguments": args}]})):
                     block = scope.guard_engine(tool_name=tool, session_id=session, args=options)
                     self.assertEqual(block["action"], "block")
-                    if session == "three":
+                    if session != "one":
                         self.assertIn("chromatic_project_inspect", block["message"])
                         self.assertNotIn(str(root), block["message"])
                     else:
@@ -120,8 +123,8 @@ class EngineScope(unittest.TestCase):
 
     def test_trials_are_exclusive_to_hermretro_even_in_wrapped_calls(self):
         name = "chromatic_emulator_trials"
-        for session, engine in [("one", engines.MODRETRO), ("two", engines.SCRATCH), ("three", engines.HERMRETRO)]:
-            expected = session == "three"
+        for session, engine in [("one", engines.ORIGINAL), ("two", engines.HERMRETRO), ("three", engines.HERMRETRO)]:
+            expected = session != "one"
             self.assertEqual(self.allowed(session, name), expected)
             self.assertEqual(self.allowed(session, "tool_describe", names=[name]), expected)
             self.assertEqual(
@@ -134,10 +137,10 @@ class EngineScope(unittest.TestCase):
         tools = declare.collect("backend", FEATURES).tools
         report = next(t for t in tools if t.name == "chromatic_build_report")
         registered = {"name": report.name, **report.schema}
-        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3, engines.MODRETRO, engines.HERMRETRO_V3):
+        for engine in (engines.HERMRETRO, engines.HERMRETRO, engines.ORIGINAL, engines.HERMRETRO):
             shown = catalog._schema(report.name, registered, catalog.Access(engine))
             fields = shown["parameters"]["properties"]
-            expected = (320, 320, 8) if engine == engines.HERMRETRO_V3 else (100, 80, 6)
+            expected = (320, 320, 8) if engine == engines.HERMRETRO else (100, 80, 6)
             self.assertEqual(
                 (
                     fields["changes"]["items"]["properties"]["text"]["maxLength"],
@@ -154,19 +157,17 @@ class EngineScope(unittest.TestCase):
             for t in contracts.agent_tools()
             if t["name"] in ("emulator_step", "emulator_inspect")
         ]
-        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+        for engine in (engines.HERMRETRO,):
             with self.subTest(engine=engine):
                 items = {item["name"]: item for item in catalog._tools(tools, catalog.Access(engine))}
                 inspect = items["chromatic_emulator_inspect"]["description"]
                 example = json.loads(inspect[inspect.index("{") : inspect.rindex("}") + 1])
                 expected = {"view": "memory", "symbol": "hp"}
-                if engine == engines.HERMRETRO_V2:
-                    expected["length"] = 1
                 self.assertEqual(example, expected)
-                self.assertEqual("view:symbols" in inspect, engine == engines.HERMRETRO_V3)
+                self.assertEqual("view:symbols" in inspect, engine == engines.HERMRETRO)
                 views = items["chromatic_emulator_inspect"]["parameters"]["properties"]["view"]["enum"]
-                self.assertEqual("symbols" in views, engine == engines.HERMRETRO_V3)
-                self.assertEqual("screen" in views, engine == engines.HERMRETRO_V3)
+                self.assertEqual("symbols" in views, engine == engines.HERMRETRO)
+                self.assertEqual("screen" in views, engine == engines.HERMRETRO)
                 self.assertEqual(
                     "rect" in items["chromatic_emulator_inspect"]["parameters"]["properties"], "screen" in views
                 )
@@ -185,23 +186,23 @@ class EngineScope(unittest.TestCase):
             for tool in contracts.agent_tools()
             if tool["name"] in ("emulator_run", "emulator_step", "emulator_observe", "rom_build")
         }
-        for engine in (engines.HERMRETRO_V3, engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+        for engine in (engines.HERMRETRO,):
             with self.subTest(engine=engine):
                 fields = {
                     name: catalog._schema(tool["name"], tool, catalog.Access(engine))["parameters"]["properties"]
                     for name, tool in tools.items()
                 }
-                steps, scale, frames = (16, 6, 240) if engine == engines.HERMRETRO_V3 else (8, 4, 60)
+                steps, scale, frames = (16, 6, 240) if engine == engines.HERMRETRO else (8, 4, 60)
                 self.assertEqual(fields["emulator_step"]["route"]["maxItems"], steps)
                 self.assertEqual(fields["emulator_step"]["routeSteps"]["maximum"], steps)
                 self.assertEqual(fields["emulator_step"]["sampleCount"]["maximum"], 8)
                 run = tools["emulator_run"]
                 params = catalog._schema(run["name"], run, catalog.Access(engine))["parameters"]
-                self.assertEqual("romPath" in params.get("required", []), engine != engines.HERMRETRO_V3)
-                self.assertEqual(fields["emulator_step"]["sampleCount"]["minimum"], int(engine == engines.HERMRETRO_V3))
+                self.assertEqual("romPath" in params.get("required", []), engine != engines.HERMRETRO)
+                self.assertEqual(fields["emulator_step"]["sampleCount"]["minimum"], int(engine == engines.HERMRETRO))
                 for name in ("emulator_step", "emulator_observe"):
                     self.assertEqual(fields[name]["scale"]["maximum"], scale)
-                if engine == engines.HERMRETRO_V3:
+                if engine == engines.HERMRETRO:
                     self.assertEqual(fields["emulator_run"]["scale"]["maximum"], scale)
                 else:
                     self.assertNotIn("scale", fields["emulator_run"])
@@ -213,7 +214,7 @@ class EngineScope(unittest.TestCase):
         for engine in (*engines.ENGINES, None):
             with self.subTest(engine=engine):
                 schema = catalog._schema(tool["name"], tool, catalog.Access(engine))
-                expected = engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3)
+                expected = engine == engines.HERMRETRO
                 self.assertEqual("foundation" in schema["parameters"]["properties"], expected)
                 for choice in ("bare", "runtime", "other", None, {}, "../v2"):
                     args = {"template": "c", "foundation": choice}
@@ -229,7 +230,7 @@ class EngineScope(unittest.TestCase):
         for engine in (*engines.ENGINES, None):
             with self.subTest(engine=engine):
                 schema = catalog._schema(tool["name"], tool, catalog.Access(engine))
-                expected = engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3)
+                expected = engine == engines.HERMRETRO
                 self.assertEqual("verify" in schema["parameters"]["properties"], expected)
                 self.assertEqual(engines.permits(engine, "emulator_run", args), expected)
                 self.assertFalse(engines.permits(engine, "emulator_run", {**args, "initialFrames": 15}))
@@ -238,7 +239,7 @@ class EngineScope(unittest.TestCase):
     def test_saved_routes_are_hermretro_only(self):
         name = "chromatic_emulator_step"
         tool = {"name": name, "parameters": {"properties": {"savedRoute": {"type": "string"}}}}
-        for session, engine in [("one", engines.MODRETRO), ("two", engines.SCRATCH), ("three", engines.HERMRETRO)]:
+        for session, engine in [("one", engines.ORIGINAL), ("two", engines.HERMRETRO), ("three", engines.HERMRETRO)]:
             allowed = engine == engines.HERMRETRO
             self.assertEqual(self.allowed(session, name, savedRoute="jump"), allowed)
             schema = next(catalog._tools([tool], scope.current(session)))
@@ -251,7 +252,11 @@ class EngineScope(unittest.TestCase):
             ("chromatic_emulator_step", "find", {"inputs": "a:3", "explore": {"hit": "hp"}}),
         ]:
             tool = {"name": name, "parameters": {"properties": {field: {}}}}
-            for session, engine in [("one", engines.MODRETRO), ("two", engines.SCRATCH), ("three", engines.HERMRETRO)]:
+            for session, engine in [
+                ("one", engines.ORIGINAL),
+                ("two", engines.HERMRETRO),
+                ("three", engines.HERMRETRO),
+            ]:
                 enabled = engine == engines.HERMRETRO
                 args = {field: value}
                 self.assertEqual(self.allowed(session, name, **args), enabled)
@@ -265,61 +270,39 @@ class EngineScope(unittest.TestCase):
             self.assertTrue(self.allowed("two", tool))
             self.assertTrue(self.allowed("three", tool))
 
-    def test_control_chat_retains_c_without_components_after_delegation_and_compaction(self):
+    def test_trial_chats_keep_their_own_engine_after_delegation_and_compaction(self):
         batch = batches.create("0" * 16, {"text": "A game"}, [{"model": "m", "provider": "p"}], "high", 100, trial=True)
         for run in batch["runs"]:
             batches.set_active(batch["id"], run["condition"], run["folder"])
-        control = "hermretro_no_components"
-        name = "chromatic_component_search"
-        guide = {"name": "hermretro:c-game-development"}
-        self.assertTrue(self.allowed("hermretro", name))
-        hooks.follow_rotation(old_session_id=control, session_id="continued")
-        host.on_subagent_start(child_session_id="assistant", parent_session_id="continued")
-        self.addCleanup(host.on_subagent_stop, "assistant")
-        for session in (control, "continued", "assistant"):
-            self.assertEqual(scope.current(session).engine, "hermretro")
-            self.assertTrue(self.allowed(session, "chromatic_graphics_to_c"))
-            self.assertFalse(self.allowed(session, name))
-            self.assertFalse(self.allowed(session, "tool_describe", names=[name]))
-            self.assertFalse(self.allowed(session, "tool_call", calls=[{"name": name, "arguments": {}}]))
-            self.assertFalse(self.allowed(session, "skill_view", **guide, file_path="templates/pieces/body.c"))
-            self.assertFalse(self.allowed(session, "skill_view", **guide, file_path="references/components.md"))
-            self.assertTrue(self.allowed(session, "skill_view", **guide, file_path="references/game-loop.md"))
-            self.assertEqual(catalog.request({"tools": [{"name": name}]}, session_id=session)["request"]["tools"], [])
-            raw = json.dumps({"tools": {name: {}}, "results": [{"query": "game", "matches": [name], "loaded": [name]}]})
-            self.assertNotIn(
-                name, catalog.discovery("tool_search", {}, lambda _, answer=raw: answer, session_id=session)
-            )
-            source = json.dumps(
-                {
-                    "content": "C help\n" + name,
-                    "linked_files": {
-                        "references": ["references/starting.md", "references/game-loop.md"],
-                        "templates": ["body.c"],
-                    },
-                }
-            )
-            filtered = json.loads(
-                catalog.discovery("skill_view", guide, lambda _, answer=source: answer, session_id=session)
-            )
-            self.assertEqual(filtered["linked_files"], {"references": ["references/game-loop.md"]})
-            self.assertEqual(filtered["content"], "C help\n")
-        with self.assertRaises(ValueError):
-            component_tools.dispatch("search", {}, control, None)
+        for engine in (engines.ORIGINAL, engines.HERMRETRO):
+            continued = engine + "-rotated"
+            child = engine + "-child"
+            hooks.follow_rotation(old_session_id=engine, session_id=continued)
+            host.on_subagent_start(child_session_id=child, parent_session_id=continued)
+            self.addCleanup(host.on_subagent_stop, child)
+            for session in (engine, continued, child):
+                self.assertEqual(scope.current(session).engine, engine)
+                foreign = "chromatic_component_search" if engine == engines.ORIGINAL else "chromatic_scene_create"
+                self.assertFalse(self.allowed(session, foreign))
+                self.assertFalse(self.allowed(session, "tool_describe", names=[foreign]))
+                self.assertFalse(self.allowed(session, "tool_call", calls=[{"name": foreign, "arguments": {}}]))
+                self.assertEqual(
+                    catalog.request({"tools": [{"name": foreign}]}, session_id=session)["request"]["tools"], []
+                )
 
     def test_engine_survives_claim_reopen_rotation_and_global_changes(self):
         self.games.upsert(str(self.custom))
         hooks.follow_rotation(old_session_id="three", session_id="resumed")
-        with patch.object(experiments, "read", return_value=experiments.Selection(engine="gbdk")):
+        with patch.object(experiments, "read", return_value=experiments.Selection(engine="hermretro_engine")):
             for chat, expected in (
-                ("one", "gbstudio"),
-                ("two", "gbdk"),
-                ("three", "hermretro"),
-                ("resumed", "hermretro"),
+                ("one", engines.ORIGINAL),
+                ("two", engines.HERMRETRO),
+                ("three", engines.HERMRETRO),
+                ("resumed", engines.HERMRETRO),
             ):
                 self.assertEqual(scope.current(chat).engine, expected)
         self.assertEqual(self.games.binding_for("studio", ["three"])[1]["kind"], "gbdk")
-        self.assertEqual(kinds.made_in(engines.snapshot("hermretro")), "hermretro")
+        self.assertEqual(kinds.made_in(engines.snapshot(engines.HERMRETRO)), engines.HERMRETRO)
 
     def test_guides_and_templates_are_per_engine(self):
         for engine in engines.ENGINES:
@@ -339,9 +322,9 @@ class EngineScope(unittest.TestCase):
             reply = scope.guard_engine(
                 tool_name="skill_view",
                 session_id=session,
-                args={"name": "hermretro:c-game-development", "file_path": "templates/pieces/body.c"},
+                args={"name": "hermretro:engine-authoring", "file_path": "references/art.md"},
             )
-            self.assertEqual(reply is None, session == "three")
+            self.assertEqual(reply is None, session != "one")
 
     def test_direct_deferred_and_nested_calls_share_the_same_policy(self):
         for session in ("one", "two", "three"):
@@ -352,7 +335,7 @@ class EngineScope(unittest.TestCase):
                 self.assertEqual(self.allowed(session, "tool_call", calls=[{"name": name, "arguments": {}}]), allowed)
         self.assertFalse(self.allowed("two", "chromatic_project_create_blank"))
         self.assertFalse(self.allowed("two", "chromatic_rom_build", sourcePath="game.c"))
-        self.assertTrue(self.allowed("one", "chromatic_project_create", template="c"))
+        self.assertFalse(self.allowed("one", "chromatic_project_create", template="c"))
         self.assertFalse(self.allowed("one", "chromatic_project_create", template="custom"))
         self.assertFalse(self.allowed("unknown", "chromatic_scene_apply"))
         self.assertFalse(self.allowed("two", "chromatic_future_tool"))
@@ -361,7 +344,7 @@ class EngineScope(unittest.TestCase):
         names = ["chromatic_scene_create", "chromatic_graphics_to_c", "chromatic_rom_build"]
         request = {
             "tools": [{"function": {"name": name}} for name in names],
-            "instructions": "hermretro:game-development\nhermretro:from-scratch\n",
+            "instructions": "hermretro:game-development\nhermretro:engine-authoring\n",
         }
         for session, hidden in (("one", names[1]), ("two", names[0])):
             result = catalog.request(request, session_id=session)["request"]
@@ -369,7 +352,8 @@ class EngineScope(unittest.TestCase):
             self.assertNotIn(hidden, str(result))
             self.assertEqual(len(result["tools"]), 2)
             self.assertNotIn(
-                "hermretro:from-scratch" if session == "one" else "hermretro:game-development", result["instructions"]
+                "hermretro:engine-authoring" if session == "one" else "hermretro:game-development",
+                result["instructions"],
             )
             discovery = {"tools": dict.fromkeys(names, {}), "results": [{"query": "make", "matches": names}]}
             shown = catalog.discovery("tool_search", {}, lambda _, data=discovery: json.dumps(data), session_id=session)
@@ -382,7 +366,7 @@ class EngineScope(unittest.TestCase):
         hooks.follow_rotation(old_session_id="nested", session_id="rotated")
         for child in ("child", "nested", "rotated"):
             self.addCleanup(host.on_subagent_stop, child)
-            self.assertEqual(scope.current(child).engine, "hermretro")
+            self.assertEqual(scope.current(child).engine, engines.HERMRETRO)
             self.assertFalse(self.allowed(child, "write_file", path=str(self.custom / "src/main.c")))
             self.assertFalse(self.allowed(child, "chromatic_project_script", script="scratch/test.py"))
             self.assertFalse(self.allowed(child, "chromatic_scene_apply"))
@@ -408,7 +392,10 @@ class EngineScope(unittest.TestCase):
             ("read_file", self.scratch / "src", "is a folder"),
         ]:
             blocked = scope.authorize(tool, {"path": str(path)}, "two", None)
-            self.assertIn(reason, blocked["message"])
+            if tool == "read_file":
+                self.assertIn(reason, blocked["message"])
+            else:
+                self.assertIsNone(blocked)
         names = ["chromatic_project_inspect", "chromatic_component_add"]
         mixed = scope.authorize("tool_describe", {"names": names}, "one", None)
         self.assertEqual(mixed["action"], "block")
@@ -450,35 +437,23 @@ class EngineScope(unittest.TestCase):
         path.write_bytes(b"other")
         self.assertFalse(self.allowed("continued", "chromatic_graphics_reduce", sourcePath=str(path)))
 
-    def test_grid_handoff_allows_only_a_selected_modretro_game_and_its_delivered_image(self):
-        tool = "chromatic_graphics_grid"
-        args = {"action": "template", "outputPath": "art/chart.png"}
-        self.assertTrue(self.allowed("one", tool, **args))
-        for chat in ("two", "three"):
-            self.assertFalse(self.allowed(chat, tool, **args))
-        generated = self.home.base / "cache/generated/images/sprite.png"
-        generated.parent.mkdir(parents=True)
-        generated.write_bytes(b"picture")
-        source = {"sourcePath": str(generated)}
-        self.assertFalse(self.allowed("one", tool, **source))
-        with patch.object(host, "profile_home", return_value=self.home.base):
-            image_access.remember(tool_name="image_generate", session_id="one", result={"image": str(generated)})
-        self.assertTrue(self.allowed("one", tool, **source))
-        self.assertFalse(self.allowed("one", tool, **args, **source))
-        self.assertFalse(self.allowed("one", tool, **args, sourcePng="xxx"))
-        self.assertFalse(self.allowed("one", "read_file", path=str(generated)))
-        self.assertFalse(self.allowed("one", tool, sourcePath=str(self.custom / "src/main.c")))
-        self.assertFalse(self.allowed("one", "tool_call", calls=[{"name": tool, "arguments": {"sourcePng": "xxx"}}]))
+    def test_retired_grid_helper_is_never_dispatched(self):
+        for chat in ("one", "two", "three"):
+            self.assertFalse(
+                self.allowed(chat, "chromatic_graphics_grid", action="template", outputPath="art/chart.png")
+            )
+            self.assertFalse(self.allowed(chat, "chromatic_graphics_grid", sourcePath="art/source.png"))
 
     def test_creation_schema_offers_only_the_templates_this_engine_accepts(self):
         template = {"type": "string", "enum": ["starter", "c"]}
         parameters = {"properties": {"template": template}}
         tool = {"name": "chromatic_project_create", "parameters": parameters}
-        for session, expected in (("one", ["starter", "c"]), ("two", ["c"]), ("three", ["c"])):
+        for session, expected in (("one", ["starter", "wrecklight"]), ("two", ["c"]), ("three", ["c"])):
             request = catalog.request({"tools": [tool]}, session_id=session)["request"]
             exposed = request["tools"][0]["parameters"]
             self.assertEqual(exposed["properties"]["template"]["enum"], expected)
-            self.assertIn("template", exposed["required"])
+            if session != "one":
+                self.assertIn("template", exposed["required"])
         self.assertEqual(template["enum"], ["starter", "c"])
 
     def test_cover_review_and_recording_paths_are_owned_by_the_chat(self):
@@ -557,11 +532,11 @@ class EngineScope(unittest.TestCase):
 
     def test_repair_launcher_binds_only_the_seeded_copy(self):
         game = make_c_game(self.home.base, "Repair")
-        entry = self.games.upsert(str(game), engine="hermretro")
+        entry = self.games.upsert(str(game), engine="hermretro_engine")
         self.games.bind(entry["id"], "trial", "studio")
         registered_hook("pre_llm_call")(session_id="trial", is_first_turn=True)
         self.assertEqual(scope.current("trial").root, game)
-        self.assertEqual(scope.current("trial").engine, "hermretro")
+        self.assertEqual(scope.current("trial").engine, engines.HERMRETRO)
         self.assertTrue(self.allowed("trial", "chromatic_project_select", projectPath=str(game / "gbdk.json")))
         self.assertFalse(self.allowed("trial", "chromatic_project_select", projectPath=str(self.custom)))
 
@@ -605,7 +580,7 @@ class EngineScope(unittest.TestCase):
     def test_components_are_exclusive_but_c_checks_are_shared(self):
         for session in ("one", "two", "three"):
             for tool in engines.COMPONENTS:
-                self.assertEqual(self.allowed(session, "chromatic_" + tool), session == "three")
+                self.assertEqual(self.allowed(session, "chromatic_" + tool), session != "one")
             self.assertEqual(
                 self.allowed(session, "chromatic_emulator_step", until=[{"variable": "hp", "equals": 0}]),
                 session != "one",
@@ -646,7 +621,7 @@ class EngineScope(unittest.TestCase):
             self.assertEqual(described, tool)
             self.assertEqual(searched, shown["tools"][0]["function"])
             self.assertEqual(constraints(searched), constraints(tool))
-            if session == "three":
+            if session != "one":
                 self.assertLess(len(json.dumps(searched)), len(original) // 2)
                 self.assertIn("iterationNotice", shown["messages"][0]["content"])
             else:
@@ -670,8 +645,11 @@ class EngineScope(unittest.TestCase):
             ):
                 report = {"ok": True, "ranAt": 1, "project": str(root), "checks": [{"result": "passed"}]}
                 result = playtesting.Engine({"session_id": session}).payload(report)
-                self.assertEqual("recoveryRom" in result, session == "three" and root == self.custom)
-            save.assert_called_once_with(self.custom, report, host.bound_game("", "three").get("lastBuild"))
+                self.assertEqual(
+                    "recoveryRom" in result, (session, root) in (("two", self.scratch), ("three", self.custom))
+                )
+            self.assertEqual(save.call_count, 2)
+            save.assert_called_with(self.custom, report, host.bound_game("", "three").get("lastBuild"))
             save.side_effect = OSError("disk")
             failed = playtesting.Engine({"session_id": "three"}).payload(report)
             self.assertIn("recoveryWarning", failed)
@@ -696,8 +674,8 @@ class EngineScope(unittest.TestCase):
                     result = playtesting.Engine({"session_id": session}).recovery(
                         str(root), action, {"ok": True, "review": {"failed": ["T1"]}}
                     )
-                    self.assertEqual(bool(result), session == "three" and root == self.custom)
-                helper.assert_called_once()
+                    self.assertEqual(bool(result), (session, root) in (("two", self.scratch), ("three", self.custom)))
+                self.assertEqual(helper.call_count, 2)
 
     def test_hints_are_hermretro_only_even_for_identical_c_sources(self):
         from backend.hermes import workflow
@@ -707,9 +685,9 @@ class EngineScope(unittest.TestCase):
             for session in ("one", "two", "three"):
                 bound = host.bound_game("", session)
                 context = workflow.context("game", bound, "studio", resuming=True)
-                self.assertEqual("resume here" in context, session == "three")
-                self.assertEqual("Full options via" in context, session == "three")
-            progress.assert_called_once()
+                self.assertEqual("resume here" in context, session != "one")
+                self.assertEqual("hr_run()" in context, session != "one")
+            self.assertEqual(progress.call_count, 2)
 
     def test_long_descriptions_match_smaller_lookups_for_every_engine(self):
         schemas = declare.described_here(declare.collect("backend", FEATURES).tools)
@@ -802,15 +780,16 @@ class EngineScope(unittest.TestCase):
         self.assertNotIn(
             "tools", json.loads(discover("tool_describe", args, lambda _: '{"tools":{}}', session_id="three"))
         )
-        with patch.object(catalog, "_policy", return_value=catalog.Access("hermretro", components=False)):
-            self.assertIn("error", json.loads(discover("tool_describe", args, dispatch, session_id="three")))
-        self.assertIn(
-            "error",
-            json.loads(discover("tool_describe", {"names": names + ["terminal"]}, dispatch, session_id="three")),
-        )
-        dispatch.assert_called_once()
-        # Hermes locks the names it was asked for before the answer is completed.
+        # A change of engine after Hermes locks the request must invalidate that request.
         sent = catalog.describe_request(args, "three", None, schemas)
+        with patch.object(catalog, "_policy", return_value=catalog.Access(engines.ORIGINAL)):
+            reply = discover("tool_describe", sent, dispatch, session_id="three", original_args=args)
+            self.assertIn("error", json.loads(reply))
+        dispatch.assert_called_once()
+        mixed = {"names": names + ["terminal"]}
+        filtered = json.loads(discover("tool_describe", mixed, describe, session_id="three"))
+        self.assertNotIn("terminal", filtered["tools"])
+        self.assertIn("terminal", filtered["unavailable"])
         locked = Mock(side_effect=lambda _: describe(sent))
         self.assertEqual(
             json.loads(discover("tool_describe", sent, locked, session_id="three", original_args=args)), answer
@@ -822,5 +801,5 @@ class EngineScope(unittest.TestCase):
         answer = json.loads(discover("tool_describe", args, upstream, session_id="one"))
         upstream.assert_called_once_with({"names": visible})
         self.assertEqual(set(answer["tools"]), set(visible))
-        self.assertEqual(catalog.describe_request(args, "two", None, schemas), args)
-        self.assertIn("error", json.loads(discover("tool_describe", args, self.fail, session_id="two")))
+        self.assertEqual(catalog.describe_request(args, "two", None, schemas), sent)
+        self.assertIn("error", json.loads(discover("tool_describe", args, self.fail, session_id="unbound")))

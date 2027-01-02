@@ -81,7 +81,7 @@ class DesktopPreview(unittest.TestCase):
     def test_other_profiles_and_c_games_do_not_attach(self):
         self.open()
         entry = host.registry().get(self.identifier)
-        for changes in ({"kind": "gbdk", "engine": engines.SCRATCH}, {"chat": {"profile": "other"}}):
+        for changes in ({"kind": "gbdk", "engine": engines.HERMRETRO}, {"chat": {"profile": "other"}}):
             with patch.object(host, "broker_activity") as activity:
                 self.assertIsNone(rpcs._desktop_preview({**entry, **changes}, self.identifier, self.binding))
                 activity.assert_not_called()

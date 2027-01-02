@@ -1,4 +1,4 @@
-"""Select a cue only if the active V3 game can use it."""
+"""Select a cue only if the active HermRetro Engine game can use it."""
 
 import re
 

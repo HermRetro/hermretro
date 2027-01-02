@@ -70,13 +70,13 @@ HermRetro offers a repair option.
 
 ### Choose engines
 
-Select **Original ModRetro**, **HermRetro V3**, both, or **Play only**. Continue installs missing
+Select **Original ModRetro**, **HermRetro Engine**, both, or **Play only**. Continue installs missing
 engines and keeps future projects on the selected releases. Change the selection later in
 **Settings → Studio → Engines**. Existing games keep their engine and player versions.
 
 For offline setup, transfer the matching release archive from
 [Original ModRetro](https://github.com/HermRetro/modretro-engine/releases) or
-[HermRetro V3](https://github.com/HermRetro/hermretro-engine/releases), then choose **Add package**.
+[HermRetro Engine](https://github.com/HermRetro/hermretro-engine/releases), then choose **Add package**.
 The studio verifies it against the release catalog in the installed plugin. Setup can reuse a matching
 local installation. No GitHub account or Codex installation is needed to get the official engines.
 
@@ -93,7 +93,7 @@ compatible tools and download missing ones as needed.
 - **Automated playtesting.** HermRetro gets [uv](https://github.com/astral-sh/uv) from GitHub to set up
   a separate Python environment. If it can’t reuse a compatible Python installation, uv downloads
   CPython from Astral’s Python builds. PyBoy, Pillow, NumPy, PySDL2 and PySDL2-DLL come from PyPI.
-- **Original-only installation.** Without V3, Original uses its own locked npm runtime, the GB Studio
+- **Original-only installation.** When installed alone, Original uses its own locked npm runtime, the GB Studio
   and GBVM sources, and Yarn from the npm registry to build the compiler. The host supplies a reviewed
   emulator wheel lock. The optional desktop editor is separate.
 - **Optional compiler rebuild.** Developers who run setup with `--build-from-source` also download
@@ -104,7 +104,7 @@ Opening the demo compiles its included C source with GBDK in a temporary directo
 builds work offline after setup.
 
 Allow 750 MB for the shared toolchain or 3 GB for a fresh Original-only toolchain. The official
-engine archives add about 10 MB for Original and 18 MB for V3 before installation. Play only skips
+engine archives add about 10 MB for Original and 18 MB for HermRetro Engine before installation. Play only skips
 the compiler and model setup.
 
 You can leave during setup and reopen HermRetro to continue. Choose **Pause** to stop the download and
@@ -431,8 +431,8 @@ This lets Hermes use your local changes.
   method accepts and returns.
 - `backend/` connects Hermes to the game tools. Its broker gives each conversation its own engine worker,
   coordinates changes to shared projects and controls hardware access.
-- `engine/` started with ModRetro’s Chromatic engine 1.0.34. See the [engine changes](engine/CHANGES.md).
-  The plugin checks the engine against the manifest in `engine/contract/`.
+- [HermRetro Engine](https://github.com/HermRetro/hermretro-engine) and [Original ModRetro](https://github.com/HermRetro/modretro-engine) ship separately.
+  The studio checks each selected package against its pinned release. Create your own engine or player with the [SDK](sdk/README.md).
 - `skills/` contains the instructions Hermes uses to help make games.
 - `tests/` mirrors the source folders. See the [developer guide](AGENTS.md) for the full map.
 
@@ -485,7 +485,7 @@ Run `python tools/check.py` for the fast checks. Add `full` to include the accep
 ```sh
 python tools/check.py unit                                  # fast unit tests, in an empty home (no Hermes needed)
 node tools/bundle/bundle.mjs --check                            # the generated files match page/
-node tools/engine/bundle.mjs --check                            # the engine's dist/server.js matches its modules
+python tools/check.py engine                               # reviewed engine contracts
 node --test 'tests/page/**/*test*.mjs'                # page tests, including the built page in jsdom
 python tools/ci/prepare_toolchain.py                       # once: the toolchain the acceptance run needs
 python tools/check.py acceptance                            # real engine, compiler and emulator

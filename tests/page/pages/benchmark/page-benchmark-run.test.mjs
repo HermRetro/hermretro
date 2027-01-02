@@ -386,9 +386,9 @@ await runScenarios([
       const ended = {
         id: '2026-12-04_10-00-00', state: 'finished', stop: false, started: 1796378400, prompt: { name: 'Bolt Bounce', text: 'Make Bolt Bounce.' }, effort: 'high',
         runs: [
-          { state: 'finished', result: result({ kind: 'gbdk' }), game: { title: 'Bolt Bounce', made: true, playable: true } },
+          { state: 'finished', result: result({ kind: 'hermretro_engine' }), game: { title: 'Bolt Bounce', made: true, playable: true } },
           // Cheaper and slower, with no price reported for its mistakes' sake: zero mistakes is a number and counts.
-          { state: 'finished', result: result({ seconds: 2040, kind: 'gbstudio', cost: { usd: 9.42, status: 'estimated' }, tool_errors: 0, builds: 4, tools: { chromatic_rom_build: 4, write_file: 9, web_search: 2 }, tool_calls: 15 }), game: { title: 'Bolt Bounce', made: true, playable: true } },
+          { state: 'finished', result: result({ seconds: 2040, kind: 'original_modretro', cost: { usd: 9.42, status: 'estimated' }, tool_errors: 0, builds: 4, tools: { chromatic_rom_build: 4, write_file: 9, web_search: 2 }, tool_calls: 15 }), game: { title: 'Bolt Bounce', made: true, playable: true } },
           // Failed sooner and cheaper than both: it is nobody's best.
           { state: 'failed', result: result({ state: 'failed', seconds: 60, cost: { usd: null, status: 'unknown' }, error: 'The provider refused the request.', tools: {}, tool_errors: 0, builds: 0, tool_calls: 0 }), game: { title: null, made: false, playable: false } },
           // Finished for nothing, without making a game: it wins nothing either.
@@ -549,7 +549,7 @@ await runScenarios([
       await openRun('Claude Opus 5.5')
       await until('the first run is open', () => Boolean(one()))
       check('one run shows its numbers, its tokens and its tools', () => {
-        assert.deepEqual(facts(), { Time: '22 min', 'Cost, estimated': '$12.80', 'Model calls': '212', 'Tool calls': '41', Mistakes: '4', Builds: '1', 'Made with': 'From Scratch' })
+        assert.deepEqual(facts(), { Time: '22 min', 'Cost, estimated': '$12.80', 'Model calls': '212', 'Tool calls': '41', Mistakes: '4', Builds: '1', 'Made with': 'HermRetro Engine' })
         const tables = [...one().querySelectorAll('.cs-bm-side .cs-bm-list')].map(table => [table.querySelector('caption').textContent, [...table.querySelectorAll('tr')].map(row => [...row.children].map(cell => cell.textContent))])
         assert.deepEqual(tables[0], ['Tokens', [['Input', '1,204'], ['Output', '171k'], ['Reasoning', '—'], ['Cache read', '31.4M'], ['Cache write', '702k']]])
         assert.deepEqual(tables[1], ['Tools', [['terminal', '40'], ['rom_build', '1']]])

@@ -12,7 +12,9 @@ from backend.toolchain import progress as onboarding
 from tests.support import isolated_home, throwaway_deps
 
 ROOT = Path(__file__).resolve().parents[3]
-CATALOG = (ROOT / "engine/scripts/dependency-catalog.mjs").read_text()
+from tests.engine_fixture import ENGINE
+
+CATALOG = (ENGINE / "scripts/dependency-catalog.mjs").read_text()
 
 
 def pin(name: str) -> str:

@@ -1,4 +1,4 @@
-"""Data-only discovery of V3 game packages. Never import code from a game or personal library."""
+"""Data-only discovery of HermRetro Engine game packages. Never import code from a game or personal library."""
 
 import base64
 import json
@@ -16,7 +16,12 @@ from .plugin_contract import C_NAME, check_metadata, check_native, contract
 from .shipped import Component
 
 ROOT = Path("assets/plugins")
-STOCK = paths.PLUGIN_ROOT / "engine/examples/v3" / ROOT
+
+
+def stock():
+    return paths.ENGINE_ROOT / "examples/runtime" / ROOT
+
+
 MAX_PACKAGES = 128
 ID = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*")
 VERSION = re.compile(r"(?:0|[1-9]\d{0,4})(?:\.(?:0|[1-9]\d{0,4})){2}", re.ASCII)
@@ -247,7 +252,7 @@ class Packages:
     def __init__(self, root, local):
         self.root = root
         self.local = local / "plugins" if local else None
-        self.stock = [name for name in children(STOCK) if ID.fullmatch(name)]
+        self.stock = [name for name in children(stock()) if ID.fullmatch(name)]
         self.versions = {}
         for file in children(self.local) if self.local else []:
             if file.endswith(".json") and "@" in file:
@@ -261,7 +266,7 @@ class Packages:
 
     @cached_property
     def guidance(self):
-        return Guidance(self.root, STOCK.parents[1])
+        return Guidance(self.root, stock().parents[1])
 
     def installed(self):
         if not self.root:
@@ -279,7 +284,7 @@ class Packages:
 
     def published(self, name, version=""):
         if name in self.stock:
-            files = contents(STOCK / name)
+            files = contents(stock() / name)
             if compatible(validate(name, files)["version"], version):
                 return files
         available = [v for v in self.versions.get(name, []) if compatible(v, version)]
@@ -335,7 +340,7 @@ class Packages:
         if name in installed:
             return self.installed_metadata(name)
         if name in self.stock:
-            return metadata(name, source_files.read(STOCK / name / "plugin.json", 32768))
+            return metadata(name, source_files.read(stock() / name / "plugin.json", 32768))
         return self.inspect(name)
 
     def summaries(self):

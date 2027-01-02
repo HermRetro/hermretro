@@ -21,7 +21,9 @@ class CodeFingerprint(unittest.TestCase):
 
     def test_a_loaded_file_that_an_update_moved_still_gives_a_fingerprint(self):
         before = fingerprint.code_fingerprint()
-        with mock.patch.object(fingerprint, "LOADED_FILES", (*fingerprint.LOADED_FILES, "engine/contract/moved.json")):
+        with mock.patch.object(
+            fingerprint, "LOADED_FILES", (*fingerprint.LOADED_FILES, "backend/system/gb-contract/moved.json")
+        ):
             moved = fingerprint.code_fingerprint()
         self.assertNotEqual(moved, before)
 
@@ -55,8 +57,11 @@ class CodeFingerprint(unittest.TestCase):
         self.assertNotEqual(code, fingerprint.code_fingerprint())
 
     def test_a_file_that_cannot_be_looked_at_only_takes_its_rules_answer(self):
-        # engine/contract/ without search permission: the releases do not read tools.json, so they still answer.
-        real_stamp, hidden = fingerprint._file_stamp, paths.PLUGIN_ROOT / "engine" / "contract" / "tools.json"
+        # backend/system/gb-contract/ without search permission: the releases do not read tools.json, so they still answer.
+        real_stamp, hidden = (
+            fingerprint._file_stamp,
+            paths.PLUGIN_ROOT / "backend" / "system" / "gb-contract" / "tools.json",
+        )
         with mock.patch.object(
             fingerprint,
             "_file_stamp",
@@ -80,7 +85,7 @@ class CodeFingerprint(unittest.TestCase):
         self.assertIsNone(unreadable[1])
 
     def test_a_loaded_file_that_goes_between_its_stamp_and_its_read_is_stamped_again(self):
-        gone = paths.PLUGIN_ROOT / "engine" / "contract" / "tools.json"
+        gone = paths.PLUGIN_ROOT / "backend" / "system" / "gb-contract" / "tools.json"
         real_stamp, real_read = fingerprint._file_stamp, Path.read_bytes
         stamped = []
 

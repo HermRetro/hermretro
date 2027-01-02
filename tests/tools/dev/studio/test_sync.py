@@ -94,7 +94,7 @@ class StampTest(unittest.TestCase):
 
     def test_another_engine_changes_the_seed_stamp(self):
         seeded = studio_sync.stamp(studio_sync.SEED_INPUTS)
-        (self.top / "engine" / "contract" / "manifest.json").write_text('{"aggregate_sha256": "another"}')
+        (self.top / "backend/system/gb-contract/manifest.json").write_text('{"aggregate_sha256": "another"}')
         self.assertNotEqual(studio_sync.stamp(studio_sync.SEED_INPUTS), seeded)
 
     def test_what_carries_out_a_states_steps_changes_the_seed_stamp(self):

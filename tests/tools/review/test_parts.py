@@ -50,8 +50,10 @@ class Tiers(unittest.TestCase):
         self.assertEqual(tier.later(changed("README.md", "tests/a.py")), tier.TESTS)
         self.assertEqual(tier.later(changed("skills/setup/SKILL.md")), tier.PASS, "agent-facing Markdown is read again")
         self.assertEqual(tier.later(changed("tests/backend/setup/x.py", "backend/setup/provision.py")), tier.PASS)
-        self.assertEqual(tier.later(changed("engine/dist/server.js", "desktop/plugin.js")), tier.NOTHING, "built files")
-        self.assertEqual(tier.later(changed("engine/dist/server.js", "engine/src/a.js")), tier.PASS)
+        self.assertEqual(tier.later(changed("art/page.css", "desktop/plugin.js")), tier.NOTHING, "built files")
+        self.assertEqual(
+            tier.later(changed("backend/system/gb-contract/tools.json", "backend/system/engines.py")), tier.PASS
+        )
 
     def test_numstat(self):
         text = "3\t1\tbackend/a.py\0-\t-\tplayer/skin.webp\0"

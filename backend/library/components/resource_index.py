@@ -1,4 +1,4 @@
-"""Read the selected V3 conversion's typed resource graph. Never load its authoring code."""
+"""Read the selected HermRetro Engine conversion's typed resource graph. Never load its authoring code."""
 
 import hashlib
 import json
@@ -36,7 +36,9 @@ def _load(root):
     except (OSError, RecursionError, ValueError):
         data = None
     if not isinstance(data, dict) or data.get("version") != 3 or not isinstance(data.get("resources"), dict):
-        raise ValueError("This game has no V3 resource index. Use a current runtime conversion or search files.")
+        raise ValueError(
+            "This game has no HermRetro Engine resource index. Use a current runtime conversion or search files."
+        )
     graph = data["resources"]
     if "omitted" in graph:
         raise ValueError("This project exceeds the compact index. Use g.review or search files.")
@@ -48,7 +50,7 @@ def _load(root):
         or not isinstance(graph.get("revision"), str)
         or not re.fullmatch("[a-f0-9]{16}", graph["revision"])
     ):
-        raise ValueError("Invalid V3 resource index. Convert the selected recipe again.")
+        raise ValueError("Invalid HermRetro Engine resource index. Convert the selected recipe again.")
     return data, items, graph["revision"]
 
 

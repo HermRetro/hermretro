@@ -132,7 +132,7 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
     return True
 
 
-def _v3_read_hint(access, path):
+def _runtime_read_hint(access, path):
     """Distinguish a missing relative file from a folder without listing or opening either."""
     root = access.root
     target = root / path
@@ -206,7 +206,7 @@ def _retry(access, name, args):
         name == "read_file"
         and path
         and engines.of(access.engine).game_plugins
-        and (hint := _v3_read_hint(access, path))
+        and (hint := _runtime_read_hint(access, path))
     ):
         return hint
     if path is None or not path.is_relative_to(root) or ".." in path.parts:

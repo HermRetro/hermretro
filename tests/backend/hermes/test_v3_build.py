@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from tests.engine_fixture import ENGINE
 from backend.hermes import catalog, contracts, guides, host, scope
 from backend.publish.gateway.tools import PUBLISH_TOOL
 from backend.system import engines, paths, script_runner
@@ -18,7 +19,7 @@ from tests.support import isolated_home, make_c_game
 class ConvertAndBuild(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
-        self.root = self.game("owner", engines.HERMRETRO_V3)
+        self.root = self.game("owner", engines.HERMRETRO)
         self.art = self.root / "assets/art/make.py"
         self.output = self.root / "src/baked/game_extra.c"
         self.ctx = Mock()
@@ -31,7 +32,7 @@ class ConvertAndBuild(unittest.TestCase):
 
     def game(self, chat, engine):
         root = make_c_game(self.home.base, chat)
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", root, dirs_exist_ok=True)
         registry = host.registry()
         row = registry.upsert(str(root), engine=engine)
         registry.bind(row["id"], chat, host.profile_identity())
@@ -126,7 +127,7 @@ class ConvertAndBuild(unittest.TestCase):
         for engine in engines.PROFILES:
             policy = replace(chosen, engine=engine)
             offered = catalog._schema(PUBLISH_TOOL["name"], PUBLISH_TOOL, policy)
-            extra = ["pocket"] if engine == engines.HERMRETRO_V3 else []
+            extra = ["pocket"] if engine == engines.HERMRETRO else []
             self.assertEqual(offered["parameters"]["properties"]["mode"]["enum"], ["source", "game", "web", *extra])
             text = guides.filter_view({"content": content}, args, engine, True)["content"]
             self.assertIn('mode: "web"', text)
@@ -141,10 +142,10 @@ class ConvertAndBuild(unittest.TestCase):
         ):
             schema = contracts.hermes_schema(next(item for item in contracts.agent_tools() if item["name"] == tool))
             original = schema["parameters"]["properties"][key]["description"]
-            for engine in (engines.HERMRETRO_V3, engines.HERMRETRO_V2):
+            for engine in (engines.HERMRETRO, engines.HERMRETRO):
                 view = catalog._schema(schema["name"], schema, replace(chosen, engine=engine))
                 hint = view["parameters"]["properties"][key]["description"]
-                if engine == engines.HERMRETRO_V3:
+                if engine == engines.HERMRETRO:
                     self.assertNotIn("V2", hint)
                     for phrase in markers:
                         self.assertIn(phrase, hint)
@@ -153,14 +154,16 @@ class ConvertAndBuild(unittest.TestCase):
             self.assertEqual(schema["parameters"]["properties"][key]["description"], original)
 
     def test_only_parent_v3_can_discover_and_request_conversion(self):
-        self.game("other", engines.HERMRETRO_V2)
+        from tests.support import make_library_game
+
+        make_library_game(self.home, "Other", chat="other")
         chosen = scope.current("owner")
         tool = next(tool for tool in contracts.agent_tools() if tool["name"] == "rom_build")
         schema = contracts.hermes_schema(tool)
         for engine in engines.PROFILES:
             for child in (True, False):
                 access = replace(chosen, engine=engine, child=child)
-                show = engine == engines.HERMRETRO_V3 and not child
+                show = engine == engines.HERMRETRO and not child
                 offered = catalog._schema(schema["name"], schema, access)
                 self.assertEqual("convert" in offered["parameters"]["properties"], show, (engine, child))
                 self.assertEqual(scope.permitted(access, schema["name"], {"convert": True}), show)

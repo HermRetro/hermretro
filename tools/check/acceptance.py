@@ -12,7 +12,7 @@ from check import dev_toolchain
 from check.common import ROOT, Skip, run, short_tmp, tail
 
 # Leave room for toolchain preparation and evidence collection outside the
-# broker run. Only the compiler part (also in a whole run) builds V3 cartridges.
+# broker run. Only the compiler part (also in a whole run) builds cartridges using the reviewed worker.
 ACCEPTANCE_MINUTES = 30
 COMPILER_MINUTES = 40
 CI_COMPILER_MINUTES = 85
@@ -55,23 +55,12 @@ def check_acceptance(args) -> str:
         # compiler assembly here, with the same installed dependencies as the game builds.
         installed = {**env, "HERMRETRO_TEST_PLAYER_ROOT": str(toolchain.resolve())}
         checks = [[sys.executable, "-m", "unittest", "tests.backend.publish.test_discover_local"]]
-        receipt = toolchain / "receipts/cli.json"
-        if compiler and (
-            actions
-            or receipt.is_file()
-            and json.loads(receipt.read_text()).get("provenance", {}).get("type") == "source-package"
-        ):
-            checks.append(
-                [
-                    "node",
-                    "--import",
-                    "./tests/engine/register.mjs",
-                    "--test",
-                    "tests/engine/scripts/bundled-compiler.test.mjs",
-                ]
-            )
+        if compiler:
+            installed["HERMRETRO_PAIR_PACKAGES"] = "github"
+            installed["HERMRETRO_PAIR_TOOLCHAIN"] = str(toolchain.resolve())
+            checks.append([sys.executable, "-B", "-m", "tests.backend.broker.engine_pair"])
         for check in checks:
-            result = run(check, env=installed, timeout=90)
+            result = run(check, env=installed, timeout=480)
             if result.returncode:
                 raise AssertionError(
                     tail(result.stdout + result.stderr) + "\nFIX: verify the prepared player and compiler cache."
@@ -81,7 +70,7 @@ def check_acceptance(args) -> str:
         for name in ("TMPDIR", "HERMRETRO_DEPS_ROOT", "GB_STUDIO_SETUP_ROOT")
         if env.get(name)
     ]
-    # The V2 compiler case runs an art script in the studio's Python sandbox.
+    # The compiler case runs an art script in the studio's Python sandbox.
     # A plain CI interpreter lacks Pillow. The prepared emulator already has it.
     python = sys.executable
     if compiler and importlib.util.find_spec("PIL") is None:

@@ -19,6 +19,9 @@ from tests.backend.broker.test_new_game_kind import BrokerCase
 class InstalledGame(BrokerCase):
     def setUp(self):
         super().setUp()
+        from backend.system import official_engines
+
+        official_engines.choose([])
         self.broker.node = shutil.which("node")
         self.source = Path(shutil.copytree(paths.PLUGIN_ROOT / "sdk/templates/arcade", self.home.base / "source"))
         self.release = self.install()
@@ -42,7 +45,7 @@ class InstalledGame(BrokerCase):
         return reply["result"]["structuredContent"]
 
     def test_only_installed_releases_and_no_retargeting(self):
-        self.assertEqual(engines.choices(engines.HERMRETRO_V3)[1], {"name": "Arcade", "pin": self.release.pin()})
+        self.assertEqual(engines.choices(engines.HERMRETRO)[-1], {"name": "Arcade", "pin": self.release.pin()})
         for pin in ({}, engine_api.ORIGINAL.pin(), {**self.release.pin(), "contract": "0" * 64}):
             self.assertFalse(self.start({**self.request, "engineRelease": pin})["ok"])
         self.assertFalse(self.start({**self.request, "plan": True})["ok"])

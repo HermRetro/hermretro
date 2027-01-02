@@ -20,6 +20,9 @@ PROFILE = "/profiles/hermretro"
 class TwoGamesAtOnce(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         for patch in (
             mock.patch.object(hermes_host, "profile_identity", lambda: PROFILE),
             mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None)),
@@ -76,7 +79,7 @@ class TwoGamesAtOnce(unittest.TestCase):
         self.assertEqual(self.present({"project": str(inside)}, "chat-b")["code"], "ONE_GAME_PER_CONVERSATION")
         self.assertEqual(self.present({"project": str(inside)}, "chat-a")["code"], "ONE_GAME_PER_CONVERSATION")
         inner = make_project(self.root_a, "Inner")
-        hermes_host.registry().upsert(str(inner))
+        hermes_host.registry().upsert(str(inner), engine="original_modretro")
         self.assertEqual(self.info({"project": str(inner)}, "chat-a")["code"], "ONE_GAME_PER_CONVERSATION")
 
     def test_naming_its_own_game_is_fine(self):
@@ -184,6 +187,9 @@ class OneGameInItsOwnFolder(unittest.TestCase):
 
     def setUp(self):
         self.home = isolated_home(self)
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         self.registry = hermes_host.registry()
         self.a, self.root_a = make_library_game(self.home, "Cat Field")
         self.b, self.root_b = make_library_game(self.home, "Sky Loop")

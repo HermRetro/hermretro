@@ -66,17 +66,27 @@ class Ownership(unittest.TestCase):
         self.base = isolated_home(self).base.resolve()  # macOS: /var is a link to /private/var
         self.registry = games.Registry(self.base / "lib")
         self.frog = make_project(self.base, "Frog Post")
-        self.frog_id = self.registry.upsert(str(self.frog))["id"]
+        self.frog_id = self.registry.upsert(str(self.frog), engine="original_modretro")["id"]
         self.registry.bind(self.frog_id, "st-frog", PROFILE)
         self.broker = bare_broker(
             games=self.registry,
             tools={"variable_set", "variable_inspect", "project_select"},
             read_only=frozenset({"variable_inspect"}),
         )
+        self.broker.node = "node"
+        self.enterContext(
+            mock.patch(
+                "backend.broker.original.start",
+                side_effect=lambda node, folder, client: self.broker.lanes.new_engine(client, folder),
+            )
+        )
         self.broker.owner_of = lambda request: (PROFILE, request["conversation"])
 
     def lane(self, conversation, root=None, engine=None):
+        from backend.system import engine_api
+
         lane = Lane((PROFILE, conversation))
+        lane.release = engine_api.ORIGINAL if conversation == "st-frog" else None
         lane.selected_root = os.path.realpath(root) if root else None
         lane.selected_project_path = str(project.project_file(Path(root))) if root else None
         lane.engine = engine or Engine(root or self.base)
@@ -106,7 +116,7 @@ class Ownership(unittest.TestCase):
         self.broker.lanes.new_engine = lambda _name, _workspace=None: fresh
         self.broker.pinned_hash = canonical_hash([])
         self.registry.unbind(self.frog_id, "st-frog", PROFILE)
-        self.broker.lanes.ensure_engine(lane)
+        self.broker.lanes.ensure_engine(lane, release=lane.release)
         self.assertEqual(fresh.calls, [], "nothing was reselected")
         self.assertIsNone(lane.selected_root)
         self.assertIn("no longer selected", lane.pending_notice)
@@ -117,7 +127,7 @@ class Ownership(unittest.TestCase):
         fresh = Engine(self.frog)
         self.broker.lanes.new_engine = lambda _name, _workspace=None: fresh
         self.broker.pinned_hash = canonical_hash([])
-        self.broker.lanes.ensure_engine(lane)
+        self.broker.lanes.ensure_engine(lane, release=lane.release)
         self.assertEqual(fresh.calls[0][0], "project_select")
         self.assertIn("restored", lane.pending_notice)
 
@@ -131,7 +141,7 @@ class Ownership(unittest.TestCase):
         self.broker.pinned_hash = canonical_hash([])
 
         with self.assertRaises(Denied) as refused:
-            self.broker.lanes.ensure_engine(lane)
+            self.broker.lanes.ensure_engine(lane, release=lane.release)
         self.assertEqual(refused.exception.code, "PROJECT_RESELECT_REQUIRED")
         self.assertEqual(fresh.calls, [])
         self.assertTrue(fresh.closed)
@@ -146,7 +156,7 @@ class Ownership(unittest.TestCase):
         self.broker.pinned_hash = canonical_hash([])
 
         with self.assertRaises(Denied) as refused:
-            self.broker.lanes.ensure_engine(lane)
+            self.broker.lanes.ensure_engine(lane, release=lane.release)
         self.assertEqual(refused.exception.code, "PROJECT_RESELECT_FAILED")
         self.assertTrue(fresh.closed)
         self.assertIs(lane.engine, previous)
@@ -232,11 +242,10 @@ class Ownership(unittest.TestCase):
         status = self.call("st-frog", "session_status")["result"]["structuredContent"]
         self.assertFalse(status["selected"])
         self.assertTrue(self.call("st-frog", "toolchain_doctor")["ok"])
-        with mock.patch.object(toolchain, "seed_toolchain_cache", return_value={}):
-            self.assertTrue(self.call("st-frog", "toolchain_prepare")["ok"])
-        self.assertEqual(
-            [tool for tool, _ in diagnostic.calls], ["session_status", "toolchain_doctor", "toolchain_prepare"]
-        )
+        with self.assertRaises(Denied) as refused:
+            self.call("st-frog", "toolchain_prepare")
+        self.assertEqual(refused.exception.code, "ENGINE_MISMATCH")
+        self.assertEqual([tool for tool, _ in diagnostic.calls], ["session_status", "toolchain_doctor"])
         self.assertEqual(lane.selected_project_path, missing)
 
         with self.assertRaises(Denied) as refused:
@@ -294,7 +303,7 @@ class Ownership(unittest.TestCase):
                 self.assertTrue(self.call("st-frog", "session_status")["ok"])
 
     def test_diagnostics_run_concurrently_without_replacing_the_pending_worker_or_restarting_setup(self):
-        lane = self.lane("st-frog", self.frog)
+        lane = self.lane("setup")
         lane.selection_pending = True
         engine = lane.engine
         engine.project_path = None
@@ -315,16 +324,16 @@ class Ownership(unittest.TestCase):
             mock.patch.object(engine, "call_tool", side_effect=dispatch),
             ThreadPoolExecutor(max_workers=1) as executor,
         ):
-            setup_call = executor.submit(self.call, "st-frog", "toolchain_prepare")
+            setup_call = executor.submit(self.call, "setup", "toolchain_prepare")
             try:
                 self.assertTrue(preparing.wait(5))
-                status = self.call("st-frog", "session_status")["result"]["structuredContent"]
+                status = self.call("setup", "session_status")["result"]["structuredContent"]
                 self.assertFalse(status["selected"])
                 with self.assertRaises(Denied) as duplicate:
-                    self.call("st-frog", "toolchain_prepare")
+                    self.call("setup", "toolchain_prepare")
                 self.assertEqual(duplicate.exception.code, "OPERATION_IN_PROGRESS")
                 with self.assertRaises(Denied) as busy:
-                    self.call("st-frog", "variable_inspect")
+                    self.call("setup", "variable_inspect")
                 self.assertEqual(busy.exception.code, "BUSY")
                 self.assertFalse(engine.closed)
             finally:
@@ -358,20 +367,21 @@ class Ownership(unittest.TestCase):
 
     def test_a_path_argument_into_a_game_inside_this_one_is_refused(self):
         inner = make_project(self.frog, "Inner")
-        inner_id = self.registry.upsert(str(inner))["id"]
+        inner_id = self.registry.upsert(str(inner), engine="original_modretro")["id"]
         self.registry.bind(inner_id, "st-inner", PROFILE)
         self.lane("st-frog", self.frog)
         name = inner.name
-        for key, value in (
-            ("assetPath", f"{name}/assets/backgrounds/x.png"),
-            ("outputPath", str(inner / "build" / "probe.gb")),
-            ("recordingPath", f"artifacts/../{name}/run.json"),
+        self.broker.tools.update({"asset_inspect", "rom_build", "emulator_review"})
+        for tool, key, value in (
+            ("asset_inspect", "assetPath", f"{name}/assets/backgrounds/x.png"),
+            ("rom_build", "outputPath", str(inner / "build" / "probe.gb")),
+            ("emulator_review", "recordingPath", f"artifacts/../{name}/run.json"),
         ):
             with self.subTest(key=key), self.assertRaises(Denied) as refused:
-                self.call("st-frog", "variable_set", {key: value})
+                self.call("st-frog", tool, {key: value})
             self.assertEqual(refused.exception.code, "INSIDE_ANOTHER_GAME")
             self.assertIn("Inner", str(refused.exception))
-        self.assertTrue(self.call("st-frog", "variable_set", {"assetPath": "assets/backgrounds/x.png"})["ok"])
+        self.assertTrue(self.call("st-frog", "asset_inspect", {"assetPath": "assets/backgrounds/x.png"})["ok"])
 
     def test_selection_paths_collapse_dot_dot_before_links_as_the_engine_does(self):
         # <base>/hop -> <frog>/deep: "<base>/hop/../Loose" is <base>/Loose to the engine, not <frog>/Loose.

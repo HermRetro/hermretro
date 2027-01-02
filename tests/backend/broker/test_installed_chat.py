@@ -41,7 +41,7 @@ class Engine(EngineStub):
         return result
 
     def list_tools(self):
-        return [], []
+        return PINNED, []
 
     def unconfirmed(self):
         return False
@@ -56,14 +56,24 @@ class Engine(EngineStub):
 class Base(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         self.started = []
         self.broker = bare_broker(
             games=host.registry(),
             tools={t["name"] for t in PINNED},
             read_only=READ_ONLY,
-            pinned_hash=canonical_hash([]),
+            pinned_hash=canonical_hash(PINNED),
         )
         self.broker.owner_of = lambda request: (host.profile_identity(), request["conversation"])
+        self.broker.node = "node"
+        self.enterContext(
+            mock.patch(
+                "backend.broker.original.start",
+                side_effect=lambda node, workspace, client: self.new_engine(client, workspace),
+            )
+        )
         self.broker.lanes.new_engine = self.new_engine
         self.broker.installer.install_worker_left = lambda: False
 

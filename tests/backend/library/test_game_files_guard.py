@@ -20,6 +20,9 @@ PROFILE = "/profiles/hermretro"
 class GameFilesGuard(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         patch = mock.patch.object(hermes_host, "profile_identity", lambda: PROFILE)
         patch.start()
         self.addCleanup(patch.stop)
@@ -245,7 +248,7 @@ class GameFilesGuard(unittest.TestCase):
 
     def test_a_project_inside_a_games_folder_belongs_to_the_deepest_game(self):
         inner = make_project(self.root_a, "Inner")
-        inner_id = hermes_host.registry().upsert(str(inner))["id"]
+        inner_id = hermes_host.registry().upsert(str(inner), engine="original_modretro")["id"]
         hermes_host.registry().bind(inner_id, "chat-inner", PROFILE)
         self.assertIsNone(self.write(inner / "notes.txt", "chat-inner"))
         self.assertTrue(self.blocked(inner / "notes.txt", "chat-a"))

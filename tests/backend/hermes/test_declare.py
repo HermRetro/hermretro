@@ -221,11 +221,8 @@ STUDIO_START = [
 SECTIONS = ["hermretro.guide"]
 
 SKILLS = [
-    "c-game-development",
     "deployment",
-    "engine-v2",
-    "engine-v3",
-    "from-scratch",
+    "engine-authoring",
     "game-delivery",
     "game-design",
     "game-development",

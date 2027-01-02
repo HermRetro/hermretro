@@ -45,22 +45,20 @@ class Finish(unittest.TestCase):
             [
                 ["the fixes"],
                 ["tools/bundle/bundle.mjs"],
-                ["tools/engine/bundle.mjs"],
-                ["tools/engine/manifest.py", "write"],
             ],
         )
         self.assertIn("rebuilt", said)
 
     def test_a_build_that_fails_stops_it_and_says_how_to_fix_it(self):
-        code, ran, said = self.finish({"tools/engine/bundle.mjs": done(1, "SyntaxError: src/entry.js:3")})
+        code, ran, said = self.finish({"tools/bundle/bundle.mjs": done(1, "SyntaxError: src/entry.js:3")})
         self.assertEqual(code, 1)
         self.assertEqual(
             ran,
-            [["the fixes"], ["tools/bundle/bundle.mjs"], ["tools/engine/bundle.mjs"]],
-            "the manifest is not written over a failed bundle",
+            [["the fixes"], ["tools/bundle/bundle.mjs"]],
+            "the page build failure stops finish",
         )
         self.assertIn("SyntaxError: src/entry.js:3", said)
-        self.assertIn("FIX: node tools/engine/bundle.mjs", said)
+        self.assertIn("FIX: node tools/bundle/bundle.mjs", said)
 
     def test_a_build_that_names_its_own_fix_keeps_it(self):
         code, _, said = self.finish(

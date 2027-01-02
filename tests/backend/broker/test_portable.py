@@ -108,13 +108,13 @@ class Portable(BrokerCase):
             descriptor="story.json",
             operations=OPS,
         )
-        self.enterContext(patch.object(api, "CATALOG", api.Registry(api.ORIGINAL, api.V3, self.release)))
+        self.enterContext(patch.object(api, "CATALOG", api.Registry(api.ORIGINAL, api.HERMRETRO, self.release)))
         self.package = portable_worker.package(self.release)
         self.package.parent.mkdir(parents=True)
         self.package.write_text(script)
         self.profile = host.profile_identity()
         self.broker.games.build_start("book", self.profile, kind=lambda: self.release.id)
-        self.broker.games.build_start("other", self.profile, kind=lambda: engines.HERMRETRO_V3)
+        self.broker.games.build_start("other", self.profile, kind=lambda: engines.HERMRETRO)
 
     def invoke(self, op, chat="book", **inputs):
         args = {"operation": op, "inputs": inputs}
@@ -131,7 +131,7 @@ class Portable(BrokerCase):
     def test_guidance_and_inputs_follow_the_bound_version_even_after_an_update(self):
         newer = replace(self.release, version="2.0", sha256="2" * 64, display_name="New Display Name")
         self.broker.games.chat_kind(self.profile, "plain", lambda: self.release.id)
-        with patch.object(api, "CATALOG", api.Registry(api.ORIGINAL, api.V3, newer, self.release)):
+        with patch.object(api, "CATALOG", api.Registry(api.ORIGINAL, api.HERMRETRO, newer, self.release)):
             policy = scope.current("book", "book")
             kind, bound = self.broker.games.binding_for(self.profile, ["book"])
             state = {"engine": self.release.id, "engineRelease": self.release.pin()}

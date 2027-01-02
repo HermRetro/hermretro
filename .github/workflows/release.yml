@@ -49,7 +49,7 @@ jobs:
       qualification: true
 
   apple-unit:
-    name: Apple unit and engine
+    name: Apple unit and contract
     needs: revisions
     if: needs.revisions.outputs.apple == 'fresh'
     runs-on: macos-latest

@@ -22,7 +22,7 @@ from backend.hermes import api as hermes_api
 from backend.hermes import host as hermes_host
 from backend.game import direct_play, freshness
 from backend.setup.profile import studio_profile
-from backend.system import paths
+from backend.system import engines, paths
 from backend.toolchain import recorder
 
 
@@ -377,7 +377,11 @@ def make_library_game(
         assert Path(folder).is_relative_to(home.base), f"call isolated_home(self) first, unpatched: {folder}"
     games = paths.games_dir(create=True)
     root = make_c_game(games, name, built=built) if c else make_project(games, name, web=web, built=built, card=card)
-    entry = hermes_host.registry().upsert(str(root), build=recorded_build(root) if built and recorded else None)
+    entry = hermes_host.registry().upsert(
+        str(root),
+        engine=engines.HERMRETRO if c else engines.ORIGINAL,
+        build=recorded_build(root) if built and recorded else None,
+    )
     assert entry is not None and entry.get("id"), f"the library did not register {root}"
     if chat is not None:
         hermes_host.registry().bind(entry["id"], chat, hermes_host.profile_identity())
@@ -510,6 +514,7 @@ def make_installed_game(
     root = Path(done["root"])
     identifier = registry.game_for_root(str(root))["id"]
     if chat is not None and source:
+        registry.upsert(str(root), engine=engines.HERMRETRO if (root / "gbdk.json").is_file() else engines.ORIGINAL)
         registry.bind(identifier, chat, hermes_host.profile_identity())
     elif chat is not None:
         bind_before(registry, identifier, chat)

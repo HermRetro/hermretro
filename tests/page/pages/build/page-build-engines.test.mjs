@@ -8,9 +8,9 @@ await runScenarios([{
     scenario.storage.buildNewGame = { idea: 'Catch the stars', plan: true }
     scenario.games = answered({ games: [] })
     scenario.models = answered({ provider: 'test', model: 'script', providers: [{ slug: 'test', models: ['script'], authenticated: true }] })
-    const pin = { api: 1, id: 'hermretro.v3', version: '3', sha256: 'a'.repeat(64), contract: 'c'.repeat(64) }
+    const pin = { api: 1, id: 'hermretro.engine', version: '3', sha256: 'a'.repeat(64), contract: 'c'.repeat(64) }
     const original = { ...pin, id: 'modretro', sha256: 'b'.repeat(64) }
-    scenario.status = answered({ ...scenario.status.data, default_engine: 'hermretro_v3', flags: ['guided'], engine_choices: [
+    scenario.status = answered({ ...scenario.status.data, default_engine: 'hermretro_engine', flags: ['guided'], engine_choices: [
       { name: 'V3', pin, attachRom: false },
       { name: 'Original', pin: original, attachRom: true }
     ] })

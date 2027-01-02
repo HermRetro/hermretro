@@ -9,7 +9,7 @@ from backend.system import paths
 
 from .plugin_fixture import ComponentCase
 
-GUIDE = paths.PLUGIN_ROOT / "skills/engine-v3/references/bare.md"
+GUIDE = paths.PLUGIN_ROOT / "skills/engine-authoring/references/bare.md"
 
 PATTERN = """
 from art.gbatlas import pack

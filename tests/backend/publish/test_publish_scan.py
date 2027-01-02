@@ -12,7 +12,9 @@ from tests.support import make_rom
 
 class Scan(Base):
     def test_portable_engine_contract_can_ship_with_a_source_game(self):
-        api = Path(__file__).resolve().parents[3] / "engine/examples/v3/assets/art/hermretro/compiler/api.json"
+        from tests.engine_fixture import ENGINE
+
+        api = ENGINE / "examples/runtime/assets/art/hermretro/compiler/api.json"
         self.assertEqual(self.scanned("api.json", api.read_bytes()), [])
 
     def scanned(self, name: str, content, *, warnings=False) -> list[str]:

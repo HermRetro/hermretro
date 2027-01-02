@@ -44,7 +44,7 @@ PUBLISH_TOOL = {
             "mode": {
                 "type": "string",
                 "enum": ["source", "game", "web", "pocket"],
-                "description": "Default source. Updates keep their mode. Local only: web (index.html) and pocket (V3 game.pocket).",
+                "description": "Default source. Updates keep their mode. Local only: web (index.html) and pocket (HermRetro Engine game.pocket).",
             },
             "format": {"type": "string", "enum": ["folder", "zip"]},
             "destination": {"type": "string"},

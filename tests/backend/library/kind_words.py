@@ -26,12 +26,12 @@ C_ONLY = (
     "symbol",
     "hermretro:c-game-development",
     "hermretro:engine-v2",
-    "hermretro:engine-v3",
+    "hermretro:engine-authoring",
 )
 FOREIGN = {
     "hermretro": GB_STUDIO_ONLY,
     "hermretro_v2": GB_STUDIO_ONLY,
-    "hermretro_v3": GB_STUDIO_ONLY,
+    "hermretro_engine": GB_STUDIO_ONLY,
     "gbdk": GB_STUDIO_ONLY,
     "gbstudio": C_ONLY,
     "original_modretro": C_ONLY,

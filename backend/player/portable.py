@@ -43,6 +43,10 @@ def document(build: portable_build.Playback) -> tuple[bytes, str]:
             "wasm": _encoded(files.get("player.wasm", b"")),
             "runner": _encoded((ROOT / "worker.mjs").read_bytes()),
             "fps": player.fps,
+            "controls": dict(player.controls),
+            "audio": player.audio,
+            "saveBytes": player.save_bytes,
+            "slot": player.identity.sha256,
         }
     )
     frame = (ROOT / "frame.js").read_text(encoding="utf-8")

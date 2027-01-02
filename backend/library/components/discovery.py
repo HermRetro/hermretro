@@ -5,9 +5,6 @@ import re
 from ...system import engines
 from .. import source_files, workspace
 from . import topics
-from .catalog import Catalog
-from .packages import Packages
-from .shipped import SHIPPED
 
 # Common words in short requests and call examples carry no gameplay intent.
 FILLER = "a an and are as at be by can do for from game have i in is it need of on or per the to use want with"
@@ -60,7 +57,7 @@ def ranked(catalog, query, brief="", suggestions=(), *, preferred=None):
     words = explicit | (terms(brief) - BOILERPLATE)
     # In a full sentence, generic verbs and counts match dozens of argument
     # names. Keep them for tie-breaking, and for literal or single-word searches.
-    intent = topics.intent(explicit) if isinstance(catalog, Packages) else set()
+    intent = topics.intent(explicit)
     words |= intent
     candidates = []
     wanted = {tip.package for tip in suggestions}
@@ -68,20 +65,19 @@ def ranked(catalog, query, brief="", suggestions=(), *, preferred=None):
         direct = terms(name.removeprefix("kit:")) & words
         description = terms(meta.description) & words
         tags = terms(meta.keywords) & words
-        usage = meta.use if name in SHIPPED else ""
-        matched = direct | description | tags | (terms(usage) & explicit)
+        matched = direct | description | tags
         # Keep partial lookups such as "invuln" and C function fragments useful.
         if not matched and name != query and name != preferred and name not in wanted:
-            text = f"{name} {meta.description} {meta.keywords} {usage}"
+            text = f"{name} {meta.description} {meta.keywords}"
             if len(query) < 3 or query not in text.casefold():
                 continue
         # Multiple declared mechanics beat incidental argument names.
         # A single common keyword should not swamp more specific requests.
         labels = terms(meta.topics) & words
-        declared = (labels | description) if isinstance(catalog, Packages) else set()
+        declared = labels | description
         # A specific match in the maker's own library can be hidden by a
         # one-word shortcut (for instance, a meter drawn on the HUD).
-        custom = isinstance(catalog, Packages) and name not in catalog.stock and not name.startswith(("api:", "kit:"))
+        custom = name not in catalog.stock and not name.startswith(("api:", "kit:"))
         score = (
             name == query,
             name in wanted,
@@ -124,12 +120,12 @@ def _results(catalog, brief, query="", offset=0, namesOnly=False, limit=64):
     if type(namesOnly) is not bool:
         raise ValueError("namesOnly must be true or false.")
     query = query.strip().casefold()
-    if isinstance(catalog, Packages) and (call := catalog.guidance.exact(query)):
+    if call := catalog.guidance.exact(query):
         name, signature = call
         if namesOnly:
             return {"names": [] if offset else [name]}
         return {"matches": {}} if offset else {"matches": {name: signature}, "inspect": [name]}
-    if isinstance(catalog, Packages) and (event := catalog.guidance.event(query)):
+    if event := catalog.guidance.event(query):
         key = "studio:" + event["command"]
         if namesOnly:
             return {"names": [] if offset else [key]}
@@ -138,10 +134,10 @@ def _results(catalog, brief, query="", offset=0, namesOnly=False, limit=64):
         next_step = "api:studio" if event["route"] == "import" else "api:events"
         label = "Check arguments with p.report()" if event["route"] == "import" else "Port this event"
         return {"matches": {key: label + ". " + event["verify"]}, "inspect": [key, event["inspect"], next_step]}
-    suggestions = catalog.suggestions(query or brief) if isinstance(catalog, Packages) else ()
+    suggestions = catalog.suggestions(query or brief)
     focus = None
     action_words = None
-    if isinstance(catalog, Packages) and query and not brief and not suggestions:
+    if query and not brief and not suggestions:
         positive = topics.positive(query)
         words = terms(positive)
         focus = topics.focus(words, catalog.guidance)
@@ -152,7 +148,7 @@ def _results(catalog, brief, query="", offset=0, namesOnly=False, limit=64):
     else:
         matches = catalog.summaries()
     size = 6 if query or brief else 16
-    if isinstance(catalog, Packages) and query and not brief:
+    if query and not brief:
         size = 3
     end = offset + (limit if namesOnly else min(limit, size))
     page = {}
@@ -191,72 +187,14 @@ def _brief(root, name):
     return None
 
 
-def _guide(text):
-    """Point to at most one relevant reference, even for a long design document."""
-    words = terms(text)
-    if words & {"glitch", "flicker", "slowdown", "softlock", "overflow"}:
-        return "references/quality.md"
-    if words & {"jump", "puzzle", "backtracking", "waypoint"}:
-        return "references/playing-and-faults.md"
-    if words & {"animate", "animation", "sprite", "tilemap", "palette", "motif", "artwork"}:
-        return "references/pixel-art.md"
-    if words & {"compose", "melody", "soundtrack"}:
-        return "references/components.md"
-    return None
-
-
-def opening_hint(text):
-    """Shortlist built-ins from the request before the first install, without reading a game or personal library."""
-    words = terms(text)
-    generators = {
-        "pixel_art": {"art", "artwork", "pixel", "sprite", "graphic", "animation", "tileset"},
-        "kit:tilemaps": {"tilemap", "level", "room", "dungeon", "scrolling"},
-        "kit:composer": {"music", "melody", "soundtrack"},
-    }
-    names = [name for name, tags in generators.items() if tags & words]
-    for name, _ in ranked(Catalog(None), "", text):
-        if len(names) == 4:
-            break
-        if name not in names:
-            names.append(name)
-    if names:
-        return {
-            "optional": names,
-            "use": "chromatic_component_inspect or chromatic_component_add with names. Edit freely.",
-        }
-    return None
-
-
-def brief_hint(root, files, relative):
-    """Only built-in names go back into the chat. Never copy instructions out of a document."""
-    for name in BRIEFS:
-        path = root / "docs/game" / name
-        if str(path.relative_to(root) if relative else path) not in files:
-            continue
-        try:
-            text = _brief(root, name)
-        except (ValueError, OSError):
-            continue
-        if not text:
-            continue
-        hint = {}
-        if matches := _results(Catalog(None), text, namesOnly=True)["names"][:5]:
-            hint.update(optional=matches, inspect="chromatic_component_inspect with names")
-        if guide := _guide(text):
-            hint["guide"] = guide
-        if hint:
-            return hint
-    return None
-
-
-def from_plan(game, *, plan, **options):
+def from_plan(catalog, *, plan, **options):
     """Use the same ranking as an explicit query. Never send the brief back in the result."""
     if type(plan) is not bool:
         raise ValueError("plan must be boolean.")
     if plan:
         for name in BRIEFS:
-            if text := _brief(game.root, name):
-                return _results(game.catalog, text, **options)
+            if text := _brief(catalog.root, name):
+                return _results(catalog, text, **options)
         else:
             raise ValueError("No game brief yet. Search by mechanic with query.")
-    return search(game.catalog, **options)
+    return search(catalog, **options)

@@ -5,6 +5,7 @@ import threading
 import unittest
 from unittest import mock
 
+from tests.engine_fixture import ENGINE
 from backend.hermes import host as hermes_host
 from backend.game import freshness, game_card, game_files, layout, layout_check, release
 from backend.library import games
@@ -54,7 +55,7 @@ class Layout(unittest.TestCase):
 
     def test_ensure_never_writes_or_rewrites_the_readme(self):
         generated = f"{game_files.MARKERS[0]}\n# Space Game\n"  # one an older hermretro made from the card
-        starter = (paths.ENGINE_ROOT / "examples" / "starter" / "README.md").read_text()
+        starter = (ENGINE / "examples" / "starter" / "README.md").read_text()
         for text in ("# My own words\n", generated, starter):
             (self.root / "README.md").write_text(text)
             game_card.set_fields(self.root, {"tagline": "Now with comets."})
@@ -63,7 +64,7 @@ class Layout(unittest.TestCase):
             self.assertEqual(layout_check.check(self.root)["warnings"], [])
 
     def test_only_the_unedited_old_starter_readme_is_replaceable(self):
-        original = paths.ENGINE_ROOT.parent / "tests/engine/fixtures/starter/README.md"
+        original = paths.PLUGIN_ROOT / "tests/engine/fixtures/starter/README.md"
         readme = self.root / "README.md"
         readme.write_text(original.read_text())
         self.assertTrue(game_files.replaceable(readme))
@@ -157,7 +158,7 @@ class Layout(unittest.TestCase):
     def test_a_game_made_before_the_layout_gets_it_on_the_shelf(self):
         root = make_project(self.home.base, "Older Game", card=False)
         (root / "README.md").write_text(
-            (paths.ENGINE_ROOT / "examples" / "starter" / "README.md").read_text(encoding="utf-8"), encoding="utf-8"
+            (ENGINE / "examples" / "starter" / "README.md").read_text(encoding="utf-8"), encoding="utf-8"
         )
         registry = games.Registry(self.home.base / "shelf")
         registry.upsert(str(root))
@@ -166,9 +167,7 @@ class Layout(unittest.TestCase):
         card = game_card.load(root)
         self.assertEqual((card["title"], card["rom"], card["gameVersion"]), ("Older Game", "build/game.gbc", "0.0.1"))
         self.assertNotIn("license", card, "a game made before chooses its own licence")
-        self.assertEqual(
-            (root / "README.md").read_text(), (paths.ENGINE_ROOT / "examples" / "starter" / "README.md").read_text()
-        )
+        self.assertEqual((root / "README.md").read_text(), (ENGINE / "examples" / "starter" / "README.md").read_text())
         self.assertEqual(game["layout"]["problems"], [])
         self.assertEqual([item["path"] for item in game["layout"]["warnings"]], ["notes.txt"])
 

@@ -210,7 +210,7 @@ def _chosen_engine(node: str, retained=None) -> tuple[dict, tuple[int, ...]]:
         if not selection["check"].get("verified") or not selection["prepared"]:
             raise Denied(
                 "ENGINE_NOT_VERIFIED",
-                "The bundled engine does not match its recorded manifest: "
+                "The installed engine does not match its recorded manifest: "
                 + (selection["check"].get("detail") or "unknown difference")
                 + ". Reinstall the plugin.",
             )

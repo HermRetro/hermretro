@@ -150,8 +150,8 @@ def validation(raw, policy, schema):
         nested = isinstance(outer["error"], str) and outer["error"].startswith("{")
         body = json.loads(outer["error"]) if nested else outer
         error = body["error"]
-        v3 = engines.of(policy.engine).game_plugins
-        if v3 and body.get("error_type") == "invalid_arguments" and (unknown := _UNKNOWN.fullmatch(error)):
+        composed = engines.of(policy.engine).game_plugins
+        if composed and body.get("error_type") == "invalid_arguments" and (unknown := _UNKNOWN.fullmatch(error)):
             fields, name = unknown.groups()
             if not policy.visible(name):
                 return _compact({"error": engines.REFUSAL})
@@ -180,7 +180,7 @@ def validation(raw, policy, schema):
             return _compact({"error": engines.REFUSAL})
         canonical = deferred_forms.canonical(name, {"parameters": shared})["parameters"]
         if (
-            v3
+            composed
             and name in _MISSING
             and (
                 "is missing required argument(s)" in reason

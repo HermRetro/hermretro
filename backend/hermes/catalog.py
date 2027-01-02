@@ -137,7 +137,7 @@ def _report_schema(schema, limits):
 
 
 def _legacy_schema(name, schema, engine):
-    """Keep older chats on their own limits when the shared server also supports V3."""
+    """Keep older chats on their own limits when the shared server also supports HermRetro Engine."""
     if name not in {
         "chromatic_emulator_inspect",
         "chromatic_emulator_observe",
@@ -329,9 +329,7 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                     files=chosen.shortens_files,
                     studio=engines.of(policy.engine).game_checks,
                     composed=engines.of(policy.engine).game_plugins and not policy.child,
-                    components=(engines.of(policy.engine).suggest_components or engines.of(policy.engine).game_plugins)
-                    and policy.components
-                    and parent,
+                    components=engines.of(policy.engine).game_plugins and policy.components and parent,
                 )
             if shorten:
                 filtered[key] = iteration.attach(shorten(filtered[key]), tip)
@@ -401,7 +399,7 @@ def _asked(args, policy, schemas):
 
 def tool_request(name, args, session_id, conversation_id, schemas):
     """Normalize arguments through the catalog bound to this activation."""
-    from . import v3_requests
+    from . import runtime_requests
 
     if name == "tool_describe":
         return describe_request(args, session_id, conversation_id, schemas)
@@ -411,7 +409,7 @@ def tool_request(name, args, session_id, conversation_id, schemas):
         return guides.request(args, scope.current(session_id, conversation_id))
     if name in project_files.TOOLS:
         return project_files.request(name, args, scope.current(session_id, conversation_id))
-    return v3_requests.request(name, args, session_id, conversation_id)
+    return runtime_requests.request(name, args, session_id, conversation_id)
 
 
 def describe_request(args, session_id, conversation_id, schemas):

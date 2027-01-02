@@ -57,7 +57,7 @@ class StateFilesTest(unittest.TestCase):
                     self.assertTrue(answered, f"{name}: no script of its own answers {step!r}")
 
     def test_build_it_fixtures_use_only_tools_available_in_a_native_modretro_chat(self):
-        access = Access(engines.MODRETRO, mode=modes.BUILD)
+        access = Access(engines.ORIGINAL, mode=modes.BUILD)
         states = state_files.read()
         for name in ("first-build", "builds"):
             for script in states[name]["scripts"]:
@@ -67,7 +67,7 @@ class StateFilesTest(unittest.TestCase):
                         tool = call["tool"]
                         self.assertTrue(access.visible(tool), tool)
                         if tool.startswith("chromatic_"):
-                            self.assertTrue(engines.permits(engines.MODRETRO, tool[10:], call["args"]), tool)
+                            self.assertTrue(engines.permits(engines.ORIGINAL, tool[10:], call["args"]), tool)
                     if not any(step.get("expectBuildFailure") for step in script["steps"]):
                         self.assertEqual(calls[-1]["tool"], "chromatic_present_game")
 
@@ -81,7 +81,7 @@ class StateFilesTest(unittest.TestCase):
         )
         self.assertEqual([step.get("expectBuildFailure") for step in script["steps"]], [None, True, None, None])
         insert, _, delete = (call["args"] for call in calls)
-        scene = json.loads((TOP / "engine/examples/starter/project/scenes/start/scene.gbsres").read_text())
+        scene = json.loads((TOP / "tests/engine/fixtures/starter/project/scenes/start/scene.gbsres").read_text())
         self.assertEqual(insert["target"], {"sceneId": scene["id"]})
         self.assertEqual(insert["action"], "insert")
         self.assertEqual(insert["event"]["command"], "EVENT_GBVM_SCRIPT")

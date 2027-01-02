@@ -21,7 +21,7 @@ import performance
 import toolchain_cache
 
 
-def job(name="Apple unit and engine", status="success", start="00:01:00", end="00:02:00"):
+def job(name="Apple unit and contract", status="success", start="00:01:00", end="00:02:00"):
     return dict(
         id=1,
         name=name,

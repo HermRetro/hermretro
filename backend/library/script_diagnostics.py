@@ -85,7 +85,7 @@ def _art_hint(error, output):
     return None
 
 
-def failure_hint(code, output, *, v3):
+def failure_hint(code, output, *, composed):
     if code in (-9, 137):
         return (
             "Possible resource limit (20s CPU, Linux 512 MiB). Split the work into smaller batches. "
@@ -93,15 +93,15 @@ def failure_hint(code, output, *, v3):
         )
     site, _, error = output.rstrip().rpartition("\n")
     if "FileNotFoundError" in error:
-        if v3 and ("play-routes.json" in error or "README.md" in error):
+        if composed and ("play-routes.json" in error or "README.md" in error):
             return "Use read_file and patch for existing root files or write_file to create them. Scripts only see editable project folders."
-        if v3 and "/frames/" in error and ".png" in error:
+        if composed and "/frames/" in error and ".png" in error:
             return 'Use chromatic_emulator_inspect with {"view":"screen","rect":[0,0,16,8]} for pixels. Pass values to the script via args.'
-        if v3 or "gbdk.json" in output or "build/" in output:
+        if composed or "gbdk.json" in output or "build/" in output:
             return "Only editable project folders are staged. Pass needed values via args."
-    if v3 and (hint := _python_hint(error, site) or _art_hint(error, output)):
+    if composed and (hint := _python_hint(error, site) or _art_hint(error, output)):
         return hint
-    if v3 and "Missing assets/plugins/" in error and "/plugin.json" in error:
+    if composed and "Missing assets/plugins/" in error and "/plugin.json" in error:
         return "Check the plugin ID with chromatic_component_search before adding it. For a built-in topic use g.describe('api:events') or another api: name."
     if "BlockingIOError" in error or "multiprocessing" in output:
         return "Use a single process. Save intermediate results in scratch/ on successful exit."

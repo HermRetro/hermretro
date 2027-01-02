@@ -12,7 +12,7 @@ CATALOG = paths.BACKEND_ROOT / "system/experiments.json"
 @dataclass(frozen=True)
 class Selection:
     enabled: tuple[str, ...] = ()
-    engine: str = engines.MODRETRO
+    engine: str | None = None
 
 
 def _saved(source) -> dict:
@@ -27,12 +27,10 @@ def _saved(source) -> dict:
     # Existing workspaces keep their original file until the next save.
     if "flags" not in saved:
         return saved
-    names, engine = saved["flags"], saved.get("engine")
+    names = saved["flags"]
     if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
         return {}
-    if not isinstance(engine, str) or engine not in engines.ENGINES:
-        return {}
-    return {**dict.fromkeys(names, True), "engine": engine}
+    return dict.fromkeys(names, True)
 
 
 def _setting(field: dict, value) -> bool | str:
@@ -48,7 +46,7 @@ def _setting(field: dict, value) -> bool | str:
 
 def values() -> dict[str, bool | str]:
     """Read the active build's settings. Only the linked development workspace can override defaults."""
-    defaults = {"engine": engines.MODRETRO}
+    defaults = {}
     try:
         source = paths.development_selection()
         if source is None:
@@ -60,12 +58,9 @@ def values() -> dict[str, bool | str]:
         # A retained gateway can see a previous build's label-only catalog.
         if all(isinstance(label, str) for label in catalog.values()):
             result = {key: saved.get(key) is True for key in catalog}
-            result["engine"] = saved.get("engine")
         else:
             result = {key: _setting(field, saved.get(key)) for key, field in catalog.items()}
-        engine = result.get("engine")
-        if not isinstance(engine, str) or engine not in engines.ENGINES:
-            result["engine"] = engines.MODRETRO
+        result.pop("engine", None)
         return result
     except (OSError, ValueError, TypeError, KeyError, RuntimeError):
         return defaults
@@ -75,7 +70,7 @@ def read() -> Selection:
     """Keep page visibility, backend guards and engine selection on the same validated snapshot."""
     settings = values()
     enabled = tuple(sorted(key for key, value in settings.items() if value is True))
-    return Selection(enabled, settings["engine"])
+    return Selection(enabled, engines.preferred(None))
 
 
 def config_schema(manifest: str) -> dict[str, dict[str, str]]:

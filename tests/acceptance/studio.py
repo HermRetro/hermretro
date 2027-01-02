@@ -278,6 +278,7 @@ def studio_chat(suite, chat: dict):
         scratch.mkdir(parents=True, mode=0o700)
         environment = {
             "HERMES_HOME": str(profile),
+            "HERMRETRO_HOME": str(suite.work / "studio"),
             "HERMRETRO_RUNTIME_DIR": str(suite.state),
             "HERMRETRO_LIBRARY_DIR": str(suite.state),
             "HERMRETRO_GAMES_DIR": str(suite.work / "games"),

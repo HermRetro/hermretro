@@ -1,8 +1,8 @@
 # Review rules
 
 What a review of a hermretro change holds it to, by the paths each rule covers. Skip the generated files
-(`desktop/plugin.js`, `art/page.css`, `player/frame-shim.js`, `backend/hermes/rpc_index.py`, `page/core/rpc-names.js`, `page/core/tool-words.js`,
-`engine/dist/server.js`), `engine/contract/manifest.json` and lockfiles: CI checks that they match their
+(`desktop/plugin.js`, `art/page.css`, `player/frame-shim.js`, `backend/hermes/rpc_index.py`, `page/core/rpc-names.js`, `page/core/tool-words.js`),
+`backend/system/gb-contract/manifest.json` and lockfiles: CI checks that they match their
 sources.
 
 ## Findings
@@ -24,7 +24,7 @@ needs a file edited by hand, a process killed, an old checkout, or two processes
 each other is a Nit or a Question, not Important. A finding that a rule here was broken quotes the rule and
 applies only where its paths cover the file. Don't report:
 
-- what CI already enforces: formatting, lint, the page and engine bundles, the engine's manifest, the
+- what CI already enforces: formatting, lint, the page bundle, the reviewed package inventory, the
   file size limit, the committed-documents list, the install scan;
 - code that looks wrong but is correct;
 - nitpicks a senior engineer wouldn't raise;
@@ -59,7 +59,7 @@ applies only where its paths cover the file. Don't report:
 - A gateway may run the previous release's code until Hermes restarts, against the new files on disk, and
   start brokers from them. The broker handshake's `loaded_fingerprint` follows the published releases' rule
   (`fingerprint.release_fingerprint`) and never changes; a new rule gets a new field. `LOADED_FILES` lists exactly the
-  files outside `backend/` that the backend reads as it loads, and `engine/package.json`, which released gateways hash.
+  files outside `backend/` that the backend reads as it loads.
 - A file a running process loads is moved, renamed or deleted only with the update check passing
   (`python tools/ci/clean_install_check.py --update-from`); `tests/integration/hermes/update_inside.py` `LAYOUTS` gets the new path
   first and keeps every older one.
@@ -110,14 +110,13 @@ applies only where its paths cover the file. Don't report:
   the user when they can't see the emulator). Never into logs, another profile or anything outside this
   computer.
 
-## `engine/**`
+## Engine releases and SDK
 
-- The server is changed in its `src/` modules; `engine/dist/server.js` is rebuilt from them, never edited.
-- Every engine change comes with a fresh `engine/contract/manifest.json`.
-- A changed tool contract is pinned in `engine/contract/tools.json`, with its passing `schema-reconcile.json`.
-- Names that games, setup folders or browsers hold stay as they are ([Names kept](../../engine/README.md#names-kept)).
-- Text a person or the agent reads names Hermes and hermretro's engine, never Codex. The device stays "ModRetro
-  Chromatic", and the Chromatic CLI stays ModRetro's.
+- Keep worker code, engine builds and their tests in the respective engine repositories.
+- Compare official archive digests and contracts with the verified releases. An install must
+  verify the reviewed package before activation. A missing pin cannot select another engine.
+- A fresh plugin install must allow play without engines. Hardware setup remains separate.
+- SDK changes keep community packages isolated from official engine privileges.
 
 ## `page/**`
 

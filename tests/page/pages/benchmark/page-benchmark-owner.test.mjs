@@ -149,8 +149,8 @@ await runScenarios([
         assert.equal(rows[0][0][0].startsWith('Claude Opus 5.5'), true)
         assert.deepEqual(rows[0].slice(1), [['3 of 3', false], ['25 min', true], ['$11.00', false], ['40', true], ['3', false], ['2', true], ['5.0 ★', false]])
         assert.deepEqual(rows[1].slice(1), [['1 of 2', false], ['40 min', false], ['$8.00', true], ['40', false], ['0', true], ['2', false], ['—', false]])
-        assert.deepEqual([...document.querySelectorAll('.cs-bm-compared li')].map(item => item.lastChild.textContent), ['ModRetro', 'ModRetro', 'ModRetro'])
-        assert.deepEqual([...document.querySelectorAll('.cs-bm-models tbody tr')].map(row => row.querySelector('th .cs-bm-run-col > .cs-bm-note').textContent), ['ModRetro', 'ModRetro'])
+        assert.deepEqual([...document.querySelectorAll('.cs-bm-compared li')].map(item => item.lastChild.textContent), ['Original ModRetro', 'Original ModRetro', 'Original ModRetro'])
+        assert.deepEqual([...document.querySelectorAll('.cs-bm-models tbody tr')].map(row => row.querySelector('th .cs-bm-run-col > .cs-bm-note').textContent), ['Original ModRetro', 'Original ModRetro'])
       })
       await act(async () => emit({ type: 'plugin.hermretro.benchmark', payload: { batches: [third.id], deleted: true } }))
       await until('back at the list', () => Boolean(list()))
@@ -571,9 +571,9 @@ await runScenarios([
         runs: runs.map((run, index) => ({ place: index + 1, folder: `0${index + 1}-x`, ...pairs[index], started: 1796378400, state: 'finished', rating: null, kept: false, chat: `chat-${index + 1}`, game: made, ...run }))
       })
       const batches = [
-        batch('2026-12-04_10-00-00', 'gbdk', [{ result: result(600, 3) }, { result: result(300, 9) }]),
-        batch('2026-12-03_10-00-00', 'gbstudio', [{ result: result(1200, 10) }, { result: result(2400, 8) }]),
-        batch('2026-12-02_10-00-00', 'gbstudio', [{ result: result(1800, 12) }])
+        batch('2026-12-04_10-00-00', 'hermretro_engine', [{ result: result(600, 3) }, { result: result(300, 9) }]),
+        batch('2026-12-03_10-00-00', 'original_modretro', [{ result: result(1200, 10) }, { result: result(2400, 8) }]),
+        batch('2026-12-02_10-00-00', 'original_modretro', [{ result: result(1800, 12) }])
       ]
 
       buildScenario()
@@ -605,12 +605,12 @@ await runScenarios([
       await until('the batches are side by side', () => Boolean(document.querySelector('.cs-bm-models tbody tr')))
 
       check('each batch compared says the kind it made its games in', () => {
-        assert.deepEqual([...document.querySelectorAll('.cs-bm-compared li')].map(item => item.lastChild.textContent), ['From Scratch', 'ModRetro', 'ModRetro'])
+        assert.deepEqual([...document.querySelectorAll('.cs-bm-compared li')].map(item => item.lastChild.textContent), ['HermRetro Engine', 'Original ModRetro', 'Original ModRetro'])
       })
       check('a model has a row per kind, its numbers pooled over that kind\'s batches alone, each kind\'s best marked', () => {
         const rows = [...document.querySelectorAll('.cs-bm-models tbody tr')].map(row => [...row.children].map(cell => [cell.textContent, cell.classList.contains('best')]))
         const named = [...document.querySelectorAll('.cs-bm-models tbody tr')].map(row => [row.querySelector('.cs-bm-model').textContent, row.querySelector('th .cs-bm-run-col > .cs-bm-note').textContent])
-        assert.deepEqual(named.map(([, kind]) => kind), ['From Scratch', 'From Scratch', 'ModRetro', 'ModRetro'])
+        assert.deepEqual(named.map(([, kind]) => kind), ['HermRetro Engine', 'HermRetro Engine', 'Original ModRetro', 'Original ModRetro'])
         assert.deepEqual(named.map(([name]) => name), [named[0][0], named[1][0], named[0][0], named[1][0]])
         assert.ok(named[0][0].startsWith('Claude Opus 5.5') && named[1][0] && named[1][0] !== named[0][0])
         assert.deepEqual(rows.map(row => row.slice(1, 4)), [

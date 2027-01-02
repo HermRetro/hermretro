@@ -21,11 +21,11 @@ def _inputs(op):
     return {k: {"string": "Trial", "integer": 2, "boolean": True}[kind] for k, kind in op.fields}
 
 
-def invoke(broker, release, role):
+def invoke(broker, release, role, owner):
     op = next(o for o in release.operations if o.role == role)
     return broker.call(
         {
-            "owner": OWNER,
+            "owner": owner,
             "origin": {"studio": True},
             "tool": "engine_call",
             "arguments": {"operation": op.name, "inputs": _inputs(op)},
@@ -38,27 +38,35 @@ def _browser(root, entry, build):
     try:
         page = portable.response(srv, entry["id"], "Trial", build)
         subprocess.run(
-            ["node", str(Path(__file__).with_name("smoke.mjs"))], input=page["url"], text=True, check=True, timeout=40
+            ["node", str(Path(__file__).with_name("smoke.mjs"))],
+            input=page["url"],
+            text=True,
+            check=True,
+            timeout=40,
+            env={**os.environ, "TMPDIR": "/tmp"},
         )
     finally:
         srv.close()
 
 
-def _exercise(release, home, browser):
+def _exercise(release, home, browser, owner, *, reopen=None):
     node = shutil.which("node")
     if not node:
         raise ValueError("Install Node.js 22 or newer.")
     broker = Broker(home, node)
     try:
-        broker.games.build_start(OWNER["conversation_id"], OWNER["profile"], engine_release=release.pin())
-        invoke(broker, release, "create")
-        invoke(broker, release, "inspect")
-        if any(op.role == "edit" for op in release.operations):
-            invoke(broker, release, "edit")
-        invoke(broker, release, "build")
-        kind, entry = broker.games.binding_for(OWNER["profile"], [OWNER["conversation_id"]])
+        if reopen is None:
+            broker.games.build_start(owner["conversation_id"], owner["profile"], engine_release=release.pin())
+            invoke(broker, release, "create", owner)
+        invoke(broker, release, "inspect", owner)
+        if reopen is None and any(op.role == "edit" for op in release.operations):
+            invoke(broker, release, "edit", owner)
+        invoke(broker, release, "build", owner)
+        kind, entry = broker.games.binding_for(owner["profile"], [owner["conversation_id"]])
         if kind != "game":
             raise ValueError("The engine did not create a game.")
+        if entry.get("engineRelease") != release.pin() or (reopen and entry["id"] != reopen):
+            raise ValueError("The original project or its engine pin changed.")
         root = Path(entry["projectRoot"])
         build = portable_build.playback(root, entry["lastBuild"])
         if not build:
@@ -67,17 +75,28 @@ def _exercise(release, home, browser):
         print(f"Built {build.sha[:12]} for {build.player.name}")
         if browser:
             _browser(root, entry, build)
+        return entry["id"]
     except (Denied, EngineError) as error:
         raise ValueError(str(error)) from error
     finally:
         broker.close_trace()
 
 
-def exercise(package, home, *, browser=False):
+def _release(package):
     engine = next((c.release for c in package.components if isinstance(c.release, engine_api.Manifest)), None)
     if not engine:
         raise ValueError("Test a player with a matching engine or combined package.")
+    return engine
+
+
+def exercise(package, home, *, browser=False, upgrade=None):
+    engine = _release(package)
     dependencies = extensions.dependencies(package)
+    if upgrade:
+        newer = _release(upgrade)
+        if engine.id != newer.id or engine.version == newer.version:
+            raise ValueError("Choose a different version of the same engine for --upgrade.")
+        dependencies = [*dependencies, *extensions.dependencies(upgrade)]
     with patch.dict(
         os.environ,
         HERMRETRO_HOME=str(home),
@@ -90,4 +109,10 @@ def exercise(package, home, *, browser=False):
         for dependency in dependencies:
             extensions.install(dependency.encode())
         extensions.install(package.encode())
-        _exercise(engine, home, browser)
+        first = _exercise(engine, home, browser, OWNER)
+        if upgrade:
+            extensions.install(upgrade.encode())
+            other = {**OWNER, "conversation_id": "sdk-upgrade"}
+            _exercise(newer, home, browser, other)
+            _exercise(engine, home, browser, OWNER, reopen=first)
+            print(f"Verified {engine.id} {engine.version} after installing {newer.version}")

@@ -20,11 +20,14 @@ class Retention(unittest.TestCase):
     def older(self, payload):
         entries = [{"path": "dist/server.js", "sha256": hashlib.sha256(payload).hexdigest()}]
         digest = engine_tree.manifest_digest(entries)
-        release = replace(api.V3, sha256=digest, version="3+" + digest[:12])
+        release = replace(api.HERMRETRO, sha256=digest, version=f"0.0.{int(digest[:5], 16) + 2}")
         root = api.runtime(release)
         (root / "dist").mkdir(parents=True)
         (root / "dist/server.js").write_bytes(payload)
-        with patch.object(api, "V3", release), patch.object(engine_check, "loaded_entries", return_value=entries):
+        with (
+            patch.object(api, "HERMRETRO", release),
+            patch.object(engine_check, "loaded_entries", return_value=entries),
+        ):
             api.retain(root)
         return release
 
@@ -45,11 +48,11 @@ class Retention(unittest.TestCase):
             selection, leases = prepared_copies.retained_engine(release)
             self.addCleanup(os.close, leases[0])
             self.assertEqual(selection["root"], api.runtime(release))
-            record = {**engines.snapshot(engines.HERMRETRO_V3), "engineRelease": release.pin()}
-            self.assertEqual(engines.recorded(record), engines.HERMRETRO_V3)
+            record = {**engines.snapshot(engines.HERMRETRO), "engineRelease": release.pin()}
+            self.assertEqual(engines.recorded(record), engines.HERMRETRO)
             self.assertEqual(engines.release_for(record), release)
-            self.assertEqual(engines.snapshot(engines.HERMRETRO_V3, record), record)
-        self.assertEqual(engines.snapshot(engines.HERMRETRO_V3)["engineRelease"], api.V3.pin())
+            self.assertEqual(engines.snapshot(engines.HERMRETRO, record), record)
+        self.assertEqual(engines.snapshot(engines.HERMRETRO)["engineRelease"], api.HERMRETRO.pin())
 
     def test_changed_pin_inventory_or_worker_fail_closed(self):
         release = self.older(b"game")
@@ -68,11 +71,11 @@ class Retention(unittest.TestCase):
         game_card.set_fields(root, {"engineRelease": release.pin()})
         registry = host.registry()
         entry = registry.upsert(str(root))
-        self.assertEqual(engines.recorded(entry), engines.HERMRETRO_V3)
+        self.assertEqual(engines.recorded(entry), engines.HERMRETRO)
         self.assertEqual(engines.release_for(entry), release)
         bound = registry.bind(entry["id"], "reopen", host.profile_identity())
         self.assertEqual(bound["engineRelease"], release.pin())
-        game_card.set_fields(root, {"engineRelease": api.V3.pin()})
+        game_card.set_fields(root, {"engineRelease": api.HERMRETRO.pin()})
         self.assertEqual(registry.upsert(str(root))["engineRelease"], release.pin())
         other = make_c_game(self.home.base, "Untrusted")
         game_card.set_fields(other, {"engineRelease": {**release.pin(), "launcher": "file"}})

@@ -44,21 +44,19 @@ class Flags(unittest.TestCase):
         self.assertNotIn("guided", flags.read().enabled)
         self.assertNotIn("guided", flags.values())
 
-    def test_runtime_is_a_development_choice_and_legacy_c_games_do_not_opt_in(self):
-        (self.state / "dev.json").write_text('{"engine":"hermretro_v2","flags":[]}')
-        self.assertEqual(flags.read().engine, engines.MODRETRO)
+    def test_a_development_flag_cannot_install_an_engine(self):
         self.link.symlink_to(paths.PLUGIN_ROOT)
-        self.assertEqual(flags.read().engine, engines.HERMRETRO_V2)
-        self.assertEqual(engines.of(flags.read().engine).runtime_version, 2)
-        for choice in (engines.HERMRETRO, engines.MODRETRO, engines.SCRATCH, engines.recorded({"kind": "gbdk"})):
-            self.assertIsNone(engines.of(choice).runtime_version)
+        for name in ("hermretro_v2", "hermretro_v3", engines.HERMRETRO):
+            (self.state / "dev.json").write_text(json.dumps({"engine": name, "flags": []}))
+            self.assertIsNone(flags.read().engine)
+            self.assertIsNone(engines.recorded({"kind": "gbdk", "engine": "hermretro_v2"}))
 
     def test_only_the_linked_checkout_uses_the_private_selection(self):
         source = self.state / "dev.json"
         source.write_text(json.dumps({"engine": "hermretro", "flags": ["benchmark", "retired", "benchmark"]}))
         self.assertEqual(flags.read(), flags.Selection())
         self.link.symlink_to(paths.PLUGIN_ROOT)
-        self.assertEqual(flags.read(), flags.Selection(("benchmark",), "hermretro"))
+        self.assertEqual(flags.read(), flags.Selection(("benchmark",)))
         self.companion.rename(self.root / "removed")
         self.assertEqual(flags.read(), flags.Selection())
         (self.root / "removed").rename(self.companion)
@@ -74,17 +72,16 @@ class Flags(unittest.TestCase):
 
     def test_typed_settings_keep_existing_defaults_and_engine_choices(self):
         catalog = json.loads(flags.CATALOG.read_text())
-        self.assertEqual(catalog["engine"]["options"], {key: engine.name for key, engine in engines.ENGINES.items()})
-        self.assertEqual(catalog["engine"]["default"], engines.MODRETRO)
+        self.assertNotIn("engine", catalog)
         source = self.state / "dev.json"
         source.write_text('{"engine":"hermretro","discover":true,"benchmark":true,"retired":true}')
         self.assertEqual(flags.read(), flags.Selection())
         self.link.symlink_to(paths.PLUGIN_ROOT)
-        self.assertEqual(flags.read(), flags.Selection(("benchmark", "discover"), "hermretro"))
+        self.assertEqual(flags.read(), flags.Selection(("benchmark", "discover")))
         source.write_text('{"engine":"unknown","discover":1,"discover_hosting":"yes","benchmark":true}')
         self.assertEqual(flags.read(), flags.Selection(("benchmark",)))
         source.write_text('{"engine":"gbdk","discover":true,"discover_hosting":true}')
-        self.assertEqual(flags.read(), flags.Selection(("discover", "discover_hosting"), "gbdk"))
+        self.assertEqual(flags.read(), flags.Selection(("discover", "discover_hosting")))
 
     def test_choices_use_current_options_and_never_enable_pages(self):
         self.link.symlink_to(paths.PLUGIN_ROOT)
@@ -106,9 +103,9 @@ class Flags(unittest.TestCase):
         catalog = self.root / "experiments.json"
         self.enterContext(mock.patch.object(flags, "CATALOG", catalog))
         catalog.write_text('{}')
-        self.assertEqual(flags.read(), flags.Selection((), "gbdk"))
+        self.assertEqual(flags.read(), flags.Selection(()))
         catalog.write_text('{"new_flag":"New flag"}')
-        self.assertEqual(flags.read(), flags.Selection(("new_flag",), "gbdk"))
+        self.assertEqual(flags.read(), flags.Selection(("new_flag",)))
 
     def test_preview_reads_its_own_workspace_only(self):
         tree = self.state / "snapshots/revision/plugin"
@@ -122,7 +119,7 @@ class Flags(unittest.TestCase):
             with mock.patch.object(paths, "hermretro_home", return_value=home):
                 self.assertEqual(flags.read(), flags.Selection())
                 (home / "dev.json").write_text('{"engine":"gbdk","flags":["discover"]}')
-                self.assertEqual(flags.read(), flags.Selection(("discover",), "gbdk"))
+                self.assertEqual(flags.read(), flags.Selection(("discover",)))
 
     def test_each_setting_reads_with_its_properties(self):
         schema = flags.config_schema(MANIFEST)

@@ -114,7 +114,7 @@ def filter_view(guide, args, engine, components, mode=None):
     if isinstance(links := guide.get("linked_files"), dict):
         visible = {}
         for group, files in links.items():
-            if (skill, group) in {("c-game-development", "templates"), ("engine-v3", "references")}:
+            if (skill, group) == ("engine-authoring", "references"):
                 continue  # The entry page routes to individual files. Avoid a second directory listing.
             pages = [p for p in files if allowed(engine, {**args, "file_path": p}, components, mode)]
             if pages:
@@ -145,21 +145,6 @@ def filter_view(guide, args, engine, components, mode=None):
             content = content.rstrip() + "\n\n" + hint
     if skill == "deployment" and "chromatic-capture.md" in content and not recorder.available():
         content = "".join(line for line in content.splitlines(keepends=True) if "chromatic-capture.md" not in line)
-    if skill == "c-game-development" and not components:
-        content = "".join(
-            line
-            for line in content.partition("## Optional editable components")[0].splitlines(keepends=True)
-            if not any(
-                page in line
-                for page in (
-                    "references/components.md",
-                    "references/starting.md",
-                    "references/pieces.md",
-                    "chromatic_component_",
-                )
-            )
-        )
-        content = re.sub(r"\[[^\]]*\]\(\.\./templates/[^)]*/([^/)]+)\)", r"\1", content)
     if not engines.of(engine).studio_metadata:
         content = chromatic.original_guide(
             skill, chosen.entry_pages.get(skill, page) if page == "SKILL.md" else page, content

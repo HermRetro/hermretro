@@ -16,7 +16,7 @@ const wasm = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0)
 const hash = createHash('sha256').update(wasm).digest('hex')
 const bootstrap = execFileSync('python3', ['-B', '-c', `
 from backend.player.frame import engine_bootstrap
-print(engine_bootstrap(${JSON.stringify(hash)}, 'engine/src/web-annotations'))
+print(engine_bootstrap(${JSON.stringify(hash)}, 'player/gb/annotations'))
 `], { cwd: root, encoding: 'utf8' }).trim().slice('<script>'.length, -'</script>'.length)
 
 test('the deferred factory is wrapped once before the next deferred script', async t => {

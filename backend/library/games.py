@@ -362,8 +362,13 @@ class Registry:
     def binding_for(self, profile: str | None, ids, *, snapshot: dict | None = None) -> tuple[str | None, dict | None]:
         return bindings.binding_for(self, profile, ids, snapshot)
 
+    def worker_binding(self, profile: str, ids) -> dict | None:
+        """Resolve a game, pending project or plain chat from one consistent registry read."""
+        kind, bound, kept = self.store.load_binding(profile, bindings.wanted_ids(ids), kept_ids=ids)
+        return bound if kind in ("game", "pending") else kept
+
     def build_start(
-        self, stored: str, profile: str | None, name=None, plan=False, kind=lambda: "gbstudio", *, engine_release=None
+        self, stored: str, profile: str | None, name=None, plan=False, kind=bindings.kind, *, engine_release=None
     ) -> dict:
         return bindings.build_start(
             self, stored, profile, name, plan, kind, max_pending=MAX_PENDING, engine_release=engine_release

@@ -47,3 +47,18 @@ export function gameKey(key, bindings = standard) {
   if (!button) return null
   return cap(name)
 }
+
+export function portableBindings(controls) {
+  const owner = new Map()
+  const buttons = Object.create(null)
+  for (const [button, keys] of Object.entries(controls).slice(0, 16)) {
+    if (!/^[a-z][a-z0-9_]{0,23}$/.test(button) || !Array.isArray(keys)) continue
+    buttons[button] = []
+    for (const key of keys.slice(0, 4)) {
+      if (typeof key !== 'string' || !/^([a-z0-9 ]|arrow(up|down|left|right)|enter)$/.test(key)) continue
+      owner.set(key, button)
+      buttons[button].push(cap(key))
+    }
+  }
+  return { owner, buttons }
+}

@@ -60,7 +60,7 @@ def consumers(root: Path, changed: set[str], files: set[str], *, edges=None, rea
 
 
 # The browser loads the generated player frame, outside the module graph.
-FRAME_INPUTS = {"engine/src/web-annotations/input-owner.js", "engine/src/web-annotations/input-protocol.js"}
+FRAME_INPUTS = {"player/gb/annotations/input-owner.js", "player/gb/annotations/input-protocol.js"}
 
 
 def reverse_imports(files, read, *, py, js, edges=None, changed=frozenset()):
@@ -97,7 +97,7 @@ def reverse_imports(files, read, *, py, js, edges=None, changed=frozenset()):
         elif (
             js
             and path.endswith(JS)
-            and path.startswith(("engine/src/", "engine/scripts/", "page/", "tests/", "tools/ci/"))
+            and path.startswith(("player/gb/", "player/portable/", "page/", "tests/", "tools/ci/"))
         ):
             for name in imports(path, read(path)):
                 for suffix in ("", *JS, "/index.js"):

@@ -69,7 +69,7 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
   - `addedAt`: when the library first recorded the game. Never changes.
   - `updatedAt`: the last time the library recorded something about the game: the broker saw it created or selected (`project_create`, `project_create_blank`, `project_select`), built (`rom_build`) or exported (`web_preview` open), or `chromatic_present_game` showed it (`Registry.upsert` and `Registry.present`; each `games` RPC also adds projects the running broker has selected that the library lacks, setting it only for those). Binding a conversation, editing the game card or a thumbnail does not change it. The Games page lists games newest `updatedAt` first: this is what "recent" means. Nothing records when the user opened a game.
   - `chat`: `{conversationId, sessionId, profile}` of the chat that last selected, created (with `select`), built, exported or presented it (the seeded entries carry only `sessionId`).
-  - V3 also keeps a bounded summary of recorded check names and their outcomes under `lastBuild.verification`. Project inspection compares the ROM, source and route hashes before showing previous outcomes. Delivery still requires its own evidence.
+  - HermRetro Engine also keeps a bounded summary of recorded check names and their outcomes under `lastBuild.verification`. Project inspection compares the ROM, source and route hashes before showing previous outcomes. Delivery still requires its own evidence.
   - `lastBuild`: the last `rom_build` the broker saw: `{t, ok, rom (path or null), sha256 (or null), error (`games.ERROR_CHARS`, 240, characters at most, or null), sources?}` (`sources`: after a successful build, `freshness.source_digest` of the sources the broker took before it started, kept only when they are the same when it ends; for a game written in C, the digest the engine reports of the files it compiled, `BUILD_SOURCES`, which the broker takes off the result; `pipeline.rom_state` compares it with the current one and never passes a build without it).
     With the live-player preference on, a successful build using the supported stock GB Studio compiler also
     records a private `directPlayer` receipt when its effective settings are supported. It binds the selected
@@ -102,7 +102,7 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
   (`NO_SOURCE`), the claims and the chat link take nothing for it; a binding an earlier hermretro made stays, hidden.
 - `presentations`: the last 100 presentations, oldest first: `{gameId, t, note, title, sessionId, conversationId, profile, preview?, unfinished?}`.
 - `pending`: pending builds, the Build page's New Game conversations whose project does not exist yet, stored id → `{storedId, profile, createdAt, name, plan, mode, kind, engine, engineRelease?, sourceWorkspace?}`. The engine is captured once on start, then claimed with the game and its pinned release under the registry lock. The newest `games.MAX_PENDING` are kept.
-- A game records its project format (`kind`) independently of its workflow (`engine`). ModRetro starts with `gbstudio` and keeps `modretro_c` for C games. HermRetro and From Scratch use the same `gbdk` format with `hermretro` and `gbdk` engines respectively. Legacy games use their format as their engine. An ambiguous project or conflicting record cannot authorize authoring.
+- A game records its project format (`kind`) independently of its workflow (`engine`). Original ModRetro starts with `gbstudio` and can also author a standalone `gbdk` project. HermRetro Engine uses `gbdk`. A format alone cannot select an engine. An ambiguous project or conflicting record cannot authorize authoring.
 - `chatKinds`: the kind of game a studio chat with no game and no pending record makes, stored id → `{storedId, profile, createdAt, kind, engine, mode, aliases, sourceWorkspace?}`: read from Engine on its first turn (`Registry.chat_kind`, from `pre_llm_call`; never for a benchmark run's chat or a subagent's) and kept, so the switch turned over later changes nothing for that chat; `aliases` as a `session`'s (`note_alias` adds the conversation id and later session ids). The broker reads it (`Registry.kept_kind`) to refuse a creator of the other kind. The newest `games.MAX_CHAT_KINDS` are kept; the factory reset drops those of deleted chats and keeps the others when it deletes Games (`Registry.forget_games`). Absent from registries written before it.
 
 A new ModRetro Build It chat reserves a unique `sourceWorkspace` under the games folder. No folder is made
@@ -142,7 +142,7 @@ Screenshots and videos saved from the player live in `<project>/captures/` (the 
 ## Save states
 
 The player's save states live in `<project>/save-states/<build digest>/<id>.gbstate.json`, written by the engine's
-web preview (`engine/src/preview/web-preview-states.js`, `PreviewStateStore`); the plugin only keeps them
+web preview (the worker’s `PreviewStateStore`); the plugin only keeps them
 out of source checks and snapshots (`project.NOT_SOURCE`, `backend/history/snapshots.py`). `<build digest>` is the
 SHA-256 of the JSON `{romSha256, runtimeSha256, sourceRevision, cartridgeType}` (so each build has its own folder) and
 `<id>` the SHA-256 of the file's canonical text. Each file is one JSON object (`player/gb/annotations/save-state.js`):
@@ -224,11 +224,11 @@ marked, Delete returns `IO_ERROR` before moving the game. If the reviews cannot 
 names them in `DELETE_UNFINISHED` and the cache retries their removal after the game's folder is gone.
 
 
-### V3 plugins
+### HermRetro Engine plugins
 
 `components/packages.py` reads project, built-in and local game packages. Discovery uses
 `components/guidance.py` and reads metadata only. The studio's `components/plugin_contract.py` and
-the portable converter both read the rules in `engine/examples/v3/assets/art/hermretro/compiler/api.json`.
+the portable converter both read the rules in the installed engine’s `examples/runtime/assets/art/hermretro/compiler/api.json`.
 The studio always uses its installed copy. `components/plugin_plan.py` resolves dependencies and
 checks conflicts without writing. `components/game_plugins.py` checks the project's lock against
 the last conversion and applies authorized changes with rollback. The explicit project script generates C and the lock in a staging area. The game includes

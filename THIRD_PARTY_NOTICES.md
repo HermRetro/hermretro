@@ -1,37 +1,17 @@
 # Third-party notices
 
-The MIT licence in `LICENSE` covers the hermretro backend, desktop page, skills and tooling in this
-repository. It does not cover the bundled engine under `engine/` or the components inside
-it, which keep their own licences, listed below.
-
-hermretro's engine under `engine/` started from one third-party package, ModRetro's Chromatic
-engine 1.0.34, and is maintained by hermretro since. Every file in it but its own record (`engine/contract/` and `engine/CHANGES.md`) is
-recorded with size, mode and SHA-256 in `engine/contract/manifest.json`, and the plugin refuses to start an engine
-that does not match that record.
-
-**Changes made by hermretro** (allowed by the engine's MIT licence): `git log -- engine` lists them (`engine/CHANGES.md`), and
-`git diff -M engine-upstream-1.0.34 HEAD -- engine` shows them against ModRetro's 1.0.34 (the tag
-holds that release as it was published, without the files left out below).
-
-**Left out by hermretro:** the engine's two FFmpeg builds for Linux hardware capture
-(`native/capture/linux/x64/ffmpeg` and `native/capture/linux/arm64/ffmpeg`). They are LGPL-2.1-or-later and
-built from a patched FFmpeg source that is not public, so hermretro cannot meet the LGPL's source obligation
-and does not distribute them. Their manifest, provenance record and licence texts stay in place; without the
-binaries, capturing a real Chromatic's video on Linux reports itself unavailable. Nothing else uses FFmpeg.
+The MIT licence in `LICENSE` covers the hermretro backend, desktop page, skills and tooling.
+Third-party materials keep their respective licences. The studio downloads engines separately
+and verifies them against the catalog in `backend/system/official_engines.py`.
 
 ## ModRetro Chromatic Plugin engine 1.0.34
 
-- Engine code (`src/`, `dist/`, `scripts/`, documentation, examples, skills): MIT, Copyright (c) 2026 Eric Provencher.
-  Licence text: `engine/LICENSE`.
-- Its own third-party notices: `engine/THIRD_PARTY_NOTICES.md` and
-  `engine/licenses/`. These cover the GBVM runtime (MIT), GBDK (GPL-2.0 with linking
-  exception), bundled JavaScript dependencies, and the Linux capture components (FFmpeg LGPL-2.1-or-later,
-  libvpx BSD-3-Clause, musl, zlib, GCC runtime; the binaries themselves are left out, see above).
-- hermretro's skills (`skills/`) are adapted from the engine's skills and documentation (MIT, Copyright (c)
-  2026 Eric Provencher), edited for Hermes.
-
-Its Node dependencies are installed from the engine's pinned lock file. Known advisories in them, and why each is
-accepted for now, are listed in `.github/SECURITY.md`.
+[HermRetro Engine](https://github.com/HermRetro/hermretro-engine) started from ModRetro's 1.0.34.
+It retains the [original licence](https://github.com/HermRetro/hermretro-engine/blob/v0.0.1/engine/LICENSE)
+and [third-party notices](https://github.com/HermRetro/hermretro-engine/blob/v0.0.1/engine/THIRD_PARTY_NOTICES.md).
+The studio retains adapted guides, tooling, fixtures and contracts under the MIT licence
+(Copyright (c) 2026 Eric Provencher). The licence terms are reproduced in [LICENSE](LICENSE).
+The Linux capture binaries and the proprietary device CLI are excluded from the studio and engine packages.
 
 The native tool descriptions and schemas in `backend/system/chromatic-1.0.35.json` and
 the adapted authoring, pixel art, ROM debugging, setup and deployment guides also use ModRetro Chromatic
@@ -43,29 +23,26 @@ hermretro does not contain ModRetro's closed-source Chromatic CLI executables, i
 embedded Gowin USB driver installer. They are **not** MIT-licensed. Only when the user sets up hardware support,
 and after they accept ModRetro's terms (https://modretro.com/eula), hermretro downloads the package for their
 platform from ModRetro's official npm releases (`@modretro/chromatic-cli-*`), checks it against the SHA-256
-pinned in `engine/third-party/chromatic-cli/PROVENANCE.json`, and unpacks it unchanged
+pinned in `backend/toolchain/hardware/PROVENANCE.json`, and unpacks it unchanged
 in hermretro's folder in the Hermes home on that machine (`~/.hermes/hermretro/.cache/`).
 
-`engine/third-party/chromatic-cli/` holds only the engine's notice, provenance record and
-SBOM for that package (`NOTICE.md`, `PROVENANCE.json`, `SBOM.json`); the packed copies of the executables and their
-notices that ModRetro's release carries there (`executables-v2.br`, `notices.br`) are left out, as they are from the
-tag `engine-upstream-1.0.34`. The redistribution permission described in
-`NOTICE.md` was granted to the official ModRetro Chromatic Plugin for Codex, not to hermretro, which is why
-hermretro downloads the binaries instead of shipping them.
+The [supplier notice](backend/toolchain/hardware/NOTICE.md), provenance record and SBOM describe
+the separate hardware package. Its redistribution permission applies to the official ModRetro
+Chromatic Plugin for Codex.
 
 ## GB Studio compiler
 
-`engine/third-party/gb-studio/4.3.2/source/` contains the command-line build of
+The separately installed engine packages include a command-line build of
 [GB Studio](https://github.com/chrismaltby/gb-studio/tree/ccb891b2670134ba8237416772eea4ed09d34e1e)
 and [GBVM](https://github.com/chrismaltby/gbvm/tree/bd6f41cc5e05cbe6601dcc7f8e2db89bed527fe3).
-Their MIT licences are in `LICENSE` and `appData/engine/gbvm/LICENSE` under that directory.
+Their MIT licences are in `LICENSE` and `appData/engine/gbvm/LICENSE` under the compiler source directory.
 `BUILD.json` records source hashes and changes to build metadata and save signatures.
 `NOTICES.txt` carries the bundled libraries' notices. The Electron entry module retains
 its licence in `shims/electron/LICENSE`. No Electron executable is included.
 
 ## Installed separately, not bundled
 
-The engine's setup downloads these from their official sources when the user asks for it:
+Toolchain setup downloads these from their official sources when the user asks for it:
 the Binjgb runtime and music template from GB Studio, GBT Player and hUGEDriver from GBVM,
 [QuickJS 0.31.0](https://www.npmjs.com/package/@jitl/quickjs-singlefile-cjs-release-sync/v/0.31.0)
 and [hash-wasm 4.12.0](https://www.npmjs.com/package/hash-wasm/v/4.12.0) (licences in the compiler notices),

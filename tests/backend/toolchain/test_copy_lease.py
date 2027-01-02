@@ -6,6 +6,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from tests.engine_fixture import ENGINE
 from pathlib import Path
 from unittest import mock
 
@@ -82,7 +83,7 @@ class Lease(unittest.TestCase):
             self.assertFalse(self.is_unused(), "a second removal or a replacement waits its turn")
 
 
-LAUNCHER = Path(__file__).resolve().parents[3] / "engine" / "scripts" / "start-mcp.mjs"
+LAUNCHER = ENGINE / "scripts" / "start-mcp.mjs"
 
 
 @unittest.skipUnless(shutil.which("node"), "node is missing")

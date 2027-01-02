@@ -141,7 +141,6 @@ REHEARSE = (
     "tools/release.py",
     "tools/check/cli.py",
     "tools/check/engine.py",
-    "tools/check/engine-runner.mjs",
     "tools/check/unit_shards.py",
     "tools/check/unit_home.py",
     "tools/check/page-runner.mjs",
@@ -195,14 +194,13 @@ def fork_plan(scope):
         ["unit", "scan"] + (["lint", "page", "install"] if page else []),
         [],
         None,
-        [],
         None if page else [],
     )
 
 
 def proven_plan():
     modules = [m for m in unit_home.test_modules(impact.ROOT) if m.startswith("tests.repo.")]
-    return impact.Plan(PROVEN, "passed on its pull request", ["unit"], ["unit"], [], modules, [], [])
+    return impact.Plan(PROVEN, "passed on its pull request", ["unit"], ["unit"], [], modules, [])
 
 
 def version_plan(plan):

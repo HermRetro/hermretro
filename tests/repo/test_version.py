@@ -94,7 +94,10 @@ class OneVersion(unittest.TestCase):
         # The backend reads the engine's manifest as it loads (ENGINE_IDENTITY), and released gateways hash its
         # package.json too: a change to either retires a running broker, while released gateways' own rule (backend/
         # and plugin.yaml) sees none.
-        self.assertTrue({"engine/package.json", "engine/contract/manifest.json"} <= set(fingerprint.LOADED_FILES))
+        self.assertTrue(
+            {"backend/system/gb-contract/tools.json", "backend/system/gb-contract/manifest.json"}
+            <= set(fingerprint.LOADED_FILES)
+        )
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
             (base / "backend").mkdir()
@@ -104,7 +107,9 @@ class OneVersion(unittest.TestCase):
                 fingerprint._fingerprint_for.cache_clear()
                 try:
                     before = fingerprint.loaded_fingerprints()
-                    for number, rel in enumerate(("engine/package.json", "engine/contract/manifest.json"), 1):
+                    for number, rel in enumerate(
+                        ("backend/system/gb-contract/tools.json", "backend/system/gb-contract/manifest.json"), 1
+                    ):
                         (base / rel).write_text(f"changed {number}\n", encoding="utf-8")
                         stamp = 1_700_000_000_000_000_000 + number * 100_000_000_000
                         os.utime(base / rel, ns=(stamp, stamp))

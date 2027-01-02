@@ -21,6 +21,24 @@ class Extensions(unittest.TestCase):
         path = self.source / f"{component}.json"
         path.write_text(json.dumps({**json.loads(path.read_text()), **updates}))
 
+    def test_player_declares_bounded_audio_save_and_controls(self):
+        self.change("player", controls={"jump": ["Space", "Z"]}, audio=True, saveBytes=128)
+        player = extensions.validate(self.bundle()).components[0].release
+        self.assertEqual(player.controls, (("jump", (" ", "z")),))
+        self.assertTrue(player.audio)
+        self.assertEqual(player.save_bytes, 128)
+        for invalid in (
+            {"audio": 1},
+            {"saveBytes": 65537},
+            {"saveBytes": True},
+            {"saveBytes": 0},
+            {"controls": {"a": ["x"], "b": ["X"]}},
+            {"controls": {"jump": ["Escape"]}},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.change("player", **{"audio": True, "saveBytes": 128, "controls": {}, **invalid})
+                self.bundle()
+
     def test_independent_player_reuse_and_no_partial_install(self):
         first = self.bundle()
         self.assertEqual(first, self.bundle())

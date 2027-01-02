@@ -75,7 +75,8 @@ class PluginSetting(unittest.TestCase):
             self.assertEqual(status["flags"], [])
             self.assertFalse(set(self.ctx.settings) & status.keys())
             self.assertNotIn("env_flags", status)
-            self.assertEqual(status["default_engine"], "gbstudio")
+            self.assertIsNone(status["default_engine"])
+            self.assertTrue(status["play_only"])
         self.assertEqual(self.ctx.written, [])
 
     def test_another_key_is_refused(self):

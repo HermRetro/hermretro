@@ -17,23 +17,33 @@ from tests.support import isolated_home, make_library_game, registered_hook
 
 IN_C = (
     '[hermretro] For a new game in this chat, use chromatic_project_create, template "c". '
-    + workflow.preview(workflow.BUILD_START, "gbdk")
+    + workflow.preview(workflow.BUILD_START, "hermretro_engine")
     + " "
-    + workflow.rules("gbdk")
+    + workflow.rules("hermretro_engine")
 )
-IN_STUDIO = "[hermretro] " + workflow.rules("gbstudio") + " " + workflow.preview(workflow.BUILD_START, "gbstudio")
+IN_STUDIO = (
+    "[hermretro] "
+    + workflow.rules("original_modretro")
+    + " "
+    + workflow.preview(workflow.BUILD_START, "original_modretro")
+)
 
 
 class ChatKind(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         self.selection = self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection()))
         self.ctx = mock.Mock()
         self.hook = registered_hook("pre_llm_call", self.ctx)
 
     def turn(self, chat: str, on: bool | None = None) -> str | None:
         if on is not None:
-            self.selection.return_value = experiments.Selection(engine="gbdk" if on else "gbstudio")
+            self.selection.return_value = experiments.Selection(
+                engine="hermretro_engine" if on else "original_modretro"
+            )
         return (self.hook(session_id=chat, is_first_turn=True) or {}).get("context")
 
     def kept(self) -> dict:
@@ -46,14 +56,14 @@ class ChatKind(unittest.TestCase):
 
     def test_switch_on_a_chat_is_told_to_make_its_game_in_c(self):
         self.assertEqual(self.turn("plain", on=True), IN_C)
-        self.assertEqual(host.registry().kept_kind(host.profile_identity(), ["plain"]), "gbdk")
+        self.assertEqual(host.registry().kept_kind(host.profile_identity(), ["plain"]), "hermretro_engine")
 
     def test_switch_off_a_chat_gets_the_gb_studio_rules(self):
         self.assertEqual(self.turn("plain", on=False), self.studio("plain"))
         self.assertIn("chromatic_web_preview", IN_STUDIO)
         self.assertIn("chromatic_present_game with unfinished for standalone C", IN_STUDIO)
-        self.assertEqual(host.registry().kept_kind(host.profile_identity(), ["plain"]), "gbstudio")
-        self.assertNotIn(workflow.rules("gbstudio"), workflow.SYSTEM_PROMPT_SECTION)
+        self.assertEqual(host.registry().kept_kind(host.profile_identity(), ["plain"]), "original_modretro")
+        self.assertNotIn(workflow.rules("original_modretro"), workflow.SYSTEM_PROMPT_SECTION)
 
     def test_the_switch_turned_over_after_the_first_turn_changes_nothing_for_that_chat(self):
         for on in (True, False):
@@ -61,7 +71,9 @@ class ChatKind(unittest.TestCase):
                 chat = f"plain-{on}"
                 first = self.turn(chat, on=on)
                 with mock.patch.object(
-                    experiments, "read", return_value=experiments.Selection(engine="gbstudio" if on else "gbdk")
+                    experiments,
+                    "read",
+                    return_value=experiments.Selection(engine="original_modretro" if on else "hermretro_engine"),
                 ):
                     self.assertEqual(self.turn(chat), first)
                     self.assertEqual(
@@ -87,13 +99,13 @@ class ChatKind(unittest.TestCase):
             with self.subTest(chat):
                 before = contributions_hooks.build_context(session_id=chat)["context"]
                 compacted(session_id=f"{chat}-next", old_session_id=chat, kind="summarize")
-                self.selection.return_value = experiments.Selection(engine="gbdk")
+                self.selection.return_value = experiments.Selection(engine="hermretro_engine")
                 self.assertEqual(self.hook(session_id=f"{chat}-next")["context"], before)
         self.assertEqual(self.kept(), {})
 
     def test_a_game_and_a_new_game_keep_their_own_context_and_no_kind_is_kept_for_them(self):
         make_library_game(self.home, "Bee Run", chat="game-chat")
-        self.selection.return_value = experiments.Selection(engine="gbstudio")
+        self.selection.return_value = experiments.Selection(engine="original_modretro")
         self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": "new-game"})["ok"])
         for chat in ("game-chat", "new-game"):
             with self.subTest(chat):
@@ -135,7 +147,7 @@ class ChatKind(unittest.TestCase):
         _, root = make_library_game(self.home, "Bee Run")
         host.registry().upsert(str(root), claim=(host.profile_identity(), "plain", ()))
         registered_hook("post_compaction")(session_id="plain-next", old_session_id="plain", kind="summarize")
-        self.selection.return_value = experiments.Selection(engine="gbdk")
+        self.selection.return_value = experiments.Selection(engine="hermretro_engine")
         self.assertTrue(reset.clear("games", self.home.data, [])["ok"])
         self.assertEqual(self.turn("plain-next"), self.studio("plain"))
         self.assertEqual(list(self.kept()), ["plain"])

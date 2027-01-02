@@ -6,7 +6,7 @@ import unittest
 from dataclasses import replace
 from unittest.mock import Mock, patch
 
-from backend.hermes import catalog, file_feedback, host, project_feedback, project_files, scope, v3_requests
+from backend.hermes import catalog, file_feedback, host, project_feedback, project_files, scope, runtime_requests
 from backend.library import Access
 from backend.system import engines
 from tests.support import isolated_home, make_c_game
@@ -17,7 +17,7 @@ class ProjectFiles(unittest.TestCase):
         self.home = isolated_home(self)
         self.root = make_c_game(self.home.base, "Beacon")
         registry = host.registry()
-        row = registry.upsert(str(self.root), engine=engines.HERMRETRO_V3)
+        row = registry.upsert(str(self.root), engine=engines.HERMRETRO)
         registry.bind(row["id"], "chat", host.profile_identity())
         self.access = scope.current("chat")
 
@@ -53,10 +53,10 @@ class ProjectFiles(unittest.TestCase):
         build = self.root / "build"
         rom = build / "game.gbc"
         expected = {"romPath": str(rom)}
-        self.assertEqual(v3_requests.request(name, {}, "chat", None), expected)
+        self.assertEqual(runtime_requests.request(name, {}, "chat", None), expected)
         self.assertTrue(scope.permitted(self.access, name, expected))
         request = {"calls": [{"name": name}]}
-        result = v3_requests.request("tool_call", request, "chat", None)
+        result = runtime_requests.request("tool_call", request, "chat", None)
         self.assertEqual(result["calls"][0]["arguments"], expected)
         self.assertNotIn("arguments", request["calls"][0])
         restart = {"restart": True, "initialFrames": 0, "includeImages": True}
@@ -71,9 +71,9 @@ class ProjectFiles(unittest.TestCase):
             {**restart, "initialFrames": 3600},
             *({**restart, "scale": scale} for scale in range(1, 7)),
         ):
-            self.assertEqual(v3_requests.request(name, options, "chat", None), {**expected, **options})
+            self.assertEqual(runtime_requests.request(name, options, "chat", None), {**expected, **options})
             wrapped = {"calls": [{"name": name, "arguments": options}]}
-            sent = v3_requests.request("tool_call", wrapped, "chat", None)
+            sent = runtime_requests.request("tool_call", wrapped, "chat", None)
             self.assertEqual(sent["calls"][0]["arguments"], {**expected, **options})
             self.assertIsNone(scope.authorize("tool_call", sent, "chat", None))
         for option in (
@@ -97,15 +97,15 @@ class ProjectFiles(unittest.TestCase):
             {"restart": True, "scale": 2, "includeImages": False},
             {**restart, "romPath": ""},
         ):
-            self.assertIs(v3_requests.request(name, option, "chat", None), option)
+            self.assertIs(runtime_requests.request(name, option, "chat", None), option)
         second = build / "game.gb"
         second.write_bytes(rom.read_bytes())
-        self.assertEqual(v3_requests.request(name, {}, "chat", None), {})
-        self.assertIs(v3_requests.request(name, restart, "chat", None), restart)
+        self.assertEqual(runtime_requests.request(name, {}, "chat", None), {})
+        self.assertIs(runtime_requests.request(name, restart, "chat", None), restart)
         second.rename(build / "other.gb")
         os.link(rom, build / "copy.gbc")
-        self.assertEqual(v3_requests.request(name, {}, "chat", None), {})
-        self.assertIs(v3_requests.request(name, restart, "chat", None), restart)
+        self.assertEqual(runtime_requests.request(name, {}, "chat", None), {})
+        self.assertIs(runtime_requests.request(name, restart, "chat", None), restart)
 
     def test_implicit_image_and_header_requests_use_only_one_readable_rom(self):
         rom = str(self.root / "build/game.gbc")
@@ -118,17 +118,17 @@ class ProjectFiles(unittest.TestCase):
             ),
         ):
             name = "chromatic_" + tool
-            direct = v3_requests.request(name, options, "chat", None)
+            direct = runtime_requests.request(name, options, "chat", None)
             self.assertEqual(direct, result)
             self.assertIsNone(scope.authorize(name, direct, "chat", None))
             wrapped = {"calls": [{"name": name, "arguments": options}]}
-            sent = v3_requests.request("tool_call", wrapped, "chat", None)
+            sent = runtime_requests.request("tool_call", wrapped, "chat", None)
             self.assertEqual(scope.wrapped(sent), (name, result))
             self.assertIsNone(scope.authorize("tool_call", sent, "chat", None))
-            self.assertIs(v3_requests.request("tool_call", sent, "chat", None), sent)
+            self.assertIs(runtime_requests.request("tool_call", sent, "chat", None), sent)
         (self.root / "build/game.gb").write_bytes(b"another build")
         for name, options in (("chromatic_rom_inspect", {}), ("chromatic_emulator_run", {"scale": 4})):
-            self.assertIs(v3_requests.request(name, options, "chat", None), options)
+            self.assertIs(runtime_requests.request(name, options, "chat", None), options)
 
     def test_compiler_log_shorthand_is_read_only_and_bound_to_the_current_project(self):
         path = self.root / "build" / "logs" / "game.gbc.log"
@@ -254,7 +254,7 @@ class ProjectFiles(unittest.TestCase):
         (self.root / "play-routes.json").touch()
         self.assertIsNone(report())
         (self.root / "play-routes.json").rename(self.root / "old.json")
-        response["engine"] = engines.HERMRETRO_V2
+        response["engine"] = engines.ORIGINAL
         self.assertIsNone(report())
 
     def test_descriptor_guidance_distinguishes_absent_optional_files_from_existing_or_linked_files(self):
@@ -334,7 +334,7 @@ class ProjectFiles(unittest.TestCase):
             self.assertIs(project_files.request(tool, args, self.access), args)
         for access in [
             Access(),
-            Access(engines.HERMRETRO_V2, self.root),
+            Access(engines.ORIGINAL, self.root),
             replace(self.access, child=True),
             replace(self.access, workspace=self.root),
         ]:
@@ -346,7 +346,7 @@ class ProjectFiles(unittest.TestCase):
         for name in ("write_file", "patch"):
             original = {"path": "src/main.c"}
             target = project_files.request(name, original, self.access)
-            with patch.object(scope, "current", return_value=Access(engines.HERMRETRO_V3, other)):
+            with patch.object(scope, "current", return_value=Access(engines.HERMRETRO, other)):
                 self.assertIn("error", catalog.discovery(name, target, self.fail, "chat", original_args=original))
             os.link(self.root / "src/main.c", self.root / "copy.c")
             self.assertIn("error", catalog.discovery(name, target, self.fail, "chat", original_args=original))
@@ -386,7 +386,7 @@ class ProjectFiles(unittest.TestCase):
         self.assertEqual(sent, {"patch": expected, "mode": "patch"})
         self.assertEqual(args["patch"], patch)
         self.assertIs(project_files.request("patch", sent, self.access), sent)
-        other = Access(engines.HERMRETRO_V3, make_c_game(self.home.base, "Different"))
+        other = Access(engines.HERMRETRO, make_c_game(self.home.base, "Different"))
         self.assertIn("error", project_files.response("patch", sent, args, self.fail, other))
 
     def test_v4a_does_not_partially_rewrite_unapproved_or_destructive_operations(self):

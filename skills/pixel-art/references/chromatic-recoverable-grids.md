@@ -28,13 +28,9 @@ Save both original outputs and their prompts.
 The tested [blank 32 × 32 chart](../assets/keyed-grid-32x32.png)
 is 1024 × 1024 with origin `(32,32)`, 30-source-pixel pitch, 33 pure-black guides
 per axis, 4-source-pixel guides, white margin, and magenta cell interiors.
-Copy it into the selected project with
-`chromatic_graphics_grid {"action":"template","outputPath":"art/blank.png"}`.
-Use the returned path as the edit target and the coarse design as the second
-image. To preserve a local `image_generate` result, call `chromatic_graphics_grid`
-with `action:"stage"`, its exact `image` path as `sourcePath`, and a new
-`outputPath` such as `art/design.png` or `art/chart.png`. Only this chat's own
-unchanged output can cross into the project. Never guess a cache path.
+Use the chart as the edit target and the coarse design as the second image.
+Keep both original outputs. If the image tool cannot access the chart,
+use the native pixel tools.
 
 ### Step 1: Generate a coarse design without a grid
 
@@ -108,8 +104,10 @@ a guide, split a square, add tiny marks, or blend colors.
 
 ### Run the grid diagnostic
 
-For an unscaled edit of the supplied 1024 × 1024 template, run
-`chromatic_graphics_grid` with a new output name.
+The upstream diagnostic is a separate local helper. If the user provides
+its report, check it against the parameters below for an unscaled edit of
+the supplied 1024 × 1024 template. Otherwise inspect the chart directly,
+flag ambiguous cells and reconstruct the pixels with the native tools.
 
 ```json
 {
@@ -119,26 +117,16 @@ For an unscaled edit of the supplied 1024 × 1024 template, run
   "grid": "32,32,30,30",
   "guide": "black",
   "palette": "transparent=#ff00ff,ink=#22303a,green=#86c06c,cream=#e0f8cf",
-  "transparent": "transparent",
-  "spritePalette": ["#071821", "#86c06c", "#e0f8cf"]
+  "transparent": "transparent"
 }
 ```
 
-Use the actual input dimensions and declared colors. Scale the origin and pitch
-with the image if Image Generation changed its resolution. Existing files
-are preserved and cause an error. Optional `phaseSearch` and `pitchSearch`
-bounds must be finite, nonnegative and within the largest source or crop
-dimension. Correct the expected grid or narrow the search if it exceeds
-25,000 candidates per axis.
-
-Inspect `sprite.json`, the source-size `sprite-strict-overlay.png`, the native
-strict-majority candidate `sprite.png` and its zoom. The tool writes candidates
-even for failed or incomplete grids. Check `strict.status`, all 1,024 acquired
-cells, flagged coordinates, palette and alpha measurements. Visually review
-the source and recovery before import. Preserve raw flags and record any
-manual adjudication separately. For fully acquired grids, `spritePalette` maps
-visible entries in order to native shades, skips the transparent entry and
-writes a separate `spritePath` with true alpha. Verify dimensions against the
+Use the actual input dimensions and declared colors. Scale the origin and
+pitch with the image if its resolution changed. The upstream helper limits
+the search to 25,000 candidates per axis. Check `strict.status`, all 1,024
+acquired cells, flagged coordinates, palette and alpha measurements.
+Visually review the source and recovery before import. Preserve raw flags
+and record manual decisions separately. Verify dimensions against the
 intended sprite profile before using it.
 
 Two 32 × 32 fox reconstructions from one design required manual review and

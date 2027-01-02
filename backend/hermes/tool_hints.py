@@ -72,7 +72,7 @@ def call_retry(args):
 
 
 def file_schema(name, advertised):
-    """Explain V3 file operations without caching the current project in a tool definition."""
+    """Explain HermRetro Engine file operations without caching the current project in a tool definition."""
     if name in ("write_file", "patch"):
         tip = (
             "Write new files directly. Patch existing files or read_file in full this turn before replacing, including play-routes.json."

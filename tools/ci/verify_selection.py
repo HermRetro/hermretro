@@ -44,7 +44,7 @@ def verify_results(results, wanted):
 
 
 def matrix_jobs(spec, pr, baseline):
-    names = {gate.LINUX_PARTIAL if spec["partial"] else "Unit and engine tests (Python 3.14)"}
+    names = {gate.LINUX_PARTIAL if spec["partial"] else "Unit and contract tests (Python 3.14)"}
     if "3.11" in spec["python"]:
         names.add("Unit tests (Python 3.11)")
     names.update(f"Integration / Broker acceptance (ubuntu-latest, {part})" for part in spec["parts"])

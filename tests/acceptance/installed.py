@@ -28,6 +28,11 @@ def publish(suite, name: str, rom: bytes, *, source: bool) -> str:
     repo.mkdir(parents=True, exist_ok=True)
     git(repo, "init", "-q")
     make_game_folder(repo, identifier=hashlib.sha256(name.encode()).hexdigest()[:32], title=name, rom=rom)
+    if source:
+        from backend.game import game_card
+        from backend.system import engine_api
+
+        game_card.set_fields(repo, {"engineRelease": engine_api.ORIGINAL.pin()})
     commit_all(repo, "First version")
     return repo.resolve().as_uri()
 

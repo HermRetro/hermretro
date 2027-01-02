@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from '#sdk'
 import { backgroundOf } from '#shared/ui/background.js'
 import { captureSaved } from './capture-events.js'
 import { cleanImage, cleanMarks, cleanNote } from './frame-values.js'
-import { bindingsFor, gameKey } from './keys.js'
+import { portableSave } from './portable-save.js'
+import { bindingsFor, gameKey, portableBindings } from './keys.js'
 import { SAVE_RECOVERY, savers } from './live.js'
 import { CMD, FROM_FRAME, TO_FRAME } from './protocol.js'
 
@@ -57,6 +58,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, gameId = null, onAnnot
   const bindings = useRef()
   const armed = useRef(!scopeRef)
   const keeps = useRef(false)
+  const portable = useRef(null)
   // Keys sent down to the game, by physical key (a modifier can change the key's value before it comes up): their
   // keyup, as they went down, always follows, so no key stays held in the game.
   const held = useRef(new Map())
@@ -169,18 +171,23 @@ export function usePlayerBridge({ ctx, frameRef, visible, gameId = null, onAnnot
     const handlers = {
       [FROM_FRAME.LISTENING]: data => {
         resetFrame()
+        portable.current = null
         keeps.current = data.saves === true
         syncVisibility()
         paint(false)
       },
+      [FROM_FRAME.PORTABLE_LOAD]: data => {
+        portable.current = portableSave(ctx, latest.current.gameId, data, send)
+      },
+      [FROM_FRAME.PORTABLE_SAVE]: data => portable.current?.(latest.current.gameId, data),
       [FROM_FRAME.CAPTURED]: () => captureSaved(latest.current.gameId),
       [FROM_FRAME.FOCUS]: data => setFocused(Boolean(data.value)),
       [FROM_FRAME.ESCAPE]: () => latest.current.visible && latest.current.onEscape?.(),
       [FROM_FRAME.SNAP]: data => answer(data.id, cleanImage(data.url)),
       [FROM_FRAME.STATE]: data => {
         if (!painted.current) paint(true)
-        bindings.current = bindingsFor(data.controls)
-        setState({ key: latest.current.frameKey, buttons: bindings.current.buttons, ready: true, history: Boolean(data.history), paused: Boolean(data.paused), muted: Boolean(data.muted), annotating: Boolean(data.annotating), recording: Boolean(data.recording) })
+        bindings.current = data.portable && data.controls ? portableBindings(data.controls) : bindingsFor(data.controls)
+        setState({ key: latest.current.frameKey, buttons: bindings.current.buttons, ready: true, audio: data.audio === true, history: Boolean(data.history), paused: Boolean(data.paused), muted: Boolean(data.muted), annotating: Boolean(data.annotating), recording: Boolean(data.recording) })
       },
       [FROM_FRAME.MARKS]: data => setMarks(cleanMarks(data.marks)),
       [FROM_FRAME.TAKEN]: data => answer(data.id, { image: cleanImage(data.image), marks: cleanMarks(data.marks) }),

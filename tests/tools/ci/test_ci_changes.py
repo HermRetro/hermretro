@@ -122,7 +122,8 @@ class Changes(unittest.TestCase):
 
     def test_a_pull_request_needs_it_for_what_the_engine_run_covers(self):
         for name in (
-            "engine/src/entry.js",
+            "sdk/templates/arcade/worker.mjs",
+            "tools/engine/test_package.py",
             "backend/library/core.py",
             "player/web/index.html",
             "profile/SOUL.md",

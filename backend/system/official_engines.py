@@ -27,12 +27,13 @@ class Distribution:
 
     @property
     def url(self) -> str:
-        # Release assets are content-addressed. Never resolve a branch or "latest".
-        return f"https://github.com/HermRetro/{self.repository}/releases/download/hr-{self.archive[:16]}/{self.repository}.hre"
+        # Pin the exact asset and verify its full digest before unpacking.
+        tag = f"v{self.release.version}" if self.release.adapter == api.HERMRETRO_STDIO else f"hr-{self.archive[:16]}"
+        return f"https://github.com/HermRetro/{self.repository}/releases/download/{tag}/{self.repository}.hre"
 
     @property
     def folder(self) -> Path:
-        if self.release.adapter == api.BUNDLED:
+        if self.release.adapter == api.HERMRETRO_STDIO:
             return paths.ENGINE_ROOT
         return paths.hermretro_home() / "extensions/runtimes" / self.archive
 
@@ -51,7 +52,7 @@ class Distribution:
             "sha256": self.archive,
             "source": f"https://github.com/HermRetro/{self.repository}/tree/{self.commit}",
             "bytes": self.size,
-            "downloadable": self.release.adapter != api.BUNDLED or paths.EXTERNAL_ENGINE,
+            "downloadable": True,
             "available": (self.folder / "scripts/start-mcp.mjs").is_file(),
         }
 
@@ -64,20 +65,20 @@ ORIGINAL = Distribution(
     "548fd8686cf35715542ec92b0c457a692e58599a",
     10_169_289,
 )
-V3_ARCHIVE = "52c63c695395c99006ae86be1e179da25a1c3fdcf3182dc56046536be86c6ca2"
+HERMRETRO_ARCHIVE = "6bcd8ffba7b086083cd28288f0197a7f38a80a152c0ddd85397163171445b472"
 
 
 def catalog():
     rows = [ORIGINAL]
-    if api.V3:
+    if api.HERMRETRO:
         rows.append(
             Distribution(
-                api.V3,
-                "HermRetro V3",
-                V3_ARCHIVE,
+                api.HERMRETRO,
+                "HermRetro Engine",
+                HERMRETRO_ARCHIVE,
                 "hermretro-engine",
-                "6bf10d80d8ca5bcb44f7e8b3d0b53ecbe17b2c88",
-                17_761_243,
+                "6bc4161075741fb7bee36657d1b6516a01f138ac",
+                17_557_976,
             )
         )
     return {row.release.id: row for row in rows}
@@ -104,6 +105,8 @@ def _publish(staging: Path, target: Path):
     if actual == expected and all(
         not (target / name).is_symlink()
         and (target / name).is_file()
+        and (target / name).stat().st_mode == (staging / name).stat().st_mode
+        and (target / name).stat().st_nlink == 1
         and (target / name).read_bytes() == (staging / name).read_bytes()
         for name in expected
     ):
@@ -122,10 +125,6 @@ def install(raw: bytes) -> Distribution:
     item = identify(raw)
     if not item:
         raise ValueError("Expected a reviewed official package.")
-    if item.release.adapter == api.BUNDLED and not paths.EXTERNAL_ENGINE:
-        if not engine_check.check_bundled_engine()["verified"]:
-            raise ValueError("Restore the development engine before continuing.")
-        return item
     target = item.folder
     with locks.file_lock(target.parent / "publish.lock", dir_mode=0o700):
         if shutil.disk_usage(target.parent).free < len(raw) + (8 << 20):
@@ -143,8 +142,8 @@ def install(raw: bytes) -> Distribution:
     return item
 
 
-def selected() -> list[str] | None:
-    """No preference file means an older studio keeps its configured profile."""
+def selected() -> list[str]:
+    """An empty selection permits playback without an authoring worker."""
 
     try:
         raw, _ = safe_io.read_nofollow(paths.hermretro_home() / "extensions/selection.json", max_bytes=4096)
@@ -152,7 +151,7 @@ def selected() -> list[str] | None:
         if isinstance(values, list) and all(isinstance(key, str) for key in values):
             return values
     except FileNotFoundError:
-        return [] if paths.EXTERNAL_ENGINE else None
+        return []
     except (ValueError, OSError):
         pass
     return []
@@ -160,11 +159,7 @@ def selected() -> list[str] | None:
 
 def upstream_tools(ids: list[str] | None = None) -> bool:
     """An Original-only installation can prepare and check the SDK with its own worker."""
-    return (
-        paths.EXTERNAL_ENGINE
-        and (selected() if ids is None else ids) == [api.ORIGINAL.id]
-        and not engine_check.verify_engine()["verified"]
-    )
+    return (selected() if ids is None else ids) == [api.ORIGINAL.id] and not engine_check.verify_engine()["verified"]
 
 
 def choose(ids: list[str]) -> None:

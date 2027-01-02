@@ -5,8 +5,11 @@ import json
 import uuid
 from pathlib import Path
 
-from engine.scripts.emulator_worker.protocol import recording_limits
-from engine.scripts.emulator_worker.recording import Recording, recording_archive_inventory
+from tests.engine_fixture import expose_worker_scripts
+
+expose_worker_scripts()
+from scripts.emulator_worker.protocol import recording_limits
+from scripts.emulator_worker.recording import Recording, recording_archive_inventory
 from tests.support import isolated_home, make_c_game, record_build
 from tests.tools.dev.bench.test_bench import SESSION, Fixture, bench, call
 

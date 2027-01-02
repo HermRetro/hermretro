@@ -54,6 +54,8 @@ export function EmulatorBar({ ctx, game, player, focused, frame, hardwareOn, cap
 function PortableControls({ frame }) {
   const controls = [
     ['play', frame.paused ? 'Resume' : 'Pause', frame.paused ? 'play' : 'debug-pause'],
+    ...(frame.paused ? [['step', 'Step one frame', 'debug-step-over']] : []),
+    ...(frame.audio ? [['sound', frame.muted ? 'Turn the sound on' : 'Mute', frame.muted ? 'mute' : 'unmute']] : []),
     ['restart', 'Restart the game', 'debug-restart']
   ]
   return controls.map(([action, label, icon]) => jsx(Button, {

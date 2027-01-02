@@ -16,14 +16,14 @@ class RegistryReads(unittest.TestCase):
         self.home = isolated_home(self)
         self.registry = host.registry()
         self.root = make_project(self.home.base, "First Game")
-        self.game = self.registry.upsert(str(self.root))["id"]
+        self.game = self.registry.upsert(str(self.root), engine="original_modretro")["id"]
         self.second = make_project(self.home.base, "Second Game")
         self.ctx = mock.Mock()
         self.ctx.get_config.return_value = True
         self.status = rpcs.rpc_game_build_status(self.ctx)
 
     def test_game_and_artwork_reads_never_copy_another_game(self):
-        other = self.registry.upsert(str(self.second))["id"]
+        other = self.registry.upsert(str(self.second), engine="original_modretro")["id"]
         revision = self.status({"id": self.game, "summary": True})["game"]["imageVersion"]
         image = rpcs.rpc_game_image(self.ctx)
         clone = shelf_reads.clone_json
@@ -115,7 +115,7 @@ class RegistryReads(unittest.TestCase):
         self.assertEqual(self.registry.load()["games"], {})
         self.registry.path.symlink_to(self.registry.directory / "missing.json")
         with self.assertRaises(games.RegistryError):
-            self.registry.upsert(str(self.second))
+            self.registry.upsert(str(self.second), engine="original_modretro")
         self.assertTrue(self.registry.path.is_symlink())
 
     def test_malformed_index_never_gets_replaced(self):
@@ -134,7 +134,7 @@ class RegistryReads(unittest.TestCase):
                 with self.assertRaises(games.RegistryError):
                     self.registry.get(self.game)
                 for mutate in (
-                    lambda: self.registry.upsert(str(self.second)),
+                    lambda: self.registry.upsert(str(self.second), engine="original_modretro"),
                     lambda: self.registry.build_start("pending-id", None),
                     lambda: self.registry.present(str(self.root)),
                 ):
@@ -144,11 +144,11 @@ class RegistryReads(unittest.TestCase):
 
     def test_a_failed_read_leaves_the_original_games_bindings_and_pending_in_place(self):
         self.registry.bind(self.game, "stored-first", None)
-        self.registry.build_start("stored-new", None)
+        self.registry.build_start("stored-new", None, kind=lambda: "original_modretro")
         before = self.registry.path.read_bytes()
         with mock.patch.object(Path, "read_text", side_effect=PermissionError("try again")):
             with self.assertRaisesRegex(games.RegistryError, "try again"):
-                self.registry.upsert(str(self.second))
+                self.registry.upsert(str(self.second), engine="original_modretro")
             self.assertEqual(self.status({"id": self.game})["code"], "UNAVAILABLE")
         self.assertEqual(self.registry.path.read_bytes(), before)
         self.assertEqual(self.registry.get(self.game)["session"]["storedId"], "stored-first")
@@ -171,7 +171,7 @@ class RegistryReads(unittest.TestCase):
         config.write_text(json.dumps({**json.loads(config.read_text()), "project": "bad project"}))
         (self.root / "game.json").write_text('{"title": "A title", "genres": 42, "tags": {"bad": "tags"}}')
 
-        second_id = self.registry.upsert(str(self.second))["id"]
+        second_id = self.registry.upsert(str(self.second), engine="original_modretro")["id"]
         with mock.patch.object(host, "try_connect", return_value=(None, None)):
             answer = rpcs.rpc_games(self.ctx)({})
         self.assertTrue(answer["ok"], answer)
@@ -194,7 +194,7 @@ class RegistryReads(unittest.TestCase):
                 raise PermissionError("temporarily unavailable")
             return real_stat(path, **kwargs)
 
-        second_id = self.registry.upsert(str(self.second))["id"]
+        second_id = self.registry.upsert(str(self.second), engine="original_modretro")["id"]
         list_games = rpcs.rpc_games(self.ctx)
         with mock.patch.object(host, "try_connect", return_value=(None, None)):
             with mock.patch.object(Path, "stat", stat):
@@ -257,7 +257,7 @@ class RegistryReads(unittest.TestCase):
 
     def test_unusable_native_rom_candidates_do_not_hide_a_healthy_build(self):
         root = make_project(self.home.base, "Native Game", web=False)
-        identifier = self.registry.upsert(str(root))["id"]
+        identifier = self.registry.upsert(str(root), engine="original_modretro")["id"]
         rom = root / "build" / "game.gbc"
         loop = rom.with_name("loop.gb")
         loop.symlink_to(loop.name)
@@ -309,7 +309,7 @@ class RegistryReads(unittest.TestCase):
     def test_games_rpc_uses_one_snapshot_and_routes_chat_using_the_registry_key(self):
         profile = host.profile_identity()
         self.registry.bind(self.game, "stored-first", profile)
-        self.registry.build_start("stored-new", profile, "New game")
+        self.registry.build_start("stored-new", profile, "New game", kind=lambda: "original_modretro")
         data = self.registry.load()
         data["games"][self.game]["id"] = "f" * 12
         self.registry.path.write_text(json.dumps(data))
@@ -331,7 +331,7 @@ class RegistryReads(unittest.TestCase):
         self.assertEqual(self.registry.load(), data)
 
     def test_status_only_reads_the_requested_game_and_keeps_its_chat_route(self):
-        self.registry.upsert(str(self.second))
+        self.registry.upsert(str(self.second), engine="original_modretro")
         self.registry.bind(self.game, "stored-first", host.profile_identity())
         real_artifacts = build_output.build_artifacts
         with (

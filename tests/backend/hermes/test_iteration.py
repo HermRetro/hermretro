@@ -15,7 +15,7 @@ class Iterations(unittest.TestCase):
         self.home = isolated_home(self)
         self.root = make_c_game(self.home.base)
         self.games = host.registry()
-        self.game = self.games.upsert(str(self.root), engine="hermretro", build=recorded_build(self.root))
+        self.game = self.games.upsert(str(self.root), engine="hermretro_engine", build=recorded_build(self.root))
         self.games.bind(self.game["id"], "chat", host.profile_identity())
         self.messages = [{"role": "tool", "tool_call_id": "tool", "content": '{"ok":true}'}]
 
@@ -70,7 +70,7 @@ class Iterations(unittest.TestCase):
 
     def test_batch_turns_override_unlimited_profile_and_survive_rotation(self):
         batch = batches.create("0" * 16, {"text": "Game"}, [{"model": "m", "provider": "p"}], "high", 100, trial=True)
-        run = next(item for item in batch["runs"] if item["condition"] == "hermretro_no_components")
+        run = next(item for item in batch["runs"] if item["condition"] == "hermretro_engine")
         folder = run["folder"]
         batches.set_active(batch["id"], "run", folder)
         root = batches.game_path(batch["id"], folder)

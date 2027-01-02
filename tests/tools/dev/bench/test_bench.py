@@ -269,10 +269,10 @@ class EditEstimateTest(Fixture):
         args = {"path": "/game/art/levels.py", "content": "tiles"}
         self.message("assistant", tool_calls=json.dumps([call("write_file", args)]))
         self.tool("write_file", {"verified": True}, tool_call_id="write_file")
-        for engine in ("hermretro", "gbdk", "gbstudio"):
+        for engine in ("hermretro_engine", "original_modretro"):
             (self.home / "run.json").write_text(json.dumps({"engine": engine, "games": {"game": {"session": SESSION}}}))
             result = bench.reports(self.home, self.home)
-            if engine == "hermretro":
+            if engine == "hermretro_engine":
                 self.assertGreater(result["game"].metrics["edit_tokens"]["by_kind"]["assets"], 0)
                 self.assertIn("estimated edit tokens", bench.table(result))
             else:
@@ -725,7 +725,11 @@ class CommandTest(CliFixture):
             mock.patch.object(self.cli.shutil, "which", return_value="/bin/hermes"),
             mock.patch.object(bench, "current_gateway"),
             mock.patch.object(bench, "no_other_copy_games"),  # it would ask this machine's real broker
-            mock.patch.object(bench.hermes, "plugin_rpc", return_value={"ok": True, "plugin": {"home": str(folder)}}),
+            mock.patch.object(
+                bench.hermes,
+                "plugin_rpc",
+                return_value={"ok": True, "default_engine": "original_modretro", "plugin": {"home": str(folder)}},
+            ),
             mock.patch.object(bench, "run", return_value=folder) as run,
             mock.patch.object(bench, "reports", side_effect=sqlite3.OperationalError("no such column")),
             redirect_stderr(error),

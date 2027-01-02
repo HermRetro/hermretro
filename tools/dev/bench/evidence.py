@@ -11,7 +11,10 @@ from backend import game, library
 from backend.build import pipeline
 from backend.system import paths
 from bench.sessions import BenchError, decoded
-from engine.scripts.emulator_worker.recording import read_recording, recorded_buttons
+from tests.engine_fixture import expose_worker_scripts
+
+expose_worker_scripts()
+from scripts.emulator_worker.recording import read_recording, recorded_buttons
 
 PROJECTS = {"gbdk.json": "gbdk", "project.gbsproj": "gbstudio"}
 STOP_STATUS = {"passed": "stopped", "failed": "failed"}

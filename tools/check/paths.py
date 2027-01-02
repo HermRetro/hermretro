@@ -12,8 +12,6 @@ PAIRED_GENERATED: dict[str, str | tuple[str, ...]] = {
     "desktop/plugin.js": "page/",
     "art/page.css": "page/",
     "player/frame-shim.js": ("page/frame/", "page/shared/player/"),
-    "engine/dist/server.js": "engine/src/",
-    "engine/contract/manifest.json": "engine/",
 }
 
 # Generated files derived from backend/plugin contracts (always require full checks).

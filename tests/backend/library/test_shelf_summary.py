@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from tests.engine_fixture import ENGINE
 from backend.hermes import host
 from backend.game import game_card, game_cover, layout, licence, play, release, shelf_reads
 from backend.library.gateway import jobs, rpcs
@@ -16,6 +17,7 @@ from tests.support import FakeBrokerClient, isolated_home, make_installed_game, 
 class ShelfSummary(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        self.enterContext(patch.object(paths, "ENGINE_ROOT", ENGINE))
         self.registry = host.registry()
         self.ctx = Mock()
         self.ctx.get_config.return_value = False
@@ -246,7 +248,7 @@ class ShelfSummary(unittest.TestCase):
         self.summary()
         self.assertEqual(license_path.read_text(), wanted)
 
-        template = (paths.ENGINE_ROOT / "examples" / "starter" / "LICENSE").read_text()
+        template = (ENGINE / "examples" / "starter" / "LICENSE").read_text()
         license_path.write_text(template)
         self.assertTrue(self.games({})["ok"])
         self.assertEqual(license_path.read_text(), wanted)

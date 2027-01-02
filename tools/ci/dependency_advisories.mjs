@@ -49,29 +49,13 @@ function target({ ref, commit, lock, packageFile, production, fromGit = false })
 
 export function auditTargets() {
   const dev = command("git", ["rev-parse", "HEAD^{commit}"]);
-  const main = command("git", ["rev-parse", "origin/main^{commit}"]);
   return [
-    target({
-      ref: "dev",
-      commit: dev,
-      lock: "engine/scripts/runtime-package-lock.json",
-      packageFile: "engine/scripts/runtime-package.json",
-      production: true,
-    }),
     target({
       ref: "dev",
       commit: dev,
       lock: "tools/npm/package-lock.json",
       packageFile: "tools/npm/package.json",
       production: false,
-    }),
-    target({
-      ref: `main@${main}`,
-      commit: main,
-      lock: "engine/scripts/runtime-package-lock.json",
-      packageFile: "engine/scripts/runtime-package.json",
-      production: true,
-      fromGit: true,
     }),
   ];
 }

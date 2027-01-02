@@ -12,7 +12,6 @@ from backend.system import engines
 from .driving import DONE, OPUS, SOL, DriverCase, Gateway
 
 BRIEF = {"name": "Chute", "text": "Make a skydiving game."}
-CONTROL = "hermretro_no_components"
 
 
 class EngineTrials(DriverCase):
@@ -24,22 +23,22 @@ class EngineTrials(DriverCase):
 
     def test_one_launch_per_condition_and_the_same_instructions_on_retry(self):
         body = self.start_trial(OPUS, SOL)
-        gateway = Gateway(*([[DONE]] * 8))
+        gateway = Gateway(*([[DONE]] * 4))
         gateway.lost = {4}
         batch = self.drive(body["id"], gateway)
         self.assertEqual(batch["models"], [OPUS, SOL])
-        self.assertEqual(len({chat["cwd"] for chat in gateway.started}), 8)
-        self.assertEqual(len({chat["session"] for chat in gateway.started}), 8)
+        self.assertEqual(len({chat["cwd"] for chat in gateway.started}), 4)
+        self.assertEqual(len({chat["session"] for chat in gateway.started}), 4)
         self.assertEqual(gateway.resubmitted[0][2], gateway.started[3]["text"])
-        conditions = ["gbstudio", "hermretro", "gbdk", CONTROL]
+        conditions = [engines.ORIGINAL, engines.HERMRETRO]
         for i, (run, chat) in enumerate(zip(batch["runs"], gateway.started, strict=True)):
-            self.assertEqual(run["condition"], conditions[(i + i // 4) % 4])
+            self.assertEqual(run["condition"], conditions[(i + i // 2) % 2])
             self.assertEqual(run["run"]["condition"], run["condition"])
-            self.assertEqual(run["engine"], "hermretro" if run["condition"] == CONTROL else run["condition"])
-            self.assertEqual({key: chat[key] for key in OPUS}, batch["models"][i // 4])
+            self.assertEqual(run["engine"], run["condition"])
+            self.assertEqual({key: chat[key] for key in OPUS}, batch["models"][i // 2])
             self.assertEqual((chat["reasoning"], chat["max_turns"]), ("high", 123))
             self.assertTrue(chat["text"].startswith(BRIEF["text"] + "\n\n"))
-            self.assertEqual("chromatic_component_" in chat["text"], run["condition"] == "hermretro")
+            self.assertEqual("chromatic_component_" in chat["text"], run["condition"] == engines.HERMRETRO)
         self.assertEqual(driver.find_request("0" * 16)["id"], body["id"])
 
     def test_only_hermretro_arms_export_edit_estimates(self):
@@ -59,7 +58,7 @@ class EngineTrials(DriverCase):
         exported = json.loads(Path(report.export(batch)["path"]).read_text())
         for run in exported["runs"]:
             edits = run["metrics"].get("edit_tokens")
-            if run["engine"] == "hermretro":
+            if run["engine"] == engines.HERMRETRO:
                 self.assertGreater(edits["by_kind"]["solver"], 0)
                 self.assertEqual(edits["by_kind"], edits["before_build"])
             else:
@@ -93,6 +92,7 @@ class EngineTrials(DriverCase):
         trial, plain = report.compare([batch, other])["batches"]
         self.assertNotIn("trial", plain)
         self.assertEqual(plain["kind"], "gbstudio")
+        self.assertEqual(plain["engine"], engines.ORIGINAL)
         self.assertTrue(trial["trial"])
         first = trial["runs"][0]
         self.assertEqual(first["state"], "failed")
@@ -101,7 +101,7 @@ class EngineTrials(DriverCase):
         self.assertNotIn("response_tokens", metrics)
         exported = json.loads(Path(report.export(batch)["path"]).read_text())
         self.assertEqual(exported["models"], [OPUS])
-        self.assertEqual(exported["runs"][3]["condition"], CONTROL)
+        self.assertEqual(exported["runs"][1]["condition"], engines.HERMRETRO)
         self.assertEqual(exported["runs"][0]["metrics"]["first"], metrics["first"])
 
     def test_only_the_modretro_condition_can_choose_the_modretro_c_profile(self):
@@ -110,7 +110,7 @@ class EngineTrials(DriverCase):
         for run in body["runs"]:
             with self.subTest(condition=run["condition"]):
                 batches.set_active(body["id"], "active", run["folder"])
-                expected = engines.MODRETRO_C if run["condition"] == engines.MODRETRO else run["engine"]
+                expected = engines.ORIGINAL_C if run["condition"] == engines.ORIGINAL else run["engine"]
                 self.assertEqual(runs.made_in(["active"], creating="gbdk"), expected)
                 self.assertEqual(runs.made_in(["active"]), run["engine"])
 
@@ -118,10 +118,10 @@ class EngineTrials(DriverCase):
         body = self.start_trial(OPUS)
         self.addCleanup(os.close, self.lock)
         batch = body["id"]
-        folder = body["runs"][3]["folder"]
+        folder = body["runs"][1]["folder"]
         batches.set_active(batch, "active", folder)
-        self.assertEqual(runs.workflow(["active"]), ("hermretro", False, body["turns"]))
-        body["runs"][3]["condition"] = "hermretro"
+        self.assertEqual(runs.workflow(["active"]), (engines.HERMRETRO, True, body["turns"]))
+        body["runs"][1]["condition"] = "hermretro"
         (self.home / "benchmark" / "batch" / batch / "batch.json").write_text(json.dumps(body))
         with self.assertRaises(store.StoreError):
             batches.record(batch)
@@ -132,6 +132,6 @@ class EngineTrials(DriverCase):
     def test_interruption_leaves_unstarted_conditions_unmeasured(self):
         body = self.start_trial(OPUS)
         batch = self.drive(body["id"], Gateway([{"status": "unknown"}]))
-        self.assertEqual([r["state"] for r in batch["runs"]], ["interrupted"] + ["not_run"] * 3)
+        self.assertEqual([r["state"] for r in batch["runs"]], ["interrupted"] + ["not_run"])
         self.assertIsNone(batch["runs"][-1]["result"])
         self.assertTrue(report.export(body["id"])["path"])

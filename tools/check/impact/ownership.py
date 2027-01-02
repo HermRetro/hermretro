@@ -48,7 +48,7 @@ def runtime_edges(root, files):
 
 def owner(path):
     parts = PurePosixPath(path).parts
-    if path.startswith(("page/pages/", "page/areas/", "engine/src/")) and len(parts) > 3:
+    if path.startswith(("page/pages/", "page/areas/")) and len(parts) > 3:
         return "/".join(parts[:3])
     if path.startswith("tools/dev/") and len(parts) > 3:
         return "/".join(parts[:3])
@@ -60,7 +60,7 @@ def owner(path):
 def candidates(related, files):
     """Include direct test imports and whole mirrored feature folders."""
     owners = sorted({name for path in related if (name := owner(path))})
-    prefixes = tuple("tests/" + name.replace("engine/src/", "engine/") + "/" for name in owners)
+    prefixes = tuple("tests/" + name + "/" for name in owners)
     tests = sorted(
         p
         for p in files
@@ -79,17 +79,17 @@ def isolated_test(path, text, prefix):
     if any(not ref.startswith((".", "#", "node:assert", "node:test")) for ref in refs):
         return False
     imports = set(dependencies.javascript(path, text)) - {"tests/page/aliases.mjs"}
-    return bool(imports) and "engine/src/entry.js" not in imports and all(ref.startswith(prefix) for ref in imports)
+    return bool(imports) and all(ref.startswith(prefix) for ref in imports)
 
 
 def direct_suite(suite, sources, related, files, read):
     """A missing mirror or a shared input keeps the whole suite."""
-    prefix = "page/pages/" if suite == "page" else "engine/src/"
+    prefix = "page/pages/"
     if not sources or not all(p.startswith(prefix) and p.endswith(dependencies.JS) and owner(p) for p in sources):
         return None
     tests = {p for p in files if p.startswith("tests/" + suite + "/") and p.endswith(".test.mjs")}
     for feature in {owner(p) for p in sources}:
-        folder = "tests/" + feature.replace("engine/src/", "engine/") + "/"
+        folder = "tests/" + feature + "/"
         if not any(p.startswith(folder) for p in tests):
             return None
     _, affected = candidates(related, files)

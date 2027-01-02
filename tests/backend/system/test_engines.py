@@ -7,19 +7,14 @@ CONTRACTS = {tool["name"]: tool for tool in json.loads(paths.PINNED_TOOLS.read_t
 NEEDED = {
     (engines.ORIGINAL, "project_create"): {"template": "starter"},
     (engines.ORIGINAL, "asset_import"): {"kind": "sprite"},
-    (engines.MODRETRO_C, "project_create"): {"template": "c"},
-    (engines.MODRETRO, "project_create"): {"template": "starter"},
+    (engines.ORIGINAL_C, "project_create"): {"template": "c"},
     (engines.HERMRETRO, "project_create"): {"template": "c"},
-    (engines.HERMRETRO_V3, "project_create"): {"template": "c"},
-    (engines.HERMRETRO_V2, "project_create"): {"template": "c"},
-    (engines.SCRATCH, "project_create"): {"template": "c"},
-    (engines.MODRETRO, "asset_import"): {"kind": "sprite"},
 }
 SAMPLES = {"colors": ["#FFFFFF", "#AAAAAA", "#555555", "#000000"], "sprite": {"profile": "static"}}
 
 
 def example(engine, tool, option):
-    if engine in (engines.MODRETRO_C, engines.ORIGINAL_C) and (tool, option) == ("rom_build", "colorMode"):
+    if engine == engines.ORIGINAL_C and (tool, option) == ("rom_build", "colorMode"):
         return {"sourcePath": "src/test.c"}  # The selected game already has a target in gbdk.json.
     return NEEDED.get((engine, tool), {})
 
@@ -64,22 +59,7 @@ class Withheld(unittest.TestCase):
                     self.assertFalse(engines.permits(engine, tool, {**call, option: None}))
 
     def test_the_options_the_studio_itself_leaves_out(self):
-        v3 = {"emulator_run.testStart", "rom_build.sourcePath"}
-        shared = v3 | {
-            "rom_build.pocket",
-            "emulator_inspect.rect",
-            "emulator_step.feedback",
-            "emulator_run.includeImages",
-            "emulator_run.scale",
-        }
-        self.assertEqual(refused(engines.HERMRETRO), shared)
-        self.assertEqual(refused(engines.HERMRETRO_V2), shared)
-        self.assertEqual(refused(engines.HERMRETRO_V3), v3)
-        self.assertEqual(
-            refused(engines.SCRATCH),
-            shared
-            | {"rom_build.quickCheck", "emulator_step.find", "emulator_step.savedRoute", "emulator_step.trialPath"},
-        )
+        self.assertEqual(refused(engines.HERMRETRO), {"emulator_run.testStart", "rom_build.sourcePath"})
         published = {name: row["inputSchema"]["properties"].keys() for name, row in modretro.tools().items()}
         self.assertEqual(
             {name: left for name, options in published.items() if (left := modretro.lacks(name, options))},
@@ -87,7 +67,7 @@ class Withheld(unittest.TestCase):
         )
 
     def test_modretro_lacks_what_only_the_shared_worker_has(self):
-        lacks = engines.withheld(engines.MODRETRO, CONTRACTS)
+        lacks = engines.withheld(engines.ORIGINAL, CONTRACTS)
         for name in ("event_describe", "asset_import.replace", "emulator_run.testStart", "emulator_replay"):
             self.assertIn(name, lacks)
         self.assertNotIn("emulator_replay", engines.withheld(engines.HERMRETRO, CONTRACTS))

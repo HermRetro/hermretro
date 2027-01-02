@@ -38,16 +38,12 @@ def studio_package_version() -> str:
 
 
 PLUGIN_VERSION = _manifest_version(PLUGIN_ROOT / "plugin.yaml")
-DEVELOPMENT_ENGINE = PLUGIN_ROOT / "engine"
-EXTERNAL_ENGINE = not DEVELOPMENT_ENGINE.exists()
-
 
 # The engine reads its device art from here too.
 SKINS_DIR = PLUGIN_ROOT / "player" / "skins"
 # The pictures the page asks for (the page_art RPC) rather than carrying in its bundle.
 ART_DIR = PLUGIN_ROOT / "art"
-# The record of the engine, not part of it: the manifest and the prepared copy leave it out.
-ENGINE_PINS = BACKEND_ROOT / "system/gb-contract" if EXTERNAL_ENGINE else DEVELOPMENT_ENGINE / "contract"
+ENGINE_PINS = BACKEND_ROOT / "system/gb-contract"
 PINNED_TOOLS = ENGINE_PINS / "tools.json"
 ENGINE_MANIFEST = ENGINE_PINS / "manifest.json"
 
@@ -187,9 +183,7 @@ def cli_installation(target: str, package_digest: str) -> Path:
 
 def __getattr__(name: str):
     if name == "ENGINE_ROOT":
-        if EXTERNAL_ENGINE:
-            return hermretro_home() / "extensions" / "runtimes" / ("v3-" + ENGINE_IDENTITY)
-        return DEVELOPMENT_ENGINE
+        return hermretro_home() / "extensions" / "runtimes" / ("hermretro-" + ENGINE_IDENTITY)
     if name == "DEPS_ROOT":
         return deps_root()
     if name == "PREPARED_ENGINE":

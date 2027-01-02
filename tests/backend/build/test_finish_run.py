@@ -28,6 +28,8 @@ class FinishRun(unittest.TestCase):
         (self.root / "build").mkdir(parents=True)
         (self.root / "build" / "game.gbc").write_bytes(ROM)
         # The chat's game, built as it stands (the report's gate holds an unrecorded build).
+        (self.root / "project.gbsproj").write_text("{}")
+        hermes_host.registry().upsert(str(self.root), engine="original_modretro")
         entry = record_build(self.root)
         hermes_host.registry().bind(entry["id"], "s1", hermes_host.profile_identity())
         for patch in (

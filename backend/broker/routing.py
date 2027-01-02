@@ -22,12 +22,14 @@ def resolve(broker, lane: Lane, access, tool: str, arguments: dict) -> engine_ap
         release = access.release or engines.of(saved).release
     elif broker.games is not None:
         # A page can be the first caller after restart. Never take an engine ID from the request.
-        kind, bound = broker.games.binding_for(lane.owner[0], [lane.owner[1], *lane.sessions_seen])
-        if kind not in ("game", "pending"):
+        bound = broker.games.worker_binding(lane.owner[0], [lane.owner[1], *lane.sessions_seen])
+        if bound is None:
             return lane.release
         saved = engines.recorded(bound)
         release = engines.release_for(bound) if saved else None
-        if "engineRelease" in bound and not saved:
+        # Direct broker clients may own a project outside studio authoring. Never
+        # reinterpret a studio binding or an unavailable release as a default.
+        if not saved and (access or "engineRelease" in bound or "engine" in bound):
             raise Denied("ENGINE_RELEASE_UNAVAILABLE", engines.RECOVERY)
         if access and engines.of(saved).release:
             raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
@@ -65,7 +67,7 @@ def resolve(broker, lane: Lane, access, tool: str, arguments: dict) -> engine_ap
 
 
 def start(manager, client, workspace, release: engine_api.Manifest | None):
-    """Legacy profiles use the bundled contract until migration. No fallback on a missing release."""
+    """Run the verified release for this conversation or the host setup worker."""
     if release is not None:
         if engine_api.resolve(release.pin()) != release:
             raise Denied("ENGINE_RELEASE_UNAVAILABLE", engines.RECOVERY)
@@ -75,7 +77,7 @@ def start(manager, client, workspace, release: engine_api.Manifest | None):
             if release != engine_api.ORIGINAL:
                 raise Denied("ENGINE_RELEASE_UNAVAILABLE", engines.RECOVERY)
             return original.start(manager.broker.node, workspace, client)
-    if release and release != engine_api.V3:
+    if release and release != engine_api.HERMRETRO:
         worker = manager.new_engine(client, workspace, retained=release)
     else:
         worker = manager.new_engine(client, workspace)
@@ -84,7 +86,7 @@ def start(manager, client, workspace, release: engine_api.Manifest | None):
         expected = release.contract if release else manager.broker.pinned_hash
         if engine_api.contract_digest(live) != expected:
             raise Denied("ENGINE_PIN_MISMATCH", "Live engine contracts differ from the pinned baseline.")
-        if release and release == engine_api.V3 and hasattr(worker, "engine_root"):
+        if release and release == engine_api.HERMRETRO and hasattr(worker, "engine_root"):
             engine_api.retain(worker.engine_root)
     except Exception:
         worker.close()

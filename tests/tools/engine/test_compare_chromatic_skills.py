@@ -22,7 +22,10 @@ class CompareChromaticSkills(unittest.TestCase):
             self.driver = runpy.run_path(str(script))
         self.enterContext(patch.object(self.driver["guides"].recorder, "available", return_value=True))
         self.output = self.enterContext(redirect_stdout(StringIO()))
-        descriptions = self.driver["guides"].descriptions(self.driver["engines"].MODRETRO)
+        descriptions = {
+            **self.driver["guides"].descriptions(self.driver["engines"].ORIGINAL),
+            **self.driver["guides"].descriptions(self.driver["engines"].ORIGINAL_C),
+        }
         self.entries = {}
         for original, skill in self.driver["SKILLS"].items():
             folder = self.plugin / "skills" / original

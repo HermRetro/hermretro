@@ -1,4 +1,4 @@
-"""Point a V3 maker at one tested example, using only built-in names in automatic hints."""
+"""Point a HermRetro Engine maker at one tested example, using only built-in names in automatic hints."""
 
 import re
 from dataclasses import dataclass
@@ -118,7 +118,7 @@ def describe(name, guidance):
     if reply.get("not_found"):
         raise ValueError(f"{name} needs a newer conversion. Inspect {', '.join(reply['not_found'])} in this project.")
     page = f"references/{recipe.page}.md"
-    text = source_files.read(paths.PLUGIN_ROOT / "skills/engine-v3" / page, 32768).decode()
+    text = source_files.read(paths.PLUGIN_ROOT / "skills/engine-authoring" / page, 32768).decode()
     examples = [
         block for block in re.findall(r"^```python\n([\s\S]*?)^```", text, re.MULTILINE) if "g.build()" in block
     ]
@@ -128,12 +128,12 @@ def describe(name, guidance):
 
 
 def prepare(catalog, name):
-    """Offer one edit against the shipped V3 starter. Never adopt a game's example as source."""
+    """Offer one edit against the shipped HermRetro Engine starter. Never adopt a game's example as source."""
     source = "assets/art/make.py"
-    template = paths.PLUGIN_ROOT / "engine/examples/v3"
+    template = paths.ENGINE_ROOT / "examples/runtime"
     reply = describe(name, catalog.guidance)
     example = (reply["example"] + "\n").encode()
-    refused = f"{name} needs a fresh V3 runtime. Inspect it to adapt the example to this game."
+    refused = f"{name} needs a fresh HermRetro Engine runtime. Inspect it to adapt the example to this game."
     try:
         current = source_files.read(catalog.root / source, 256 << 10)
         # A repeat after a successful conversion must also be harmless.

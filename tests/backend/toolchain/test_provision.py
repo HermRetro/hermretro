@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.engine_fixture import ENGINE
 from backend.system import host_os, node_discovery, paths
 from backend.toolchain import provision, seed_toolchain_cache
 from tests.support import PROXY, isolated_home
@@ -45,7 +46,6 @@ class ProvisionTests(unittest.TestCase):
     def test_host_verifies_its_own_files_without_an_engine_directory(self):
         with (
             tempfile.TemporaryDirectory() as folder,
-            mock.patch.object(paths, "EXTERNAL_ENGINE", True),
             mock.patch.object(paths, "ENGINE_ROOT", Path(folder) / "missing"),
         ):
             provision._check_installation()
@@ -85,7 +85,7 @@ class ProvisionTests(unittest.TestCase):
             notice = cli / "linux-x64-gnu/THIRD_PARTY_NOTICES.txt"
             notice.parent.mkdir(parents=True)
             notice.write_text("wrong notice")
-            runtime = paths.ENGINE_ROOT / "scripts/chromatic-runtime.mjs"
+            runtime = ENGINE / "scripts/chromatic-runtime.mjs"
             result = subprocess.run(
                 [node_discovery.find_node()["path"], str(runtime), "--notices", "linux-x64-gnu"],
                 env={"HERMRETRO_CHROMATIC_CLI_DIR": str(cli)},

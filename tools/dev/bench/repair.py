@@ -19,7 +19,9 @@ from backend.system import engines, paths
 from bench import evidence as bench_evidence
 
 TOP = Path(__file__).resolve().parents[3]
-EXAMPLES = TOP / "engine" / "examples"
+from tests.engine_fixture import ENGINE
+
+EXAMPLES = ENGINE / "examples"
 WORKSHOP = TOP / "tests/engine/fixtures/starter"
 
 BRIEFS = {

@@ -41,7 +41,7 @@ REPLIES = [
 
 def chats():
     for mode in MODES:
-        yield mode, Access(engines.MODRETRO, mode=mode)
+        yield mode, Access(engines.ORIGINAL, mode=mode)
 
 
 class ModRetroRecorded(unittest.TestCase):
@@ -62,13 +62,13 @@ class ModRetroRecorded(unittest.TestCase):
     def pages(self, mode):
         for page in sorted(path for path in SKILLS.rglob("*") if path.is_file()):
             skill, *path = page.relative_to(SKILLS).parts
-            if guides.allowed(engines.MODRETRO, {"name": f"hermretro:{skill}", "file_path": "/".join(path)}, mode=mode):
+            if guides.allowed(engines.ORIGINAL, {"name": f"hermretro:{skill}", "file_path": "/".join(path)}, mode=mode):
                 yield page.relative_to(SKILLS).as_posix()
 
     def replies(self):
         for tool, data, error in REPLIES:
             result = {"structuredContent": deepcopy(data), "content": [{"type": "text", "text": "Done."}]}
-            answer = {"ok": True, "engine": engines.MODRETRO, "result": {**result, "isError": error}}
+            answer = {"ok": True, "engine": engines.ORIGINAL, "result": {**result, "isError": error}}
             chat_state.engine_result(
                 tool, {}, answer, session_id="chat", conversation_id="chat", project=lambda: "/games/Moth"
             )
@@ -84,9 +84,9 @@ class ModRetroRecorded(unittest.TestCase):
         for mode in MODES:
             for page in self.pages(mode):
                 pages.setdefault(page, []).append(mode)
-        chosen = engines.of(engines.MODRETRO)
+        chosen = engines.of(engines.ORIGINAL)
         return {
-            "rules": workflow.rules(engines.MODRETRO),
+            "rules": workflow.rules(engines.ORIGINAL),
             "newProject": chosen.new_project,
             "otherFormat": list(chosen.other_format),
             "calls": [[tool, chosen.worker_arguments(tool, dict(args))] for tool, args in CALLS],

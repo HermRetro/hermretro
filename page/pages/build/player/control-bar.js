@@ -48,10 +48,11 @@ export function ControlBar({ game, portable, sending, image, note, modes, panelO
             })
           : null
         : null,
-      !portable && jsx(BarButton, { disabled: !ready, icon: frame.muted ? 'mute' : 'unmute', label: frame.muted ? 'Turn the sound on' : 'Mute', local: true, onClick: () => frame.press('sound') }),
+      (!portable || frame.audio) && jsx(BarButton, { disabled: !ready, icon: frame.muted ? 'mute' : 'unmute', label: frame.muted ? 'Turn the sound on' : 'Mute', local: true, onClick: () => frame.press('sound') }),
       jsx(BarButton, { disabled: !ready, icon: frame.paused ? 'play' : 'debug-pause', label: frame.paused ? 'Resume' : 'Pause', local: true, onClick: () => frame.press('play') }),
       frame.recording ? jsx(BarButton, { icon: 'debug-stop', label: 'Stop recording', onClick: () => onMore('record') }) : null,
       jsx(BarButton, { icon: 'debug-restart', label: 'Restart the game', disabled: !ready, onClick: () => onMore('restart') }),
+      portable && frame.paused && jsx(BarButton, { disabled: !ready, icon: 'debug-step-over', label: 'Step one frame', local: true, onClick: () => frame.press('step') }),
       portable ? jsx(BarButton, { disabled: !ready || sending, icon: 'comment-discussion', label: `Ask ${AGENT}`, onClick: onAsk }) : jsx(BarMenu, {
         disabled: !ready || sending,
         icon: 'ellipsis',

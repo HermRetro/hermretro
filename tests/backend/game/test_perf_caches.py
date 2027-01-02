@@ -78,11 +78,11 @@ class CatalogAndStoragePerfCaches(unittest.TestCase):
     def test_chat_kind_skips_exclusive_lock_for_already_recorded_chat(self):
         with tempfile.TemporaryDirectory() as tmp:
             reg = registry_store.RegistryStore(Path(tmp))
-            first = bindings.chat_kind(reg, "hermretro", "chat-1", lambda: "gbstudio", max_kept=10)
-            self.assertEqual(first, "gbstudio")
+            first = bindings.chat_kind(reg, "hermretro", "chat-1", lambda: "original_modretro", max_kept=10)
+            self.assertEqual(first, "original_modretro")
             with mock.patch.object(reg, "locked", side_effect=AssertionError("should not lock on fast path")):
-                second = bindings.chat_kind(reg, "hermretro", "chat-1", lambda: "gbdk", max_kept=10)
-            self.assertEqual(second, "gbstudio")
+                second = bindings.chat_kind(reg, "hermretro", "chat-1", lambda: "hermretro_engine", max_kept=10)
+            self.assertEqual(second, "original_modretro")
 
     def test_snapshots_persist_digests(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -103,7 +103,7 @@ class CatalogAndStoragePerfCaches(unittest.TestCase):
             [{"provider": "p", "model": "m"}],
             "medium",
             50,
-            kind="gbstudio",
+            kind="original_modretro",
         )
         folder = batch["runs"][0]["folder"]
         batches.write_run(batch["id"], folder, batches.RUN, {"started": 1})

@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.engine_fixture import ENGINE
 from backend.player import skins
 
 from tests.support import isolated_home
@@ -34,9 +35,7 @@ class ShippedSkins(unittest.TestCase):
 
     def test_the_engine_finds_every_finish_it_lists_in_the_skin_folders(self):
         # The engine's preview and live-feed window read chromatic-<id>.<ext> as player/skins/<id>/skin.<ext>.
-        module = (skins.paths.ENGINE_ROOT / "src" / "preview" / "web-preview-annotations.js").read_text(
-            encoding="utf-8"
-        )
+        module = (ENGINE / "src" / "preview" / "web-preview-annotations.js").read_text(encoding="utf-8")
         listed = re.search(r"const DEVICE_IMAGES = \[([^\]]+)\]", module).group(1)
         for skin_id in re.findall(r'"([a-z0-9-]+)"', listed):
             image = "skin.webp"

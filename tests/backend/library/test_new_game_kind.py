@@ -25,11 +25,7 @@ GB_STUDIO_CREATORS = ("chromatic_project_create_blank", 'template "starter"', "G
 
 
 def new_context(name: str | None, start: str, kind: str, workspace: Path | None = None) -> str:
-    creator = (
-        'chromatic_project_create, template "c"'
-        if kind == "gbdk"
-        else 'chromatic_project_create_blank or chromatic_project_create with template "starter" or "c"'
-    )
+    creator = engines.of(kind).new_project
     called = f' called "{name}"' if name else ""
     intro = f"[hermretro] New game{called}. Engine: {engines.of(kind).name}. "
     if start == workflow.BUILD_START:
@@ -37,7 +33,10 @@ def new_context(name: str | None, start: str, kind: str, workspace: Path | None 
         if workspace:
             return f"{intro}{workflow.rules(kind)} {start} {workflow.standalone(workspace)}"
     return (
-        intro + workflow.rules(kind) + f" For a new game request create exactly one new project ({creator}). " + start
+        intro
+        + workflow.rules(kind).removeprefix(engines.of(kind).name + ". ")
+        + f" For a new game request create exactly one new project ({creator}). "
+        + start
     )
 
 
@@ -46,7 +45,11 @@ def game_context(title: str, root: Path, guidance: str, engine: str) -> str:
         guidance = workflow.preview(guidance, engine)
     return (
         f'[hermretro] Selected game: "{title}" ({root}). Engine: {engines.of(engine).name}. Do not create or open another project. '
-        + workflow.rules(engine)
+        + (
+            workflow.rules(engine).removeprefix("HermRetro Engine. ")
+            if engine == engines.HERMRETRO
+            else workflow.rules(engine)
+        )
         + " "
         + guidance
     )
@@ -64,6 +67,9 @@ def new_game_cases() -> dict[str, tuple[dict, bool, str]]:
 class Context(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         self.selection = self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection()))
         self.chats = 0
 
@@ -71,7 +77,7 @@ class Context(unittest.TestCase):
         """A New Game conversation as the Build page starts it, with Custom games ``on`` or off."""
         self.chats += 1
         chat = f"new-{self.chats}"
-        self.selection.return_value = experiments.Selection(engine="gbdk" if on else "gbstudio")
+        self.selection.return_value = experiments.Selection(engine="hermretro_engine" if on else "original_modretro")
         ctx = mock.Mock()
         self.assertTrue(build_rpcs.rpc_build(ctx)({"action": "start", "stored": chat, "name": name})["ok"])
         return hermes_host.registry().binding_for(hermes_host.profile_identity(), [chat])[1]
@@ -100,29 +106,28 @@ class SwitchOff(Context):
                 with self.subTest(name=name, case=case_name):
                     workspace = bindings.standalone_workspace(record)
                     self.assertIsNotNone(workspace)
-                    self.assertEqual(self.told(record, case), new_context(name, case[2], "gbstudio", workspace))
+                    self.assertEqual(
+                        self.told(record, case), new_context(name, case[2], "original_modretro", workspace)
+                    )
 
     def test_modretro_offers_extensions_and_standalone_c_without_other_engines_tools(self):
         record = self.start(False)
         for case_name, case in new_game_cases().items():
             told = self.told(record, case)
             self.assertIn("ModRetro.", told, case_name)
-            self.assertIn("custom C scene", told, case_name)
-            self.assertIn("project-local extension", told, case_name)
-            self.assertIn("standalone GBDK", told, case_name)
-            self.assertIn('chromatic_project_create with template "c"', told)
+            self.assertIn("native scene", told, case_name)
+            self.assertIn("template \"starter\"", told, case_name)
+            self.assertIn("standalone C", told, case_name)
+            self.assertIn('chromatic_rom_build {"sourcePath":"main.c"}', told)
             for word in C_WORDS:
                 self.assertNotIn(word, told, case_name)
             # A chat's C file can be in src/ without granting any of the other workflows' tools.
             path = str(bindings.standalone_workspace(record))
             self.assertEqual(foreign("gbstudio", told.replace(path, "<workspace>")), [], case_name)
 
-    def test_a_pending_record_from_before_kinds_is_a_gb_studio_game(self):
-        record = {key: value for key, value in self.start(True).items() if key not in ("kind", "engine", "mode")}
-        self.assertEqual(bindings.new_game_kind(record), "gbstudio")
-        for case_name, case in new_game_cases().items():
-            with self.subTest(case=case_name):
-                self.assertEqual(self.told(record, case), new_context("Lily Run", case[2], "gbstudio"))
+    def test_an_unpinned_pending_record_cannot_choose_an_engine(self):
+        with self.assertRaises(bindings.BindingError):
+            bindings.new_game_kind({"kind": "gbstudio"})
 
 
 class SwitchOn(Context):
@@ -133,11 +138,11 @@ class SwitchOn(Context):
             for case_name, case in new_game_cases().items():
                 with self.subTest(name=name, case=case_name):
                     told = self.told(record, case)
-                    self.assertEqual(told, new_context(name, case[2], "gbdk"))
-                    self.assertIn("From Scratch.", told)
-                    self.assertIn("standalone GBDK project", told)
+                    self.assertEqual(told, new_context(name, case[2], "hermretro_engine"))
+                    self.assertIn("HermRetro Engine.", told)
+                    self.assertIn("foundation runtime", told)
                     self.assertNotIn("custom C scene", told)
-                    self.assertIn("hermretro:from-scratch", told)
+                    self.assertIn("hermretro:engine-authoring", told)
                     for word in GB_STUDIO_CREATORS:
                         self.assertNotIn(word, told)
                     self.assertEqual(foreign("gbdk", told), [])
@@ -156,7 +161,9 @@ class SwitchOn(Context):
                 record = self.start(on)
                 before = {name: self.told(record, case) for name, case in new_game_cases().items()}
                 with mock.patch.object(
-                    experiments, "read", return_value=experiments.Selection(engine="gbstudio" if on else "gbdk")
+                    experiments,
+                    "read",
+                    return_value=experiments.Selection(engine="original_modretro" if on else "gbdk"),
                 ):
                     after = {name: self.told(record, case) for name, case in new_game_cases().items()}
                 self.assertEqual(after, before)
@@ -165,10 +172,10 @@ class SwitchOn(Context):
     def test_a_second_start_of_the_conversation_keeps_its_kind_and_plan(self):
         read = self.selection
         build = build_rpcs.rpc_build(mock.Mock())
-        self.selection.return_value = experiments.Selection(engine="gbdk")
+        self.selection.return_value = experiments.Selection(engine="hermretro_engine")
         first = build({"action": "start", "stored": "again", "name": "Lily Run", "plan": False})
         before = hermes_host.registry().binding_for(hermes_host.profile_identity(), ["again"])[1]
-        self.selection.return_value = experiments.Selection(engine="gbstudio")
+        self.selection.return_value = experiments.Selection(engine="original_modretro")
         read.reset_mock()
         second = build({"action": "start", "stored": "again", "name": "Bee Garden", "plan": False})
         read.assert_not_called()
@@ -187,10 +194,16 @@ class ExistingGame(Context):
 
     def game(self, root: Path, first: bool = True, **entry) -> dict[str, str]:
         """The game's context under each new game default."""
+        if "engine" not in entry and (root / "gbdk.json").exists():
+            entry.update(engines.snapshot(engines.HERMRETRO))
+        elif "engine" not in entry and list(root.glob("*.gbsproj")):
+            entry.update(engines.snapshot(engines.ORIGINAL))
         found = {}
         for flags in ("", "custom_games"):
             with mock.patch.object(
-                experiments, "read", return_value=experiments.Selection(engine="gbdk" if flags else "gbstudio")
+                experiments,
+                "read",
+                return_value=experiments.Selection(engine="hermretro_engine" if flags else "original_modretro"),
             ):
                 found[flags] = self.context("game", {"title": "Dot Run", "projectRoot": str(root), **entry}, first)
         self.assertEqual(found[""], found["custom_games"], "the switch is not read for a game that exists")
@@ -215,16 +228,16 @@ class ExistingGame(Context):
         for name, (entry, first, guidance) in self.cases().items():
             with self.subTest(case=name):
                 told = self.game(root, first, **entry)
-                self.assertEqual(told, game_context("Dot Run", root, guidance, "gbstudio"))
+                self.assertEqual(told, game_context("Dot Run", root, guidance, "original_modretro"))
                 for word in C_WORDS:
                     self.assertNotIn(word, told)
 
     def test_modretro_c_games_keep_chromatic_guidance(self):
         root = make_c_game(self.base)
-        told = self.game(root, engine=engines.MODRETRO_C, kind="gbdk", mode="build_it")
-        self.assertEqual(told, game_context("Dot Run", root, workflow.EDIT_GAME, engines.MODRETRO_C))
+        told = self.game(root, engine=engines.ORIGINAL_C, kind="gbdk", mode="build_it")
+        self.assertEqual(told, game_context("Dot Run", root, workflow.EDIT_GAME, engines.ORIGINAL_C))
         self.assertIn("gbdk.json", told)
-        self.assertIn("sourcePath", told)
+        self.assertIn("standaloneSource", told)
         self.assertIn("hermretro:game-development", told)
         for word in ("hermretro:from-scratch", "hermretro:c-game-development", "chromatic_graphics_to_c", "GB Studio"):
             self.assertNotIn(word, told)
@@ -234,18 +247,19 @@ class ExistingGame(Context):
         for name, (entry, first, guidance) in self.cases().items():
             with self.subTest(case=name):
                 told = self.game(root, first, **entry)
-                self.assertEqual(told, game_context("Dot Run", root, guidance, "gbdk"))
+                self.assertTrue(told.startswith(game_context("Dot Run", root, guidance, "hermretro_engine")))
+                self.assertIn("src/main.c", told)
                 self.assertEqual(foreign("gbdk", told), [])
 
-    def test_a_game_without_its_source_hears_the_rules_of_the_kind_its_card_records(self):
-        older = self.without_source("older", {})
-        self.assertEqual(self.game(older), game_context("Dot Run", older, workflow.EDIT_GAME, "gbstudio"))
-        c_game = self.without_source("c", {"kind": "gbdk"})
-        self.assertEqual(self.game(c_game), game_context("Dot Run", c_game, workflow.EDIT_GAME, "gbdk"))
+    def test_a_source_free_game_never_gets_authoring_from_kind_alone(self):
+        for name, card in (("older", {}), ("c", {"kind": "gbdk"})):
+            text = self.game(self.without_source(name, card))
+            self.assertIn("Stop authoring", text)
+            self.assertNotIn("chromatic_rom_build", text)
 
     def test_the_c_rules_keep_a_game_in_its_kind(self):
-        for word in ("src/", "gbdk.json", "chromatic_rom_build", "chromatic_graphics_to_c", "build/game.gbc"):
-            self.assertIn(word, workflow.rules("gbdk") + C_SKILL)
+        for word in ("src/main.c", "hr_run()", "chromatic_rom_build", "chromatic_component_inspect"):
+            self.assertIn(word, workflow.rules("hermretro_engine") + C_SKILL)
         self.assertIn("Keep that kind even when blocked", workflow.SYSTEM_PROMPT_SECTION)
 
     def test_shared_guidance_needs_no_engine_override(self):
@@ -257,7 +271,7 @@ class ExistingGame(Context):
                 self.assertEqual(foreign(kind, guidance), [])
 
 
-C_SKILL = (ROOT / "skills/c-game-development/SKILL.md").read_text()
+C_SKILL = (ROOT / "skills/engine-authoring/SKILL.md").read_text()
 
 
 class TrueNames(unittest.TestCase):
@@ -265,7 +279,7 @@ class TrueNames(unittest.TestCase):
     what graphics_to_c's use and a failed build's diagnostics give."""
 
     TEXTS = (
-        workflow.rules("gbdk"),
+        workflow.rules("hermretro_engine"),
         C_SKILL,
         *(engine.new_project for engine in engines.ENGINES.values()),
         *(engine.other_format[1] for engine in engines.ENGINES.values()),
@@ -284,16 +298,11 @@ class TrueNames(unittest.TestCase):
             for skill in re.findall(r"hermretro:([\w-]+)", text):
                 self.assertTrue((ROOT / "skills" / skill / "SKILL.md").is_file(), skill)
 
-    def test_what_graphics_to_c_and_a_failed_build_give_is_what_the_rules_say(self):
-        schemas = {tool.name: tool.schema for tool in declare.collect("backend", FEATURES).tools}
-        converter = schemas["chromatic_graphics_to_c"]["description"]
-        for function in ("load_<name>", "show_<name>"):
-            self.assertIn(function, C_SKILL)
-            self.assertIn(function, converter)
-        diagnostics = (ROOT / "engine" / "src" / "build" / "c-diagnostics.js").read_text(encoding="utf-8")
-        self.assertIn("code and suggestedAction", C_SKILL)
-        for field in ("code", "suggestedAction"):
-            self.assertIn(f"{field}:", diagnostics)
+    def test_conversion_and_build_instructions_match_the_release_contract(self):
+        tools = {tool.name: tool.schema for tool in declare.collect("backend", FEATURES).tools}
+        self.assertIn("convert", tools["chromatic_rom_build"]["parameters"]["properties"])
+        self.assertIn('chromatic_rom_build {"convert":true}', workflow.rules(engines.HERMRETRO))
+        self.assertNotIn("chromatic_graphics_to_c", workflow.rules(engines.ORIGINAL))
 
 
 if __name__ == "__main__":

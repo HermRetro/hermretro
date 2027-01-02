@@ -49,14 +49,6 @@ def after_edit(raw, session_id, conversation_id, *, script=False):
             and (recovery := build.pipeline.plan_edit(access.root))
         ):
             extra["playtest"] = recovery
-        if (
-            engines.of(access.engine).suggest_components
-            and access.components
-            and not access.child
-            and not host.is_child(conversation_id)
-            and (hint := library.brief_hint(access.root, files, script))
-        ):
-            extra["components"] = hint
         if extra:
             return json.dumps({**result, **extra}, separators=(",", ":"))
     except Exception:
@@ -194,19 +186,6 @@ def _shorter(call, raw, seen, source, intent, files):
             short = result_hints.studio_project(data, seen)
         elif name == "chromatic_project_create" and source.composed:
             short = None
-        elif name == "chromatic_project_create":
-            project = data.get("structuredContent")
-            if (
-                intent
-                and options.get("template") == "c"
-                and options.get("select") is True
-                and isinstance(project, dict)
-                and project.get("projectRoot")
-                and project.get("format") == "c"
-                and (hint := library.opening_hint(intent))
-            ):
-                return json.dumps({**data, "components": hint}, separators=(",", ":"))
-            return raw
         elif name in result_hints.REFERENCES:
             short = result_hints.reference(name, options, data, raw, seen)
             if not short and name in ("tool_describe", "tool_search"):

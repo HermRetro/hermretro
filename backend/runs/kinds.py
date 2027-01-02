@@ -5,7 +5,7 @@ run's kind)."""
 from __future__ import annotations
 
 from ..system import engines
-from . import trials, store
+from . import store
 
 __all__ = ["game_engine", "game_kind", "made_in", "workflow"]
 
@@ -23,7 +23,7 @@ def workflow(batch: dict, folder: str | None = None, *, creating: str | None = N
         raise ValueError("Unknown benchmark engine")
     if creating and "engine" in record and "kind" in record:
         engine = engines.for_creation(engine, creating) or engine
-    return engine, record.get("condition") != trials.CONTROL
+    return engine, True
 
 
 def game_engine(engine: str | None, entry: dict | None) -> str | None:

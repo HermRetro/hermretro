@@ -28,7 +28,7 @@ CREATORS = {
 }
 SWITCH = {"gbdk": True, "gbstudio": False}
 REFUSAL = {
-    "gbdk": ("MADE_IN_C", "From Scratch uses a C project with GBDK", "Keep the game in C if a build fails"),
+    "gbdk": ("MADE_IN_C", "HermRetro Engine uses C with GBDK", "template"),
     "gbstudio": ("ENGINE_MISMATCH", engines.REFUSAL),
 }
 EDITS = {"gbdk": ("graphics_to_c", {"sourcePath": "assets/title.png"}), "gbstudio": ("settings_update", {})}
@@ -60,10 +60,15 @@ class Maker(EngineStub):
 
 
 class BrokerCase(unittest.TestCase):
+    mock_original = True
     """A broker whose workers make the project a creator asks for, with Custom games off in the environment."""
 
     def setUp(self):
         self.home = isolated_home(self)
+        from backend.system import official_engines
+
+        if self.mock_original:
+            official_engines.choose(list(official_engines.catalog()))
         self.broker = bare_broker(
             games=host.registry(),
             tools={t["name"]: t for t in PINNED},
@@ -74,6 +79,14 @@ class BrokerCase(unittest.TestCase):
         self.broker.owner_of = lambda request: (host.profile_identity(), request["conversation"])
         self.engines = []
         self.broker.lanes.new_engine = self.new_engine
+        self.broker.node = "node"
+        if self.mock_original:
+            self.enterContext(
+                mock.patch(
+                    "backend.broker.original.start",
+                    side_effect=lambda node, folder, client: self.new_engine(client, folder),
+                )
+            )
         self.selection = self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection()))
         self.ctx = mock.Mock()
         self.chats = 0
@@ -93,7 +106,9 @@ class NewGameKind(BrokerCase):
     def start(self, on: bool, *, engine=None) -> str:
         self.chats += 1
         chat = f"new-game-{self.chats}"
-        self.selection.return_value = experiments.Selection(engine=engine or ("gbdk" if on else "gbstudio"))
+        self.selection.return_value = experiments.Selection(
+            engine=engine or (engines.HERMRETRO if on else engines.ORIGINAL)
+        )
         self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": chat})["ok"])
         return chat
 
@@ -109,7 +124,7 @@ class NewGameKind(BrokerCase):
         """A studio chat that did not start from New Game, after its first turn with Custom games ``on`` or off."""
         self.chats += 1
         chat = f"plain-{self.chats}"
-        self.selection.return_value = experiments.Selection(engine="gbdk" if on else "gbstudio")
+        self.selection.return_value = experiments.Selection(engine="hermretro_engine" if on else "original_modretro")
         registered_hook("pre_llm_call", self.ctx)(session_id=chat, is_first_turn=True)
         return chat
 
@@ -121,8 +136,6 @@ class NewGameKind(BrokerCase):
         self.assertEqual(denied.exception.code, code)
         for message in messages:
             self.assertIn(message, str(denied.exception))
-        if made_in == "gbdk":
-            self.assertIn("Nothing was changed.", str(denied.exception))
         self.assertEqual(self.worker_calls(), calls, "no worker ran it")
         self.assertEqual(self.binding(chat)[0], bound)
 
@@ -134,8 +147,8 @@ class NewGameKind(BrokerCase):
         self.assertTrue(self.call(chat, "rom_build")["ok"], "and builds it")
 
     def test_studio_dispatch_checks_the_engine_before_starting_a_worker(self):
-        chat = self.start(False, engine="hermretro")
-        self.assertEqual(self.binding(chat)[1]["engine"], "hermretro")
+        chat = self.start(False, engine="hermretro_engine")
+        self.assertEqual(self.binding(chat)[1]["engine"], engines.HERMRETRO)
         with self.assertRaises(Denied) as denied:
             self.broker.call(
                 {"conversation": chat, "tool": "scene_create", "origin": {"studio": True}, "arguments": {}}
@@ -144,7 +157,7 @@ class NewGameKind(BrokerCase):
         self.assertFalse(self.engines)
 
     def test_direct_chat_rejects_retired_input_sequences(self):
-        chat = self.start(False, engine=engines.MODRETRO)
+        chat = self.start(False, engine=engines.ORIGINAL)
         self.assertTrue(self.create(chat, CREATORS["gbstudio"][1])["ok"])
         request = {"conversation": chat, "tool": "emulator_step", "origin": {"studio": True}}
         route = {"inputs": "select:4 -:120 a:4 left:4 a:4 down:4 a:4 right:4 a:4 -:420"}
@@ -165,8 +178,8 @@ class NewGameKind(BrokerCase):
                     self.assertEqual(original.called, not engines.of(engine).studio_metadata)
                 worker = self.engines[-1]
                 expected = {"hermretro/withheld": engines.withheld(engine, self.broker.tools)}
-                if engine == engines.MODRETRO:
-                    expected["hermretro/modretro"] = True
+                if engine == engines.ORIGINAL:
+                    expected = {}
                 self.assertEqual(
                     worker.meta, {} if not engines.of(engine).studio_metadata else expected, "an agent's call"
                 )
@@ -176,7 +189,7 @@ class NewGameKind(BrokerCase):
     def test_original_game_keeps_its_server_when_a_page_opens_it_first(self):
         chat = self.start(False, engine=engines.ORIGINAL)
         self.assertIn("sourceWorkspace", self.binding(chat)[1])
-        self.selection.return_value = experiments.Selection(engine=engines.MODRETRO)
+        self.selection.return_value = experiments.Selection(engine=engines.ORIGINAL)
         self.broker.node = "node"
         with mock.patch(
             "backend.broker.original.start", side_effect=lambda node, folder, client: self.new_engine(client, folder)
@@ -188,12 +201,12 @@ class NewGameKind(BrokerCase):
             self.assertEqual(original.call_count, 2)
             self.assertEqual(len(self.engines), 2)
 
-    def test_only_a_v2_chat_can_ask_for_the_runtime_at_creation_and_compile_time(self):
-        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):
+    def test_the_saved_runtime_overrides_supplied_metadata(self):
+        for engine in (engines.HERMRETRO,):
             with self.subTest(engine):
                 chat = self.start(False, engine=engine)
                 folder = paths.games_dir(create=True) / chat
-                self.selection.return_value = experiments.Selection(engine=engines.HERMRETRO_V2)
+                self.selection.return_value = experiments.Selection(engine=engines.HERMRETRO)
                 request = {
                     "conversation": chat,
                     "origin": {"studio": True},
@@ -206,14 +219,14 @@ class NewGameKind(BrokerCase):
                     result = self.broker.call({**request, "tool": tool, "arguments": arguments})
                     self.assertTrue(result["ok"], result)
                     meta = {"hermretro/withheld": engines.withheld(engine, self.broker.tools)}
-                    if engine == engines.HERMRETRO_V2:
-                        meta["hermretro/runtime"] = 2
+                    if engine == engines.HERMRETRO:
+                        meta["hermretro/runtime"] = 3
                     worker = self.engines[-1]
                     self.assertEqual(worker.creation_meta if tool == "project_create" else worker.meta, meta, tool)
                 self.assertEqual(self.binding(chat)[1]["engine"], engine)
 
     def test_observe_gets_the_bound_runtime_for_single_frame_scaling(self):
-        for engine, version in ((engines.HERMRETRO_V3, 3), (engines.HERMRETRO_V2, 2), (engines.SCRATCH, None)):
+        for engine, version in ((engines.HERMRETRO, 3),):
             with self.subTest(engine):
                 chat = self.start(False, engine=engine)
                 self.assertTrue(self.create(chat, CREATORS["gbdk"][0])["ok"])
@@ -232,7 +245,7 @@ class NewGameKind(BrokerCase):
                 self.assertIsNone(worker.meta, "the page's call")
 
     def test_converted_build_requires_the_same_v3_chat_and_directory(self):
-        chat = self.start(False, engine=engines.HERMRETRO_V3)
+        chat = self.start(False, engine=engines.HERMRETRO)
         self.assertTrue(self.create(chat, CREATORS["gbdk"][0])["ok"])
         selected = library.engine_access(self.broker.games, host.profile_identity(), [chat])
         key = selected.source_identity
@@ -251,8 +264,8 @@ class NewGameKind(BrokerCase):
         self.assertTrue(self.broker.call({**request, "policy": {"converted_game": key}})["ok"])
         self.assertEqual(self.engines[-1].meta["hermretro/runtime"], 3)
 
-    def test_foundation_is_taken_from_the_v2_request_only(self):
-        chat = self.start(False, engine=engines.HERMRETRO_V2)
+    def test_foundation_is_taken_from_the_request_only(self):
+        chat = self.start(False, engine=engines.HERMRETRO)
         folder = paths.games_dir(create=True) / chat
         result = self.broker.call(
             {
@@ -273,12 +286,12 @@ class NewGameKind(BrokerCase):
         self.assertEqual(self.engines[-1].creation_meta["hermretro/foundation"], "bare")
 
     def test_only_resolved_hermretro_calls_get_playtest_metadata(self):
-        for engine in ("gbstudio", "gbdk", "hermretro", "hermretro_v2"):
+        for engine in engines.ENGINES:
             chat = self.start(False, engine=engine)
             self.made(
                 chat,
-                CREATORS["gbstudio" if engine == "gbstudio" else "gbdk"][0],
-                "gbstudio" if engine == "gbstudio" else "gbdk",
+                CREATORS[engines.of(engine).format][0],
+                engines.of(engine).format,
             )
             request = {
                 "conversation": chat,
@@ -287,15 +300,15 @@ class NewGameKind(BrokerCase):
                 "_meta": {"hermretro/playtests": True, "hermretro/runtime": 2},
             }
             expected = {"hermretro/withheld": engines.withheld(engine, self.broker.tools)}
-            if engine == engines.MODRETRO:
-                expected["hermretro/modretro"] = True
-            if engine in ("hermretro", "hermretro_v2", "hermretro_v3"):
+            if engine == engines.ORIGINAL:
+                expected = {}
+            if engine == engines.HERMRETRO:
                 expected["hermretro/playtests"] = True
             for tool in ("emulator_step", "rom_build"):
                 self.broker.call({**request, "tool": tool})
-                runtime = {"hermretro/runtime": 2} if engine == "hermretro_v2" else {}
+                runtime = {"hermretro/runtime": 3} if engine == engines.HERMRETRO else {}
                 self.assertEqual(self.engines[-1].meta, {**expected, **runtime})
-            if engine in ("hermretro", "hermretro_v2", "hermretro_v3"):
+            if engine == engines.HERMRETRO:
                 self.broker.call({**request, "tool": "emulator_trials"})
                 self.assertEqual(self.engines[-1].meta, expected)
             else:
@@ -309,44 +322,17 @@ class NewGameKind(BrokerCase):
             kind, record = self.binding(self.start(on))
             self.assertEqual((kind, record["kind"]), ("pending", made_in))
 
-    def test_from_scratch_refuses_studio_creators_before_any_worker(self):
+    def test_hermretro_refuses_studio_creators_before_any_worker(self):
         for creator in CREATORS["gbstudio"]:
             with self.subTest(creator=creator):
                 self.refused(self.start(True), creator, "gbdk")
 
-    def test_modretro_c_keeps_its_profile_across_creation_rebinding_and_builds(self):
-        registry, profile = host.registry(), host.profile_identity()
-        for chat in (self.start(False), self.plain(False)):
-            with self.subTest(chat=chat):
-                self.selection.return_value = experiments.Selection(engine="hermretro")
-                request = {"conversation": chat, "origin": {"studio": True}}
-                folder = paths.games_dir(create=True).resolve() / chat
-                arguments = {"name": chat, "template": "c", "destinationPath": str(folder), "select": True}
-                self.assertTrue(self.broker.call({**request, "tool": "project_create", "arguments": arguments})["ok"])
-                kind, entry = self.binding(chat)
-                self.assertEqual((kind, entry["kind"], entry["engine"]), ("game", "gbdk", engines.MODRETRO_C))
-                self.assertEqual(entry["mode"], "build_it")
-                self.assertTrue(registry.unbind(entry["id"], chat, profile))
-                reopened = chat + "-again"
-                registry.bind(entry["id"], reopened, profile)
-                access = library.engine_access(host.registry(), profile, [reopened])
-                self.assertEqual((access.engine, access.root, access.native_chat), (engines.MODRETRO_C, folder, True))
-                request["conversation"] = reopened
-                result = self.broker.call({**request, "tool": "rom_build"})
-                self.assertEqual((result["engine"], result["nativeChat"]), (engines.MODRETRO_C, True))
-                worker = self.engines[-1]
-                self.assertIn(("project_select", {"projectPath": str(folder / "gbdk.json")}), worker.calls)
-                self.assertEqual(worker.calls[-1], ("rom_build", {"outputPath": "build/game.gbc", "detail": "full"}))
-                self.assertEqual(
-                    worker.meta,
-                    {
-                        "hermretro/modretro": True,
-                        "hermretro/withheld": engines.withheld(engines.MODRETRO_C, self.broker.tools),
-                    },
-                )
-                for tool in ("scene_create", "c_check", "graphics_to_c", "emulator_trials"):
-                    with self.assertRaises(Denied):
-                        self.broker.call({**request, "tool": tool})
+    def test_native_modretro_never_routes_template_c_to_the_other_engine(self):
+        for chat in (self.plain(False), self.start(False)):
+            with self.subTest(chat=chat), self.assertRaises(Denied) as error:
+                self.create(chat, CREATORS["gbdk"][0])
+            self.assertEqual(error.exception.code, "ENGINE_MISMATCH")
+            self.assertEqual(self.worker_calls(), 0)
 
     def test_existing_c_projects_cannot_be_claimed_through_the_creation_choice(self):
         registry, profile = host.registry(), host.profile_identity()
@@ -362,8 +348,8 @@ class NewGameKind(BrokerCase):
             registry.bind(entry["id"], pending, profile)
         self.assertEqual(self.binding(pending)[0], "pending")
         self.assertNotIn("engine", registry.get(entry["id"]))
-        registry.bind(entry["id"], "plain-c", profile)
-        self.assertEqual(library.engine_access(registry, profile, ["plain-c"]).engine, engines.SCRATCH)
+        with self.assertRaises(library.BindingError):
+            registry.bind(entry["id"], "plain-c", profile)
 
     def test_a_creation_receipt_for_another_folder_cannot_claim_it(self):
         chat = self.start(False)
@@ -426,14 +412,16 @@ class NewGameKind(BrokerCase):
             with self.subTest(made_in=made_in):
                 chat = self.start(on)
                 with mock.patch.object(
-                    experiments, "read", return_value=experiments.Selection(engine="gbstudio" if on else "gbdk")
+                    experiments,
+                    "read",
+                    return_value=experiments.Selection(engine="original_modretro" if on else "gbdk"),
                 ):
                     self.assertEqual(self.binding(chat)[1]["kind"], made_in)
                     if on:
                         self.refused(chat, CREATORS["gbstudio"][0], made_in)
                     self.made(chat, CREATORS[made_in][0], made_in)
 
-    def test_a_pending_record_from_before_kinds_makes_a_gb_studio_game(self):
+    def test_an_unrecognized_pending_record_cannot_acquire_a_different_engine(self):
         registry = host.registry()
         registry.build_start("older", host.profile_identity())
         with registry.locked():
@@ -441,10 +429,12 @@ class NewGameKind(BrokerCase):
             del data["pending"]["older"]["kind"]
             registry.save(data)
         self.assertNotIn("kind", self.binding("older")[1])
-        self.refused("older", CREATORS["gbdk"][0], "gbstudio")
-        self.made("older", CREATORS["gbstudio"][1], "gbstudio")
+        from backend.library import bindings
 
-    def test_a_plain_from_scratch_chat_refuses_studio_creators(self):
+        with self.assertRaises(bindings.BindingError):
+            bindings.new_game_kind(self.binding("older")[1])
+
+    def test_a_plain_hermretro_chat_refuses_studio_creators(self):
         for creator in CREATORS["gbstudio"]:
             with self.subTest(creator=creator):
                 self.refused(self.plain(True), creator, "gbdk", bound=None)
@@ -470,7 +460,9 @@ class NewGameKind(BrokerCase):
             with self.subTest(made_in=made_in):
                 chat = self.plain(on)
                 with mock.patch.object(
-                    experiments, "read", return_value=experiments.Selection(engine="gbstudio" if on else "gbdk")
+                    experiments,
+                    "read",
+                    return_value=experiments.Selection(engine="original_modretro" if on else "gbdk"),
                 ):
                     registered_hook("pre_llm_call", self.ctx)(session_id=chat)
                     if on:
@@ -480,7 +472,9 @@ class NewGameKind(BrokerCase):
     def test_a_chat_no_turn_kept_a_kind_for_creates_either_kind(self):
         for flags in ("", "custom_games"):
             with mock.patch.object(
-                experiments, "read", return_value=experiments.Selection(engine="gbdk" if flags else "gbstudio")
+                experiments,
+                "read",
+                return_value=experiments.Selection(engine="hermretro_engine" if flags else "gbstudio"),
             ):
                 for made_in, creators in CREATORS.items():
                     for creator in creators:
@@ -494,7 +488,10 @@ class NewGameKind(BrokerCase):
             with self.assertRaises(Denied) as denied:
                 self.call(self.start(on), "project_select", {"projectPath": str(loose)})
             self.assertEqual(denied.exception.code, "NEW_GAME_ONLY")
-            self.assertIn(f"project with {engines.of(made_in).new_project}.", str(denied.exception))
+            self.assertIn(
+                f"project with {engines.of(engines.HERMRETRO if made_in == 'gbdk' else engines.ORIGINAL).new_project}.",
+                str(denied.exception),
+            )
 
     def test_a_games_own_conversation_selects_builds_and_edits_it_whatever_the_switch(self):
         games = {
@@ -504,7 +501,9 @@ class NewGameKind(BrokerCase):
         chats = {"gbdk": "c-chat", "gbstudio": "gbs-chat"}
         for flags in ("", "custom_games"):
             with mock.patch.object(
-                experiments, "read", return_value=experiments.Selection(engine="gbdk" if flags else "gbstudio")
+                experiments,
+                "read",
+                return_value=experiments.Selection(engine="hermretro_engine" if flags else "gbstudio"),
             ):
                 for kind, (_id, root) in games.items():
                     with self.subTest(flags=flags, kind=kind):

@@ -27,7 +27,7 @@ class GamesRegistry(unittest.TestCase):
         return trees.folder_bytes(paths.games_dir()) + trees.folder_bytes(paths.library_dir())
 
     def keep_a_kind(self, chat: str = "plain") -> None:
-        self.registry.chat_kind(host.profile_identity(), chat, lambda: "gbdk")
+        self.registry.chat_kind(host.profile_identity(), chat, lambda: "hermretro_engine")
 
     def planned(self) -> int:
         return reset.plan(self.home.data)["parts"]["games"]["bytes"]
@@ -98,7 +98,7 @@ class GamesRegistry(unittest.TestCase):
             self.assertTrue(reset.clear("games", self.home.data, [])["ok"])
         for chat in waiting:
             self.keep_a_kind(chat)
-        self.assertEqual(self.registry.kept_kind(host.profile_identity(), ["plain"]), "gbdk")
+        self.assertEqual(self.registry.kept_kind(host.profile_identity(), ["plain"]), "hermretro_engine")
 
 
 if __name__ == "__main__":

@@ -34,6 +34,12 @@ def moved(played: tuple) -> bool:
 
 def check(suite, client):
     from backend.game import cartridge
+    from backend import library
+    from backend.system import engines
+
+    library.Registry(suite.state).build_start(
+        OWNER_P["conversation_id"], OWNER_P["profile"], kind=lambda: engines.HERMRETRO
+    )
 
     root = suite.work / "projDotPublished"
     created = call(

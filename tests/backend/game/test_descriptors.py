@@ -110,7 +110,7 @@ class OneRule(unittest.TestCase):
                 kind = None if expected is None else ("gbdk" if expected.lower() == "gbdk.json" else "gbstudio")
                 self.assertEqual(game.game_project_file(root), chosen)
                 self.assertEqual(project.game_kind(root), kind)
-                selectable = chosen is not None and entries[expected] == FILE  # a link leads out of the game
+                selectable = chosen is not None and len(entries) == 1 and entries[expected] == FILE
                 self.assertEqual(self.selected(root, f"chat-{index}"), str(chosen) if selectable else "REFUSED")
                 for name in entries:
                     self.assertEqual(self.builds_from(root, name), name == expected, name)
@@ -123,7 +123,14 @@ class OneRule(unittest.TestCase):
                 self.assertEqual(self.published(root), published)
 
     def selected(self, root, conversation) -> str:
-        self.registry.upsert(str(root))
+        from backend.library import bindings
+
+        engine = "hermretro_engine" if project.game_kind(root) == "gbdk" else "original_modretro"
+        try:
+            self.registry.upsert(str(root), engine=engine)
+        except bindings.BindingError as exc:
+            self.assertEqual(exc.code, "ENGINE_MISMATCH")
+            return "REFUSED"
         self.registry.bind(project.game_id(root), conversation, PROFILE)
         lane = Lane((PROFILE, conversation))
         engine = lane.engine = EngineStub(root)

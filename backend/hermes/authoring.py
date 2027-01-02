@@ -40,17 +40,9 @@ class Authoring:
     shortens_files: bool = False
 
 
-C_BUILD = (
-    "For a new game after planning, aim for a playable first build in about five minutes. "
-    "Try one original action in src/main.c before generators, content or polish. Adapt as needed. "
-    'Optional quickCheck compares a button against idle on build. play-routes.json rechecks saved routes. '
-    "Start testing with references/quick-play.md in c-game-development. Open longer guides as needed. "
-    "Record early. Try chromatic_emulator_step find to play a confirmed path, chromatic_emulator_trials for copies. "
-    "Reuse tactics and bind checks together. "
-    "Iterate in small modules. Patch existing code and generate repeated data locally. Optional chromatic_c_check for bank space. "
-    "Build with chromatic_rom_build {}. Omit sourcePath. Full options via tool_describe one name at a time."
-)
 C_PAGES = {
+    "deployment": _references("chromatic", "chromatic-capture"),
+    "setup": _references("chromatic"),
     "pixel-art": _references("c-graphics", "painted-art"),
     "rom-debugging": _references("c-checks", "finish", "plan-replay", "play", "quality", "recorded-playtesting"),
 }
@@ -68,12 +60,6 @@ C = Authoring(
     shortens_results=True,
 )
 
-MODRETRO_DEVELOPMENT = (
-    "ModRetro. Default to a genuine, editable GB Studio project (.gbsproj and .gbsres). "
-    "Use existing visual events and scene modes when they express the mechanic. "
-    "Use a project-local extension such as a custom C scene when necessary. "
-    "For standalone GBDK requests, keep the game in C."
-)
 # Hermes limits the shared registration label to 60 characters. The scoped catalog
 # can give the agent the complete skill descriptions from the Chromatic distribution.
 CHROMATIC_DESCRIPTIONS = {
@@ -88,118 +74,29 @@ CHROMATIC_COMMON = {
     "deployment": _references("chromatic", "chromatic-capture"),
 }
 CHROMATIC_ENTRIES = {name: "references/chromatic.md" for name in CHROMATIC_COMMON}
-HERMRETRO_DEVELOPMENT = "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic or plan:true. Copy editable helpers via chromatic_component_add (pixel_art, kit:lettering, kit:illustration, kit:sprite_sheet, kit:composer, kit:search_batches for resumable solvers)."
-SCRATCH_DEVELOPMENT = "From Scratch. This game is written in C as a standalone GBDK project."
+AUTHORING = {}
 
-V2_DEVELOPMENT = (
-    "HermRetro V2. Design from the user's intent and exclusions first. Choose tools second. "
-    "Use hermretro:engine-v2. All helpers are optional. Keep the requested mechanics and art even when custom C is needed."
-)
-
-AUTHORING = {
-    engines.MODRETRO: Authoring(
-        development=MODRETRO_DEVELOPMENT,
-        rules=f"{MODRETRO_DEVELOPMENT} Use hermretro:game-development. "
-        "Check chromatic_session_status and select the intended project before editing. Start with chromatic_project_inspect and focused reads. "
-        "Prefer semantic tools. For other supported fields, read chromatic_project_resource before a revision-checked edit. "
-        "Import art with chromatic_asset_import. Use chromatic_project_create_blank for a blank game or chromatic_project_create for a sample. "
-        'For a requested multi-file C game use chromatic_project_create with template "c" and select:true. '
-        "Build the selected project with chromatic_rom_build {}. "
-        "Use chromatic_web_preview for an early playable GB Studio build. Preserve user play, saves and recordings. "
-        "If the player is unavailable, retain its URL and state. Continue gameplay checks with chromatic_emulator_run "
-        "on the intended exact ROM, then chromatic_emulator_step and chromatic_emulator_observe. "
-        "Use chromatic_emulator_review for retained evidence. Close only temporary sessions you own.",
-        pages={
-            **CHROMATIC_COMMON,
-            "game-development": _references("project-authoring", "extensions-and-build", "tilemaps", "standalone-c"),
-            "pixel-art": _references(
-                "chromatic",
-                "native-pixel-tools",
-                "authoring-and-interchange",
-                "hardware-and-imports",
-                "native-sprite-import",
-                "chromatic-grid-animation",
-                "chromatic-recoverable-grids",
-            ),
-            "rom-debugging": _references(
-                "chromatic",
-                "chromatic-recordings",
-                "emulation-and-regression",
-                "player",
-                "stepped-playtesting",
-                "chromatic-preview",
-            ),
-        },
-        planned_pages={
-            "game-development": _references("tools/handing-over"),
-            "rom-debugging": _references("finish"),
-        },
-        entry_pages={
-            **CHROMATIC_ENTRIES,
-            "pixel-art": "references/chromatic.md",
-            "rom-debugging": "references/chromatic.md",
-        },
-        descriptions=CHROMATIC_DESCRIPTIONS,
-        replaced_pages={
-            "pixel-art": _references("prompting-grid-animation", "prompting-recoverable-grids"),
-        },
-        schema=chromatic.schema,
-        reply=chromatic.reply,
-        inspect="Use chromatic_project_inspect for current project information.",
-    ),
-    engines.HERMRETRO: replace(
-        C,
-        development=HERMRETRO_DEVELOPMENT,
-        rules=f"{HERMRETRO_DEVELOPMENT} {C_BUILD}",
-        shortens_files=True,
-        schema=c_tools.assisted_schema,
-    ),
-    engines.SCRATCH: replace(
-        C,
-        development=SCRATCH_DEVELOPMENT,
-        rules=f"{SCRATCH_DEVELOPMENT} Use hermretro:from-scratch. "
-        "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath.",
-    ),
-    engines.HERMRETRO_V2: replace(
-        C,
-        shortens_files=True,
-        development=V2_DEVELOPMENT,
-        local_pages={
-            ("game-design", "SKILL.md"): "references/design.md",
-            ("game-delivery", "SKILL.md"): "references/delivery.md",
-            ("rom-debugging", "SKILL.md"): "references/verification.md",
-            ("rom-debugging", "references/finish.md"): "references/verification.md",
-            ("rom-debugging", "references/quality.md"): "references/quality.md",
-            ("game-planning", "references/documents.md"): "references/plan.md",
-            ("game-planning", "templates/GAME-BRIEF.md"): "references/brief.md",
-            ("game-planning", "templates/TEST-PLAN.md"): "references/plan.md",
-        },
-        rules=f"{V2_DEVELOPMENT} Use foundation runtime for editable helpers or bare for plain GBDK on creation. "
-        "Convert assets/art/make.py edits via chromatic_project_script. Build with chromatic_rom_build {}. "
-        "Check the defining behavior early on ROM with idle or input, routes or quickCheck as appropriate. "
-        "Verify requested outcomes. Record an ending only if applicable. Preserve scope and disclose compromises.",
-        inspect="Use chromatic_project_inspect with summary:true for the last conversion, fields, checks and C sources.",
-        hints={
-            **C.hints,
-            "pixel-art": "See hermretro:engine-v2 references/art.md for the editable converter and scene preview.",
-            "rom-debugging": "See hermretro:engine-v2 references/play.md for named fields, routes and failure pictures.",
-        },
-        schema=c_tools.runtime_schema,
-    ),
-}
-V3_DEVELOPMENT = (
-    "HermRetro V3. Start with the requested experience and exclusions. Use hermretro:engine-v3. "
+ENGINE_DEVELOPMENT = (
+    "HermRetro Engine. Start with the requested experience and exclusions. Use hermretro:engine-authoring. "
     "Start with the runtime. Keep hr_run() and extend mechanics with C hooks or project plugins."
 )
-AUTHORING[engines.HERMRETRO_V3] = replace(
-    AUTHORING[engines.HERMRETRO_V2],
-    development=V3_DEVELOPMENT,
+AUTHORING[engines.HERMRETRO] = replace(
+    C,
+    shortens_files=True,
+    development=ENGINE_DEVELOPMENT,
     local_pages={
-        **AUTHORING[engines.HERMRETRO_V2].local_pages,
+        ("game-design", "SKILL.md"): "references/design.md",
+        ("game-delivery", "SKILL.md"): "references/delivery.md",
+        ("rom-debugging", "SKILL.md"): "references/verification.md",
+        ("rom-debugging", "references/finish.md"): "references/verification.md",
+        ("rom-debugging", "references/quality.md"): "references/quality.md",
+        ("game-planning", "references/documents.md"): "references/plan.md",
+        ("game-planning", "templates/GAME-BRIEF.md"): "references/brief.md",
+        ("game-planning", "templates/TEST-PLAN.md"): "references/plan.md",
         ("rom-debugging", "references/recorded-playtesting.md"): "references/recordings.md",
     },
     schema=c_tools.composed_schema,
-    rules=f"{V3_DEVELOPMENT} Use foundation runtime by default. "
+    rules=f"{ENGINE_DEVELOPMENT} Use foundation runtime by default. "
     "Runtime: batch mechanics with chromatic_component_inspect names. "
     'Edit assets/art/make.py and convert, build and check with chromatic_rom_build {"convert":true}. '
     "Choose bare only for a custom frame loop. Edit src/main.c and use chromatic_rom_build {}. "
@@ -207,8 +104,8 @@ AUTHORING[engines.HERMRETRO_V3] = replace(
     "Verify the defining behavior early and check the final ROM. Preserve passive and open-ended designs.",
     hints={
         **C.hints,
-        "pixel-art": "See hermretro:engine-v3 references/art.md for tiles, palettes and animation.",
-        "rom-debugging": "See hermretro:engine-v3 references/play.md for named checks and evidence.",
+        "pixel-art": "See hermretro:engine-authoring references/art.md for tiles, palettes and animation.",
+        "rom-debugging": "See hermretro:engine-authoring references/play.md for named checks and evidence.",
         "hermretro-game-uploading": 'Local exports also support mode "pocket" for Analogue Pocket. '
         'For Pocket run chromatic_rom_build {"pocket":true} and check pocket.success. '
         "Gameplay checks cover the main ROM. Never send a .pocket file to a Chromatic.",
@@ -217,7 +114,7 @@ AUTHORING[engines.HERMRETRO_V3] = replace(
 
 ORIGINAL_DEVELOPMENT = "Original ModRetro. Make an editable GB Studio project with the original Chromatic 1.0.35 tools."
 AUTHORING[engines.ORIGINAL] = replace(
-    AUTHORING[engines.MODRETRO],
+    Authoring(inspect="Use chromatic_project_inspect for current project information."),
     development=ORIGINAL_DEVELOPMENT,
     rules=f"{ORIGINAL_DEVELOPMENT} Use hermretro:game-development. Start with chromatic_project_create_blank "
     'or chromatic_project_create template "starter" for Workshop. Use select:true. Inspect before editing. '
@@ -228,23 +125,39 @@ AUTHORING[engines.ORIGINAL] = replace(
     schema=chromatic.original_schema,
     reply=Authoring().reply,
     pages={
+        **CHROMATIC_COMMON,
         "game-development": _references("project-authoring", "extensions-and-build", "tilemaps", "standalone-c"),
-        "pixel-art": AUTHORING[engines.MODRETRO].pages["pixel-art"] - _references("chromatic-recoverable-grids"),
-        "rom-debugging": AUTHORING[engines.MODRETRO].pages["rom-debugging"],
+        "pixel-art": _references(
+            "chromatic",
+            "native-pixel-tools",
+            "authoring-and-interchange",
+            "hardware-and-imports",
+            "native-sprite-import",
+            "chromatic-grid-animation",
+            "chromatic-recoverable-grids",
+            "genre-art-direction",
+        ),
+        "rom-debugging": _references(
+            "chromatic",
+            "chromatic-recordings",
+            "emulation-and-regression",
+            "hardware-and-cartridge",
+            "player",
+            "stepped-playtesting",
+            "chromatic-preview",
+        ),
     },
+    replaced_pages={"pixel-art": _references("prompting-grid-animation", "prompting-recoverable-grids")},
     planned_pages={"game-development": _references("tools/handing-over"), "rom-debugging": _references("finish")},
     entry_pages={"pixel-art": "references/chromatic.md", "rom-debugging": "references/chromatic.md"},
     descriptions={name: label for name, label in CHROMATIC_DESCRIPTIONS.items() if name not in CHROMATIC_COMMON},
 )
-MODRETRO_C_DEVELOPMENT = "ModRetro. Continue this standalone GBDK game in C."
 PROFILES = {
     **AUTHORING,
-    engines.MODRETRO_C: Authoring(
-        development=MODRETRO_C_DEVELOPMENT,
-        rules=f"{MODRETRO_C_DEVELOPMENT} Use hermretro:game-development. Edit src/ and gbdk.json. "
-        "Build the game with chromatic_rom_build {}. A sourcePath compiles a separate ROM. "
-        "Check the exact game ROM with chromatic_emulator_run, chromatic_emulator_step and chromatic_emulator_observe. "
-        "Keep user play, saves and recordings intact.",
+    engines.ORIGINAL_C: Authoring(
+        development="Original ModRetro. Continue this single-file GBDK game.",
+        rules="Original ModRetro. Use hermretro:game-development. Edit the C file named by standaloneSource "
+        "in gbdk.json. Rebuild with chromatic_rom_build {}. Use chromatic_emulator_run on that exact ROM.",
         pages={
             **CHROMATIC_COMMON,
             "game-development": _references("standalone-c"),
@@ -257,44 +170,13 @@ PROFILES = {
             "pixel-art": "references/hardware.md",
             "rom-debugging": "references/standalone-c.md",
         },
-        replaced_pages=AUTHORING[engines.MODRETRO].replaced_pages,
+        replaced_pages=AUTHORING[engines.ORIGINAL].replaced_pages,
         descriptions={name: CHROMATIC_DESCRIPTIONS[name] for name in CHROMATIC_COMMON},
-        schema=chromatic.c_schema,
-        reply=chromatic.reply,
-        inspect="Use chromatic_project_inspect {} for sources and build settings.",
+        schema=chromatic.original_c_schema,
+        inspect="Use chromatic_project_inspect {} to find the game's source file and color mode.",
     ),
 }
-PROFILES[engines.ORIGINAL_C] = replace(
-    PROFILES[engines.MODRETRO_C],
-    development="Original ModRetro. Continue this single-file GBDK game.",
-    rules="Original ModRetro. Use hermretro:game-development. Edit the C file named by standaloneSource "
-    "in gbdk.json. Rebuild with chromatic_rom_build {}. Use chromatic_emulator_run on that exact ROM.",
-    schema=chromatic.original_c_schema,
-    reply=Authoring().reply,
-    inspect="Use chromatic_project_inspect {} to find the game's source file and color mode.",
-)
 UNCHOSEN = Authoring(reply=c_tools.reply, quality_tips=True)
-# The benchmark's HermRetro game made without its component library.
-WITHOUT_COMPONENTS = {
-    engines.HERMRETRO: replace(
-        AUTHORING[engines.HERMRETRO],
-        rules=f"HermRetro. Use hermretro:c-game-development. Write original C without the component library. {C_BUILD}",
-        pages={
-            **C_PAGES,
-            "c-game-development": _references(
-                "game-loop",
-                "art",
-                "banks-and-saves",
-                "building",
-                "cartridge",
-                "playing-and-faults",
-                "quick-play",
-                "sound",
-            ),
-        },
-        whole_guide=False,
-    )
-}
 
 
 def portable_rules(release) -> str:
@@ -311,5 +193,4 @@ def of(engine: str | None, components=True) -> Authoring:
     if choice.release and choice.release.operations:
         rules = portable_rules(choice.release)
         return Authoring(development=rules, rules=rules, inspect=rules, playing=rules)
-    chosen = PROFILES.get(engine, UNCHOSEN)
-    return chosen if components else WITHOUT_COMPONENTS.get(engine, chosen)
+    return PROFILES.get(engine, UNCHOSEN)

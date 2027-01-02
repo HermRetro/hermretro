@@ -1,4 +1,4 @@
-"""Curated game-making vocabulary and the indexed V3 calls it can suggest."""
+"""Curated game-making vocabulary and the indexed HermRetro Engine calls it can suggest."""
 
 import re
 from dataclasses import dataclass

@@ -49,7 +49,7 @@ def built(options, data, source):
         source.built()
     if options.get("detail") == "full" or result.get("builder") != "gbdk":
         return None
-    # On a V3 failure the project log holds the full linker command.
+    # On a HermRetro Engine failure the project log holds the full linker command.
     # Keep both output streams and leave the pending edit count untouched.
     if success is not True:
         path = result.get("logPath")
@@ -89,7 +89,7 @@ def studio_project(data, seen):
         "truncated",
     }:
         return None
-    key = ("v2-inspect", result["projectRoot"])
+    key = ("runtime-inspect", result["projectRoot"])
     prior = seen.get(key, {})
     seen[key] = result
     same = [
@@ -109,7 +109,7 @@ def studio_build(data, seen):
     result = data.get("structuredContent")
     if not isinstance(result, dict) or not result.get("success") or not result.get("outputPath"):
         return data
-    key = ("v2-build", result["outputPath"])
+    key = ("runtime-build", result["outputPath"])
     previous = seen.get(key, {})
     seen[key] = result
     reply = dict(result)
@@ -186,7 +186,7 @@ def _fixed_pass(row):
 
 
 def _checked_build(reply, checks):
-    """Group plain V3 passes for this ROM. Preserve every image, warning and failure in full."""
+    """Group plain HermRetro Engine passes for this ROM. Preserve every image, warning and failure in full."""
     rom = reply.get("rom")
     digest = checks.get("romSha256")
     if (
@@ -227,7 +227,7 @@ def studio_script(data, seen):
     output = data.get("output")
     if not isinstance(output, str):
         return data
-    key = ("v2-script", "scenes")
+    key = ("runtime-script", "scenes")
     known = seen.get(key, set())
     lines = output.splitlines(keepends=True)
     progress = {line for line in lines if _SCENE.fullmatch(line.rstrip("\r\n"))}

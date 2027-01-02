@@ -6,21 +6,21 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from backend.hermes import scope, v3_requests
+from backend.hermes import scope, runtime_requests
 from backend.library import Access
 from backend.system import engines
 
 
 class ControllerCalls(unittest.TestCase):
     def setUp(self):
-        self.access = Access(engines.HERMRETRO_V3, Path("/games/one"))
+        self.access = Access(engines.HERMRETRO, Path("/games/one"))
         self.actions = {"inputs": "a:2 -:57", "includeImages": False, "debug": {"variableNames": ["g_state"]}}
         self.step = {"name": "chromatic_emulator_step", "arguments": self.actions}
         self.text = json.dumps([self.step])
 
     def normalize(self, args, access=None):
         with patch.object(scope, "current", return_value=access or self.access):
-            return v3_requests.request("tool_call", args, "chat", None)
+            return runtime_requests.request("tool_call", args, "chat", None)
 
     def test_one_request_before_authorization_without_mutating_or_redispatching(self):
         for text in (self.text, " " + self.text + " } ", self.text + "}"):
@@ -37,10 +37,10 @@ class ControllerCalls(unittest.TestCase):
         request = {"calls": self.text + "}"}
         for access in (
             Access(),
-            Access(engines.HERMRETRO_V3),
+            Access(engines.HERMRETRO),
             replace(self.access, child=True),
-            replace(self.access, engine=engines.HERMRETRO_V2),
-            replace(self.access, engine=engines.MODRETRO),
+            replace(self.access, engine=engines.ORIGINAL),
+            replace(self.access, engine=engines.ORIGINAL),
         ):
             self.assertIs(self.normalize(request, access), request)
         with patch.object(scope, "permitted", return_value=False):

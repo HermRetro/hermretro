@@ -1,8 +1,8 @@
-"""Bridge the host's early required-field probe and V3 request middleware.
+"""Bridge the host's early required-field probe and HermRetro Engine request middleware.
 
 Hermes probes a deferred target before the conversation is known. The probe can
 accept an alternative spelling. The final SDK model still requires canonical
-fields, and only a V3 conversation can translate the alternatives.
+fields, and only a HermRetro Engine conversation can translate the alternatives.
 """
 
 from copy import deepcopy

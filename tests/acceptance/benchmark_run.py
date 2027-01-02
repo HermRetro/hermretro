@@ -83,7 +83,7 @@ def started(custom_games: bool, session: str, plays, request: str) -> tuple[str,
     """A batch of one run, started as the page starts it with Custom games ``custom_games``."""
     gateway = RunChat(session, plays)
     ctx = SimpleNamespace(profile_name="hermretro")
-    selected = rpcs.flags.Selection(("benchmark",), "gbdk" if custom_games else "gbstudio")
+    selected = rpcs.flags.Selection(("benchmark",), engines.HERMRETRO if custom_games else engines.ORIGINAL)
     with (
         mock.patch.dict(os.environ),
         mock.patch.object(rpcs.flags, "read", return_value=selected),
@@ -135,7 +135,7 @@ def made_and_built(suite, runtime: Path, text: str, game: Path) -> None:
         "template c and the C skill, GB Studio's creator is refused, the C template makes its game in the run's "
         "folder, and the broker selects that game for the chat by its gbdk.json and builds its one ROM",
         named
-        and "hermretro:from-scratch" in text
+        and "hermretro:engine-authoring" in text
         and "chromatic_project_create_blank" not in text
         and other == "MADE_IN_C"
         and not (created.get("result") or {}).get("isError")
@@ -181,9 +181,9 @@ def kept_as_c(suite, batch: str, folder: str, game: Path) -> None:
         "The batch recorded its kind; the run's result names its C game, its ROM and its kind; the page offers and "
         "plays it, and keeps it as a C game (kind gbdk, format 2)",
         batches.record(batch).get("kind") == "gbdk"
-        and result["kind"] == "gbdk"
+        and result["kind"] == engines.HERMRETRO
         and result["game"]["rom"] == str(game / "build" / "game.gbc")
-        and run["result"]["kind"] == "gbdk"
+        and run["result"]["kind"] == engines.HERMRETRO
         and run["game"]["playable"] is True
         and played["romSha256"] == hashlib.sha256(rom).hexdigest()
         and bool(kept)
@@ -217,16 +217,15 @@ def gb_studio_run(suite, batch: str, folder: str, text: str, seen: dict) -> None
         == PROMPT
         + "\n\n"
         + ON_ITS_OWN
-        + f" Create its project with {engines.of(engines.MODRETRO).new_project}. "
-        + rules("gbstudio")
-        and "custom C scene" in text
-        and 'chromatic_project_create with template "c"' in text
+        + f" Create its project with {engines.of(engines.ORIGINAL).new_project}. "
+        + rules(engines.ORIGINAL)
+        and "sourcePath" in text
         and not (seen.get("created", {}).get("result") or {}).get("isError")
         and len(projects) == 1
         and not (game / "gbdk.json").exists()
         and seen.get("selected") == str(projects[0])
         and batches.record(batch).get("kind") == "gbstudio"
-        and result["kind"] == "gbstudio",
+        and result["kind"] == engines.ORIGINAL,
         created=structured(seen.get("created") or {}).get("error") or (seen.get("created") or {}).get("denied"),
         selected=seen.get("selected"),
         kind=result.get("kind"),

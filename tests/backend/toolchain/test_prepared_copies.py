@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.engine_fixture import ENGINE
 from backend.broker.lane import LaneManager
 from backend.toolchain import cli_cache, copy_lease, prepared_copies, provision
 from backend.system import engine_check, engine_tree, node_discovery, paths
@@ -273,7 +274,7 @@ class TheRealBuild(Refresh):
 
     def setUp(self):
         super().setUp()
-        self.original = paths.ENGINE_ROOT
+        self.original = ENGINE
         bundled = self.base / "bundled"
         files = {
             "package.json": '{"name": "hermretro-engine"}',
@@ -354,11 +355,10 @@ class TheRealBuild(Refresh):
         (paths.ENGINE_ROOT / "dist" / "server.js").write_text("rebuilt")
         self.assertFalse(prepared_copies.select_engine("/usr/bin/node")["check"]["verified"])
         self.assertFalse(paths.PREPARED_ENGINE.exists())
-        with self.assertRaises(provision.ProvisionError) as raised:  # what is wrong is the manifest, not this process
-            provision._prepare(TARGET, PINS, EXE, NOTICE)
-        self.assertEqual(raised.exception.code, "ENGINE_NOT_VERIFIED")
-        self.assertIn("changed dist/server.js", str(raised.exception))
-        self.assertEqual(cli_cache._NOT_REUSABLE, set())
+        # A separate hardware install does not depend on a working game engine.
+        provision._prepare(TARGET, PINS, EXE, NOTICE)
+        self.assertTrue(provision.verified_cli(TARGET, PINS))
+        self.assertFalse(paths.PREPARED_ENGINE.exists())
 
     def test_a_script_that_lost_its_execute_bit_publishes_nothing(self):
         self.earlier_copy("1.0.33")

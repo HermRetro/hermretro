@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 
-import { mountAudioControl } from '../../../engine/src/web-annotations/audio.js'
+import { mountAudioControl } from '../../../player/gb/annotations/audio.js'
 import { installPlaybackHold } from '../../../page/frame/playback.js'
 import { withoutToken } from '../../../page/frame/post.js'
 

@@ -46,7 +46,7 @@ ENGINE_ONLY = frozenset({"emulator_smoke"})
 
 @lru_cache(maxsize=1)
 def pinned_tools() -> tuple[dict, ...]:
-    return tuple(engine_check.bundled_tools())
+    return tuple(engine_check.engine_tools())
 
 
 def agent_tools() -> tuple[dict, ...]:
@@ -95,14 +95,14 @@ def hermes_schema(tool: dict) -> dict:
         parameters["properties"]["foundation"] = {
             "type": "string",
             "enum": ["runtime", "bare"],
-            "description": "V2 only. runtime gives an empty game() and replaceable art. bare gives only GBDK main(). Omit for the example.",
+            "description": "HermRetro Engine only. Use runtime for game rules and plugins or bare for a custom GBDK loop.",
         }
     if tool["name"] == "emulator_run":
-        # V2-only broker argument. Registered before a chat has selected an engine.
+        # HermRetro Engine broker argument. Registered before a chat has selected an engine.
         parameters["properties"]["verify"] = {
             "type": "string",
             "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$",
-            "description": "With romPath alone, record a passing V2 check or file route ending in expect.variables from boot. Returns finishRun on success.",
+            "description": "With romPath alone, record a passing HermRetro Engine check or file route ending in expect.variables from boot. Returns finishRun on success.",
         }
     if tool["name"] == "emulator_step":
         parameters["properties"].update(
@@ -120,7 +120,7 @@ def hermes_schema(tool: dict) -> dict:
     if tool["name"] == "rom_build":
         parameters["properties"]["convert"] = {
             "type": "boolean",
-            "description": "V3 only. Run assets/art/make.py offline and publish before this build. Only with detail, timeoutMs, replayChecks or pocket.",
+            "description": "HermRetro Engine only. Run assets/art/make.py offline and publish before this build. Only with detail, timeoutMs, replayChecks or pocket.",
         }
         parameters["properties"]["replayChecks"] = {
             "type": "boolean",

@@ -4,7 +4,7 @@ import ast
 import json
 import shutil
 
-from backend.system import paths
+from tests.engine_fixture import ENGINE
 from tests.backend.library.plugin_fixture import ComponentCase
 
 
@@ -30,7 +30,7 @@ class MeterStarter(ComponentCase):
         self.assertIn(plugin["replay"], added["example"])
 
     def test_returned_game_converts_both_routes_against_its_own_plugin_state(self):
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", self.one, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", self.one, dirs_exist_ok=True)
         make = self.one / "assets/art/make.py"
         before = make.read_bytes()
         added = self.call("add", names=["new:meter:local.energy"])

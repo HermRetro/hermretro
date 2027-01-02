@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 from types import SimpleNamespace
 import unittest
+from tests.engine_fixture import ENGINE
 from unittest.mock import patch
 
 from backend.game import portable_build
@@ -24,6 +25,7 @@ from tests.support import isolated_home, make_rom
 class EngineManagement(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        self.enterContext(patch.object(paths, "ENGINE_ROOT", ENGINE))
         self.rpc = engine_rpcs.rpc_engines(SimpleNamespace(profile_name="hermretro"))
         self.source = shutil.copytree(paths.PLUGIN_ROOT / "sdk/templates/arcade", self.home.base / "sdk")
         official_engines.choose([])
@@ -129,7 +131,7 @@ class EngineManagement(unittest.TestCase):
         before = engine_access(games, profile, ["chat"])
         self.assertEqual(before.release.sha256, engine["sha256"])
         self.request("remove", sha256=engine["sha256"])
-        self.request("select", ids=[engine_api.V3.id])
+        self.request("select", ids=[engine_api.HERMRETRO.id])
         self.assertTrue(engine_access(games, profile, ["chat"]).unavailable)
         self.install()
         self.assertEqual(engine_access(games, profile, ["chat"]).release, before.release)
@@ -292,10 +294,10 @@ class EngineManagement(unittest.TestCase):
 
     def test_original_can_repair_tools_with_an_unusable_unselected_v3(self):
         original = engine_api.ORIGINAL.id
-        with patch.object(paths, "EXTERNAL_ENGINE", True), patch.object(engine_check, "verify_engine") as verify:
+        with patch.object(engine_check, "verify_engine") as verify:
             verify.return_value = {"verified": False}
             self.assertTrue(official_engines.upstream_tools([original]))
-            self.assertFalse(official_engines.upstream_tools([original, engine_api.V3.id]))
+            self.assertFalse(official_engines.upstream_tools([original, engine_api.HERMRETRO.id]))
             verify.return_value = {"verified": True}
             self.assertFalse(official_engines.upstream_tools([original]))
 
@@ -317,7 +319,7 @@ class EngineManagement(unittest.TestCase):
         self.assertTrue(engine_rpcs.engine_catalog.play_only(saved))
         with patch.object(first_run_store, "tool_identity", side_effect=AssertionError("checked disabled tools")):
             self.assertFalse(first_run_store.needs_repair(saved))
-        self.request("select", ids=[engine_api.V3.id])
+        self.request("select", ids=[engine_api.HERMRETRO.id])
         restored = first_run_store.read()
         self.assertFalse(engine_rpcs.engine_catalog.play_only(restored))
         self.assertTrue(restored["completed"])
@@ -338,7 +340,7 @@ class EngineManagement(unittest.TestCase):
         with first_run_store.locked():
             first_run_store.save(record)
         before = first_run_store.read()
-        ids = [engine_api.V3.id]
+        ids = [engine_api.HERMRETRO.id]
         with patch("backend.system.node_discovery.find_node", return_value={"ok": False}):
             self.assertFalse(self.rpc({"action": "select", "ids": ids})["ok"])
         with patch(
@@ -354,7 +356,7 @@ class EngineManagement(unittest.TestCase):
         self.assertEqual(official_engines.selected(), ids)
 
     def test_official_defaults_are_exact_and_independent_of_legacy_flags(self):
-        v3 = engine_api.V3
+        v3 = engine_api.HERMRETRO
         self.assertTrue(self.request("select", ids=[v3.id])["selected"])
         row = engines.choices("gbstudio")[0]
         self.assertEqual(row["pin"], v3.pin())

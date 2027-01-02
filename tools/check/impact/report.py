@@ -16,16 +16,14 @@ class Plan:
     parts: list[str]
     # None means whole suite, [] means the suite was not requested.
     modules: list[str] | None = None
-    engine: list[str] | None = None
     page: list[str] | None = None
 
     def coverage(self, root=ROOT):
         totals = {
             "unit": len(unit_home.test_modules(root)),
-            "engine": len(list(root.glob("tests/engine/**/*.test.mjs"))),
             "page": len(list(root.glob("tests/page/**/*test*.mjs"))),
         }
-        suites = {"unit": self.modules, "engine": self.engine, "page": self.page}
+        suites = {"unit": self.modules, "page": self.page}
         return {
             name: {"selected": total if suites[name] is None else len(suites[name]), "total": total}
             for name, total in totals.items()

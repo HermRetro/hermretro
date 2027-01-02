@@ -77,7 +77,7 @@ class Broker:
     def __init__(self, state_dir: Path, node: str):
         self.state_dir = state_dir
         self.node = node
-        pinned = engine_check.bundled_tools()
+        pinned = engine_check.engine_tools()
         self.pinned_hash = canonical_hash(pinned)
         self.tools = {t["name"]: t for t in pinned}
         self.read_only = {n for n, t in self.tools.items() if t.get("annotations", {}).get("readOnlyHint")}

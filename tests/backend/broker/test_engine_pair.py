@@ -12,7 +12,7 @@ from backend.system import engine_api, engines, flags, paths, modretro
 from tests.backend.broker.test_new_game_kind import BrokerCase
 
 ORIGINAL = engines.ORIGINAL
-V3 = engines.HERMRETRO_V3
+V3 = engines.HERMRETRO
 
 
 class Pair(BrokerCase):
@@ -35,7 +35,7 @@ class Pair(BrokerCase):
             self.roots[chat] = root = paths.games_dir(create=True) / chat
             self.agent(chat, "project_create", name="Game", template=template, destinationPath=str(root), select=True)
             self.assertEqual(self.binding(chat)["engineRelease"], pin)
-        self.selection.return_value = flags.Selection(engine=engines.SCRATCH)
+        self.selection.return_value = flags.Selection(engine=engines.HERMRETRO)
 
     def agent(self, chat, tool, **args):
         return self.broker.call(
@@ -44,7 +44,7 @@ class Pair(BrokerCase):
                 "tool": tool,
                 "arguments": args,
                 "origin": {"studio": True},
-                "engine": engines.SCRATCH,
+                "engine": engines.HERMRETRO,
                 "_meta": {"hermretro/runtime": 2},
             }
         )
@@ -121,13 +121,13 @@ class Pair(BrokerCase):
                 self.agent(chat, "project_select", projectPath=str(self.roots[other]))
         text = workflow.context("game", self.binding(ORIGINAL), self.profile)
         self.assertIn("sourcePath", text)
-        self.assertNotIn("engine-v3", text)
+        self.assertNotIn("engine-authoring", text)
 
     def test_unknown_release_fails_closed_even_on_a_cold_page_open(self):
         registry = host.registry()
         with registry.locked():
             data = registry.load()
-            data["games"][self.binding(ORIGINAL)["id"]]["engineRelease"] = engine_api.V3.pin()
+            data["games"][self.binding(ORIGINAL)["id"]]["engineRelease"] = engine_api.HERMRETRO.pin()
             registry.save(data)
         self.broker.lanes.by_owner.clear()
         access = scope.current(ORIGINAL)
@@ -141,9 +141,9 @@ class Pair(BrokerCase):
         self.assertEqual(len(self.engines), 2)
         self.assertEqual(self.agent(V3, "project_inspect")["engine"], V3)
 
-    def test_an_existing_game_refuses_a_different_engine_even_when_its_format_matches(self):
+    def test_an_existing_game_refuses_a_different_engine(self):
         registry = host.registry()
-        registry.build_start("legacy", self.profile, kind=lambda: engines.MODRETRO)
+        registry.build_start("legacy", self.profile, kind=lambda: engines.HERMRETRO)
         with self.assertRaises(library.BindingError):
             registry.bind(self.binding(ORIGINAL)["id"], "legacy", self.profile, replace=ORIGINAL)
         self.assertEqual(self.binding(ORIGINAL)["engineRelease"], engine_api.ORIGINAL.pin())

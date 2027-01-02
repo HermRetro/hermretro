@@ -3,14 +3,14 @@
 import json
 import shutil
 
-from backend.system import paths
+from tests.engine_fixture import ENGINE
 from tests.backend.library.plugin_fixture import ComponentCase
 
 
 class PluginUpgrades(ComponentCase):
     def setUp(self):
         super().setUp()
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", self.one, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", self.one, dirs_exist_ok=True)
         self.make = self.one / "assets/art/make.py"
         self.manifest = self.one / "assets/plugins/local.wind/plugin.json"
         self.published = self.two / "assets/plugins/local.wind/plugin.json"

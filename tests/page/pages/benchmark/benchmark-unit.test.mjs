@@ -118,18 +118,18 @@ const { trialGroups, trialColumn } = await import('#pages/benchmark/batches/tria
 const { modelRows } = await import('#pages/benchmark/batches/compare-view.js')
 
 test('engine trials pool only identical settings and keep ordinary batches separate', () => {
-  const run = { provider: 'a', model: 'b', condition: 'gbdk', state: 'failed' }
+  const run = { provider: 'a', model: 'b', condition: 'hermretro_engine', state: 'failed' }
   const batch = { trial: true, prompt: { text: 'A' }, effort: 'high', turns: 200, runs: [run] }
   const batches = [batch, { ...batch, prompt: { name: 'Same words', text: 'A' } },
     { ...batch, prompt: { text: 'B' } }, { ...batch, effort: 'low' }, { ...batch, turns: 201 },
-    { ...batch, runs: [{ ...run, provider: 'c' }, { ...run, model: 'd' }, { ...run, condition: 'hermretro_no_components' }] },
+    { ...batch, runs: [{ ...run, provider: 'c' }, { ...run, model: 'd' }, { ...run, condition: 'original_modretro' }] },
     { ...batch, trial: false }]
   const groups = trialGroups(batches)
 
   assert.equal(groups.length, 6)
-  assert.equal(groups[0].columns.get('gbdk').length, 2)
-  assert.equal(groups[0].columns.get('hermretro_no_components').length, 1)
-  assert.equal(groups[0].columns.get('hermretro').length, 0)
+  assert.equal(groups[0].columns.get('hermretro_engine').length, 2)
+  assert.equal(groups[0].columns.get('original_modretro').length, 1)
+  assert.equal(groups[0].columns.size, 2)
   assert.equal(modelRows(batches)[0].runs, 1)
 })
 

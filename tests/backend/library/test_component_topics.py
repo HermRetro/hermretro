@@ -143,7 +143,7 @@ class ComponentTopics(ComponentCase):
             with self.subTest(topic=tip.topic, method=tip.method):
                 self.assertTrue(tip.supported(guidance))
                 if tip.page:
-                    path = paths.PLUGIN_ROOT / "skills/engine-v3/references" / (tip.page + ".md")
+                    path = paths.PLUGIN_ROOT / "skills/engine-authoring/references" / (tip.page + ".md")
                     self.assertTrue(path.is_file(), path)
                 for cue in tip.cues:
                     local = tip.topic if tip in topics.ACTIONS else None

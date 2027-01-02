@@ -1,6 +1,6 @@
 # Build a HermRetro engine or player
 
-The experimental local SDK lives in a HermRetro fork. A package can supply authoring operations, a player, or both. An engine can target a new platform without adding a branch to the studio. It must be able to build its output inside the worker sandbox. To play it, include or reference a compatible player.
+The local SDK v1 lives in a HermRetro fork. A package can supply authoring operations, a player, or both. An engine can target a new platform without adding a branch to the studio. It must be able to build its output inside the worker sandbox. To play it, include or reference a compatible player.
 
 ## Try the starter
 
@@ -16,6 +16,8 @@ python tools/dev engine package star-catcher
 The editable copy lives in `engines/star-catcher/`. The last command writes `engines/star-catcher.hre`. Both stay out of Git by default. Use `create NAME --workspace PATH` to work elsewhere and pass the full folder path to later commands. Choose a new `package --output PATH` to avoid overwriting a previous release.
 
 A bare name like `star-catcher` resolves to the starter under `engines/` first. Use an absolute path for other folders. You can run `test` repeatedly while editing the same version. Installation and packaging still require a new version if the installed content changed.
+
+Test an update with `python tools/dev engine test first.hre --upgrade second.hre --browser`. Use two versions of the same engine. The test creates a game under each version, reopens the first game in a fresh broker, checks its identity and release pin, and builds and plays it again. Both archives stay in the temporary test workspace.
 
 The test starts a broker in a temporary workspace and calls create, inspect, the first edit if present and build. It uses sample inputs of `"Trial"`, `2` and `true`. Keep these valid for the smoke test. On a Linux desktop use `python tools/dev bounded -- python tools/dev engine test star-catcher`. Add `--browser` for actual frame, pause and restart checks with Playwright and Chromium from a local Hermes Desktop checkout. Set `HERMES_SOURCE` if that checkout lives outside `~/.hermes/hermes-agent`.
 
@@ -86,6 +88,12 @@ An operation exports `function name(data, inputs)` or its async equivalent. All 
 - `build` writes files directly under the data directory. Return `{ output: "game.level" }` or an ordered `outputs` array of file names. The host verifies each file and records its digest and player.
 - Optional `play` and `step` operations run in the authoring worker on a verified build. Desktop playback uses the separate player.
 
-Export `createPlayer(gameBytes, wasmBytes)` from the player. It receives a Uint8Array and either a Uint8Array or null. Return an object with `step(buttons)` producing one full RGBA Uint8ClampedArray in row order. Both calls may be async. Buttons are held names from `up down left right a b start select`. The worker has no DOM or Desktop bridge. Use a canvas up to 1024 by 1024 at 1–120 frames per second. Audio, persistent saves, native compilers and custom device access are outside this API.
+Export `createPlayer(gameBytes, wasmBytes, saveBytes)` from the player. It receives a Uint8Array for the game and a Uint8Array or null for each optional input. Return an object with `step(buttons)` producing one full RGBA Uint8ClampedArray in row order. Both calls may be async. Buttons are held names from `up down left right a b start select`. The worker has no DOM or Desktop bridge. Use a canvas up to 1024 by 1024 at 1–120 frames per second. Native compilers and custom device access are outside this API.
+
+Optional fields in `player.json` extend this interface. You can keep returning pixels alone, or return an object with `pixels` and any enabled output below.
+
+- `"controls": {"jump": ["Space", "z"], "move": ["ArrowRight"]}` replaces the default bindings. Use up to 16 lowercase button names and one to four unique aliases each. Letters, digits, arrows, Enter and Space are supported.
+- `"audio": true` enables an optional `audio` field containing mono Float32Array samples at 24 kHz. Send at most `ceil(24000 / fps)` samples per frame. Playback begins muted.
+- `"saveBytes": 128` reserves one slot of exactly 128 bytes, up to 65536. Return a `save` Uint8Array of the declared length when progress changes. On the next launch the third argument holds the last stored bytes, or null. The studio scopes storage to the game and exact player release. Treat missing data as a new game.
 
 Package files must be regular, unlinked files. Each component has up to 512 files. Combined contents are limited to 20 MiB and the encoded archive to 32 MiB. Keep tests, credentials, dependency caches and source assets outside the runtime folders. The [shared validator](../backend/system/extensions/manifests.py) and [package reader](../backend/system/extensions/packages.py) define the supported fields and limits.

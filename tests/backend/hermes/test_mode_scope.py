@@ -22,6 +22,9 @@ SCENE = "chromatic_scene_create"
 class ModeScope(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         self.enterContext(patch.object(host, "profile_identity", return_value="studio"))
         self.registry = host.registry()
         self.build = build_rpcs.rpc_build(None)
@@ -36,7 +39,7 @@ class ModeScope(unittest.TestCase):
     def check_catalog(self, chat, engine):
         names = [REVIEW, "chromatic_plan_progress", "chromatic_plan_ask", COMPONENT, SCENE, "chromatic_graphics_to_c"]
         expected = {SCENE} if engines.of(engine).format == "gbstudio" else {"chromatic_graphics_to_c"}
-        if engine in (engines.HERMRETRO, engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+        if engine in (engines.HERMRETRO, engines.HERMRETRO, engines.HERMRETRO):
             expected.add(COMPONENT)
         system = "\n".join([PLAN, *dict.fromkeys(f"hermretro:{e.guide}" for e in engines.ENGINES.values())])
         raw = {"system": system, "tools": [{"name": name} for name in names]}
@@ -85,13 +88,13 @@ class ModeScope(unittest.TestCase):
 
     def test_v2_plays_the_brief_across_modes_and_shared_guides(self):
         for mode in (modes.BUILD, modes.UNATTENDED):
-            engine = engines.HERMRETRO_V2
+            engine = engines.HERMRETRO
             for skill, page, expected in (
-                ("game-design", "SKILL.md", "Design from the request"),
-                ("game-delivery", "SKILL.md", "planned or requested continuous run"),
-                ("rom-debugging", "SKILL.md", "agreed traversal"),
-                ("rom-debugging", "references/finish.md", "observation over time"),
-                ("rom-debugging", "references/quality.md", "world should evolve by itself"),
+                ("game-design", "SKILL.md", "Decide what the player notices"),
+                ("game-delivery", "SKILL.md", "Deliver the tested ROM"),
+                ("rom-debugging", "SKILL.md", "Verify the final ROM"),
+                ("rom-debugging", "references/finish.md", "Verify the final ROM"),
+                ("rom-debugging", "references/quality.md", "Check the experience on the final ROM"),
             ):
                 text = (paths.PLUGIN_ROOT / "skills" / skill / page).read_text()
                 args = {"name": f"hermretro:{skill}", "file_path": page}
@@ -104,7 +107,7 @@ class ModeScope(unittest.TestCase):
             self.assertNotIn("levels played separately", schema["description"])
 
     def test_v2_planning_describes_checks_without_assuming_a_genre(self):
-        engine = engines.HERMRETRO_V2
+        engine = engines.HERMRETRO
         for page in ("references/documents.md", "templates/TEST-PLAN.md"):
             args = {"name": PLAN, "file_path": page}
             text = (paths.PLUGIN_ROOT / "skills/game-planning" / page).read_text()
@@ -128,7 +131,7 @@ class ModeScope(unittest.TestCase):
         ]
         text = "\n".join(rows)
         tool = {"type": "function", "function": {"name": "tool_search", "description": text, "parameters": {}}}
-        for engine in (engines.MODRETRO, engines.MODRETRO_C):
+        for engine in (engines.ORIGINAL, engines.ORIGINAL_C):
             for mode in (modes.BUILD, modes.UNATTENDED):
                 policy = Access(engine, mode=mode)
                 with self.subTest(engine=engine, mode=mode), patch.object(scope, "current", return_value=policy):
@@ -137,7 +140,7 @@ class ModeScope(unittest.TestCase):
                         self.assertNotIn(hidden, shown)
                     self.assertIn("- chromatic_emulator_step: ", shown)
                     self.assertIn("chromatic_rom_build", shown)
-                    self.assertEqual(SCENE in shown, engine == engines.MODRETRO)
+                    self.assertEqual(SCENE in shown, engine == engines.ORIGINAL)
                     self.assertEqual("chromatic_playtest" in shown, mode != modes.BUILD)
         self.assertEqual(tool["function"]["description"], text)
 
@@ -148,7 +151,7 @@ class ModeScope(unittest.TestCase):
 
         wanted = {"names": [SCENE, "chromatic_graphics_to_c"]}
         for mode in (modes.BUILD, modes.UNATTENDED):
-            policy = Access(engines.MODRETRO, mode=mode)
+            policy = Access(engines.ORIGINAL, mode=mode)
             with self.subTest(mode=mode), patch.object(scope, "current", return_value=policy):
                 sent = catalog.describe_request(wanted, "chat", None, {})
                 self.assertEqual(sent, {"names": [SCENE]})
@@ -176,7 +179,7 @@ class ModeScope(unittest.TestCase):
             "input": [{"type": "function_call_output", "output": nested}],
         }
         for mode in (modes.BUILD, modes.UNATTENDED):
-            policy = Access(engines.MODRETRO, mode=mode)
+            policy = Access(engines.ORIGINAL, mode=mode)
             with self.subTest(mode=mode), patch.object(scope, "current", return_value=policy):
                 shown = catalog.request(payload)["request"]
                 own = shown["tools"][0]["parameters"]
@@ -200,7 +203,7 @@ class ModeScope(unittest.TestCase):
         self.assertEqual(block["content"][0]["text"], nested)
 
     def test_modretro_validation_cannot_recommend_a_hidden_field_or_tool(self):
-        policy = Access(engines.MODRETRO_C, mode=modes.BUILD)
+        policy = Access(engines.ORIGINAL_C, mode=modes.BUILD)
         with patch.object(scope, "current", return_value=policy):
 
             def answer(name):
@@ -220,14 +223,14 @@ class ModeScope(unittest.TestCase):
         tools = [contracts.hermes_schema(item) for item in contracts.pinned_tools() if item["name"] in names]
         tools.append({"name": "chromatic_project_script", "description": "Run a helper."})
         original = json.dumps(tools)
-        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3, engines.HERMRETRO, engines.SCRATCH):
+        for engine in (engines.HERMRETRO, engines.HERMRETRO, engines.HERMRETRO, engines.HERMRETRO):
             chat = self.start(engine)
             scoped = catalog.request({"tools": tools}, session_id=chat)["request"]["tools"]
             helper = next((item for item in scoped if item["name"] == "chromatic_project_script"), {})
-            self.assertEqual('"view":"screen"' in helper.get("description", ""), engine == engines.HERMRETRO_V3)
+            self.assertEqual('"view":"screen"' in helper.get("description", ""), engine == engines.HERMRETRO)
             for hint in ("assets/art/make.py", "actors[2].state", "inspect and screens"):
                 self.assertEqual(
-                    hint in json.dumps(scoped), engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3), (engine, hint)
+                    hint in json.dumps(scoped), engine in (engines.HERMRETRO, engines.HERMRETRO), (engine, hint)
                 )
             self.assertEqual(json.dumps(tools), original)
 
@@ -235,6 +238,7 @@ class ModeScope(unittest.TestCase):
         chat = self.start(engines.HERMRETRO)
         data = self.registry.load()
         del data["pending"][chat]["engine"]
+        del data["pending"][chat]["engineRelease"]
         self.registry.save(data)
         self.assertIsNone(scope.current(chat).engine)
         self.assertIn("Stop authoring", workflow.context("pending", data["pending"][chat], "studio"))
@@ -256,7 +260,7 @@ class ModeScope(unittest.TestCase):
             self.assertIsNotNone(scope.authorize(COMPONENT, {}, chat, None))
 
     def test_nested_helpers_inherit_mode_without_approval_authority(self):
-        chat = self.start(engines.SCRATCH)
+        chat = self.start(engines.HERMRETRO)
         for parent, child in ((chat, "helper"), ("helper", "nested")):
             host.on_subagent_start(child, parent)
             self.addCleanup(host.on_subagent_stop, child)
@@ -264,7 +268,7 @@ class ModeScope(unittest.TestCase):
         for child in ("helper", "nested", "continued"):
             context = hooks.make_chat_context(None)(session_id=child)["context"]
             self.assertIn("Mode: Build It", context)
-            self.assertIn("From Scratch", context)
+            self.assertIn("HermRetro Engine", context)
             self.assertIsNotNone(scope.authorize("tool_describe", {"names": [REVIEW]}, child, None))
             self.assertIsNotNone(scope.authorize(COMPONENT, {}, child, None))
             self.assertIsNotNone(scope.authorize(SCENE, {}, child, None))

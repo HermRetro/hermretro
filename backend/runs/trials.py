@@ -8,8 +8,7 @@ from ..system import engines
 from . import store
 
 VERSION = 2
-CONTROL = "hermretro_no_components"
-CONDITIONS = (engines.MODRETRO, engines.HERMRETRO, engines.SCRATCH, CONTROL)
+CONDITIONS = (engines.ORIGINAL, engines.HERMRETRO)
 
 
 def slot(place, pair):
@@ -21,13 +20,12 @@ def slot(place, pair):
 def plan(request, models, engine, compare):
     if not compare:
         return {**engines.snapshot(engine), "runs": [slot(i, pair) for i, pair in enumerate(models, 1)]}
-    # Vary who goes first without changing a retry. Keep a model's four chats together.
+    # Vary who goes first without changing a retry. Keep a model's two chats together.
     runs = []
     for index, pair in enumerate(models):
         offset = (int(request[-1], 16) + index) % len(CONDITIONS)
         for condition in CONDITIONS[offset:] + CONDITIONS[:offset]:
-            workflow = engines.HERMRETRO if condition == CONTROL else condition
-            runs.append({**slot(len(runs) + 1, pair), **engines.snapshot(workflow), "condition": condition})
+            runs.append({**slot(len(runs) + 1, pair), **engines.snapshot(condition), "condition": condition})
     return {"version": VERSION, "trial": True, "models": models, "runs": runs}
 
 
@@ -58,3 +56,10 @@ def validate(body):
             or any(actual.get(k) != v for k, v in required.items())
         ):
             raise store.unavailable()
+
+
+def validated(body) -> dict:
+    if not store.versioned(body, VERSION) or not isinstance(body.get("runs"), list):
+        raise store.unavailable()
+    validate(body)
+    return body

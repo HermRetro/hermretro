@@ -8,9 +8,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tests.engine_fixture import ENGINE
 from backend.library import script_diagnostics
 from backend.library.gateway import project_script
-from backend.system import paths, script_runner
+from backend.system import script_runner
 
 from .plugin_fixture import ComponentCase
 
@@ -30,12 +31,12 @@ class HelperErrors(unittest.TestCase):
             ("ValueError: Missing assets/plugins/cursor/plugin.json.", "component_search"),
         ):
             with self.subTest(trace=trace):
-                self.assertIn(tip, script_diagnostics.failure_hint(1, trace, v3=True))
-                self.assertIsNone(script_diagnostics.failure_hint(1, trace, v3=False))
+                self.assertIn(tip, script_diagnostics.failure_hint(1, trace, composed=True))
+                self.assertIsNone(script_diagnostics.failure_hint(1, trace, composed=False))
 
     def test_unrelated_failures_do_not_diagnose_pixels_or_fonts(self):
         for trace in ("KeyError: '+'", "TypeError: list indices must be integers", "assert len(rooms) <= 256"):
-            self.assertIsNone(script_diagnostics.failure_hint(1, trace, v3=True))
+            self.assertIsNone(script_diagnostics.failure_hint(1, trace, composed=True))
 
 
 class ScriptPaths(ComponentCase):
@@ -162,7 +163,7 @@ class ScriptDiagnostics(ComponentCase):
     def test_scratch_can_probe_the_installed_game_runtime(self):
         if not importlib.util.find_spec("PIL"):
             self.skipTest("The full V3 converter requires Pillow")
-        source = paths.PLUGIN_ROOT / "engine/examples/v3/assets/art/hermretro"
+        source = ENGINE / "examples/runtime/assets/art/hermretro"
         shutil.copytree(source, self.one / "assets/art/hermretro")
         self.check_imports()
 

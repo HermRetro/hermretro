@@ -26,7 +26,7 @@ class Keep(unittest.TestCase):
     def keep(self, title="Bolt", build=None, origin=None) -> dict:
         folder = os.open(self.source, os.O_RDONLY | os.O_DIRECTORY)
         try:
-            return keep.keep_project(folder, str(self.source), title, build, origin)
+            return keep.keep_project(folder, str(self.source), title, build, origin, engine="original_modretro")
         finally:
             os.close(folder)
 
@@ -173,7 +173,7 @@ class KeepWithoutRecordings(unittest.TestCase):
     def keep(self) -> dict:
         folder = os.open(self.source, os.O_RDONLY | os.O_DIRECTORY)
         try:
-            return keep.keep_project(folder, str(self.source), "Bolt", self.build)
+            return keep.keep_project(folder, str(self.source), "Bolt", self.build, engine="original_modretro")
         finally:
             os.close(folder)
 

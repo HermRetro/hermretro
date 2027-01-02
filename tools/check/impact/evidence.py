@@ -56,8 +56,7 @@ def selection_gaps(root, files, observed):
             if test.endswith(".py"):
                 selected = plan.modules is None or test[:-3].replace("/", ".") in plan.modules
             else:
-                suite = plan.engine if test.startswith("tests/engine/") else plan.page
-                selected = suite is None or test in suite
+                selected = plan.page is None or test in plan.page
             if not selected:
                 gaps.setdefault(source, []).append(test)
     return gaps
@@ -83,4 +82,4 @@ if __name__ == "__main__":
     try:
         main(Path("notes/impact"))
     except (OSError, ValueError, KeyError, TypeError, SyntaxError, subprocess.SubprocessError) as exc:
-        sys.exit(f"{exc}\nFIX: run unit, engine and page with CI_IMPACT_DIR=notes/impact in a Git checkout")
+        sys.exit(f"{exc}\nFIX: run unit and page with CI_IMPACT_DIR=notes/impact in a Git checkout")

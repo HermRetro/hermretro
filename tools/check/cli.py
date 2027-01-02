@@ -8,10 +8,9 @@
     python tools/check.py full           fast checks plus the real-engine acceptance run
     python tools/check.py unit page      only the named checks
     python tools/check.py fix            apply the linters' automatic fixes and the Python formatting, then lint
-    python tools/check.py finish         the same fixes, then rebuild the generated files and the engine's manifest
+    python tools/check.py finish         the same fixes, then rebuild the generated files
 
-Checks: unit (Python unit tests), bundle (generated files match page/), engine (the engine's dist/server.js is what
-its modules build, and the engine's tests in tests/engine/ pass), lint (ESLint over page/: the boundaries between pages and a few correctness rules; ruff over the
+Checks: unit (Python unit tests), bundle (generated files match page/), engine (reviewed release contracts), lint (ESLint over page/: the boundaries between pages and a few correctness rules; ruff over the
 Python: likely bugs, then one formatting for everyone, from .dev/py, made by python tools/py/setup.py), page (page
 tests in jsdom), credentials (plugin credential policy), scan (credentials and
 Hermes's install scanner on exactly what a commit would ship: must be "safe"), acceptance
@@ -47,7 +46,6 @@ from check.lint_tools import (
     RUFF_CHECK,
     RUFF_FORMAT,
     RUFF_SETUP,
-    engine_lint,
     lint_tools_missing,
     page_lint,
     ruff_missing,
@@ -73,9 +71,8 @@ def apply_fixes() -> bool:
     steps = [RUFF_CHECK[:2] + ["--fix", "--quiet", *RUFF_CHECK[2:]], RUFF_FORMAT]
     if node := shutil.which("node"):
         steps.append([*page_lint(node), "--fix"])
-        steps.append([*engine_lint(node), "--fix"])
     else:
-        print("node is not installed: the page lint's fixes and the engine's format were not applied")
+        print("node is not installed: the page lint's fixes were not applied")
     for cmd in steps:
         run(cmd)
     after = tree_digest()
@@ -90,8 +87,6 @@ def fix(args) -> int:
 
 GENERATED = [
     ["node", "tools/bundle/bundle.mjs"],
-    ["node", "tools/engine/bundle.mjs"],
-    [sys.executable, "tools/engine/manifest.py", "write"],
 ]
 
 
@@ -109,7 +104,7 @@ def finish(args) -> int:
             said = tail(done.stdout + done.stderr)
             print(said if "FIX:" in said else f"{said}\nFIX: {shlex.join(cmd)}, and fix what it reports")
             return 1
-    print("rebuilt the generated files and the engine's manifest")
+    print("rebuilt the generated files")
     return 0
 
 

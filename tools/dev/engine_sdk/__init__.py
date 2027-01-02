@@ -1,4 +1,4 @@
-"""Author, verify and install experimental local engine and player packages."""
+"""Author, verify and install local engine and player packages."""
 
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ def register(commands):
             command.add_argument("--output", type=Path)
         if action == "test":
             command.add_argument("--browser", action="store_true")
+            command.add_argument("--upgrade", type=Path, help="test a second release and reopen the first game")
     verbs.add_parser("list")
     for verb in verbs.choices.values():
         verb.add_argument("--home", type=Path, help="HermRetro data directory for local packages")
@@ -50,12 +51,13 @@ def _list(components):
         print(f"{kind}  {name}  {version}  {item.sha}")
 
 
-def _test(package, browser):
+def _test(package, browser, upgrade):
     from .smoke import exercise
 
     # No selected Desktop workspace or live registry is used for a smoke test.
-    with tempfile.TemporaryDirectory(prefix="hermretro-sdk-") as temp:
-        return exercise(package, Path(temp).resolve(), browser=browser)
+    next_package = extensions.Package.decode(_source(upgrade)[1]) if upgrade else None
+    with tempfile.TemporaryDirectory(prefix="hr-", dir="/tmp") as temp:
+        return exercise(package, Path(temp).resolve(), browser=browser, upgrade=next_package)
 
 
 def run(args):
@@ -94,7 +96,7 @@ def run(args):
             safe_io.atomic_write_bytes(destination, package.encode(), replace=False)
             print(destination)
         if args.verb == "test":
-            _test(package, args.browser)
+            _test(package, args.browser, args.upgrade)
         return 0
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         print(f"FIX: {error}")

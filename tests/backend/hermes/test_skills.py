@@ -89,7 +89,7 @@ class SkillsTest(unittest.TestCase):
     def test_v3_common_workflows_stay_short(self):
         # Cover the pages repeatedly requested in maker trials. Bytes also count
         # dense code and links that the entry page's word limit misses.
-        guide = SKILLS / "engine-v3"
+        guide = SKILLS / "engine-authoring"
         for topics, budget in (
             (("art", "controls", "interface", "play"), 7600),
             (("bare", "replay", "verification", "delivery"), 12_800),
@@ -113,8 +113,9 @@ class SkillsTest(unittest.TestCase):
             text = (pages / f"{name}.md").read_text()
             self.assertIn(".gbsproj", text, name)
             self.assertNotIn("gbdk.json", text, name)
-        for guide in ("from-scratch", "c-game-development"):
-            self.assertIn("gbdk.json", (SKILLS / guide / "SKILL.md").read_text())
+        guide = (SKILLS / "engine-authoring/SKILL.md").read_text()
+        self.assertIn("hr_run()", guide)
+        self.assertIn("assets/art/make.py", guide)
         for path in markdown_files():
             text = " ".join(path.read_text().split())
             self.assertNotIn("only template", text, path)
@@ -125,7 +126,7 @@ class SkillsTest(unittest.TestCase):
         build = schemas["chromatic_rom_build"]["description"]
         self.assertIn("omit sourcePath", build)
         self.assertIn("single C file", build)
-        self.assertIn("chromatic_rom_build {}", (SKILLS / "c-game-development/SKILL.md").read_text())
+        self.assertIn('chromatic_rom_build {"convert":true}', (SKILLS / "engine-authoring/SKILL.md").read_text())
 
     def test_no_bare_engine_tool_calls(self):
         names = engine_tools(plugin_tools())
@@ -233,7 +234,14 @@ class SkillsTest(unittest.TestCase):
                 local = SKILLS / engines.of(engine).guide / page
                 self.assertTrue(available(engine, local, "unattended"))
                 pending.append(local)
-        pending.append(SKILLS / "game-development/references/tools/handing-over.md")
+        pending.extend(
+            SKILLS / path
+            for path in (
+                "game-development/references/tools/handing-over.md",
+                "pixel-art/references/c-graphics.md",
+                "rom-debugging/references/c-checks.md",
+            )
+        )
         seen = set()
         while pending:
             page = pending.pop()
@@ -312,14 +320,15 @@ class ToolGuideTest(unittest.TestCase):
         for page in [
             *studio,
             SKILLS / "pixel-art/references/c-graphics.md",
-            SKILLS / "c-game-development/references/components.md",
-            SKILLS / "c-game-development/references/building.md",
-            SKILLS / "c-game-development/references/playing-and-faults.md",
         ]:
             for name, body in re.findall(r"^## `(chromatic_\w+)`$\n(.*?)(?=^#|\Z)", page.read_text(), re.M | re.S):
                 self.assertNotIn(name, found, "duplicate example source")
                 calls = re.findall(rf"^- \*\*Example:\*\* `{name} (.+?)`", body, re.M)
                 found[name] = (page.name, [json.loads(args) for args in calls])
+        for page in sorted((SKILLS / "engine-authoring").rglob("*.md")):
+            for name, example in re.findall(r"`(chromatic_\w+) (\{[^`]*\})`", page.read_text()):
+                if name not in found:
+                    found[name] = (page.name, [json.loads(example)])
         return found
 
     def test_every_tool_has_examples(self):
@@ -359,24 +368,14 @@ class ToolGuideTest(unittest.TestCase):
                             args[field] = "a" * length
                     self.assertIsNone(schema_problem(schema, args, name))
 
-    def test_the_other_engines_link_to_their_own_examples(self):
-        listed = []
-        for skill in ("from-scratch", "c-game-development"):
-            self.assertIn("](../pixel-art/references/c-graphics.md)", (SKILLS / skill / "SKILL.md").read_text())
-        listed.append(("chromatic_graphics_to_c", "c-graphics.md"))
-        guide = (SKILLS / "c-game-development/SKILL.md").read_text()
-        for tool, page in (
-            ("chromatic_c_check", "building.md"),
-            ("chromatic_emulator_input_test", "playing-and-faults.md"),
-            ("chromatic_emulator_trials", "playing-and-faults.md"),
-        ):
-            self.assertIn(f"](references/{page})", guide)
-            self.assertIn(tool, guide)
-            listed.append((tool, page))
-        self.assertIn("](references/components.md)", (SKILLS / "c-game-development/SKILL.md").read_text())
-        listed.extend(
-            (name, "components.md") for name in self.permanent_tools() if name.startswith("chromatic_component_")
-        )
+    def test_hermretro_examples_cover_the_runtime_and_local_plugins(self):
         examples = self.examples()
-        for name, page in listed:
-            self.assertEqual(examples[name][0], page, name)
+        for tool in (
+            "chromatic_component_inspect",
+            "chromatic_component_add",
+            "chromatic_component_validate",
+            "chromatic_component_save",
+            "chromatic_rom_build",
+            "chromatic_graphics_to_c",
+        ):
+            self.assertTrue(examples[tool][1], tool)

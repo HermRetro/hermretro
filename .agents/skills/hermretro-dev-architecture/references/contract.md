@@ -127,7 +127,7 @@ event, so a renamed event goes unheard there. Another feature that announces one
 
 ## Tools and skills
 
-- Tool names: every engine tool `X` in `engine/contract/tools.json` is exposed as `chromatic_X`
+- Tool names: every engine tool `X` in `backend/system/gb-contract/tools.json` is exposed as `chromatic_X`
   (`project_select` → `chromatic_project_select`, `flash` → `chromatic_flash`), but those in
   `contracts.ENGINE_ONLY` (`emulator_smoke`, which only answers that goal checks were removed: a gateway of the
   release that had them, not yet restarted after an update, still calls it). Besides them, the
@@ -226,11 +226,9 @@ Each public pending record has `storedId`, `name` (up to 120 characters or null)
 The `build` [prepare action](build-workflow.md#before-a-build-conversation) waits for an active default plugin install before creating or resuming a session.
 The `build` start reply includes `pending.storedId`, `pending.name`, and the registry's `pending.createdAt` before Desktop sends the first message.
 The pending record captures the default engine for new games as `engine` and the project format as `kind`.
-ModRetro uses GB Studio with optional local extensions. HermRetro, the private V2 and V3 choices and From Scratch use GBDK C.
-The HermRetro choices support editable components. V2 and V3 each have a runtime and bare C foundation.
-V3 supports native game plugins. A project file alone cannot enable runtime tools.
-The broker reads the saved choice and supplies `hermretro/runtime` for creation, build, compile checks and steps.
-The development default applies to new chats. A record without an engine uses its format, defaulting to GB Studio.
+Original ModRetro supports GB Studio and standalone C. HermRetro Engine offers runtime and bare C foundations.
+The broker uses the recorded release, with the appropriate profile and runtime metadata.
+A file format alone cannot authorize a different engine. The default applies only to new conversations.
 Every later turn and the broker read the record. While the
 record is pending, a second start of the same conversation returns it unchanged, without reading the switch.
 A studio chat with no game and no pending record (Hermes's own chat window, a messaging gateway) reads the switch the

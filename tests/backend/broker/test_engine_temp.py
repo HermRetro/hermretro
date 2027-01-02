@@ -1,10 +1,10 @@
 import tempfile
 import unittest
+from tests.engine_fixture import ENGINE
 from pathlib import Path
 from unittest import mock
 
 from backend.broker import engine
-from backend.system import paths
 
 
 class EngineTempLifetime(unittest.TestCase):
@@ -13,7 +13,7 @@ class EngineTempLifetime(unittest.TestCase):
             directory = tempfile.TemporaryDirectory(dir=parent)
             self.addCleanup(directory.cleanup)
             inherited = {"TMPDIR": parent}
-            worker = engine.EngineProcess(paths.ENGINE_ROOT, env=inherited)
+            worker = engine.EngineProcess(ENGINE, env=inherited)
             with (
                 mock.patch.object(engine.host_os, "engine_tempdir", return_value=directory),
                 mock.patch.object(engine.subprocess, "Popen", side_effect=FileNotFoundError("node missing")) as spawn,

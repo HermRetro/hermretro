@@ -13,7 +13,7 @@ function fixture(t, target = 'page') {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
     writeFileSync(path.join(root, file), text)
   }
-  for (const name of ['eslint', 'globals', 'eslint-plugin-react-hooks', 'prettier']) {
+  for (const name of ['eslint', 'globals', 'eslint-plugin-react-hooks']) {
     write('tools/npm/node_modules/' + name + '/package.json', '{}')
     write('tools/npm/node_modules/' + name + '/index.js')
   }
@@ -21,9 +21,8 @@ function fixture(t, target = 'page') {
     'tools/npm/package.json', 'tools/npm/package-lock.json', 'tools/npm/node_modules/.package-lock.json',
     'tools/check/lint-cache.mjs', 'tools/check/lint-runner.mjs', 'tools/bundle/eslint-run.mjs',
     'tools/bundle/lint-page.mjs', 'tools/bundle/lint-rules.mjs', 'tools/bundle/lint-dom-assertions.mjs',
-    'tools/bundle/node-modules.mjs', 'tools/engine/lint.mjs', 'tools/engine/prettier.json',
-    'page/app/index.js', 'page/index.jsx', 'tests/page/a.mjs', 'tests/engine/a.mjs',
-    'engine/src/a.js', 'engine/scripts/a.mjs'
+    'tools/bundle/node-modules.mjs',
+    'page/app/index.js', 'page/index.jsx', 'tests/page/a.mjs',
   ]) write(file, '{}')
 
   let runs = 0
@@ -40,7 +39,7 @@ test('a clean page hit requires the entire input tree, lint rules, tools and env
   assert.deepEqual(await check(), await check())
   assert.equal(runs(), 1)
   for (const file of [
-    'page/app/index.js', 'page/index.jsx', 'page/.new.js', 'tests/page/b.mjs', 'tests/engine/a.mjs',
+    'page/app/index.js', 'page/index.jsx', 'page/.new.js', 'tests/page/b.mjs',
     'tools/bundle/lint-rules.mjs', 'tools/npm/package-lock.json', 'tools/npm/node_modules/.package-lock.json',
     'tools/npm/node_modules/globals/package.json'
   ]) {
@@ -86,18 +85,4 @@ test('a failed, warned, missing, suppressed or concurrently edited page never se
   assert.equal(runs(), reports.length + 2)
   await check()
   assert.equal(runs(), reports.length + 2)
-})
-
-test('engine formatting depends on Prettier, both source trees and the format settings', async t => {
-  const { root, write, check, runs } = fixture(t, 'engine')
-  const result = await check({}, { allowed: ['an exception'] })
-  assert.deepEqual(await check(), result)
-  assert.equal(runs(), 1)
-  for (const file of ['engine/src/a.js', 'engine/scripts/a.mjs', 'tools/engine/prettier.json', 'tools/npm/node_modules/prettier/index.js']) {
-    const before = runs()
-    write(file, 'changed')
-    await check()
-    assert.equal(runs(), before + 1, file)
-  }
-  assert.equal(JSON.parse(readFileSync(path.join(root, '.dev/lint-engine.json'))).files, 4)
 })

@@ -163,6 +163,7 @@ class Protection(ConflictCase):
         self.slot_path = self.slot(self.old)
         self.history = host.data_dir() / "snapshots" / self.key
         self.history.mkdir(parents=True)
+        self.registry.upsert(str(self.old), engine="original_modretro")
         self.registry.bind(self.key, "original", self.profile)
         self.hermes.add(self.profile_home, "original")
         self.library = self.registry.directory

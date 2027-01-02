@@ -24,7 +24,7 @@ if _TOOLS not in sys.path:
 from check.paths import VERSION_LINE, hermes_for
 
 ENGINE = re.compile(
-    r"^(backend/|engine/|player/|tests/integration/|tests/acceptance/|__init__\.py$|plugin\.yaml$|tools/check(\.py$|/)|tools/ci/"
+    r"^(backend/|sdk/|tools/engine/|player/|tests/integration/|tests/acceptance/|__init__\.py$|plugin\.yaml$|tools/check(\.py$|/)|tools/ci/"
     r"|\.github/(workflows|actions)/|profile/)"
 )
 # Each parallel job already checks its IDs against the manifest. Repeat the entire suite when

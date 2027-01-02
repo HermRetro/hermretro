@@ -23,10 +23,9 @@ RUFF_FORMAT = [str(RUFF), "format", "--config", "tools/py/ruff.toml", "--force-e
 RUFF_FORMAT_CHECK = [*RUFF_FORMAT, "--check", "--output-format", "concise"]
 RUFF_SETUP = "python tools/py/setup.py (once; about 5 s, then a no-op until tools/py/requirements.txt changes)"
 LINT_SETUP = "python tools/py/setup.py && npm ci --prefix tools/npm --ignore-scripts"
-# Must match tools/bundle/node-modules.mjs, tools/bundle/lint-page.mjs and tools/engine/lint.mjs.
+# Must match tools/bundle/node-modules.mjs, tools/bundle/lint-page.mjs.
 PINNED_MODULES = ROOT / "tools" / "npm" / "node_modules"
 PAGE_PACKAGES = ("eslint", "eslint-plugin-react-hooks", "globals")
-ENGINE_PACKAGES = ("eslint", "globals", "prettier")
 
 
 def _candidate_modules() -> list[Path]:
@@ -59,8 +58,6 @@ def eslint_missing() -> str | None:
         return None
     if not _has_modules(PAGE_PACKAGES, _candidate_modules()):
         return "eslint is not installed (tools/npm/node_modules)"
-    if not _has_modules(ENGINE_PACKAGES, [PINNED_MODULES]):
-        return "the engine's eslint is not installed (tools/npm/node_modules, the pinned versions)"
     return None
 
 
@@ -74,7 +71,3 @@ LINT_MISSING_TOOLS = 3
 
 def page_lint(node: str) -> list[str]:
     return [node, "tools/check/lint-runner.mjs", "page"]
-
-
-def engine_lint(node: str) -> list[str]:
-    return [node, "tools/check/lint-runner.mjs", "engine"]

@@ -31,6 +31,8 @@ export const FROM_FRAME = Object.freeze({
   MARKS: 'marks',
   TAKEN: 'marks-taken',
   FLUSHED: 'flushed',
+  PORTABLE_LOAD: 'portable-load',
+  PORTABLE_SAVE: 'portable-save',
   SAVE_RECOVERED: 'save-recovered'
 })
 

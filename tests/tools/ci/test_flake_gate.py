@@ -58,10 +58,7 @@ class Commands(unittest.TestCase):
     def test_each_kind_of_test_file_runs_as_its_check_runs_it(self):
         unit = flake_gate.command("tests/repo/test_flake_gate.py", self.MODULES)
         self.assertEqual(unit, [sys.executable, "-B", "-m", "unittest", "tests.repo.test_flake_gate"])
-        engine = flake_gate.command("tests/engine/debug/step-watch.test.mjs", self.MODULES)
-        self.assertEqual(engine[-1], "tests/engine/debug/step-watch.test.mjs")
-        self.assertIn("./tests/engine/register.mjs", engine)
-        self.assertNotIn("tests/engine/**/*.test.mjs", engine)
+        self.assertIsNone(flake_gate.command("tests/engine/debug/step-watch.test.mjs", self.MODULES))
         page = flake_gate.command("tests/page/format.test.mjs", self.MODULES)
         self.assertEqual(page, ["node", "--test", "--test-reporter=spec", "tests/page/format.test.mjs"])
 

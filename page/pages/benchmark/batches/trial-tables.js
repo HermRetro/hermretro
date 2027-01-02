@@ -2,7 +2,7 @@ import { jsx, jsxs } from '#sdk'
 import { batchTitle, count, DASH, duration, MADE_IN, STATES, usd } from '#pages/benchmark/numbers.js'
 
 // Order is stable here even when a different engine went first in each batch.
-const CONDITIONS = ['gbstudio', 'hermretro', 'hermretro_no_components', 'gbdk']
+const CONDITIONS = Object.keys(MADE_IN)
 
 export function trialGroups(batches) {
   const groups = new Map()

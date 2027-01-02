@@ -3,7 +3,7 @@
 import json
 
 from backend.build import plan_checks
-from backend.system import paths, engines
+from backend.system import engines
 from tests.acceptance.studio import Stopped, step, studio_chat
 from tests.support import complete_card
 
@@ -63,7 +63,7 @@ def check(suite):
     root = suite.work / "games" / "projDotPlaytest"
     root.parent.mkdir(exist_ok=True)
     with studio_chat(suite, CHAT) as studio:
-        studio.first_turn("hermretro")
+        studio.first_turn("hermretro_engine")
         try:
             recording = by_variable(suite, studio, root)
             by_frames(suite, studio, root, recording)
@@ -77,14 +77,12 @@ def record(studio, root):
     """The game made, its plan and source written, built, and the route recorded from power-on, stopped passed:
     ``(the ROM, the recording)``."""
     studio.engine(
-        "chromatic_project_create", {"name": "Dot", "template": "c", "destinationPath": str(root), "select": True}
+        "chromatic_project_create",
+        {"name": "Dot", "template": "c", "foundation": "bare", "destinationPath": str(root), "select": True},
     )
     (root / plan_checks.PLAN_FILE).parent.mkdir(parents=True, exist_ok=True)
     (root / plan_checks.PLAN_FILE).write_text(PLAN)
     (root / "src" / "main.c").write_text(MAIN)
-    added = studio.call("chromatic_component_add", {"names": ["loop", "body", "sprites", "tune"]})
-    if "src/input.h" not in added.get("added", []):
-        raise RuntimeError(added)
     (root / "scratch").mkdir(exist_ok=True)
     (root / "scratch/run.json").write_text(json.dumps(ROUTE))
     options = {"routePath": "scratch/run.json", "includeImages": False}
@@ -178,8 +176,7 @@ def by_frames(check, studio, root, recording):
     complete_card(root)
     shown = studio.call("chromatic_present_game", {"note": "Hold right."})
     saved = ran.get("recoveryRom")
-    prototype = paths.PLUGIN_ROOT / "skills/c-game-development/templates/prototype/main.c"
-    (root / "src/main.c").write_bytes(prototype.read_bytes())
+    (root / "src/main.c").write_text(MAIN.replace("steps", "x").replace("uint8_t x;", "uint8_t x = 76;"))
     (root / "play-routes.json").write_text('{"move":[{"inputs":"right:3","expect":{"variables":{"x":79}}}]}')
     built = studio.engine("chromatic_rom_build")
     probe = studio.engine(
@@ -198,7 +195,7 @@ def by_frames(check, studio, root, recording):
         and shown.get("ok") is True
         and "unfinished" not in shown
         and probe.get("inputCheck", {}).get("passed") is True
-        and built.get("routeChecks", {}).get("results") == [{"name": "move", "status": "passed", "frame": 123}]
+        and [(r["name"], r["status"], r["frame"]) for r in built["routeChecks"]["results"]] == [("move", "passed", 123)]
         and move["route"]["status"] == "completed"
         and trials["rows"][0][-1] == 79
         and saved == "build/recovery/last-verified.gbc"

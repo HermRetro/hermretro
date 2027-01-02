@@ -86,6 +86,37 @@ def startup_modules():
     return len(loaded)
 
 
+def install_engines(started):
+    """Drive the catalog, verified chunk downloads and the same selection as the setup page."""
+    items = started["engine_catalog"]
+    if {row["pin"]["id"] for row in items} != {"modretro.chromatic", "hermretro.engine"}:
+        raise SystemExit("Unexpected first-run catalog")
+    for row in items:
+        if row["available"]:
+            continue
+        offset, token = 0, None
+        key = row["pin"]["id"]
+        request = {"action": "download", "id": key, "sha256": row["sha256"]}
+        while offset < row["bytes"]:
+            part = rpc("engines", {**request, "token": token})
+            if not offset < part["offset"] <= row["bytes"] or part["size"] != row["bytes"]:
+                raise SystemExit("Engine download did not advance")
+            offset, token = part["offset"], part["token"]
+        installed = rpc("engines", {"action": "install", "token": token, "sha256": row["sha256"]})
+        if installed["added"] != key:
+            raise SystemExit("The downloaded engine did not match the catalog")
+    return rpc(
+        "first_run",
+        {
+            "action": "engines",
+            "session": started["session"],
+            "operation": started["operation"],
+            "snapshot": started["snapshot"],
+            "ids": [row["pin"]["id"] for row in items],
+        },
+    )
+
+
 def setup():
     welcome = json.loads(Path("welcome.json").read_text())
     mode = "Cold"
@@ -100,11 +131,18 @@ def setup():
     with trace("begin") if TRACE else nullcontext():
         started = rpc(
             "first_run",
-            {"action": "begin", "guided": True, "snapshot": welcome["snapshot"], "session": welcome["session"]},
+            {
+                "action": "begin",
+                "choose_engines": True,
+                "guided": True,
+                "snapshot": welcome["snapshot"],
+                "session": welcome["session"],
+            },
         )
     begun = time.monotonic()
     session, operation = started["session"], started["operation"]
     measure(f"{mode.lower()} begin", begun - start)
+    started = install_engines(started)
     if not started["prepare_tools"] or not session or not operation:
         raise SystemExit("fresh setup did not offer early installation")
     params = {"session": session, "operation": operation, "snapshot": started["snapshot"]}

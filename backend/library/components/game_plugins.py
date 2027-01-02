@@ -1,4 +1,4 @@
-"""Explicitly copy game-owned V3 plugins. The ROM build never consults the personal library."""
+"""Explicitly copy game-owned HermRetro Engine plugins. The ROM build never consults the personal library."""
 
 import json
 from hashlib import sha256

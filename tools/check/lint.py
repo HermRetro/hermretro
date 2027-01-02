@@ -9,7 +9,6 @@ from check.lint_tools import (
     RUFF_CHECK,
     RUFF_FORMAT_CHECK,
     RUFF_SETUP,
-    engine_lint,
     page_lint,
     ruff_missing,
 )
@@ -22,7 +21,6 @@ def start(cmd: list[str]) -> subprocess.Popen:
 def check_lint(args) -> str:
     node = shutil.which("node")
     eslint = start(page_lint(node)) if node else None
-    engine = start(engine_lint(node)) if node else None
     missing = ruff_missing()
     ruff = None if missing else (start(RUFF_CHECK), start(RUFF_FORMAT_CHECK))
     problems, done = [], []
@@ -64,23 +62,7 @@ def check_lint(args) -> str:
         else:
             warned = ", ".join(r.split()[1].rsplit(":", 1)[0] for r in output.splitlines() if r[:9] == "warning: ")
             done.insert(0, "page: " + (output.splitlines() or ["ok"])[-1] + (warned and f" (warnings: {warned})"))
-    engine_skip = "node is not installed" if engine is None else None
-    if engine is not None:
-        output = engine.communicate()[0].strip()
-        if engine.returncode == LINT_MISSING_TOOLS:
-            engine_skip = "eslint was not found in tools/npm (npm ci --prefix tools/npm --ignore-scripts)"
-        elif engine.returncode:
-            problems.append(
-                tail(output, 40)
-                + "\nFIX: python tools/check.py fix puts the engine in Prettier's format; fix every other "
-                'engine error as its message says, then node tools/engine/bundle.mjs and python '
-                'tools/engine/manifest.py write (a deliberate exception: // hermretro: allow <rule> \u2014 <reason> on its line)'
-            )
-        elif not engine.returncode:
-            done.insert(
-                1 if done and done[0].startswith("page: ") else 0, "engine: " + (output.splitlines() or ["ok"])[-1]
-            )
-    skipped = [f"{name} skipped ({why})" for name, why in (("page", page_skip), ("engine", engine_skip)) if why]
+    skipped = [f"page skipped ({page_skip})"] if page_skip else []
     if problems:
         raise AssertionError("".join(f"{line}\n" for line in skipped) + "\n".join(problems))
     if skipped and (args.strict or not done):

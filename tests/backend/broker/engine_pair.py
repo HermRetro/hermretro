@@ -19,6 +19,8 @@ from tests.backend.broker.test_new_game_kind import BrokerCase
 
 
 class EnginePair(BrokerCase):
+    mock_original = False
+
     def setUp(self):
         super().setUp()
         if packages := os.environ.get("HERMRETRO_PAIR_PACKAGES"):
@@ -28,13 +30,12 @@ class EnginePair(BrokerCase):
                 )
             )
             self.enterContext(patch.object(Path, "home", return_value=self.home.base))
-            self.enterContext(patch.object(paths, "EXTERNAL_ENGINE", True))
             if packages == "github":
                 self.install_releases()
             else:
                 for name in ("modretro-engine.hre", "hermretro-engine.hre"):
                     official_engines.install((Path(packages) / name).read_bytes())
-                official_engines.choose([engine_api.V3.id, engine_api.ORIGINAL.id])
+                official_engines.choose([engine_api.HERMRETRO.id, engine_api.ORIGINAL.id])
 
     def install_releases(self):
         rpc = engine_rpcs.rpc_engines(SimpleNamespace(profile_name="hermretro"))
@@ -74,6 +75,7 @@ class EnginePair(BrokerCase):
         self.broker.node = shutil.which("node")
         self.broker.lanes.new_engine = LaneManager.new_engine.__get__(self.broker.lanes)
         setup = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "hermretro-dev/deps/toolchain"
+        setup = Path(os.environ.get("HERMRETRO_PAIR_TOOLCHAIN", setup))
         self.enterContext(patch.dict(os.environ, GB_STUDIO_SETUP_ROOT=str(setup.resolve())))
         profile = host.profile_identity()
         lanes = {}
@@ -105,7 +107,7 @@ class EnginePair(BrokerCase):
         call(chat, "emulator_run", romPath=again["outputPath"])
         call(chat, "emulator_step", buttons=["a"], frames=5)
         call(chat, "emulator_close")
-        for chat, template in ((engines.ORIGINAL, "starter"), (engines.HERMRETRO_V3, "c")):
+        for chat, template in ((engines.ORIGINAL, "starter"), (engines.HERMRETRO, "c")):
             self.selection.return_value = flags.Selection(engine=chat)
             self.start_chat(chat, chat)
             lane = self.broker.lanes.lane_for((profile, chat), True)
@@ -115,7 +117,7 @@ class EnginePair(BrokerCase):
             call(chat, "project_create", name="Garden", template=template, destinationPath=str(root), select=True)
             self.assertEqual(lane.release, engines.of(chat).release)
             self.assertEqual(Path(lane.selected_root), root)
-            if chat == engines.HERMRETRO_V3:
+            if chat == engines.HERMRETRO:
                 self.assertEqual(json.loads((root / "gbdk.json").read_text())["hermretro"], 3)
 
         self.assertEqual(len({lane.engine.pid for lane in lanes.values()}), 2)
@@ -126,7 +128,7 @@ class EnginePair(BrokerCase):
             with self.assertRaises(Denied):
                 call(chat, forbidden)
             call(chat, "project_inspect")
-            options = {"pocket": True} if chat == engines.HERMRETRO_V3 else {}
+            options = {"pocket": True} if chat == engines.HERMRETRO else {}
             build = call(chat, "rom_build", **options)
             entry = host.registry().binding_for(profile, [chat])[1]
             self.assertEqual(entry["engineRelease"], engines.of(chat).release.pin())
@@ -152,17 +154,17 @@ class EnginePair(BrokerCase):
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             studio = pool.submit(play, engines.ORIGINAL, "c_check")
-            native = pool.submit(play, engines.HERMRETRO_V3, "scene_create")
+            native = pool.submit(play, engines.HERMRETRO, "scene_create")
             studio.result()
             native.result()
 
         # Simulate updating the bundled version, then restart from the old host receipt.
-        chat = engines.HERMRETRO_V3
+        chat = engines.HERMRETRO
         prior = lanes[chat].release
         lanes[chat].engine.close()
-        newer = replace(prior, version="3+" + "a" * 12, sha256="a" * 64)
+        newer = replace(prior, version="0.0.2", sha256="a" * 64)
         with (
-            patch.object(engine_api, "V3", newer),
+            patch.object(engine_api, "HERMRETRO", newer),
             patch.object(engine_api, "CATALOG", engine_api.Registry(engine_api.ORIGINAL, newer)),
             patch.dict(engines.PROFILES, {chat: replace(engines.of(chat), release=newer)}),
         ):

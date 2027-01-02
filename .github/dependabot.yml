@@ -1,19 +1,8 @@
 # tools/npm is updated by hand: esbuild's version is recorded in the generated page bundle, so it moves only together
 # with Hermes Desktop's. Security-update pull requests for tools/npm may open against main: close them and redo the
 # bump on a branch from dev.
-#
-# The engine is hash-pinned (engine/contract/manifest.json) and its dependencies change only by hand, as an engine
-# change: no pull requests, security ones included (ignore "*" applies to both). tools/npm holds the same
-# packages at the same versions (tests/tools/engine/test_engine_bundle.py) and moves with the engine.
 version: 2
 updates:
-  - package-ecosystem: npm
-    directory: /engine
-    schedule:
-      interval: monthly
-    open-pull-requests-limit: 0
-    ignore:
-      - dependency-name: "*"
   - package-ecosystem: github-actions
     directories:
       - /

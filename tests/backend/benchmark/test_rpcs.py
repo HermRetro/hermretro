@@ -36,7 +36,11 @@ FACTORIES = (
 class BenchmarkRpcs(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self).home
-        self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection(("benchmark",))))
+        self.enterContext(
+            mock.patch.object(
+                experiments, "read", return_value=experiments.Selection(("benchmark",), "original_modretro")
+            )
+        )
         os.environ.pop("HERMRETRO_EVERY_PROFILE", None)  # a developer's override would make every profile the studio
 
     def test_unavailable_studio_does_not_redirect_benchmark_receipts(self):
@@ -177,7 +181,11 @@ class RunRpcs(unittest.TestCase):
 
     def setUp(self):
         self.home = isolated_home(self).home
-        self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection(("benchmark",))))
+        self.enterContext(
+            mock.patch.object(
+                experiments, "read", return_value=experiments.Selection(("benchmark",), "original_modretro")
+            )
+        )
         os.environ.pop("HERMRETRO_EVERY_PROFILE", None)
         self.started = []
         self.enterContext(
@@ -193,7 +201,7 @@ class RunRpcs(unittest.TestCase):
         (request, prompt, models, effort, turns, kind, _gateway, _announce, asked_of) = self.started[0][0]
         self.assertEqual((request, prompt, models, effort, turns), ("a" * 16, *list(self.ASK.values())[1:], 300))
         self.assertEqual(asked_of, store.store_id())  # the driver refuses a store reset since, under its lock
-        self.assertEqual(kind, "gbstudio")  # Custom games is off
+        self.assertEqual(kind, "original_modretro")
 
     def test_trial_is_explicit_and_passes_the_unexpanded_lineup(self):
         self.assertTrue(self.start(trial=True)["ok"])

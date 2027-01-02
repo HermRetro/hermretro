@@ -62,7 +62,7 @@ class ChatState(unittest.TestCase):
 
     def test_native_recovery_keeps_evidence_without_extended_tool_suggestions(self):
         build = {"success": True, "projectRoot": "/one", "builder": "gb-studio-cli", "rom": {"sha256": BUILD_SHA}}
-        response = {**answered(build), "engine": "gbstudio"}
+        response = {**answered(build), "engine": "original_modretro"}
         self.engine("rom_build", response=response)
         self.assertFalse(response.get("notice"))
         chat_state.compacted(session_id="s2", old_session_id="s1")
@@ -150,6 +150,8 @@ class ChatState(unittest.TestCase):
     def test_compaction_keeps_build_it_scope_after_a_preview_even_when_checks_passed(self):
         entry = {
             "projectRoot": "/games/Lantern",
+            "engine": "original_modretro",
+            "kind": "gbstudio",
             "initialPlan": False,
             "presented": {"t": 1},
             "firstBuildDelivered": False,

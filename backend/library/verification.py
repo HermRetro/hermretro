@@ -1,4 +1,4 @@
-"""Last V3 check summary for a returning author. Never used to authorize delivery."""
+"""Last HermRetro Engine check summary for a returning author. Never used to authorize delivery."""
 
 from __future__ import annotations
 

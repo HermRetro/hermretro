@@ -1,4 +1,0 @@
-platform	version	archive	sha256	url
-darwin-arm64	24.15.0	node-v24.15.0-darwin-arm64.tar.gz	372331b969779ab5d15b949884fc6eaf88d5afe87bde8ba881d6400b9100ffc4	https://nodejs.org/download/release/v24.15.0/node-v24.15.0-darwin-arm64.tar.gz
-linux-arm64	24.15.0	node-v24.15.0-linux-arm64.tar.gz	73afc234d558c24919875f51c2d1ea002a2ada4ea6f83601a383869fefa64eed	https://nodejs.org/download/release/v24.15.0/node-v24.15.0-linux-arm64.tar.gz
-linux-x64	24.15.0	node-v24.15.0-linux-x64.tar.gz	44836872d9aec49f1e6b52a9a922872db9a2b02d235a616a5681b6a85fec8d89	https://nodejs.org/download/release/v24.15.0/node-v24.15.0-linux-x64.tar.gz

@@ -108,7 +108,7 @@ class Registry(unittest.TestCase):
         # chat that selected it still becomes its conversation.
         seeded, owned = make_project(self.base, "Seeded"), make_project(self.base, "Owned")
         self.registry.upsert(str(seeded), only_if_missing=True)
-        self.registry.upsert(str(owned))
+        self.registry.upsert(str(owned), engine="original_modretro")
         self.registry.bind(project.game_id(owned), "c-1", None)
         for root in (seeded, owned):
             self.registry.observe(
@@ -137,7 +137,7 @@ class Registry(unittest.TestCase):
 
     def test_states_follow_builds_and_source_edits(self):
         root = make_project(self.base, web=False, built=False)
-        self.registry.upsert(str(root))
+        self.registry.upsert(str(root), engine="original_modretro")
         self.assertEqual(self.registry.library()[0]["state"], "unbuilt")
         self.registry.observe(
             "rom_build",
@@ -165,7 +165,7 @@ class Registry(unittest.TestCase):
 
     def test_captures_and_build_output_are_not_source(self):
         root = make_project(self.base)
-        self.registry.upsert(str(root))
+        self.registry.upsert(str(root), engine="original_modretro")
         (root / "captures").mkdir()
         (root / "captures" / "shot.png").write_bytes(PNG)
         (root / "build" / "web" / "index.html").touch()
@@ -173,7 +173,7 @@ class Registry(unittest.TestCase):
 
     def test_standalone_c_builds_inside_a_gb_studio_project_do_not_count(self):
         root = make_project(self.base)
-        self.registry.upsert(str(root))
+        self.registry.upsert(str(root), engine="original_modretro")
         self.registry.observe(
             "rom_build", {"sourcePath": "x.c"}, {"success": False}, True, lane_root=str(root), conversation_id="c"
         )
@@ -181,7 +181,7 @@ class Registry(unittest.TestCase):
 
     def test_deleted_projects_drop_off_the_shelf(self):
         root = make_project(self.base)
-        self.registry.upsert(str(root))
+        self.registry.upsert(str(root), engine="original_modretro")
         for path in sorted(root.rglob("*"), reverse=True):
             path.rmdir() if path.is_dir() else path.unlink()
         root.rmdir()
@@ -189,7 +189,7 @@ class Registry(unittest.TestCase):
 
     def test_thumbnails_are_bounded_pngs(self):
         root = make_project(self.base)
-        identifier = self.registry.upsert(str(root))["id"]
+        identifier = self.registry.upsert(str(root), engine="original_modretro")["id"]
         self.registry.save_thumb(
             identifier,
             thumbnails.decode_png(
@@ -390,6 +390,9 @@ class GamesRpc(unittest.TestCase):
 
     def own(self, root):
         """Make ``root`` this chat's library game, built as it stands (present shows only a recorded build)."""
+        hermes_host.registry().upsert(
+            str(root), engine="hermretro_engine" if (root / "gbdk.json").is_file() else "original_modretro"
+        )
         record_build(root)
         games.Registry(paths.library_dir()).bind(project.game_id(root), "conv", self.identity)
 
@@ -439,7 +442,7 @@ class GamesRpc(unittest.TestCase):
 
     def test_build_it_keeps_its_scope_through_previews_until_the_first_handover(self):
         root = make_project(self.base)
-        hermes_host.registry().build_start("conv", self.identity, plan=False)
+        hermes_host.registry().build_start("conv", self.identity, plan=False, kind=lambda: "original_modretro")
         self.own(root)
 
         def context():
@@ -509,7 +512,7 @@ class GamesRpc(unittest.TestCase):
         later = rom.stat().st_mtime + 600
         os.utime(rom, (later, later))
         registry = games.Registry(paths.library_dir())
-        registry.upsert(str(root))
+        registry.upsert(str(root), engine="original_modretro")
         registry.bind(project.game_id(root), "conv", self.identity)  # this chat is the game's conversation
         registry.observe(
             "rom_build",
@@ -555,6 +558,7 @@ class GamesRpc(unittest.TestCase):
         registry = games.Registry(paths.library_dir())
         registry.upsert(
             str(root),
+            engine="original_modretro",
             chat={"conversationId": "conv", "sessionId": "old-run", "profile": self.identity},
             build=recorded_build(root),
         )

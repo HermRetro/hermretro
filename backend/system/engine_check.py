@@ -9,8 +9,8 @@ from pathlib import Path
 from . import engine_tree, paths
 
 
-def bundled_tools() -> list[dict]:
-    """The legacy toolset is optional in a studio with no bundled runtime."""
+def engine_tools() -> list[dict]:
+    """Read the reviewed tools without needing an installed worker."""
     try:
         return json.loads(paths.PINNED_TOOLS.read_text())["tools"]
     except FileNotFoundError:
@@ -25,16 +25,16 @@ def verify_engine() -> dict:
 
 @lru_cache(maxsize=4)
 def _verified(root: Path, present: bool) -> dict:
-    return check_bundled_engine()
+    return check_installed_engine()
 
 
 verify_engine.cache_clear = _verified.cache_clear
 
 
-def check_bundled_engine() -> dict:
+def check_installed_engine() -> dict:
     """The packed vendor archives and the Linux capture builds may be absent: that is the distributable form."""
     if not (paths.ENGINE_ROOT / "scripts" / "start-mcp.mjs").is_file():
-        return {"present": False, "identity": None, "verified": False, "detail": "Bundled engine is missing."}
+        return {"present": False, "identity": None, "verified": False, "detail": "HermRetro Engine is missing."}
     try:
         problems = engine_tree.compare_tree(
             paths.ENGINE_ROOT,

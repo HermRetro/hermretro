@@ -18,11 +18,11 @@ class GuideAccess(unittest.TestCase):
     def test_recording_help_is_scoped_to_v3_and_covers_the_text_only_path(self):
         args = {"name": "hermretro:rom-debugging", "file_path": "references/recorded-playtesting.md"}
         original = (SKILLS / "rom-debugging" / args["file_path"]).read_text()
-        short = self.view(engines.HERMRETRO_V3, args, {"content": original})["content"]
+        short = self.view(engines.HERMRETRO, args, {"content": original})["content"]
         self.assertLess(len(short), 3200)
         for term in ("recordingSpan", "recordingPath", "chromatic_emulator_review", "rect", "archive"):
             self.assertIn(term, short)
-        self.assertEqual(self.view(engines.HERMRETRO_V2, args, {"content": original})["content"], original)
+        self.assertFalse(guides.allowed(engines.ORIGINAL, args, mode=modes.BUILD))
 
     def test_only_v3_advertises_typed_starters_and_checks_nested_arguments(self):
         tools = [tool.schema for tool in declare.collect("backend", FEATURES).tools]
@@ -36,23 +36,26 @@ class GuideAccess(unittest.TestCase):
         for action, request in calls.items():
             raw = next(t for t in tools if t["name"] == "chromatic_component_" + action)
             self.assertIsNone(schema_problem(raw["parameters"], request, action))
-        for engine in (engines.HERMRETRO_V3, engines.HERMRETRO_V2, engines.HERMRETRO):
+        for engine in engines.PROFILES:
             policy = Access(engine=engine, mode=modes.BUILD)
             schemas = {tool["name"]: tool["parameters"] for tool in catalog._tools(tools, policy)}
             for action, request in calls.items():
                 with self.subTest(engine=engine, action=action):
+                    if engine != engines.HERMRETRO:
+                        self.assertNotIn("chromatic_component_" + action, schemas)
+                        continue
                     schema = schemas["chromatic_component_" + action]
                     problem = schema_problem(schema, request, action)
-                    self.assertEqual(problem is None, engine == engines.HERMRETRO_V3, problem)
+                    self.assertEqual(problem is None, engine == engines.HERMRETRO, problem)
                     if action in ("add", "validate"):
                         self.assertIsNotNone(schema_problem(schema, {**args, "events": {"pay": [123]}}, action))
 
     def test_v3_inline_tool_examples_use_the_build_profile_parameters(self):
-        policy = Access(engine=engines.HERMRETRO_V3, mode=modes.BUILD)
+        policy = Access(engine=engines.HERMRETRO, mode=modes.BUILD)
         tools = [tool.schema for tool in declare.collect("backend", FEATURES).tools]
         schemas = {tool["name"]: tool["parameters"] for tool in catalog._tools(tools, policy)}
         seen = set()
-        for path in sorted((SKILLS / "engine-v3").rglob("*.md")):
+        for path in sorted((SKILLS / "engine-authoring").rglob("*.md")):
             for name, example in re.findall(r"`(chromatic_\w+) (\{[^`]*\})`", path.read_text()):
                 with self.subTest(page=path.name, tool=name):
                     self.assertIn(name, schemas)
@@ -61,10 +64,10 @@ class GuideAccess(unittest.TestCase):
         self.assertTrue({"chromatic_component_search", "chromatic_component_list", "chromatic_rom_build"} <= seen)
 
     def test_v3_entry_reaches_every_reference_without_a_second_directory_listing(self):
-        engine = engines.HERMRETRO_V3
-        root = SKILLS / "engine-v3"
+        engine = engines.HERMRETRO
+        root = SKILLS / "engine-authoring"
         pages = {str(path.relative_to(root)) for path in (root / "references").glob("*.md")}
-        args = {"name": "hermretro:engine-v3"}
+        args = {"name": "hermretro:engine-authoring"}
         entry = (root / "SKILL.md").read_text()
         guide = self.view(engine, args, {"content": entry, "linked_files": {"references": sorted(pages)}})
         self.assertFalse(guide.get("linked_files"))
@@ -112,7 +115,7 @@ class GuideAccess(unittest.TestCase):
                                 mode=modes.BUILD,
                             )
                             self.assertEqual(page["description"], description)
-                        if engine == engines.MODRETRO and installed and short in authoring.CHROMATIC_DESCRIPTIONS:
+                        if engine == engines.ORIGINAL and installed and short in authoring.CHROMATIC_DESCRIPTIONS:
                             self.assertEqual(description, authoring.CHROMATIC_DESCRIPTIONS[short])
                         if not engines.of(engine).native_chat:
                             self.assertEqual(description, labels[short])
@@ -160,7 +163,7 @@ class GuideAccess(unittest.TestCase):
     def test_capture_guide_follows_recorder_availability_for_all_read_paths(self):
         capture = "references/chromatic-capture.md"
         args = {"name": "hermretro:deployment"}
-        index = {"content": "Shared guide", "linked_files": {"references": [capture]}}
+        index = {"content": f"Shared guide\n[Capture]({capture})\n", "linked_files": {"references": [capture]}}
         for engine in engines.PROFILES:
             for installed in (False, True):
                 with (
@@ -171,7 +174,7 @@ class GuideAccess(unittest.TestCase):
                         self.assertIn("error", self.view(engine, args, index))
                         self.assertIn("error", self.view(engine, {**args, "file_path": capture}, {}))
                         continue
-                    show = installed and engines.of(engine).native_chat
+                    show = installed and engines.of(engine).studio_metadata
                     entry = self.view(engine, args, index)
                     self.assertEqual(capture in entry["content"], show)
                     self.assertEqual(capture in entry["linked_files"].get("references", []), show)

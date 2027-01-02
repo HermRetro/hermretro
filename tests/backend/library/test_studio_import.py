@@ -2,13 +2,13 @@
 
 import json
 
-from backend.system import paths
+from tests.engine_fixture import ENGINE
 from tests.backend.library.plugin_fixture import ComponentCase
 
 
 class ImportDiscovery(ComponentCase):
     def test_all_catalog_titles_find_the_same_guide_as_the_exact_id(self):
-        events = json.loads((paths.PLUGIN_ROOT / "engine/src/events/gb-studio-events.json").read_text())["events"]
+        events = json.loads((ENGINE / "src/events/gb-studio-events.json").read_text())["events"]
         for key, row in events.items():
             with self.subTest(command=key):
                 query = "studio:" + row["name"]

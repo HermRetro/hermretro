@@ -57,7 +57,7 @@ class PlayResults(unittest.TestCase):
         value = {"name": "hp", "value": 0}
         data = {"frame": 90, "debug": {"variables": [value]}, "recordingSpan": {"toActionIndex": 15}}
         self.assertEqual(outgoing(data, tool="emulator_step"), {**data, "debug": {"variables": {"hp": 0}}})
-        for engine in (engines.SCRATCH, engines.MODRETRO):
+        for engine in (engines.ORIGINAL_C, engines.ORIGINAL):
             self.assertEqual(outgoing(data, tool="emulator_step", engine=engine), data)
         self.assertEqual(outgoing(data, tool="emulator_step", detail="full"), data)
         for values in ([value, value], [{**value, "bank": 1}], [None], [dict(name="hp", value="unreadable")]):

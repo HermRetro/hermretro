@@ -120,7 +120,7 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
 
         # Bytecode of the old modules, as a Python that writes it leaves: git keeps the ignored files of folders
         # the update removes, so the new code must load (and the next update work) with them around.
-        compile_all = [sys.executable, "-m", "compileall", "-q", "-x", "/engine/", str(plugin)]
+        compile_all = [sys.executable, "-m", "compileall", "-q", str(plugin)]
         subprocess.run(compile_all, capture_output=True, timeout=300)
 
         _git("push", "--quiet", "--no-verify", str(origin), f"{new}:refs/heads/main")

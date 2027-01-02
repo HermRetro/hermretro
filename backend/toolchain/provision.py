@@ -21,7 +21,7 @@ from contextlib import ExitStack, contextmanager
 from functools import lru_cache
 from pathlib import Path
 
-from ..system import engine_check, engine_tree, host_os, node_discovery, paths
+from ..system import engine_tree, host_os, node_discovery, paths
 from ..system.locks import LockBusy, file_lock
 from . import copy_lease, hardware_files
 
@@ -355,12 +355,6 @@ def require_loaded_engine() -> None:
 
 def _check_installation() -> None:
     require_loaded_engine()
-    # During development a partial rebuild must never publish a new device install.
-    # A studio without a bundled worker verifies the host device files independently.
-    if not paths.EXTERNAL_ENGINE:
-        bundled = engine_check.check_bundled_engine()
-        if not bundled["verified"]:
-            raise ProvisionError("ENGINE_NOT_VERIFIED", "Engine verification failed: " + bundled["detail"])
 
 
 def publish(stage: Path, destination: Path) -> None:

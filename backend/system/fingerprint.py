@@ -61,16 +61,12 @@ def _file_stamp(path: Path) -> tuple:
     return info.st_mtime_ns, info.st_ctime_ns, info.st_size
 
 
-# The plugin's files outside backend/ that its code reads as it loads, relative to the plugin root: the entry point,
-# the manifest (it holds the version), the engine's manifest (ENGINE_IDENTITY, so an engine change retires a running
-# broker) and the tool contract the tools register (and the broker starts) with. The engine's package.json stays, read
-# as it loads or not: released gateways hash this list, and reject a broker whose hash leaves a file out.
+# Runtime release metadata contributes to the broker identity even before an engine is installed.
 LOADED_FILES = (
     "__init__.py",
     "plugin.yaml",
-    "engine/package.json",
-    "engine/contract/manifest.json",
-    "engine/contract/tools.json",
+    "backend/system/gb-contract/manifest.json",
+    "backend/system/gb-contract/tools.json",
 )
 # Those the published releases' rule covers too (release_fingerprint), as the fingerprint names them. A rule a release
 # has shipped never changes: its gateways compare by it. A new rule gets a new handshake field (backend/broker/server.py).

@@ -76,7 +76,7 @@ class BuildReport(unittest.TestCase):
             self.assertIn(f"at most {limit}", rejected)
         with (
             mock.patch.object(
-                type(hermes_host.registry()), "entry_for", return_value={"engine": engines.HERMRETRO_V3, "kind": "gbdk"}
+                type(hermes_host.registry()), "entry_for", return_value={"engine": engines.HERMRETRO, "kind": "gbdk"}
             ),
             mock.patch.object(report_tools.pipeline, "gate", return_value=None),
         ):

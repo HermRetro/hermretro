@@ -78,21 +78,23 @@ class OneWorkflow(unittest.TestCase):
         ):
             return contributions_hooks.build_context(session_id="s", is_first_turn=first)["context"]
 
-    def test_v2_names_one_engine_and_its_own_guide_on_creation_and_recovery(self):
-        entry = {**engines.snapshot(engines.HERMRETRO_V2), "plan": False}
-        self.assertTrue(workflow.rules(engines.HERMRETRO_V2).startswith("HermRetro V2. "))
+    def test_hermretro_names_one_engine_and_its_own_guide_on_creation_and_recovery(self):
+        entry = {**engines.snapshot(engines.HERMRETRO), "plan": False}
+        self.assertTrue(workflow.rules(engines.HERMRETRO).startswith("HermRetro Engine. "))
         for kind, bound in (("pending", entry), ("game", entry)):
             for resuming in (False, True):
                 note = workflow.context(kind, bound, "p", resuming=resuming)
-                self.assertEqual(note.count("HermRetro V2"), 1, note)
-                self.assertIn("hermretro:engine-v2", note)
+                self.assertEqual(note.count("HermRetro Engine"), 1, note)
+                self.assertIn("hermretro:engine-authoring", note)
                 if bound is entry:
-                    self.assertIn("quickCheck", note)
+                    self.assertIn("hr_run()", note)
                 self.assertNotIn("hermretro:c-game-development", note)
 
     def test_build_it_responds_directly_and_previews_without_a_checklist(self):
         for first in (True, False):
-            context = self.context("pending", {"name": "Robin", "plan": False}, first)
+            context = self.context(
+                "pending", {**engines.snapshot(engines.ORIGINAL), "name": "Robin", "plan": False}, first
+            )
             self.assertIn("Act on clear requests directly", context)
             self.assertIn("without editing", context)
             self.assertIn("early playable build", context)
@@ -101,10 +103,12 @@ class OneWorkflow(unittest.TestCase):
                 self.assertNotIn(unwanted, context)
 
     def test_a_games_own_chat_hears_the_steps_and_the_rules(self):
-        context = self.context("game", {"title": "Robin", "projectRoot": "/g/robin"})
-        self.assertIn(workflow.preview(workflow.EDIT_GAME, engines.MODRETRO), context)
+        context = self.context(
+            "game", {**engines.snapshot(engines.ORIGINAL), "title": "Robin", "projectRoot": "/g/robin"}
+        )
+        self.assertIn(workflow.preview(workflow.EDIT_GAME, engines.ORIGINAL), context)
         self.assertNotIn("create the project", context)
-        self.assertIn(workflow.rules("gbstudio"), context)
+        self.assertIn(workflow.rules(engines.ORIGINAL), context)
 
     def test_missing_guided_state_never_becomes_a_direct_build(self):
         for kind in ("pending", "game"):
@@ -117,7 +121,12 @@ class OneWorkflow(unittest.TestCase):
             brief.parent.mkdir(parents=True)
             brief.write_text("Awaiting approval")
             bound_at = brief.stat().st_mtime - 1
-            game = {"projectRoot": directory, "session": {"createdAt": bound_at}, "lastBuild": {"ok": True}}
+            game = {
+                **engines.snapshot(engines.ORIGINAL),
+                "projectRoot": directory,
+                "session": {"createdAt": bound_at},
+                "lastBuild": {"ok": True},
+            }
             self.assertIn(workflow.EDIT_GAME, self.context("game", game, first=False))
             self.assertIn(workflow.EDIT_GAME, self.context("game", game, first=True))
             self.assertIn(workflow.EDIT_GAME, self.context("game", {**game, "presented": {"t": 2}}, first=False))
@@ -129,7 +138,7 @@ class OneWorkflow(unittest.TestCase):
             self.assertIn(workflow.EDIT_GAME, self.context("game", game, first=False))
 
     def test_art_instructions_live_with_the_art(self):
-        self.assertIn("chromatic_asset_import", workflow.rules("gbstudio"))
+        self.assertIn("sprite", workflow.rules(engines.ORIGINAL))
         self.assertIn("MEDIA:<absolute path>", (SKILLS / "pixel-art/SKILL.md").read_text())
         self.assertNotIn("MEDIA:", self.context("game", {"projectRoot": "/game"}))
 

@@ -3,9 +3,9 @@ from __future__ import annotations
 import os
 import re
 
-from ..system import paths
+from ..system import paths, engines
 from . import results, metrics
-from ..runs import batches, kinds, store
+from ..runs import batches, store
 
 # The most steps answered; a run's later calls are counted in ``more``.
 MAX_STEPS = 500
@@ -125,7 +125,9 @@ def compare(ids) -> dict:
 
 
 def _made_in(body: dict) -> dict:
-    return body if body.get("trial") else {**body, "kind": kinds.made_in(body)}
+    # Older results have no engine identity. They remain readable, without
+    # granting an authoring profile or overwriting the project format.
+    return body if body.get("trial") or "kind" in body else {**body, "kind": "gbstudio"}
 
 
 def export(batch: str) -> dict:
@@ -152,7 +154,7 @@ def export(batch: str) -> dict:
     data = {
         "version": EXPORT_VERSION,
         "hermretro": paths.PLUGIN_VERSION,
-        **({"trial": True, "models": body["models"]} if body.get("trial") else {"engine": kinds.made_in(body)}),
+        **({"trial": True, "models": body["models"]} if body.get("trial") else {"engine": engines.recorded(body)}),
         **{key: body.get(key) for key in ("id", "started", "ended", "state", "prompt", "effort", "turns")},
         "runs": runs,
     }

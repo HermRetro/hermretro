@@ -1,6 +1,6 @@
 """Desktop projections and explicit changes to available authoring releases."""
 
-from ..system import engine_check, engines, extensions, flags, host_os, node_discovery, official_engines, paths
+from ..system import engine_check, extensions, host_os, node_discovery, official_engines, paths
 from ..toolchain import first_run_store, original_available, prepare_original, recovery
 
 
@@ -26,7 +26,7 @@ def official(*, verify=False):
         if item == official_engines.ORIGINAL:
             row["available"] = original_available(verify=verify)
         elif verify and row["available"]:
-            row["available"] = engine_check.check_bundled_engine()["verified"]
+            row["available"] = engine_check.check_installed_engine()["verified"]
         rows.append(row)
     return rows
 
@@ -43,7 +43,7 @@ def select(ids, *, check_tools=False):
         try:
             if item == official_engines.ORIGINAL:
                 prepare_original()
-            elif not engine_check.check_bundled_engine()["verified"]:
+            elif not engine_check.check_installed_engine()["verified"]:
                 raise ValueError("Missing engine")
         except (OSError, ValueError):
             failures.append(item.title)
@@ -137,16 +137,11 @@ def inventory():
         active = index.engines.portable.get(item.key[1])
         items.append({**component(item), "active": active is not None and active.sha256 == item.sha})
     chosen = official_engines.selected()
-    legacy = chosen is None
-    if legacy:
-        default = engines.of(flags.read().engine)
-        chosen = [item.release.id for item in official_engines.catalog().values() if default.release == item.release]
     return {
         "development": extensions.development(),
         "official": official(verify=True),
         "selected": chosen,
         "installed": items,
-        "legacy": legacy,
     }
 
 

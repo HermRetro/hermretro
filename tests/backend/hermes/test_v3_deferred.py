@@ -5,7 +5,7 @@ import unittest
 from copy import deepcopy
 from unittest.mock import Mock, patch
 
-from backend.hermes import catalog, deferred, guides, scope, v3_requests
+from backend.hermes import catalog, deferred, guides, scope, runtime_requests
 from backend.library import Access
 from backend.system import engines
 from tests.support import isolated_home
@@ -14,7 +14,7 @@ from tests.support import isolated_home
 class DeferredTools(unittest.TestCase):
     def setUp(self):
         isolated_home(self)
-        self.policy = Access(engines.HERMRETRO_V3)
+        self.policy = Access(engines.HERMRETRO)
         self.current = self.enterContext(patch.object(scope, "current", return_value=self.policy))
 
     def test_large_build_and_step_results_keep_their_frames_out_of_the_text_budget(self):
@@ -36,8 +36,8 @@ class DeferredTools(unittest.TestCase):
                 self.assertIs(catalog.discovery("tool_call", {"calls": calls}, Mock(return_value=raw)), raw)
             for bad in (raw[:-1], raw.replace("data:image/png", "file"), raw.replace("original", "different", 1)):
                 self.assertIs(catalog.discovery(name, {}, Mock(return_value=bad)), bad)
-            with patch.object(scope, "current", return_value=Access(engines.HERMRETRO_V2)):
-                self.assertIs(catalog.discovery(name, {}, Mock(return_value=raw)), raw)
+            with patch.object(scope, "current", return_value=Access(engines.ORIGINAL)):
+                self.assertEqual(catalog.discovery(name, {}, Mock(return_value=raw)), envelope)
 
     def test_catalog_advertises_real_limits_without_mutating_the_host_schema(self):
         for name, field, limit in (
@@ -58,7 +58,7 @@ class DeferredTools(unittest.TestCase):
             if name == "tool_call":
                 self.assertIn("Exactly one", shown["description"])
                 self.assertNotIn("Batch", str(shown))
-            self.assertEqual(catalog._schema(name, original, Access(engines.HERMRETRO_V2)), original)
+            self.assertEqual(catalog._schema(name, original, Access(engines.ORIGINAL)), original)
         calls = [{"name": "chromatic_emulator_step", "arguments": {"inputs": "a:1"}}] * 11
         self.assertIsNotNone(scope.authorize("tool_call", {"calls": calls}, "chat", None))
 
@@ -95,7 +95,7 @@ class DeferredTools(unittest.TestCase):
                 {"calls": encoded[:-1]},
                 {"calls": encoded[:-1], "name": "chromatic_game_info"},
             ):
-                sent = v3_requests.request("tool_call", request, "chat", None)
+                sent = runtime_requests.request("tool_call", request, "chat", None)
                 self.assertIs(sent, request)
                 refusal = scope.authorize("tool_call", sent, "chat", None)
                 self.assertEqual(refusal["action"], "block")
@@ -160,7 +160,7 @@ class DeferredTools(unittest.TestCase):
         self.assertNotIn("next", two)
         self.assertEqual(calls, [{"queries": queries[:7], "limit": 3}, one["next"]])
         self.assertEqual([row["query"] for row in one["results"] + two["results"]], queries)
-        self.assertEqual(deferred.search_page(original, Access(engines.HERMRETRO_V2)), (original, None))
+        self.assertEqual(deferred.search_page(original, Access(engines.ORIGINAL)), (original, None))
 
     def test_search_never_replays_a_different_call_or_discards_invalid_arguments(self):
         many = {"queries": [str(index) for index in range(16)]}
@@ -171,7 +171,7 @@ class DeferredTools(unittest.TestCase):
         for args in ({"queries": [*valid["queries"], None]}, {**valid, "other": True}, {**valid, "limit": "3"}):
             self.assertEqual(deferred.search_page(args, self.policy), (args, None))
         sent, _ = deferred.search_page(valid, self.policy)
-        self.current.return_value = Access(engines.HERMRETRO_V2)
+        self.current.return_value = Access(engines.ORIGINAL)
         raw = catalog.discovery("tool_search", sent, self.fail, original_args=valid)
         self.assertEqual(json.loads(raw), {"error": engines.REFUSAL})
 
@@ -198,7 +198,7 @@ class DeferredTools(unittest.TestCase):
             self.assertNotIn("chromatic_project_move", answer["alternatives"])
             self.assertNotIn("chromatic_project_rename", answer["alternatives"])
         write = {"names": ["chromatic_write_file"]}
-        self.current.return_value = Access(engines.HERMRETRO_V3, child=True)
+        self.current.return_value = Access(engines.HERMRETRO, child=True)
         self.assertEqual(catalog.describe_request(write, "chat", None, {}), write)
         self.assertIsNotNone(scope.authorize("tool_describe", write, "chat", None))
         self.assertIn(
@@ -210,8 +210,11 @@ class DeferredTools(unittest.TestCase):
         sent = guides.request(original, self.policy)
         self.assertEqual(sent, {**original, "file_path": "references/workflow.md"})
         self.assertIsNone(scope.authorize("skill_view", sent, "chat", None))
-        self.assertEqual(guides.request(original, Access(engines.HERMRETRO_V2)), original)
-        for args in ({**original, "name": "hermretro:engine-v3"}, {**original, "file_path": "../references/cover.md"}):
+        self.assertEqual(guides.request(original, Access(engines.ORIGINAL)), original)
+        for args in (
+            {**original, "name": "hermretro:engine-authoring"},
+            {**original, "file_path": "../references/cover.md"},
+        ):
             self.assertEqual(guides.request(args, self.policy), args)
         with patch.object(guides, "allowed", return_value=False):
             self.assertEqual(guides.request(original, self.policy), original)
@@ -242,7 +245,7 @@ class DeferredTools(unittest.TestCase):
             outgoing = catalog.request({"input": [block]})["request"]["input"][0]
             self.assertEqual(json.loads(outgoing["output"])["error"], result)
             self.assertEqual(block["output"], nested)
-            self.assertIs(deferred.validation(raw, Access(engines.MODRETRO), catalog._schema), raw)
+            self.assertIs(deferred.validation(raw, Access(engines.ORIGINAL), catalog._schema), raw)
             for other in (raw.replace("invalid_arguments", "error"), json.dumps({"error": error}), raw[:-1]):
                 self.assertIs(deferred.validation(other, self.policy, catalog._schema), other)
 
@@ -268,10 +271,10 @@ class DeferredTools(unittest.TestCase):
         result = catalog.request({"input": [{"type": "function_call_output", "output": nested}]})
         shown = json.loads(result["request"]["input"][0]["output"])
         self.assertEqual(json.loads(shown["error"]), json.loads(response))
-        self.current.return_value = Access(engines.HERMRETRO_V3, child=True)
+        self.current.return_value = Access(engines.HERMRETRO, child=True)
         self.assertEqual(json.loads(catalog.discovery("tool_call", {}, lambda _: raw)), {"error": engines.REFUSAL})
-        self.current.return_value = Access(engines.HERMRETRO_V2)
-        self.assertEqual(catalog.discovery("tool_call", {}, lambda _: raw), raw)
+        self.current.return_value = Access(engines.ORIGINAL)
+        self.assertIn("error", json.loads(catalog.discovery("tool_call", {}, lambda _: raw)))
 
     def test_fix_is_a_change_and_never_supplies_missing_evidence(self):
         name = "chromatic_build_report"
@@ -282,11 +285,11 @@ class DeferredTools(unittest.TestCase):
         def wrap(value):
             return {"calls": [{"name": name, "arguments": value}]}
 
-        self.assertEqual(v3_requests.request(name, original, "chat", None), normalized)
-        self.assertEqual(v3_requests.request("tool_call", wrap(original), "chat", None), wrap(normalized))
+        self.assertEqual(runtime_requests.request(name, original, "chat", None), normalized)
+        self.assertEqual(runtime_requests.request("tool_call", wrap(original), "chat", None), wrap(normalized))
         for changes in (["missing title and summary"], [{"kind": "invented"}], [change] * 9):
             bad = {"changes": changes}
-            self.assertEqual(v3_requests.request(name, bad, "chat", None), bad)
-        for limited in (Access(engines.HERMRETRO_V3, child=True), Access(engines.HERMRETRO_V2)):
+            self.assertEqual(runtime_requests.request(name, bad, "chat", None), bad)
+        for limited in (Access(engines.HERMRETRO, child=True), Access(engines.ORIGINAL)):
             self.current.return_value = limited
-            self.assertEqual(v3_requests.request(name, original, "chat", None), original)
+            self.assertEqual(runtime_requests.request(name, original, "chat", None), original)

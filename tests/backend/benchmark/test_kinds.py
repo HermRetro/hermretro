@@ -29,7 +29,7 @@ def gb_studio_game(parent: Path) -> Path:
     return root
 
 
-MAKERS = {"gbdk": c_game, "gbstudio": gb_studio_game}
+MAKERS = {"hermretro_engine": c_game, "original_modretro": gb_studio_game}
 
 
 def batch_of(kind: str, request: str = "a" * 16, models=(OPUS,)) -> dict:
@@ -63,7 +63,7 @@ class EitherKind(unittest.TestCase):
     def test_the_result_names_its_game_and_the_kind_its_batch_recorded(self):
         for kind, folder in self.folders.items():
             with self.subTest(kind=kind):
-                self.assertEqual(batches.record(self.ids[kind])["kind"], kind)
+                self.assertEqual(batches.record(self.ids[kind])["engine"], kind)
                 result = batches.read_run(self.ids[kind], folder, batches.RESULT)
                 game = batches.game_path(self.ids[kind], folder)
                 self.assertEqual(
@@ -75,7 +75,7 @@ class EitherKind(unittest.TestCase):
     def test_a_run_that_made_no_game_has_no_kind(self):
         for kind in MAKERS:
             with self.subTest(kind=kind):
-                other = batch_of(kind, "c" * 16 if kind == "gbdk" else "d" * 16)
+                other = batch_of(kind, "c" * 16 if kind == "hermretro_engine" else "d" * 16)
                 folder = other["runs"][0]["folder"]
                 self.end(folder, batch=other["id"])
                 stored = batches.read_run(other["id"], folder, batches.RESULT)
@@ -101,10 +101,11 @@ class EitherKind(unittest.TestCase):
                 )
 
     def test_compare_and_export_carry_each_runs_kind(self):
-        compared = report.compare([self.ids["gbdk"], self.ids["gbstudio"]])["batches"]
-        self.assertEqual([batch["kind"] for batch in compared], ["gbdk", "gbstudio"])
+        compared = report.compare([self.ids["hermretro_engine"], self.ids["original_modretro"]])["batches"]
+        self.assertEqual([batch["engine"] for batch in compared], ["hermretro_engine", "original_modretro"])
         self.assertEqual(
-            [[run["result"]["kind"] for run in batch["runs"]] for batch in compared], [["gbdk"], ["gbstudio"]]
+            [[run["result"]["kind"] for run in batch["runs"]] for batch in compared],
+            [["hermretro_engine"], ["original_modretro"]],
         )
         for kind, batch in self.ids.items():
             with self.subTest(kind=kind):
@@ -112,14 +113,14 @@ class EitherKind(unittest.TestCase):
                 self.assertEqual([run["result"]["kind"] for run in exported["runs"]], [kind])
 
     def test_kept_hermretro_game_retains_its_engine_and_c_format(self):
-        made = batch_of("hermretro", "c" * 16)
+        made = batch_of("hermretro_engine", "c" * 16)
         batch, folder = made["id"], made["runs"][0]["folder"]
         self.end(folder, c_game, batch)
         kept = library.Registry(paths.library_dir()).get(results.keep(batch, folder)["game"])
-        self.assertEqual((kept["engine"], kept["kind"]), ("hermretro", "gbdk"))
+        self.assertEqual((kept["engine"], kept["kind"]), ("hermretro_engine", "gbdk"))
 
     def test_modretro_c_keeps_the_profile_recorded_by_the_run(self):
-        made = batch_of(engines.MODRETRO, "c" * 16)
+        made = batch_of(engines.ORIGINAL, "c" * 16)
         batch, folder = made["id"], made["runs"][0]["folder"]
         self.end(folder, c_game, batch)
         registry = library.Registry(paths.library_dir())
@@ -127,17 +128,17 @@ class EitherKind(unittest.TestCase):
         with self.assertRaises(store.StoreError) as mismatch:
             results.keep(batch, folder)
         self.assertEqual(mismatch.exception.code, "ENGINE_MISMATCH")
-        registry.upsert(str(root), engine=engines.MODRETRO_C)
+        registry.upsert(str(root), engine=engines.ORIGINAL_C)
         kept = registry.get(results.keep(batch, folder)["game"])
-        self.assertEqual((kept["engine"], kept["kind"]), (engines.MODRETRO_C, "gbdk"))
+        self.assertEqual((kept["engine"], kept["kind"]), (engines.ORIGINAL_C, "gbdk"))
         registry.bind(kept["id"], "reopen", "profile")
         access = library.engine_access(registry, "profile", ["reopen"])
-        self.assertEqual((access.engine, access.native_chat), (engines.MODRETRO_C, True))
+        self.assertEqual((access.engine, access.native_chat), (engines.ORIGINAL_C, True))
 
     def test_a_run_cannot_switch_to_another_c_engine_through_its_registry(self):
-        batch, folder = self.ids["gbdk"], self.folders["gbdk"]
+        batch, folder = self.ids["hermretro_engine"], self.folders["hermretro_engine"]
         registry = library.Registry(paths.library_dir())
-        registry.upsert(str(batches.game_path(batch, folder)), engine=engines.MODRETRO_C)
+        registry.upsert(str(batches.game_path(batch, folder)), engine=engines.ORIGINAL_C)
         with self.assertRaises(store.StoreError) as mismatch:
             results.keep(batch, folder)
         self.assertEqual(mismatch.exception.code, "ENGINE_MISMATCH")
@@ -154,8 +155,13 @@ class EitherKind(unittest.TestCase):
                 self.assertIsNone(
                     pipeline.rom_state(root, kept.get("lastBuild"))["problem"], "its ROM is its source's build"
                 )
-                self.assertEqual((card["kind"], card["format"]), (kind, {"gbdk": 2, "gbstudio": 1}[kind]))
-                self.assertEqual(game.game_project_file(root).name.lower().endswith(".gbsproj"), kind == "gbstudio")
+                self.assertEqual(
+                    (card["kind"], card["format"]),
+                    (engines.of(kind).format, {"hermretro_engine": 2, "original_modretro": 1}[kind]),
+                )
+                self.assertEqual(
+                    game.game_project_file(root).name.lower().endswith(".gbsproj"), kind == "original_modretro"
+                )
                 self.assertEqual((root / "build" / "game.gbc").read_bytes(), ROM)
                 self.assertTrue(self.run_of(kind)["kept"])
                 with self.assertRaises(store.StoreError) as again:
@@ -182,7 +188,9 @@ class OldBatch(unittest.TestCase):
 
     def setUp(self):
         self.home = isolated_home(self).home
-        made = batches.create("a" * 16, {"name": None, "text": "Make a game."}, [OPUS, SOL], "high", 300, "gbdk")
+        made = batches.create(
+            "a" * 16, {"name": None, "text": "Make a game."}, [OPUS, SOL], "high", 300, "hermretro_engine"
+        )
         self.id, (self.made, self.none) = made["id"], (run["folder"] for run in made["runs"])
         batches.update(self.id, lambda body: (body.pop("kind"), body.pop("engine")))
         game = gb_studio_game(batches.game_path(self.id, self.made).parent)
@@ -298,12 +306,12 @@ class Untrusted(unittest.TestCase):
                     c_game(game.parent)
                     (game / "gbdk.json").write_bytes(raw)
 
-                self.assertEqual(self.result("gbdk", request, unpaired)["game"]["title"], "gbdk")
+                self.assertEqual(self.result("hermretro_engine", request, unpaired)["game"]["title"], "gbdk")
 
     def test_an_oversized_c_project_file_is_not_read_for_its_name(self):
         def oversized(game):
             c_game(game.parent)
             (game / "gbdk.json").write_text('{"name": "Huge"' + " " * (20 * 1024 * 1024) + "}")
 
-        result = self.result("gbdk", "a" * 16, oversized)
-        self.assertEqual((result["kind"], result["game"]["title"]), ("gbdk", "gbdk"))
+        result = self.result("hermretro_engine", "a" * 16, oversized)
+        self.assertEqual((result["kind"], result["game"]["title"]), ("hermretro_engine", "gbdk"))

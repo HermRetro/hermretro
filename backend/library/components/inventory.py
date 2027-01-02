@@ -9,6 +9,7 @@ import stat
 
 from ...system import capture_staging, engines
 from .. import source_files, workspace
+from .catalog import ART_FILES
 
 FOLDERS = ("src", "art", "assets", "scratch")
 TEXT = {".c", ".h", ".s", ".inc", ".py", ".json"}
@@ -46,14 +47,12 @@ def _paths(root, selected):
                 os.close(fd)
 
 
-def inventory(game, *, query="", folder=None, offset=0, revision=None, references=False):
+def inventory(root, *, query="", folder=None, offset=0, revision=None, references=False):
     """Find literal path or source matches. Includes are hints, never an ownership decision."""
     if not isinstance(query, str) or len(query) > 100 or type(offset) is not int or offset < 0:
         raise ValueError("Use a short text query and non-negative offset.")
     if type(references) is not bool or (folder is not None and folder not in FOLDERS):
         raise ValueError("Use a project source folder and boolean references.")
-    root = game.root
-    owners = {file: name for name, r in game.records.items() for file in r["files"]}
     rows = []
     budget = MAX_BYTES
     skipped = 0
@@ -61,8 +60,8 @@ def inventory(game, *, query="", folder=None, offset=0, revision=None, reference
     for path, size in sorted(_paths(root, folder)):
         rel = path.relative_to(root).as_posix()
         row = {"path": rel, "bytes": size}
-        if rel in owners:
-            row["component"] = owners[rel]
+        if rel in ART_FILES:
+            row["component"] = ART_FILES[rel]
         hit = needle in rel.casefold()
         if path.suffix.lower() in TEXT and (references or not hit):
             if size > min(1 << 20, budget):

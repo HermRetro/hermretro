@@ -4,6 +4,7 @@ import shutil
 from unittest import mock
 
 from backend import game, runs
+from backend.system import engines
 from backend.runs import batches, sessions
 from backend.broker.broker import Denied, Lane
 from backend.hermes import host as hermes_host
@@ -22,11 +23,9 @@ class Reach(SessionCase):
     before batches named a kind."""
 
     def each_kind(self):
-        for kind, recorded in (("gbdk", "gbdk"), ("gbstudio", "gbstudio"), ("gbstudio", None)):
-            with self.subTest(kind=kind, recorded=recorded):
-                batches.update(self.batch, lambda body, recorded=recorded: body.update(kind=recorded, engine=recorded))
-                if recorded is None:
-                    batches.update(self.batch, lambda body: (body.pop("kind"), body.pop("engine")))
+        for kind in MAKERS:
+            with self.subTest(kind=kind):
+                batches.update(self.batch, lambda body, kind=kind: body.update(engines.snapshot(kind)))
                 self.assertEqual(runs.made_in(["bench-chat"]), kind)
                 shutil.rmtree(self.game, ignore_errors=True)
                 self.assertTrue(os.path.samefile(MAKERS[kind](self.game.parent), self.game))
@@ -34,7 +33,7 @@ class Reach(SessionCase):
 
     def test_a_new_broker_selects_the_runs_game_of_either_kind_again(self):
         for kind, descriptor in self.each_kind():
-            self.assertEqual(descriptor.name == "gbdk.json", kind == "gbdk")
+            self.assertEqual(descriptor.name == "gbdk.json", kind == engines.HERMRETRO)
             for _broker in ("the first broker", "the broker after a restart"):
                 lane = Lane((PROFILE, "bench-chat"))
                 engine = lane.engine = EngineStub(self.game)

@@ -235,7 +235,11 @@
       "guide": "black",
       "palette": "transparent=#ff00ff,ink=#22303a,green=#86c06c,cream=#e0f8cf",
       "transparent": "transparent",
-      "spritePalette": ["#071821", "#86c06c", "#e0f8cf"]
+      "spritePalette": [
+        "#071821",
+        "#86c06c",
+        "#e0f8cf"
+      ]
     }
   ],
   "chromatic_graphics_reduce": [
@@ -866,6 +870,15 @@
         }
       ],
       "expectedRevision": "<revision>"
+    }
+  ],
+  "chromatic_emulator_trials": [
+    {
+      "boot": "fresh",
+      "inputs": "right:3",
+      "read": [
+        "steps"
+      ]
     }
   ]
 }

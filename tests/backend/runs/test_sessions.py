@@ -58,7 +58,7 @@ class WhichChats(SessionCase):
         hermes_host.on_subagent_start(child_session_id="helper", parent_session_id="resumed")
         self.addCleanup(hermes_host.on_subagent_stop, "helper")
         self.assertEqual(runs.destination(["resumed"]), str(self.game))
-        self.assertEqual(scope.current("helper").engine, "gbstudio")
+        self.assertEqual(scope.current("helper").engine, "original_modretro")
         self.made()
         self.assertEqual(scope.current("helper").root, self.game)
         batches.clear_active()

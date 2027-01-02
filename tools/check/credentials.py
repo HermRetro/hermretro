@@ -73,8 +73,6 @@ def findings(name: str, source: bytes):
         source = re.sub(
             rb"(?m)^[ \t]*" + re.escape(statement) + rb"\r?$", b"\n" * statement.count(b"\n"), source, count=1
         )
-    if name == "engine/package.json":
-        source = source.replace(b'"!**/.env"', b'""').replace(b'"!**/.env.*"', b'""')
     raw = source.lower()
     folded = raw.translate(None, b"_-")
     for needle, markers in RULES:

@@ -1,4 +1,4 @@
-"""Studio-only ROM build options. Only an explicit V3 request may run the converter."""
+"""Studio-only ROM build options. Only an explicit HermRetro Engine request may run the converter."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def prepare(args, policy, conversation_id, session_id):
         type(args["pocket"]) is not bool or args.keys() & {"projectPath", "outputPath", "sourcePath", "colorMode"}
     ):
         raise Refused(
-            "Use boolean pocket only for the selected V3 game.",
+            "Use boolean pocket only for the selected HermRetro Engine game.",
             "Omit paths and colorMode to build both targets.",
         )
     if "convert" not in args:
@@ -64,7 +64,7 @@ def prepare(args, policy, conversation_id, session_id):
         convert and (unsupported or args.get("detail", "compact") not in ("compact", "full"))
     ):
         raise Refused(
-            "Use boolean convert only for the selected V3 game.",
+            "Use boolean convert only for the selected HermRetro Engine game.",
             "Use convert:true alone or with detail, timeoutMs, replayChecks and pocket. "
             "For other options run chromatic_project_script first.",
         )
@@ -80,8 +80,8 @@ def prepare(args, policy, conversation_id, session_id):
     access = library.engine_access(registry, profile, ids)
     if host.is_child(session_id) or not engines.of(access.engine).game_plugins or not access.source_identity:
         raise Refused(
-            "Only a parent chat with a selected V3 game can request conversion.",
-            "Select a V3 runtime game or omit convert.",
+            "Only a parent chat with a selected HermRetro Engine game can request conversion.",
+            "Select a HermRetro Engine runtime game or omit convert.",
         )
     if not convert:
         return args, options

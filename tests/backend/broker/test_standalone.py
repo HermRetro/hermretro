@@ -24,9 +24,9 @@ class Standalone(BrokerCase):
 
     def draft(self, chat, *, plain=False):
         if plain:
-            self.registry.chat_kind(self.profile, chat, lambda: engines.MODRETRO)
+            self.registry.chat_kind(self.profile, chat, lambda: engines.ORIGINAL)
         else:
-            self.registry.build_start(chat, self.profile, name="Firefly", kind=lambda: engines.MODRETRO)
+            self.registry.build_start(chat, self.profile, name="Firefly", kind=lambda: engines.ORIGINAL)
         access = self.access(chat)
         self.assertIsNone(access.root)
         self.assertFalse(access.workspace.parent.exists())
@@ -60,7 +60,7 @@ class Standalone(BrokerCase):
                 access = self.access(chat)
                 self.assertIsNone(access.workspace)
                 self.assertEqual(access.root, root)
-                self.assertEqual(access.engine, engines.MODRETRO_C)
+                self.assertEqual(access.engine, engines.ORIGINAL_C)
                 self.assertTrue(access.writable(str(source)))
                 self.assertTrue((root / "game.json").is_file())
                 self.assertEqual(
@@ -77,18 +77,18 @@ class Standalone(BrokerCase):
                     worker.calls,
                     [
                         ("project_select", {"projectPath": str(root / "gbdk.json")}),
-                        ("rom_build", {"detail": "full", "outputPath": rom, "timeoutMs": 20000}),
+                        ("rom_build", {"outputPath": rom, "timeoutMs": 20000}),
                     ],
                 )
-                self.assertTrue(worker.meta["hermretro/modretro"])
+                self.assertFalse(worker.meta)
                 kind, entry = self.registry.binding_for(self.profile, [chat])
                 self.assertEqual(kind, "game")
                 self.assertEqual(entry["lastBuild"]["sources"], game.freshness.source_digest(root))
                 worker.close()
                 self.assertTrue(self.build(chat)["ok"])
                 self.assertIsNot(self.engines[-1], worker)
-                self.assertEqual(self.engines[-1].calls[-1], ("rom_build", {"detail": "full", "outputPath": rom}))
-                self.assertEqual(self.access(chat).engine, engines.MODRETRO_C)
+                self.assertEqual(self.engines[-1].calls[-1], ("rom_build", {"outputPath": rom}))
+                self.assertEqual(self.access(chat).engine, engines.ORIGINAL_C)
 
     def test_history_restores_the_first_game_build_and_excludes_later_single_file_probes(self):
         chat = "history"
@@ -157,7 +157,7 @@ class Standalone(BrokerCase):
         self.assertEqual(self.access("first"), self.access("later"))
 
     def test_no_new_file_grant_for_other_modes(self):
-        for engine in (engines.HERMRETRO, engines.SCRATCH):
+        for engine in (engines.HERMRETRO, engines.HERMRETRO):
             self.registry.build_start(engine, self.profile, kind=lambda engine=engine: engine)
             self.assertIsNone(self.access(engine).workspace)
             with self.assertRaises(Denied):
@@ -227,6 +227,6 @@ class Standalone(BrokerCase):
             self.assertNotIn("gbsproj", json.dumps(schema))
             self.assertIn("gbdk.json", schema["parameters"]["properties"]["projectPath"]["description"])
         self.assertFalse(scope.permitted(after, "chromatic_rom_build", {"colorMode": "gbc"}))
-        self.assertFalse(scope.permitted(after, "chromatic_graphics_analyze", {"colorMode": "mono"}))
+        self.assertTrue(scope.permitted(after, "chromatic_graphics_analyze", {"colorMode": "mono"}))
         graphics = catalog._schema("chromatic_graphics_analyze", {}, after)
-        self.assertNotIn("colorMode", graphics["parameters"]["properties"])
+        self.assertIn("colorMode", graphics["parameters"]["properties"])

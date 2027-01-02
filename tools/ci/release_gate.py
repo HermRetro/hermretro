@@ -16,7 +16,7 @@ CANDIDATE = re.compile(
     r"release-candidates/(?P<tag>v[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[0-9]+)?)/(?P<baseline>[a-f0-9]{40})/"
     r"(?P<hermes>[a-f0-9]{40})/(?P<apple>fresh|[1-9][0-9]*)/[a-f0-9]{16}"
 )
-APPLE = "Unit and engine tests (macos-latest, Python 3.14)"
+APPLE = "Unit and contract tests (macos-latest, Python 3.14)"
 MAC_SUMMARY = "Mac checks pass"
 MAC_PARTIAL = "Selected Mac checks pass"
 LINUX_PARTIAL = "Selected tests (Python 3.14)"
@@ -34,7 +34,7 @@ def required_release(apple: str) -> set[str]:
         *(f"Compatibility / Newest Hermes ({os_name})" for os_name in ("ubuntu-latest", "macos-latest")),
     }
     if apple == "fresh":
-        names.add("Apple unit and engine")
+        names.add("Apple unit and contract")
     return names
 
 
@@ -42,7 +42,7 @@ def required_linux(baseline: str) -> set[str]:
     return {
         "What the change needs",
         "Unit tests (Python 3.11)",
-        "Unit and engine tests (Python 3.14)",
+        "Unit and contract tests (Python 3.14)",
         "Bundle, lint and page",
         "Install scan",
         "Hermes validation",
@@ -109,7 +109,7 @@ def partial_push(run: dict, sha: str, workflow: str) -> bool:
     """Only accept an explicit, successful partial run as a reason to request fresh evidence."""
     items = verified_jobs(run, sha, workflow, "push", "dev")
     if workflow == "ci":
-        marker, summary, full = LINUX_PARTIAL, "All checks pass", "Unit and engine tests (Python 3.14)"
+        marker, summary, full = LINUX_PARTIAL, "All checks pass", "Unit and contract tests (Python 3.14)"
     else:
         marker, summary, full = MAC_PARTIAL, "What the Mac change needs", APPLE
     names = {j["name"] for j in items}

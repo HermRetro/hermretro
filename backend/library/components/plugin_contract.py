@@ -10,14 +10,14 @@ from ...system import paths
 from .. import source_files
 from . import plugin_events
 
-API = "engine/examples/v3/assets/art/hermretro/compiler/api.json"
+API = "examples/runtime/assets/art/hermretro/compiler/api.json"
 C_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,38}")
 
 
 @cache
 def contract():
     """Only the installed contract defines what the studio may accept."""
-    return json.loads(source_files.read(paths.PLUGIN_ROOT / API, 8192))
+    return json.loads(source_files.read(paths.ENGINE_ROOT / API, 8192))
 
 
 def tile_limits(targets, *, scenery):

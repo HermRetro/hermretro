@@ -107,7 +107,7 @@ class Report(unittest.TestCase):
         with mock.patch.object(report, "MAX_STEPS", 1):
             timeline = report.timeline(self.id, self.first)
             data = json.loads(Path(report.export(self.id)["path"]).read_text())
-        self.assertEqual(data["engine"], "gbstudio")
+        self.assertEqual(data["engine"], "original_modretro")
         self.assertEqual(timeline["more"], 1)
         measured = data["runs"][0]["metrics"]
         self.assertEqual(measured, timeline["metrics"])

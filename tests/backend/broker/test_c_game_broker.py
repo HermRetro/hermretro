@@ -43,7 +43,7 @@ class CEngine(EngineStub):
         return {"content": [], "structuredContent": structured, "_meta": {BUILD_SOURCES: self.reported, "other": 1}}
 
     def list_tools(self):
-        return [], []
+        return PINNED, []
 
     def alive(self):
         return not self.closed
@@ -57,7 +57,7 @@ class CGameBroker(unittest.TestCase):
             games=host.registry(),
             tools={t["name"] for t in PINNED},
             read_only=READ_ONLY,
-            pinned_hash=canonical_hash([]),
+            pinned_hash=canonical_hash(PINNED),
             writer_handoff_idle=60.0,
         )
         self.broker.owner_of = lambda request: (host.profile_identity(), request["conversation"])

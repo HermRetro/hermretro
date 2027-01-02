@@ -419,24 +419,24 @@ class Tool(PlaytestCase):
             self.assertIn(problem, self.tool(**args)["error"])
         self.assertEqual(self.tool(checks=["T1"])["code"], "NOT_RUN")
 
-    def test_compiled_variable_bindings_need_both_a_v2_chat_and_a_v2_game(self):
+    def test_compiled_variable_bindings_need_the_runtime_and_a_compatible_game(self):
         self.recording()
         descriptor = self.root / "gbdk.json"
         variables = {"wind": -1, "hero.x": 310, "actors[2].state": 3, "map[0][1]:u16": 65535}
         item = {"check": "T1", "expect": {"variables": variables}}
         for chat, version in (
-            (engines.HERMRETRO_V2, 1),
-            (engines.HERMRETRO_V2, True),
-            (engines.HERMRETRO_V2, "2"),
-            (engines.HERMRETRO_V2, 2.5),
+            (engines.HERMRETRO, 1),
+            (engines.HERMRETRO, True),
+            (engines.HERMRETRO, "2"),
+            (engines.HERMRETRO, 2.5),
             (engines.HERMRETRO, 2),
         ):
             descriptor.write_text(json.dumps({"hermretro": version}))
             with mock.patch.object(scope, "current", return_value=Access(chat, self.root, mode="build_it")):
                 self.assertEqual(self.tool(action="bind", recording=SESSION, **item)["code"], "INVALID_BINDING")
 
-        descriptor.write_text('{"hermretro":2.0}')
-        with mock.patch.object(scope, "current", return_value=Access(engines.HERMRETRO_V2, self.root, mode="build_it")):
+        descriptor.write_text('{"hermretro":3.0}')
+        with mock.patch.object(scope, "current", return_value=Access(engines.HERMRETRO, self.root, mode="build_it")):
             for invalid in (
                 {"hero..x": 1},
                 {"a[-1]": 1},
@@ -452,7 +452,7 @@ class Tool(PlaytestCase):
             bound = self.tool(action="bind", recording=SESSION, **item)
             self.assertTrue(bound["ok"], bound)
             self.assertEqual(bound["binding"]["expect"]["variables"], variables)
-            descriptor.write_text('{"hermretro":2}')
+            descriptor.write_text('{"hermretro":3}')
             result = self.tool(action="bind", recording=SESSION, bindings=[item, {"check": "T2"}])
             self.assertTrue(result["ok"], result)
             self.plan("T1 | check the new location | passed", "T2 | the lamp lights | passed")

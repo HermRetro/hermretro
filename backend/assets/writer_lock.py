@@ -1,4 +1,4 @@
-"""Participate in the Chromatic and V3 project lock protocol without loading an engine."""
+"""Participate in the Chromatic and HermRetro Engine project lock protocol without loading an engine."""
 
 from contextlib import contextmanager
 from datetime import datetime, UTC

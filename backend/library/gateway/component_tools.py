@@ -9,14 +9,12 @@ from ...hermes.declare import Tool
 from ...hermes.tool_args import tool_error
 from ...system import engines
 from .. import access, source_files, workspace, write_guard
-from ..components.catalog import Catalog, key, names
 from ..components.discovery import from_plan, search
 from ..components.game_plugins import inspect_plugins, project_action
 from ..components.inventory import FOLDERS, inventory
 from ..components.packages import Packages
-from ..components.project import Project, locked
+from ..components.project import locked
 from ..components.resource_index import lookup
-from ..components.shipped import SHIPPED
 
 PREFIX = "chromatic_component_"
 STRING = {"type": "string"}
@@ -41,34 +39,6 @@ INVENTORY = {
 }
 
 
-def inspect(catalog, name):
-    meta, files = catalog.get(key(name))
-    return {
-        "name": name,
-        "source": "built-in" if name in SHIPPED else "local",
-        "description": meta.description,
-        "files": list(files),
-        "needs": meta.dependencies,
-        "use": meta.use,
-        "cost": meta.cost,
-    }
-
-
-def inspect_many(catalog, args):
-    if "names" not in args:
-        return inspect(catalog, **args)
-    if "name" in args:
-        raise ValueError("Choose name or names.")
-    helpers = {}
-    for name in names(args["names"]):
-        meta, _ = catalog.get(name)
-        row = {"use": meta.use, "cost": meta.cost}
-        if meta.dependencies:
-            row["needs"] = meta.dependencies
-        helpers[name] = row
-    return {"helpers": helpers}
-
-
 def dispatch(action, args, session_id, conversation_id):
     if host.is_child(session_id) or host.is_child(conversation_id):
         raise ValueError("Use the parent HermRetro chat.")
@@ -82,29 +52,22 @@ def dispatch(action, args, session_id, conversation_id):
     if listing and not isinstance(args["inventory"], dict):
         raise ValueError("Use inventory with a query or folder.")
     resources = listing and args["inventory"].get("folder") == "game"
-    plugins = engines.of(scope.engine).game_plugins and (not listing or resources)
-    if plugins and scope.root:
+    if scope.root:
         descriptor = json.loads(source_files.read(scope.root / "gbdk.json", 65536))
         if not isinstance(descriptor, dict) or descriptor.get("hermretro") != engines.of(scope.engine).runtime_version:
-            raise ValueError("Select a matching V3 project first.")
+            raise ValueError("Select a matching HermRetro Engine project first.")
         if descriptor.get("converterVersion") == 2:
-            # A migrated copy still owns its V2 C API. Offer helpers it can
-            # actually compile instead of installing inactive V3 packages.
-            if action == "save":
-                raise ValueError(
-                    "This copy uses the V2 converter. Keep custom C in src/ or save a V3 plugin from a composed game."
-                )
-            plugins = False
+            raise ValueError("This project uses a retired converter.")
     if "events" in args:
-        if not plugins or action not in ("add", "validate") or "names" not in args:
-            raise ValueError("Use events with one new: plugin in a composed V3 game.")
+        if action not in ("add", "validate") or "names" not in args:
+            raise ValueError("Use events with one new: plugin in a composed HermRetro Engine game.")
         if args["events"] is None:
             raise ValueError('Declare events by name, e.g. {"charge":["balance:field","price:u8"]}.')
-    catalog = Packages(scope.root, local) if plugins else Catalog(local)
+    catalog = Packages(scope.root, local)
     if action == "search" and "plan" not in args:
         return search(catalog, **args)
     if action == "inspect":
-        return inspect_plugins(catalog, args) if plugins else inspect_many(catalog, args)
+        return inspect_plugins(catalog, args)
     if not scope.root:
         raise ValueError("Select or create a game first.")
     if action == "save" and local is None:
@@ -121,27 +84,12 @@ def dispatch(action, args, session_id, conversation_id):
 
     with locked(scope.root):
         if resources:
-            if not plugins:
-                raise ValueError("Select a composed V3 game for its resource index.")
             return lookup(scope.root, **args["inventory"])
-        if plugins and action != "search":
-            return project_action(catalog, action, args, authorize)
-        game = Project(scope.root, catalog, authorize)
+        if listing:
+            return inventory(scope.root, **args["inventory"])
         if action == "search":
-            return from_plan(game, **args)
-        if action == "list" and "inventory" in args:
-            return inventory(game, **args["inventory"])
-        if action == "list":
-            return {"installed": game.listing()}
-        if action == "validate":
-            return game.preview(args["names"]) if "names" in args else {"issues": game.validate()}
-        if action == "add":
-            return game.add(args["names"])
-        if action == "remove":
-            return game.remove(args["name"])
-        if action == "save":
-            return game.save(**args)
-        raise ValueError("Unknown component operation.")
+            return from_plan(catalog, **args)
+        return project_action(catalog, action, args, authorize)
 
 
 def handle(action, args, session_id=None, conversation_id=None, **_kwargs):

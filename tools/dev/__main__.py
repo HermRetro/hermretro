@@ -99,6 +99,7 @@ def cmd_setup(args) -> int:
                 ["npm", "ci", "--prefix", folder, "--ignore-scripts", "--no-audit", "--no-fund"], cwd=TOP, check=True
             )
     subprocess.run([sys.executable, "tools/py/setup.py"], cwd=TOP, check=True)
+    subprocess.run([sys.executable, "-B", "tools/engine/test_package.py", "--both"], cwd=TOP, check=True)
     print(f"ready: {TOP}")
     return 0
 

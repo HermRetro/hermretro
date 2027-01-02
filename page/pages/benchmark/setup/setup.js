@@ -3,6 +3,7 @@ import { RPC_BENCHMARK_RUN_START } from '#core/rpc.js'
 import { useStoreChange } from '#pages/benchmark/use-store-change.js'
 import { useCatalog } from './catalog.js'
 import { draftFor } from './draft.js'
+import { MADE_IN } from '#pages/benchmark/numbers.js'
 import { BRIEFS } from './briefs.js'
 import { ChoiceMenu, EffortMenu } from './menus.js'
 import { ModelsBox } from './models-box.js'
@@ -34,7 +35,7 @@ function RunBox({ state, draft, change, runs, trial, brief }) {
   return jsxs(Button, {
     disabled: change.busy || runs.running || !runs.ready || !draft.text.trim() || !draft.models.length,
     onClick: run,
-    children: [jsx(Codicon, { name: 'play', size: 13 }), trial ? `Run ${draft.models.length * 4} chats` : 'Run']
+    children: [jsx(Codicon, { name: 'play', size: 13 }), trial ? `Run ${draft.models.length * Object.keys(MADE_IN).length} chats` : 'Run']
   })
 }
 

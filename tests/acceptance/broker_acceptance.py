@@ -32,7 +32,6 @@ from tests.acceptance import (
     c_game_broker,
     c_game_playtest,
     c_game_publish,
-    c_games,
     custom_scene_types,
     debugging,
     edge_warnings,
@@ -49,7 +48,7 @@ from tests.acceptance import (
     replay,
     tool_friction,
     update,
-    v3_studio,
+    engine_studio,
     watches,
 )
 from tests.acceptance.fixture import HANDOFF, RUN_SECONDS, BrokerRun
@@ -164,12 +163,11 @@ def author(suite, run):
 
 
 def compiler(suite, run):
-    c_games.check_c_build(suite)
     c_game_broker.check(suite, run.client_b)
     c_game_playtest.check(suite)
     c_game_publish.check(suite, run.client_b)
     new_game_kind.check(suite)
-    v3_studio.check(suite, run.client_b)
+    engine_studio.check(suite, run.client_b)
     benchmark_run.check(suite)
 
 
@@ -233,6 +231,7 @@ def run(parts=tuple(PARTS)) -> int:
         mock.patch.dict(
             os.environ,
             {
+                "HERMRETRO_HOME": str(Path(work) / "studio"),
                 "HERMRETRO_WRITER_HANDOFF_SECONDS": str(HANDOFF),
                 # O1, M3, I3 and R0 follow each chat's worker across the run.
                 # Keep it alive even during the compiler suites.
@@ -241,6 +240,12 @@ def run(parts=tuple(PARTS)) -> int:
             },
         ),
     ):
+        from backend.system import official_engines, paths
+
+        cache = paths.PLUGIN_ROOT / ".dev/engine-tests"
+        for release in official_engines.catalog().values():
+            official_engines.install((cache / (release.repository + ".hre")).read_bytes())
+        official_engines.choose(list(official_engines.catalog()))
         suite = BrokerRun(Path(work), name)
         suite.progress = Progress()
         suite.observations["parts"] = list(parts)

@@ -71,14 +71,14 @@ def _stage(scope, work: Path) -> dict:
     return before
 
 
-def _art_outputs(data, origin, v3):
+def _art_outputs(data, origin, composed):
     try:
         index = json.loads(data)
         if not isinstance(index, dict) or not isinstance(index.get("outputs"), dict):
             raise ValueError("Invalid artwork index.")
         return index["outputs"]
     except ValueError as error:
-        if not v3:
+        if not composed:
             raise
         raise ScriptError(
             f"Invalid {origin} {ART_INDEX}. The converter expects a JSON object with an outputs map. No changes kept.",
@@ -98,10 +98,10 @@ def _retired(scope, work, before, changes):
     previous = source_files.read(index)
     if hashlib.sha256(previous).digest() != before[ART_INDEX]:
         raise ValueError("The previous artwork index changed.")
-    v3 = engines.of(scope.engine).game_plugins
-    old = _art_outputs(previous, "existing", v3)
-    new = _art_outputs(changes[index], "new", v3)
-    prefix = "(art|music|game|plugin)" if v3 else "(art|music)"
+    composed = engines.of(scope.engine).game_plugins
+    old = _art_outputs(previous, "existing", composed)
+    new = _art_outputs(changes[index], "new", composed)
+    prefix = "(art|music|game|plugin)" if composed else "(art|music)"
     retired = {}
     for name in old.keys() - new.keys():
         if not re.fullmatch(prefix + r"(_\w+)?\.[ch]", name, re.ASCII):
@@ -201,9 +201,9 @@ def _check(scope, registry, profile, ids, *, artwork=False):
     return current
 
 
-def _missing_script(script, staged, v3):
+def _missing_script(script, staged, composed):
     """Only suggest a unique same-folder spelling. Never execute a different file."""
-    if v3 and re.fullmatch(r"[A-Za-z0-9_-]+\.py", script.name):
+    if composed and re.fullmatch(r"[A-Za-z0-9_-]+\.py", script.name):
         spelling = script.name.replace("-", "_")
         matches = [p for p in staged if p.parent == script.parent and p.name.replace("-", "_") == spelling]
         if len(matches) == 1:
@@ -223,10 +223,10 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
             raise ValueError("Only the parent game chat can run a helper.")
         engine = engines.of(scope.engine)
         runtime = engine.game_checks
-        v3 = engine.game_plugins
+        composed = engine.game_plugins
         # Accept a game path echoed by file tools. Keep traversal and links visible
         # to the same checks as a relative script and run only the staged copy.
-        if v3 and scope.root and script.is_absolute() and script.is_relative_to(scope.root):
+        if composed and scope.root and script.is_absolute() and script.is_relative_to(scope.root):
             script = script.relative_to(scope.root)
         artwork = runtime and script == ART_SCRIPT
         _check(scope, registry, profile, ids, artwork=artwork)
@@ -244,7 +244,7 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
             work = Path(directory).resolve(strict=True)
             before = _stage(scope, work)
             if script not in before:
-                raise _missing_script(script, before, v3)
+                raise _missing_script(script, before, composed)
             # A sibling art.py shadows the installed art/ namespace, even when the root comes first.
             prefer_art = (
                 engine.authoring_helpers
@@ -253,9 +253,9 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
                 and any(Path(name) in before for name in ART_FILES)
             )
             try:
-                if error_detail is None and v3:
+                if error_detail is None and composed:
                     error_detail = "helper"
-                game_modules = v3 and not artwork and Path("assets/art/hermretro/__init__.py") in before
+                game_modules = composed and not artwork and Path("assets/art/hermretro/__init__.py") in before
                 code, output = script_runner.run(
                     work, str(script), params, prefer_art, runtime, error_detail, game_modules
                 )
@@ -268,7 +268,11 @@ def run(scope, registry, profile, ids, script: Path, params: list[str], *, error
                     "Use shorter batches within 20s CPU. Save progress in scratch/ on successful exit.",
                 ) from error
             if code:
-                hint = script_diagnostics.failure_hint(code, output, v3=v3) if engine.authoring_helpers else None
+                hint = (
+                    script_diagnostics.failure_hint(code, output, composed=composed)
+                    if engine.authoring_helpers
+                    else None
+                )
                 raise ScriptError(output or f"Script exited with code {code}.", "SCRIPT_FAILED", hint)
             changed = _publish(scope, work, before, registry, profile, ids, artwork=artwork)
             return output, changed

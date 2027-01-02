@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - engine/scripts/**
-      - engine/contract/**
+      - backend/system/gb-contract/**
+      - backend/system/official_engines.py
       - backend/toolchain/**
       - .github/actions/toolchain/**
       - tools/ci/toolchain_cache.py

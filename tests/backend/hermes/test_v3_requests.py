@@ -4,16 +4,16 @@ import copy
 import unittest
 from unittest.mock import patch
 
-from backend.hermes import scope, v3_requests
+from backend.hermes import scope, runtime_requests
 from backend.library import Access
 from backend.system import engines
 
 
 class Requests(unittest.TestCase):
-    def effective(self, name, options, engine=engines.HERMRETRO_V3):
+    def effective(self, name, options, engine=engines.HERMRETRO):
         before = copy.deepcopy(options)
         with patch.object(scope, "current", return_value=Access(engine)):
-            result = v3_requests.request(name, options, "chat", None)
+            result = runtime_requests.request(name, options, "chat", None)
         self.assertEqual(options, before)
         return result
 
@@ -25,7 +25,7 @@ class Requests(unittest.TestCase):
             return {"calls": [{"name": tool, "arguments": value}]}
 
         self.assertEqual(self.effective("tool_call", wrap(options)), wrap(wanted))
-        for engine in (engines.HERMRETRO_V2, engines.MODRETRO, engines.SCRATCH, None):
+        for engine in (engines.ORIGINAL, engines.ORIGINAL_C, None):
             self.assertEqual(self.effective(tool, options, engine), options)
 
     def test_project_and_emulator_reads(self):
@@ -76,9 +76,9 @@ class Requests(unittest.TestCase):
         ):
             malformed = {**call, **other}
             self.check("component_add", malformed, malformed)
-        for policy in (Access(engines.HERMRETRO_V3, child=True), Access(engines.HERMRETRO_V3, components=False)):
+        for policy in (Access(engines.HERMRETRO, child=True), Access(engines.HERMRETRO, components=False)):
             with patch.object(scope, "current", return_value=policy):
-                self.assertIs(v3_requests.request(call["name"], call, "chat", None), call)
+                self.assertIs(runtime_requests.request(call["name"], call, "chat", None), call)
 
     def test_only_an_explicit_sprite_request_means_oam(self):
         self.check("emulator_inspect", {"sprites": True}, {"view": "oam"})

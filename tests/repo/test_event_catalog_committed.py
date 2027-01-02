@@ -5,7 +5,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests" / "engine" / "fixtures" / "authoring"
-CATALOG = ROOT / "engine" / "src" / "events" / "gb-studio-events.json"
+from tests.engine_fixture import ENGINE
+
+CATALOG = ENGINE / "src" / "events" / "gb-studio-events.json"
 CALL_BINDING = re.compile(r"^\$(?:actor|variable)\[[^\]]+\]\$$")
 
 

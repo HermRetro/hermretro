@@ -47,13 +47,16 @@ class BuildSources(unittest.TestCase):
         self.base = isolated_home(self).base.resolve()  # macOS: /var is a link to /private/var
         self.registry = games.Registry(self.base / "lib")
         self.root = make_project(self.base, "Bolt")
-        self.game = self.registry.upsert(str(self.root))["id"]
+        self.game = self.registry.upsert(str(self.root), engine="original_modretro")["id"]
         self.registry.bind(self.game, "chat", PROFILE)
         self.broker = bare_broker(games=self.registry, tools={"rom_build"}, read_only=frozenset())
         self.broker.owner_of = lambda request: (PROFILE, request["conversation"])
 
     def build(self, save=None, *, attest=False, live=False):
+        from backend.system import engine_api
+
         lane = Lane((PROFILE, "chat"))
+        lane.release = engine_api.ORIGINAL
         lane.selected_root = os.path.realpath(self.root)
         lane.selected_project_path = str(project.project_file(self.root))
         lane.engine = Builder(self.root, save, attest)

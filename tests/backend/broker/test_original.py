@@ -94,4 +94,4 @@ class OriginalWorker(unittest.TestCase):
         schema = authoring.of(engines.ORIGINAL).schema("chromatic_project_create", {}, access)
         self.assertEqual(schema["parameters"]["properties"]["template"]["enum"], ["starter", "wrecklight"])
         self.assertEqual(worker_options(access, {}, "rom_build", {}), ({}, {}))
-        self.assertTrue(engines.of(engines.MODRETRO).accepts("project_create", {"template": "c"}))
+        self.assertFalse(engines.of(engines.ORIGINAL).accepts("project_create", {"template": "c"}))

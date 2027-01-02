@@ -252,10 +252,6 @@ class LintToolsFirst(unittest.TestCase):
             tuple(pkg for pkg in lint_tools.PAGE_PACKAGES if pkg != "eslint"),
             js_packages("tools/bundle/lint-page.mjs"),
         )
-        self.assertEqual(
-            tuple(pkg for pkg in lint_tools.ENGINE_PACKAGES if pkg != "eslint"),
-            js_packages("tools/engine/lint.mjs"),
-        )
         with tempfile.TemporaryDirectory() as tmp:
             pinned = Path(tmp) / "pinned"
             page_dir = Path(tmp) / "page"
@@ -268,18 +264,6 @@ class LintToolsFirst(unittest.TestCase):
                 mock.patch.object(lint_tools, "_candidate_modules", return_value=[pinned]),
             ):
                 self.assertEqual(lint_tools.eslint_missing(), "eslint is not installed (tools/npm/node_modules)")
-            with (
-                mock.patch.object(lint_tools.shutil, "which", return_value="node"),
-                mock.patch.object(lint_tools, "PINNED_MODULES", pinned),
-                mock.patch.object(lint_tools, "_candidate_modules", return_value=[page_dir, pinned]),
-            ):
-                self.assertEqual(
-                    lint_tools.eslint_missing(),
-                    "the engine's eslint is not installed (tools/npm/node_modules, the pinned versions)",
-                )
-            for name in lint_tools.ENGINE_PACKAGES:
-                (pinned / name).mkdir(parents=True, exist_ok=True)
-                (pinned / name / "package.json").write_text("{}")
             with (
                 mock.patch.object(lint_tools.shutil, "which", return_value="node"),
                 mock.patch.object(lint_tools, "PINNED_MODULES", pinned),

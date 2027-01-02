@@ -1,6 +1,6 @@
 {
- "rules": "ModRetro. Default to a genuine, editable GB Studio project (.gbsproj and .gbsres). Use existing visual events and scene modes when they express the mechanic. Use a project-local extension such as a custom C scene when necessary. For standalone GBDK requests, keep the game in C. Use hermretro:game-development. Check chromatic_session_status and select the intended project before editing. Start with chromatic_project_inspect and focused reads. Prefer semantic tools. For other supported fields, read chromatic_project_resource before a revision-checked edit. Import art with chromatic_asset_import. Use chromatic_project_create_blank for a blank game or chromatic_project_create for a sample. For a requested multi-file C game use chromatic_project_create with template \"c\" and select:true. Build the selected project with chromatic_rom_build {}. Use chromatic_web_preview for an early playable GB Studio build. Preserve user play, saves and recordings. If the player is unavailable, retain its URL and state. Continue gameplay checks with chromatic_emulator_run on the intended exact ROM, then chromatic_emulator_step and chromatic_emulator_observe. Use chromatic_emulator_review for retained evidence. Close only temporary sessions you own.",
- "newProject": "chromatic_project_create_blank or chromatic_project_create with template \"starter\" or \"c\"",
+ "rules": "Original ModRetro. Make an editable GB Studio project with the original Chromatic 1.0.35 tools. Use hermretro:game-development. Start with chromatic_project_create_blank or chromatic_project_create template \"starter\" for Workshop. Use select:true. Inspect before editing. Use native scene, sprite and script tools. Build with chromatic_rom_build {}. For a requested single C file use GBDK through chromatic_rom_build with sourcePath. Test the exact ROM with chromatic_emulator_run and chromatic_emulator_step. Open chromatic_web_preview for the studio player. Setup and hardware stay in the studio. Use only the available tools.",
+ "newProject": "chromatic_project_create_blank or chromatic_project_create with template \"starter\"",
  "otherFormat": [
   "ENGINE_MISMATCH",
   "This operation is unavailable for the selected engine. Use this game's tools and project only."
@@ -8,41 +8,30 @@
  "calls": [
   [
    "rom_build",
-   {
-    "captureDebugArtifacts": false,
-    "detail": "full"
-   }
+   {}
   ],
   [
    "emulator_run",
-   {
-    "debugMode": "rom"
-   }
+   {}
   ],
   [
    "emulator_step",
-   {
-    "sampleCount": 4,
-    "detail": "full"
-   }
+   {}
   ],
   [
    "emulator_observe",
-   {
-    "detail": "full"
-   }
+   {}
   ],
   [
    "emulator_debug",
    {
-    "detail": "full"
+    "detail": "compact"
    }
   ],
   [
    "asset_import",
    {
-    "kind": "sprite",
-    "detail": "full"
+    "kind": "sprite"
    }
   ],
   [
@@ -68,6 +57,9 @@
     "result": "Done.",
     "structuredContent": {
      "success": true,
+     "opening": {
+      "scene": "Start"
+     },
      "rom": {
       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
      }
@@ -94,7 +86,9 @@
    {
     "result": "Done.",
     "structuredContent": {
-     "revision": "r"
+     "revision": "r",
+     "resourceRevision": "r",
+     "projectRevision": "p"
     }
    }
   ],
@@ -106,7 +100,8 @@
     "code": "INVALID_EVENT",
     "structuredContent": {
      "error": "Bad event.",
-     "code": "INVALID_EVENT"
+     "code": "INVALID_EVENT",
+     "nextStep": "Look."
     }
    }
   ],
@@ -114,40 +109,16 @@
    "emulator_debug",
    {
     "isError": true,
-    "error": "Source debugging is unavailable in ROM-only mode. Build with captureDebugArtifacts:true and explicitly run with debugMode:'source'.",
+    "error": "Off.",
     "code": "SOURCE_DEBUG_DISABLED",
     "structuredContent": {
-     "error": "Source debugging is unavailable in ROM-only mode. Build with captureDebugArtifacts:true and explicitly run with debugMode:'source'.",
+     "error": "Off.",
      "code": "SOURCE_DEBUG_DISABLED"
     }
    }
   ]
  ],
  "pages": {
-  "deployment/SKILL.md": [
-   "build_it",
-   "unattended"
-  ],
-  "deployment/references/chromatic-device-testing.md": [
-   "build_it",
-   "unattended"
-  ],
-  "deployment/references/chromatic.md": [
-   "build_it",
-   "unattended"
-  ],
-  "deployment/references/eligibility.md": [
-   "build_it",
-   "unattended"
-  ],
-  "deployment/references/operations.md": [
-   "build_it",
-   "unattended"
-  ],
-  "deployment/references/recovery.md": [
-   "build_it",
-   "unattended"
-  ],
   "game-development/SKILL.md": [
    "build_it",
    "unattended"
@@ -252,22 +223,6 @@
    "build_it",
    "unattended"
   ],
-  "setup/SKILL.md": [
-   "build_it",
-   "unattended"
-  ],
-  "setup/references/chromatic.md": [
-   "build_it",
-   "unattended"
-  ],
-  "setup/references/dependencies.md": [
-   "build_it",
-   "unattended"
-  ],
-  "setup/references/setup.md": [
-   "build_it",
-   "unattended"
-  ],
   "game-delivery/SKILL.md": [
    "unattended"
   ],
@@ -328,7 +283,7 @@
    ]
   },
   "chromatic_project_create": {
-   "5af9aaf88554e4d7": [
+   "3636855a339aaa54": [
     "build_it",
     "unattended"
    ]
@@ -387,20 +342,8 @@
     "unattended"
    ]
   },
-  "chromatic_project_resource": {
-   "7f48806a7cd1a2a6": [
-    "build_it",
-    "unattended"
-   ]
-  },
   "chromatic_graphics_analyze": {
    "a40789a7a8a47a07": [
-    "build_it",
-    "unattended"
-   ]
-  },
-  "chromatic_graphics_grid": {
-   "5617e3d85eca4696": [
     "build_it",
     "unattended"
    ]
@@ -413,12 +356,6 @@
   },
   "chromatic_web_preview": {
    "6ef64fe5bc631e2e": [
-    "build_it",
-    "unattended"
-   ]
-  },
-  "chromatic_device_capture": {
-   "7d678c1c51dd607f": [
     "build_it",
     "unattended"
    ]
@@ -437,12 +374,6 @@
   },
   "chromatic_rom_inspect": {
    "a0f8be27a81863e4": [
-    "build_it",
-    "unattended"
-   ]
-  },
-  "chromatic_toolchain_prepare": {
-   "8ab55c1f4337a0d7": [
     "build_it",
     "unattended"
    ]
@@ -773,36 +704,6 @@
   },
   "chromatic_world_dependencies": {
    "2583bb414b10a33d": [
-    "build_it",
-    "unattended"
-   ]
-  },
-  "chromatic_device": {
-   "2ea1675b8d549988": [
-    "build_it",
-    "unattended"
-   ]
-  },
-  "chromatic_setup": {
-   "2721e927c3bcd765": [
-    "build_it",
-    "unattended"
-   ]
-  },
-  "chromatic_flash": {
-   "8762c8432197387d": [
-    "build_it",
-    "unattended"
-   ]
-  },
-  "chromatic_play": {
-   "ced58057522fdb04": [
-    "build_it",
-    "unattended"
-   ]
-  },
-  "chromatic_studio_device_cli": {
-   "e0983c3bcb92ab19": [
     "build_it",
     "unattended"
    ]

@@ -13,7 +13,7 @@ class BindingReads(unittest.TestCase):
         self.home = isolated_home(self)
         self.registry = games.Registry(self.home.base / "lib")
         self.root = make_c_game(self.home.base, "Test")
-        self.game = self.registry.upsert(str(self.root))["id"]
+        self.game = self.registry.upsert(str(self.root), engine="hermretro_engine")["id"]
         self.registry.bind(self.game, "stored", "studio")
 
     def test_only_the_last_profile_and_id_set_reuse_the_scan_across_readers(self):
@@ -105,7 +105,7 @@ class BindingReads(unittest.TestCase):
 
     def test_access_reads_the_kept_kind_from_the_same_snapshot_as_the_miss(self):
         data = self.registry.load()
-        record = {"storedId": "new", "kind": "gbdk", "engine": "hermretro"}
+        record = {"storedId": "new", "kind": "gbdk", "engine": "hermretro_engine"}
         data["chatKinds"] = {"new": record}
         self.registry.save(data)
         match = bindings._binding_in
@@ -119,5 +119,5 @@ class BindingReads(unittest.TestCase):
             patch.object(bindings, "_binding_in", replace_after_match),
             patch.object(self.registry, "load", side_effect=AssertionError("copied the registry")),
         ):
-            self.assertEqual(access.resolve(self.registry, "studio", ["new"]).engine, "hermretro")
+            self.assertEqual(access.resolve(self.registry, "studio", ["new"]).engine, "hermretro_engine")
         self.assertIsNone(access.resolve(self.registry, "studio", ["new"]).engine)

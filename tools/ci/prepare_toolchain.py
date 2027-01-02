@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from check import dev_toolchain
+from engine.test_package import prepare as prepare_worker
 from ci.install_progress import wait_for_completion
 import backend.hermes  # noqa: F401 - tells backend.system how to ask Hermes for its home
 from backend.broker import client
@@ -152,6 +153,7 @@ def prepare(toolchain: Path, signals: Signals) -> int:
     try:
         with signals.released():
             node = find_node()
+            prepare_worker()
         process = client.spawn_broker(state, node, deadline=time.monotonic() + START_SECONDS)
         with signals.released():
             broker = connect(state, process)

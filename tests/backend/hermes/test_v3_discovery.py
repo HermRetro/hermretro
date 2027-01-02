@@ -19,7 +19,7 @@ class Discovery(unittest.TestCase):
         self.home = isolated_home(self)
         self.root = make_c_game(self.home.base, "Beacon")
         registry = host.registry()
-        row = registry.upsert(str(self.root), engine=engines.HERMRETRO_V3)
+        row = registry.upsert(str(self.root), engine=engines.HERMRETRO)
         registry.bind(row["id"], "chat", host.profile_identity())
         self.access = scope.current("chat")
         self.assertEqual(self.access.root, self.root)
@@ -53,7 +53,7 @@ class Discovery(unittest.TestCase):
                     self.assertTrue(scope.permitted(self.access, tool, sent))
                     self.assertFalse(scope.permitted(self.access, "write_file", sent))
                     self.assertFalse(scope.permitted(self.access, tool, {"path": str(folder)}))
-                    for other in (Access(engines.HERMRETRO_V2, self.root), Access(engines.HERMRETRO_V3)):
+                    for other in (Access(engines.ORIGINAL, self.root), Access(engines.HERMRETRO)):
                         self.assertEqual(project_files.request(tool, args, other), args)
                         self.assertFalse(scope.permitted(other, tool, sent))
 
@@ -117,12 +117,12 @@ class Discovery(unittest.TestCase):
             with self.subTest(engine=engine):
                 schema = catalog._schema(name, original, Access(engine))
                 fields = schema["parameters"]["properties"]
-                title, summary = (80, 512) if engine == engines.HERMRETRO_V3 else (48, 280)
+                title, summary = (80, 512) if engine == engines.HERMRETRO else (48, 280)
                 self.assertEqual(fields["title"]["maxLength"], title)
                 self.assertEqual(fields["summary"]["maxLength"], summary)
                 notes = fields["notes"]
                 self.assertEqual(notes["maxItems"], 3)
-                self.assertEqual(notes["items"]["maxLength"], 320 if engine == engines.HERMRETRO_V3 else 160)
+                self.assertEqual(notes["items"]["maxLength"], 320 if engine == engines.HERMRETRO else 160)
         self.assertEqual(original["parameters"]["properties"]["notes"]["items"]["maxLength"], 320)
 
     def test_narrow_before_dispatch_and_return_only_the_scoped_catalog(self):
@@ -130,7 +130,7 @@ class Discovery(unittest.TestCase):
         hidden = "chromatic_emulator_debug"
         original = {"names": [shown, hidden, "terminal"]}
         for mode in (modes.UNATTENDED, modes.BUILD):
-            policy = Access(engines.HERMRETRO_V3, mode=mode)
+            policy = Access(engines.HERMRETRO, mode=mode)
             with self.subTest(mode=mode), patch.object(scope, "current", return_value=policy):
                 sent = catalog.describe_request(original, "chat", None, {})
                 self.assertEqual(sent, {"names": [shown]})
@@ -156,33 +156,33 @@ class Discovery(unittest.TestCase):
             if names == ["chromatic_emulator_debug"]:
                 self.assertIn("chromatic_emulator_inspect", str(refused))
         sent = {"names": ["chromatic_rom_build", "chromatic_component_add"]}
-        with patch.object(scope, "current", return_value=Access(engines.HERMRETRO_V3, components=False)):
+        with patch.object(scope, "current", return_value=Access(engines.HERMRETRO, components=False)):
             result = catalog.discovery("tool_describe", sent, self.fail, original_args=sent)
             self.assertEqual(json.loads(result), {"error": engines.REFUSAL})
 
     def test_plugin_qualifier_resolves_the_active_guide_without_exposing_its_installation(self):
-        for name in ("plugin:hermretro:engine-v3", "plugin:engine-v3", "hermretro:engine-v3"):
+        for name in ("plugin:hermretro:engine-authoring", "plugin:engine-authoring", "hermretro:engine-authoring"):
             sent = guides.request({"name": name, "file_path": "references/bare.md"}, self.access)
-            self.assertEqual(sent["name"], "hermretro:engine-v3")
+            self.assertEqual(sent["name"], "hermretro:engine-authoring")
             self.assertIsNone(scope.authorize("skill_view", sent, "chat", None))
             guide = {"name": name, "content": "useful", "skill_dir": "/private"}
             result = json.loads(catalog.discovery("skill_view", sent, lambda _, view=guide: json.dumps(view), "chat"))
-            self.assertEqual(result, {"name": "hermretro:engine-v3", "content": "useful"})
+            self.assertEqual(result, {"name": "hermretro:engine-authoring", "content": "useful"})
         for args in (
-            {"name": "plugin:engine-v3", "file_path": "../SKILL.md"},
-            {"name": "plugin:engine-v3", "file_path": "references/guided.md"},
+            {"name": "plugin:engine-authoring", "file_path": "../SKILL.md"},
+            {"name": "plugin:engine-authoring", "file_path": "references/guided.md"},
             {"name": "plugin:hermretro:engine-v2"},
-            {"name": "plugin:another:engine-v3"},
+            {"name": "plugin:another:engine-authoring"},
             {"name": "plugin:game-delivery"},
         ):
             sent = guides.request(args, self.access)
             self.assertIsNotNone(scope.authorize("skill_view", sent, "chat", None))
-        legacy = {"name": "plugin:engine-v3"}
-        self.assertIs(guides.request(legacy, Access(engines.HERMRETRO_V2)), legacy)
+        legacy = {"name": "plugin:engine-authoring"}
+        self.assertIs(guides.request(legacy, Access(engines.ORIGINAL)), legacy)
 
     def test_rejected_guide_paths_and_verification_get_a_scoped_retry(self):
         for page, available in (("art", True), ("guided", False), ("missing", False)):
-            args = {"path": f"/private/skills/engine-v3/references/{page}.md"}
+            args = {"path": f"/private/skills/engine-authoring/references/{page}.md"}
             refusal = scope.authorize("read_file", args, "chat", None)
             self.assertEqual(refusal["action"], "block")
             self.assertEqual("skill_view" in refusal["message"], available)
@@ -208,10 +208,10 @@ class Discovery(unittest.TestCase):
             self.assertEqual(data["resolvedPath"], sent["path"])
             self.assertEqual(data.get("entryFiles"), ["src/main.c"] if name == "read_file" else None)
             self.assertEqual(data["total_count"], 0)
-            for access in (Access(), Access(engines.HERMRETRO_V2, self.root)):
+            for access in (Access(), Access(engines.ORIGINAL, self.root)):
                 self.assertIs(project_files.request(name, args, access), args)
         self.assertIs(project_files.request("write_file", root, self.access), root)
-        changed = Access(engines.HERMRETRO_V3, make_c_game(self.home.base, "Second"))
+        changed = Access(engines.HERMRETRO, make_c_game(self.home.base, "Second"))
         original = {"path": str(self.root), **search}
         narrowed = project_files.request("search_files", original, self.access)
         with patch.object(scope, "current", return_value=changed):
@@ -268,12 +268,12 @@ class Discovery(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertIsNotNone(search(path))
-        self.assertFalse(Access(engines.HERMRETRO_V2, self.root).readable(str(file), search=True))
+        self.assertFalse(Access(engines.ORIGINAL, self.root).readable(str(file), search=True))
         os.link(file, src / "second.c")
         self.assertIsNotNone(search(file))
 
     def test_returning_game_calls_out_existing_edit_targets_without_listing_links(self):
-        bound = {**engines.snapshot(engines.HERMRETRO_V3), "plan": False, "projectRoot": str(self.root)}
+        bound = {**engines.snapshot(engines.HERMRETRO), "plan": False, "projectRoot": str(self.root)}
         (self.root / "play-routes.json").write_text("{}")
         (self.root / "README.md").symlink_to("play-routes.json")
         note = workflow.context("game", bound, "p")

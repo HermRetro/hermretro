@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { runScenarios } from '../../../harness.mjs'
 
-const catalog = ['Original ModRetro', 'HermRetro V3'].map((name, id) => ({
+const catalog = ['Original ModRetro', 'HermRetro Engine'].map((name, id) => ({
   name, available: true, pin: { id: 'example.' + id, version: '1.0' }
 }))
 

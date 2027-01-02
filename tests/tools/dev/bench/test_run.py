@@ -167,7 +167,7 @@ class NoPicturesTest(unittest.TestCase):
         os.environ.pop(bench.REMOTE_GATEWAY, None)
         self.root = home.base / "hermes"
         self.root.mkdir()
-        self.status = {"ok": True, "plugin": {"home": str(home.home)}}
+        self.status = {"ok": True, "default_engine": "original_modretro", "plugin": {"home": str(home.home)}}
         self.enterContext(mock.patch.object(bench.hermes, "plugin_rpc", side_effect=lambda *_: self.status))
 
     def generates(self):
@@ -259,13 +259,13 @@ class StudioKind(unittest.TestCase):
         self.assertEqual(len(bench.games([], genres=True)), 8)
         with self.assertRaisesRegex(bench.BenchError, "Unknown genre"):
             bench.games(["r", "dungeon"], genres=True)
-        for kind in ("gbstudio", "gbdk"):
+        for kind in ("original_modretro",):
             self.assertIn("Select the HermRetro engine", self.run_gets({"default_engine": kind}, genres=True))
-        self.assertEqual(self.run_gets({"default_engine": "hermretro"}, genres=True), "hermretro")
+        self.assertEqual(self.run_gets({"default_engine": "hermretro_engine"}, genres=True), "hermretro_engine")
 
     def test_run_makes_its_games_in_the_kind_the_gateways_switch_names(self):
-        self.assertEqual(self.run_gets({"flags": []}), "gbstudio")
-        for engine in ("gbdk", "hermretro", "gbstudio"):
+        self.assertIn("Select a reviewed engine", self.run_gets({"flags": []}))
+        for engine in ("hermretro_engine", "original_modretro"):
             self.assertEqual(self.run_gets({"default_engine": engine}), engine)
 
     def test_a_gateway_that_does_not_answer_starts_no_run(self):
@@ -351,7 +351,7 @@ class RunTest(unittest.TestCase):
             mock.patch.object(bench_chat, "command", return_value=[sys.executable, "-c", "raise SystemExit(3)"]),
         ):
             folder = bench.run(
-                self.prompts, "hermretro", self.folder / "home", self.folder / "runs", None, "gbstudio", jobs=1
+                self.prompts, "hermretro", self.folder / "home", self.folder / "runs", None, "original_modretro", jobs=1
             )
         record = bench.run_record(folder)
         self.assertEqual(record["jobs"], 1)
@@ -361,7 +361,9 @@ class RunTest(unittest.TestCase):
 
     def test_invalid_limit_starts_nothing(self):
         with mock.patch.object(bench_chat, "prepare_session") as create, self.assertRaises(bench.BenchError):
-            bench.run(self.prompts, "hermretro", self.folder / "home", self.folder / "runs", None, "gbstudio", jobs=0)
+            bench.run(
+                self.prompts, "hermretro", self.folder / "home", self.folder / "runs", None, "original_modretro", jobs=0
+            )
         create.assert_not_called()
         for verb in ("run", "genres"):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
@@ -369,7 +371,9 @@ class RunTest(unittest.TestCase):
 
     def test_runs_every_game_at_once_and_records_each_session(self):
         with mock.patch("sys.stdout"):
-            folder = bench.run(self.prompts, "hermretro", self.folder / "home", self.folder / "runs", None, "gbstudio")
+            folder = bench.run(
+                self.prompts, "hermretro", self.folder / "home", self.folder / "runs", None, "original_modretro"
+            )
         record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
         works, fails = record["games"]["1-works"], record["games"]["2-fails"]
         self.assertEqual((works["exit"], works["session"]), (0, "local-1-works"))
@@ -390,7 +394,9 @@ class RunTest(unittest.TestCase):
 
     def test_each_chat_is_sent_its_prompt_as_written_and_the_run_records_the_kind_it_is_held_to(self):
         with mock.patch("sys.stdout"):
-            folder = bench.run(self.prompts, "hermretro", self.folder / "home", self.folder / "runs", None, "gbdk")
+            folder = bench.run(
+                self.prompts, "hermretro", self.folder / "home", self.folder / "runs", None, "hermretro_engine"
+            )
         record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
         self.assertEqual(record["kind"], "gbdk")
         self.assertEqual(list(folder.glob("*.txt")), [])
@@ -406,12 +412,14 @@ class RunTest(unittest.TestCase):
     def test_session_keeps_the_run_engine_even_when_the_default_changes_before_the_first_turn(self):
         home = self.folder / "home"
         gateway_home = self.folder / "gateway-data"
-        session = bench_chat.prepare_session("hermretro", home, self.folder, "hermretro", plugin_home=gateway_home)
+        session = bench_chat.prepare_session(
+            "hermretro", home, self.folder, "hermretro_engine", plugin_home=gateway_home
+        )
         identity = str(home / "plugin-data/hermretro")
         self.assertIsNone(bench_chat.library.Registry(bench.paths.library_dir()).kept_kind(identity, [session]))
         registry = bench_chat.library.Registry(gateway_home / "library")
-        self.assertEqual(registry.chat_kind(identity, session, lambda: "gbdk"), "hermretro")
-        self.assertEqual(registry.chat_kind(identity, "another", lambda: "gbdk"), "gbdk")
+        self.assertEqual(registry.chat_kind(identity, session, lambda: "original_modretro"), "hermretro_engine")
+        self.assertEqual(registry.chat_kind(identity, "another", lambda: "original_modretro"), "original_modretro")
 
     def test_the_chats_start_in_the_profiles_working_folder(self):
         home, checkout, games = self.folder / "home", self.folder / "checkout", self.folder / "games"

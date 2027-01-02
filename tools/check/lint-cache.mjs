@@ -6,14 +6,9 @@ import path from 'node:path'
 
 const TARGETS = {
   page: {
-    sources: { page: /\.jsx?$/, 'tests/page': /\.mjs$/, 'tests/engine': /\.mjs$/ },
+    sources: { page: /\.jsx?$/, 'tests/page': /\.mjs$/ },
     rules: ['tools/bundle/lint-page.mjs', 'tools/bundle/lint-rules.mjs', 'tools/bundle/lint-dom-assertions.mjs'],
     plugin: 'eslint-plugin-react-hooks'
-  },
-  engine: {
-    sources: { 'engine/src': /\.js$/, 'engine/scripts': /\.mjs$/ },
-    rules: ['tools/engine/lint.mjs', 'tools/engine/prettier.json'],
-    plugin: 'prettier'
   }
 }
 

@@ -127,7 +127,7 @@ class EnginePin(shared.Base):
         self.assertEqual(len(self.engines), len(self.drifts))
 
     def test_the_test_build_of_an_installed_game_is_refused_the_same_way(self):
-        _game, root = make_installed_game(self.home, source=True, chat="st-src")
+        _game, root = make_installed_game(self.home, source=True, chat="st-src", c=True)
         install_build.allow(root)
         with mock.patch.object(Engine, "live", self.drifts["a tool changed"]), self.assertRaises(Denied) as refused:
             self.broker.installed.test_build({"root": os.path.realpath(root)})

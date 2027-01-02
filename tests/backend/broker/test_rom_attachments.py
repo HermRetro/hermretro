@@ -30,8 +30,8 @@ class RomAttachments(BrokerCase):
         self.client.__enter__.return_value = self.client
         self.enterContext(patch.object(host, "ensure_broker", return_value=self.client))
         self.enterContext(patch("backend.broker.client.try_connect", return_value=(self.client, None)))
-        self.registry.build_start("first", self.profile, kind=lambda: engines.MODRETRO)
-        self.registry.build_start("other", self.profile, kind=lambda: engines.MODRETRO)
+        self.registry.build_start("first", self.profile, kind=lambda: engines.ORIGINAL)
+        self.registry.build_start("other", self.profile, kind=lambda: engines.ORIGINAL)
 
     def access(self, stored="first"):
         return library.engine_access(self.registry, self.profile, [stored])
@@ -61,8 +61,8 @@ class RomAttachments(BrokerCase):
 
     def test_managed_original_rom_inspection_uses_the_original_worker(self):
         self.broker.node = "node"
-        official_engines.choose([engine_api.V3.id, engine_api.ORIGINAL.id])
-        self.assertTrue(engines.choices(engines.HERMRETRO_V3)[1]["attachRom"])
+        official_engines.choose([engine_api.HERMRETRO.id, engine_api.ORIGINAL.id])
+        self.assertTrue(engines.choices(engines.HERMRETRO)[1]["attachRom"])
         self.registry.build_start("original", self.profile, engine_release=engine_api.ORIGINAL.pin())
         data = make_rom()
         self.assertTrue(self.chunk(data, stored="original")["ok"])
@@ -114,7 +114,9 @@ class RomAttachments(BrokerCase):
             engine.call_tool = inspect
             return engine
 
-        self.broker.lanes.new_engine = worker
+        self.enterContext(
+            patch("backend.broker.original.start", side_effect=lambda node, folder, client: worker(client, folder))
+        )
         response = self.inspect(path, "after-compaction")
         self.assertTrue(response["ok"])
         self.assertEqual(response["result"]["structuredContent"]["path"], path)
@@ -162,7 +164,7 @@ class RomAttachments(BrokerCase):
         cancel = build_rpcs.rpc_build(self.ctx)
         self.assertTrue(cancel({"action": "cancel", "stored": "first"})["cancelled"])
         self.assertNotIn(handle, self.broker.attachments._files)
-        self.registry.build_start("first", self.profile, kind=lambda: engines.MODRETRO)
+        self.registry.build_start("first", self.profile, kind=lambda: engines.ORIGINAL)
         self.assertFalse(self.request("romAttach", sequence=1)["ok"])
         self.assertFalse(scope.permitted(self.access(), "chromatic_rom_inspect", {"romPath": handle}))
         with self.assertRaises(Denied):
@@ -220,7 +222,13 @@ class RomAttachments(BrokerCase):
 
     def test_failed_worker_verification_and_wrong_digest_close_the_private_worker(self):
         handle = self.attached()
-        with patch.object(self.broker, "pinned_hash", "no-match"), self.assertRaises(Denied) as refused:
+
+        def refuse(node, folder, client):
+            engine = self.new_engine(client, folder)
+            engine.close()
+            raise Denied("ENGINE_PIN_MISMATCH", "Changed native tool contract")
+
+        with patch("backend.broker.original.start", side_effect=refuse), self.assertRaises(Denied) as refused:
             self.inspect(handle)
         self.assertEqual(refused.exception.code, "ENGINE_PIN_MISMATCH")
         self.assertTrue(self.engines[-1].closed)
@@ -245,11 +253,11 @@ class RomAttachments(BrokerCase):
         self.assertFalse(self.engines)
 
     def test_unsupported_chats_refuse_upload_before_contacting_the_broker(self):
-        self.registry.chat_kind(self.profile, "plain", lambda: engines.MODRETRO)
+        self.registry.chat_kind(self.profile, "plain", lambda: engines.ORIGINAL)
         self.assertTrue(self.access("plain").workspace)
         self.assertIsNone(self.access("plain").attachment_prefix)
         self.assertEqual(self.chunk(b"rom", stored="plain")["code"], "PROJECT_PATH")
-        for name, engine in (("c", engines.SCRATCH), ("library", engines.HERMRETRO)):
+        for name, engine in (("c", engines.HERMRETRO), ("library", engines.HERMRETRO)):
             self.registry.build_start(name, self.profile, kind=lambda engine=engine: engine)
             self.assertEqual(self.chunk(b"rom", stored=name)["code"], "PROJECT_PATH")
         self.assertEqual(self.chunk(b"rom", stored="unknown")["code"], "PROJECT_PATH")

@@ -6,7 +6,10 @@ import sys
 import unittest
 from pathlib import Path
 
+from tests.engine_fixture import ENGINE
 from backend.hermes import host
+from backend.system import paths
+from unittest.mock import patch
 from backend.library.gateway import component_tools, project_script
 from backend.system import engines
 from tests.support import isolated_home, make_c_game
@@ -15,6 +18,7 @@ from tests.support import isolated_home, make_c_game
 class ComponentCase(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        self.enterContext(patch.object(paths, "ENGINE_ROOT", ENGINE))
         self.games = host.registry()
         self.one = self.create("one")
         self.two = self.create("two")
@@ -22,7 +26,7 @@ class ComponentCase(unittest.TestCase):
     def create(self, chat):
         root = make_c_game(self.home.base, chat)
         (root / "gbdk.json").write_text('{"hermretro":3,"saveKiB":8}')
-        record = self.games.upsert(str(root), engine=engines.HERMRETRO_V3)
+        record = self.games.upsert(str(root), engine=engines.HERMRETRO)
         self.games.bind(record["id"], chat, host.profile_identity())
         return root
 

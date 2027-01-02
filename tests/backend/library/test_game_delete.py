@@ -93,7 +93,7 @@ class Everything(DeleteCase):
         data = self.registry.load()  # a chat this game had and the other has now
         data["games"][game]["formerSessions"].append({"storedId": "theirs", "profile": self.profile, "aliases": []})
         self.registry.save(data)
-        self.registry.build_start("pending", self.profile)
+        self.registry.build_start("pending", self.profile, kind=lambda: "original_modretro")
         data = self.registry.load()
         data["games"][game]["formerSessions"].append({"storedId": "pending", "profile": self.profile, "aliases": []})
         self.registry.save(data)

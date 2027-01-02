@@ -3,14 +3,14 @@
 import json
 import shutil
 
-from backend.system import paths
+from tests.engine_fixture import ENGINE
 from tests.backend.library.plugin_fixture import ComponentCase
 
 
 class ResourceIndex(ComponentCase):
     def setUp(self):
         super().setUp()
-        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", self.one, dirs_exist_ok=True)
+        shutil.copytree(ENGINE / "examples/runtime", self.one, dirs_exist_ok=True)
         self.index = self.one / "src/baked/index.json"
         self.make = self.one / "assets/art/make.py"
 
@@ -45,7 +45,7 @@ g.build()""")
             self.assertIn("room:lake", detail["usedBy"])
 
     def test_imported_scene_can_be_found_by_source_id_without_reopening_the_archive(self):
-        source = paths.PLUGIN_ROOT / "engine/examples/starter"
+        source = ENGINE / "examples/starter"
         uid = json.loads((source / "project/scenes/start/scene.gbsres").read_text())["id"]
         shutil.make_archive(str(self.one / "assets/source"), "zip", source)
         self.make.write_text("""from hermretro import StudioProject

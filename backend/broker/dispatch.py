@@ -54,7 +54,7 @@ def game_rom_arguments(root: str, arguments: dict) -> dict:
         asked = arguments.get(key)
         if asked is not None and (wanted is None or not _same_path(Path(root), asked, wanted)):
             raise Denied("ROM_PATH", f"{retry} Call chromatic_rom_build again without {key}.")
-    # The V3 Pocket option requires the engine's canonical C outputs. Injecting
+    # The HermRetro Engine Pocket option requires the engine's canonical C outputs. Injecting
     # even the normal ROM path here would look like a caller override.
     if "pocket" in arguments and descriptor and descriptor.name == "gbdk.json":
         return arguments

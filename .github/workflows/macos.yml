@@ -30,7 +30,7 @@ jobs:
         run: python3 -I tools/ci/selection.py macos
 
   unit:
-    name: ${{ fromJSON(needs.gate.outputs.plan).partial && 'Selected Mac tests' || 'Unit and engine tests (macos-latest, Python 3.14)' }}
+    name: ${{ fromJSON(needs.gate.outputs.plan).partial && 'Selected Mac tests' || 'Unit and contract tests (macos-latest, Python 3.14)' }}
     needs: gate
     if: fromJSON(needs.gate.outputs.plan).apple
     runs-on: macos-latest
@@ -112,7 +112,7 @@ jobs:
                 --jq '.commits[] | "\(.sha[0:8]) \(.commit.message | split("\n")[0])"' || true)
               [ -n "$commits" ] && since=$(printf '\n\nMerged since the last run that passed:\n```\n%s\n```' "$commits")
             fi
-            said="The unit and engine tests failed on macOS: $RUN_URL$since
+            said="The unit and contract tests failed on macOS: $RUN_URL$since
 
           Read it with \`gh run view $GITHUB_RUN_ID --log-failed\`. A flake: \`gh run rerun $GITHUB_RUN_ID --failed\`. A real break: fix it in a pull request into dev, checked on a Mac first (\`python tools/dev remote <ssh host>\`). $next"
           elif [ "$UNIT" = cancelled ]; then

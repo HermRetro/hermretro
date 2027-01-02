@@ -38,10 +38,10 @@ class Recovery(PlaytestCase):
     def test_edit_to_presentation_and_replay_of_only_the_changed_check(self):
         plan = str(self.root / "docs/game/TEST-PLAN.md")
         response = json.dumps({"success": True, "files_modified": [plan]})
-        direct = Access(engines.MODRETRO, self.root, mode="build_it")
+        direct = Access(engines.ORIGINAL, self.root, mode="build_it")
         with patch.object(scope, "current", return_value=direct):
             self.assertEqual(catalog.discovery("patch", {}, lambda _: response), response)
-        access = Access(engines.MODRETRO, self.root, mode="unattended")
+        access = Access(engines.ORIGINAL, self.root, mode="unattended")
         with patch.object(scope, "current", return_value=access):
             for tool in ("patch", "write_file"):
                 answer = catalog.discovery(tool, {"path": plan}, lambda _: response, session_id="main")

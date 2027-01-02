@@ -3,16 +3,16 @@
 import shutil
 from unittest.mock import patch
 
+from tests.engine_fixture import ENGINE
 from backend.library import source_files
 from backend.library.components import recipes
 from backend.library.gateway import component_tools
-from backend.system import paths
 
 from .plugin_fixture import ComponentCase
 
 SCRIPT = "assets/art/make.py"
 START = "recipe:platformer"
-TEMPLATE = paths.PLUGIN_ROOT / "engine/examples/v3"
+TEMPLATE = ENGINE / "examples/runtime"
 
 
 class GameRecipes(ComponentCase):

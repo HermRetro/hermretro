@@ -70,8 +70,8 @@ One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unitt
 |---|---|---|
 | unit | `python tools/check.py unit` | The Python tests, run with an empty home folder, an empty `TMPDIR` and no Hermes; fails if a test writes into the home or leaves anything in `TMPDIR`. Several processes at once (`tools/check/unit_shards.py`): the modules dealt into up to four by their times from the last run (`.dev/unit-times.json`; in the CI jobs that run `.github/actions/unit`, the times a passing run of that system on `dev` recorded, from a cache that each week's first such run renews. Only `dev` and pull requests into it read that cache: on a miss, use file sizes), each with its own home and `TMPDIR`. When five tests or fewer failed, each runs once more alone, 30 seconds at most: one that then passes (and is not skipped) is named `flaky:` above the `FIX:` line, and the check still fails |
 | bundle | `python tools/check.py bundle` | `desktop/plugin.js`, `art/page.css` and `player/frame-shim.js` match `page/` (each banner's `sources: sha256` covers whole folders: all of `page/` for the bundle and deferred stylesheet, `page/frame/` and `page/shared/player/` for the shim, so an edit in `page/shared/player/` changes the shim's `sources` line even when the shim bundles none of it; commit that line with the edit) |
-| engine | `python tools/check.py engine` | The engine's `dist/server.js` is byte for byte what `node tools/engine/bundle.mjs` builds from its `src/` modules (`src/entry.js` is the server's own), with the esbuild and packages pinned in `tools/npm/`; then the engine's own tests (below) |
-| lint | `python tools/check.py lint` | ESLint over `page/` (`tools/bundle/lint-page.mjs`): the boundaries between pages, the shell, `shared/` and the frame (`tools/bundle/lint-rules.mjs`), and a few correctness rules (undefined names, hooks order, duplicate keys…; unused names warn). ESLint over the engine's `src/` and `.mjs` scripts (`tools/engine/lint.mjs`): ESLint's recommended correctness rules but `no-control-regex` (the engine matches control characters on purpose), unused names failing, browser globals for the scripts the player's and capture pages run, and Prettier's format for layout (`tools/engine/prettier.json`: its defaults at 120 columns; `node tools/engine/lint.mjs --fix` applies it); fixing a report is an engine change (its bundle and manifest again). Both use `tools/bundle/eslint-run.mjs`, so both take `// hermretro: allow <rule> — <reason>`; `node tools/bundle/lint-page.mjs` and `node tools/engine/lint.mjs` list every exception in use with its reason (the lint row counts them), and exit 3 when ESLint is not installed. At the same time ruff over the Python (`tools/py/ruff.toml`): `ruff check` (syntax errors, unused or undefined names, likely bugs, older syntax) and `ruff format --check` (one formatting for everyone). `python tools/check.py fix` applies ruff's and the page lint's automatic fixes and the formatting, and the engine's format |
+| engine | `python tools/check.py engine` | No bundled worker, valid reviewed inventory digest and unique tool names |
+| lint | `python tools/check.py lint` | ESLint over the page and its module boundaries, Python lint and formatting |
 | page | `python tools/check.py page` | Every `tests/page/**/*test*.mjs` through `tools/check/page-runner.mjs` (node's test runner and spec reporter, as `node --test --test-reporter=spec`, but starting the files in the order of their file names, not their paths, so the Build page's longest scenarios start early); it reports `N files, M checks passed, K failed` (each scenario file's checks, from its last line, plus each `node:test` test; TAP output is read too, and output it cannot count says `N files passed (check count unavailable)`). The built page in jsdom (`tests/page/**/page-*.test.mjs`, the files run in parallel), the inline player, and the page registry, events, slots and tabs from the sources (`tests/page/app/registry.test.mjs`) |
 | credentials | `python tools/check.py credentials` | Check shipped code for credential handling without starting Hermes |
 | scan | `python tools/check.py scan` | The credential check passes, Hermes agrees on sample reads and its install scanner says `safe`. Linux also checks Marketplace rules 3, 8, 9 and 17 ([install scanner](install-scanner.md)) |
@@ -120,174 +120,29 @@ Setup: `python tools/dev setup` (the Python lint and the npm tools for the page 
 once per checkout and again whenever a lockfile under `tools/` changes (it installs only what changed). The checks
 never install anything themselves.
 
-## Rebuilding the GB Studio compiler
+## Engine isolation and upgrades
 
-The same source package serves Linux (x64 and arm64) and Apple Silicon. GBDK is installed separately.
-To reproduce the package on Linux with Node 22 or newer, use a fresh root outside the checkout
-and allow several GB for the source build.
+The plugin owns the release catalog, package validation, routing, agent permissions and player integration.
+Worker builds, runtime tests and engine dependency checks belong in the two engine repositories.
+Run `python tools/dev setup` once to stage both verified archives under `.dev/engine-tests`.
+The CI unit job stages just HermRetro Engine with `python -B tools/engine/test_package.py`.
+Integration uses `--both` and installs the archives in temporary homes before starting the broker.
 
-```sh
-scratch=$(mktemp -d)
-node engine/scripts/setup.mjs apply --yes --components build --root "$scratch/source" --build-from-source
-python tools/engine/package_compiler.py "$scratch/source" "$scratch/4.3.2"
-diff -r "$scratch/4.3.2" engine/third-party/gb-studio/4.3.2
-```
+Run `HERMRETRO_PAIR_PACKAGES=github python tools/dev bounded -- python -m tests.backend.broker.engine_pair`
+with a prepared toolchain. For an offline run replace `github` with the absolute path to the archive directory.
+Both workers build and play in one broker. The test checks standalone C, cross-engine refusals and reopening
+a retained release. It needs no Codex installation, model account or device.
 
-The standalone `--build-from-source` flag on plan and apply requests a rebuild even for a working owned CLI.
-A preparation failure leaves that CLI in place. After promotion the previous copy is in quarantine.
-Default setup reuses a working CLI. If the source package fails verification, restore the plugin.
+`python -B tools/engine/audit_original.py PLUGIN` reports the inventory of a local upstream tree.
+Review provenance and redistribution separately. The [SDK guide](../../../../sdk/README.md) covers testing
+a local engine, installing a player separately and verifying an upgrade in a fresh broker. Portable packages
+require Bubblewrap or sandbox-exec. A missing sandbox must never cause an unrestricted launch.
 
-For an intentional update, review the source pins and patches, both Webpack output hashes,
-the direct player profile and third-party notices. Check the generated file and dependency hashes.
-Replace the package, update its manifest digest and npm pins in `engine/scripts/dependency-catalog.mjs`, then run
-`python tools/check.py finish`. Run the engine tests and acceptance with a fresh toolchain to exercise
-the packaged CLI, catalog inputs, web export and ROM builds.
-
-## Playtesting wheel lock
-
-When changing the Python, PyBoy or Pillow pin, regenerate `engine/scripts/emulator-wheels.lock` with
-the catalog's uv and managed Python in an isolated install. Use a two-line input pinning pyboy and pillow
-to the catalog versions, then run `uv --no-config pip compile INPUT --python PYTHON --generate-hashes
---no-header --no-annotate --only-binary :all: --no-sources --no-python-downloads --default-index
-https://pypi.org/simple --output-file engine/scripts/emulator-wheels.lock`. Review all five distributions,
-check wheel availability on Linux (x64 and arm64) and Apple Silicon and run a fresh install on both systems.
-Refresh `engine/scripts/emulator-wheels.tsv` with the PyPI package paths and matching lock hashes
-for CPython 3.13 and 3.14 on each platform and architecture. Use `*` for wheels shared by both Python
-versions. Run `tests/engine/scripts/setup-fast.test.mjs` and rebuild the engine manifest with both files.
-
-## Engine isolation
-
-`python tools/dev bounded -- python -m tests.backend.broker.engine_pair` runs both private workers
-in one broker with temporary games and library. It needs the pinned local Codex Chromatic 1.0.35
-distribution and the development toolchain. It builds a standalone C game, creates a Workshop game
-and a V3 game, rejects a foreign call in each, builds and plays both ROMs concurrently, then
-simulates a new V3 default and reopens the retained release. No device is used.
-The ordinary unit suite uses test workers and needs neither distribution nor toolchain.
-
-`python -B tools/engine/audit_original.py PLUGIN` checks an unpacked upstream tree and writes a JSON
-inventory to stdout. Compare it with the review in `backend/system/README.md`. The local allowlist
-includes files that need separate review before distribution. The portable engine tests exercise
-Bubblewrap or sandbox-exec. A missing sandbox must never cause an unrestricted launch.
-
-## The engine's tests
-
-`tests/engine/` tests the engine's `src/` modules directly, one `<module>.test.mjs` per module (`entry.test.mjs` drives
-the whole server in-process over an in-memory MCP connection), with Node's own runner:
-`node --import ./tests/engine/register.mjs --test 'tests/engine/**/*.test.mjs'` (what `python tools/check.py engine` runs
-after its bundle check, through `tools/check/engine-runner.mjs`: the spec reporter, two minutes for each test, and five
-minutes for the whole run, after which it stops and names the files that had not ended), or one file in place of the pattern. `register.mjs` makes every package an engine module (or
-a test) imports by name come from `tools/npm/`, the very ones the bundle holds. Install them with `python tools/dev setup`.
-A test that edits a project works on its own copy of an example (`copyStarter` in `support.mjs`, removed
-after it) and compares files with `projectFiles`. A test that compares what a module returns with an expected copy does
-it through `expected.mjs` and keeps the copies in a folder named after it (`world-script-graph/`,
-`project-world-index-views/`); `HERMRETRO_WRITE_EXPECTED=1` before the command writes them anew, after a change the
-output is meant to show and only then. `crafted-project.mjs` makes the project those tests read: the starter with
-variables, reusable scripts, an actor prefab, scenes, actors and a trigger whose scripts use the events the script graph
-reads, well formed and not, and a reviewed plugin event. The capture page's client runs in jsdom
-(`native-client-browser.mjs`: jsdom comes from `tools/npm/` too, with stand-ins for what it leaves out) against
-a capture service whose native helper is a stand-in (`native-capture-fixture.mjs`). The [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder)
-suite builds Swift, tests synthetic streams against the pinned HermRetro client and owns the
-scaler, replay, encoder and Capture Lab checks. Refresh the companion's consumer pin after a
-capture protocol change. For manual comparisons only, see `engine/native/capture/README.md`.
-By default the comparison (`all` for shipped, Core Image and Accelerate) asks for interactive Hermes approval
-for each hardware action. The [fixed Player 01 batch](../../../../engine/native/capture/README.md#one-approved-comparison-batch)
-uses one approval for up to 45 minutes. Only its optional `--request-permissions` preflight asks for
-undecided macOS camera and microphone access before the batch approval. Both stay out of tests and CI.
-A C game's build runs a stand-in
-for GBDK's `lcc` (`lcc-stand-in.mjs`, through `c-game-fixture.mjs`): it records each call and does what the real one
-would, steered by words in the sources; its picture tool runs a stand-in for `png2asset` (`png2asset-stand-in.mjs`),
-steered by the output's name; the stand-in's link writes the map lines a source names, so a test overfills a bank
-without real data. `c-game-real.test.mjs`, `c-art-real.test.mjs`, `c-memory-real.test.mjs` (banks, work RAM, link
-failures and warnings, at their edges), `c-picture-real.test.mjs` (`graphics_to_c`'s `use`, banked, wide and tall,
-from fixed-bank and banked code, and a sheet's frames in their OAM slots) and `c-symbols-real.test.mjs` (variables
-read by name) use the real GBDK, `png2asset` and PyBoy of the toolchain `GB_STUDIO_TOOLCHAIN_ROOT` names and are
-skipped, saying so, without one, as in the fast checks; so are `c-pieces-real.test.mjs`, `c-pieces-sprites-real.test.mjs`
-(the sprites piece and a sheet's `load_<name>` and `show_<name>`), `c-pieces-clip-real.test.mjs` (`sprites_clip` after
-a sheet's `show_<name>`), `c-pieces-map-real.test.mjs` (pictures by their `use`, and the scroll piece),
-`c-pieces-data-real.test.mjs` and `c-sample-game-real.test.mjs`, which
-build each piece of the `c-game-development` skill and its sample game from the skill's own files and play them
-(`c-skill-support.mjs`; `pyboy-save-sessions.py` powers a ROM off and on to show a save survives, which the engine's
-emulator cannot), while `tests/backend/hermes/test_c_game_skill.py` checks the skill's text against them without a toolchain;
-the acceptance run's stage CG1 (`tests/acceptance/c_games.py`, in its `compiler` part) runs them with the suite's
-toolchain and the engine's packages from `tools/npm` (without them its fix line is `python tools/dev setup`).
-These tests are not engine files: adding one changes no manifest.
-
-## HermRetro V3
-
-The compiler group runs every `tests/engine/c-real/c-v3-*.test.mjs` entry with GBDK and PyBoy.
-CG3 covers the `c-v3-studio-*` project imports and ROM comparisons. CG2 covers the other V3 entries.
-CG1 has 15 minutes. CG2 and CG3 have 35 and 40 minutes locally, 50 and 45 on Actions.
-These are ceilings for individual Node runs within the shared broker deadline.
-The V3 fixtures create a fresh game directory for every case. A worker can reuse the same
-path once the previous game is gone so the compilers can reuse unchanged objects.
-Simultaneous games have separate paths. Each case still links and tests its own ROM.
-Individual tests still have a five-minute default. A suite timeout names the group and
-prints the last results. A failed or skipped cartridge fails its group.
-Each entry imports related cases in `tests/engine/c-real/v3/`. Put new cases with their feature.
-The examples suite builds the shipped recipes and the complete game examples from the agent guides.
-Use `tests/engine/v3/` for converter validation and `tests/engine/project/` for project creation.
-To isolate one game, set `GB_STUDIO_TOOLCHAIN_ROOT` to the prepared toolchain directory and run
-`node --import ./tests/engine/register.mjs --test --test-name-pattern='pattern' tests/engine/c-real/c-v3-*.test.mjs`.
-
-## HermRetro V2
-
-CG1 includes the V2 compiler and emulator cases. In `c-studio-real.test.mjs`, both generated and
-hand-written C games search and replay on fresh ROMs. NK10 starts a V2 chat, recompiles one changed
-source, checks a named route and its picture, verifies an ending recording and checks the library's
-saved engine choice. NK11 delivers a passive experience from bare C without a finish. For a single C test file set `GB_STUDIO_TOOLCHAIN_ROOT` to the prepared toolchain
-(the folder containing `.local/gbdk` and `.local/pyboy-venv`).
-
-### Check the hardware model
-
-This optional developer check needs Clang and a separate SameBoy 1.0.5 source tree with its CGB boot
-ROM built at `build/bin/BootROMs/cgb_boot.bin`. Keep that tree outside the plugin. The probe compiles
-locally in a temporary folder. It runs the CGB-E core and the production C builder. No device or
-additional account is involved.
-
-```sh
-python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT"
-python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --all-cuts
-python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --v3 --all-cuts
-python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --models
-python -B tools/engine/sameboy --source "$SAMEBOY" --rom "$ROM" --inputs='-:120 right+a:24 -:30'
-```
-
-The V3 command builds the six games under `tests/engine/fixtures/v3/showcases/`.
-It replays a winning route or simulation checkpoint in each with settled controller contacts,
-then repeats the bus, stack and capacity checks with SameBoy button bounce enabled.
-The V3 command also checks rendered pixels for illustration palettes, parallax, reflection and water effects.
-The separate `--models` run needs SameBoy's `bootroms` target. It checks one cartridge on DMG,
-MGB, CGB, AGB, NTSC and PAL SGB, and SGB2. It checks the packet intervals, palette assignments,
-color regions, border pixels and an intentionally mistimed display shutdown.
-It also builds three versions of a game with a saved buffer, a game variable and plugin state.
-It checks interrupted transactions, sequence wrap, rollback after corruption of each byte in the newest
-record, a renamed field and refusal of an unsupported schema.
-
-The first command checks display updates, scrolling, camera jumps and edits at the widest and tallest map
-edges, a full sprite list, movement, sound, compiler regressions and selected interrupted saves.
-An unsafe ROM must trip every bus counter. The second
-reboots after every byte prefix of each save transaction, including the first commit, overwrites
-and sequence wrap. The last command checks one ROM and prints the minimum observed work RAM stack pointer,
-blocked access counts and the first fault location. Use `--frames N` for idle instead of `--inputs`.
-Input counts start after the boot ROM. The timing differs from PyBoy, so verify checkpoints separately.
-The stack check covers the execution path observed. Physical Chromatic checks still require a device
-and approval for the specific action.
-
-### Compare builds and games
-
-Run `node --import ./tests/engine/register.mjs tools/engine/compare_builds.mjs` with
-`GB_STUDIO_TOOLCHAIN_ROOT` set. The defaults measure an unchanged V2 starter and two small edits.
-Pass `--v3` for an unchanged V3 game and edits to its checks, art, map, rules, settings and plugin.
-CG2 checks the same cases. The V3 examples use the toolchain's Python in a temporary copy.
-An optional JSON file argument takes a list of objects with `id`, `before` and `after` project folders
-using matching V2 or V3 descriptors. Add `"ordinary":true` to include the existing C builder for compatible sources.
-The harness stages copies, alternates execution order and asserts identical ROMs. It also compares the
-clean and warm runtime debug data and diagnostic codes. Build durations exclude model time and staging the
-comparison copies.
+### Compare games
 
 For a fixed prompt use `python -B tools/engine/compare_games.py brief yard`. Choose a case in
 `tools/engine/authoring_briefs.json`. Freeze each maker’s work before passing them the output
-of the same command with `--change`. Keep the V2 creative requests below for open-ended trials.
+of the same command with `--change`.
 
 For independent local blind trials keep all source, keys and reports in ignored notes. Use the same
 unseen request, model, effort and time allowance for each engine within a group. Freeze the versions
@@ -317,39 +172,6 @@ The report checks the ROMs and orders again, requires both complete ballots and 
 measures from every mean. Compare like requests within a group. Preserve dissent and gaps in coverage
 when reporting a small pilot.
 
-### Creative freedom in HermRetro V2
-
-Before crediting an authoring optimization, check that the user can still get the experience they requested.
-A faster build or a smaller script alone cannot establish this. Keep the six test prompts out of the authoring
-instructions. Run the creativity checks locally without a provider. Independent makers and blind judges are
-separate trial participants.
-
-1. Run `python -B tools/engine/creative_freedom.py briefs`. Freeze the V2 build, its guidance and the time
-   budget. Give each independent maker just one request, the same tools and no proposed solution. Keep the
-   editable project, final ROM, actual play evidence, neutral controls and a private report of any compromise.
-   Test a matched earlier V2 build the same way when assessing an optimization.
-2. In a private JSON manifest record `build` (the frozen build's SHA-256), `model`, `effort`, `budgetMinutes`
-   and `games`, an object keyed by all six brief IDs. Each game takes `rom` (path relative to the manifest),
-   `controls` (a short anonymous player card, e.g. "No input") and `compromises`. Give an empty list if none.
-   Otherwise give one object per real loss, with `detail` describing the impact and `cause` set to `engine`,
-   `hardware`, `time`, `author` or `other`. Changing implementation without losing the intended experience
-   is fine. Keep equivalent adaptations in the maker's notes. Inspect each card and ROM for identifying details.
-3. Run `python -B tools/engine/creative_freedom.py prepare MANIFEST FOLDER [--baseline PREVIOUS_MANIFEST]`.
-   Give each of two independent judges just their own folder (`one` or `two`) and the same offline player.
-   Follow `order.json`. Try waiting, alternatives and counterexamples. Score only what the brief asks for.
-4. Each judge writes `ballot.json` keyed by that judge's codes. Each vote has `findings` keyed by every
-   criterion, each with `verdict` (`met`, `partial`, `missing` or `unverified`) and concrete `evidence`.
-   Also include `inputs` (one reproducible sequence of buttons and frame counts from boot, e.g. `-:120 a:5 -:90`),
-   `departures` (a list of other observed substitutions or omissions, empty if none), integer `originality`
-   and `clarity` from 1 to 5, and `reason` explaining the ratings. Record limitations. A score cannot prove
-   why a feature was lost. Check the maker's report, code and play evidence separately.
-5. Run `python -B tools/engine/creative_freedom.py score FOLDER` for the evidence, including disagreements.
-   A single build measures fidelity only. For an optimization, add actual `elapsedSeconds` and `outputTokens`
-   for each ROM SHA-256 in `FOLDER/measurements.json`. Run `python -B tools/engine/creative_freedom.py gate FOLDER`.
-   A nonzero exit withholds the speed and token claim. Both judges must see every candidate criterion, with no
-   departures, compromises or paired decline in either rating for any request. Require complete matched
-   measurements and a reduction in both totals. Report the actual factors and the size of the trial.
-
 ## Linting and formatting the Python
 
 ruff is pinned to one version with the SHA-256 of every published file (`tools/py/requirements.txt`);
@@ -362,15 +184,13 @@ Run again, it returns
 at once unless `requirements.txt` changed (then `lint` says so and names the command). Settings, in
 `tools/py/ruff.toml`: lines up to 120 characters, Python 3.11 syntax, the rule groups E9 F B PLE UP SIM and RUF100
 (with the few ignores it lists and why), quotes kept as written. The vendored player, `skills/`, `tools/npm/` and `.dev/`
-are not linted; the engine's Python (`engine/scripts/emulator_worker.py`) is linted but never reformatted (`[format]
-exclude`), so the engine keeps its own layout.
+are excluded from repository lint.
 
 - `python tools/check.py lint` checks; `python tools/check.py fix` applies ruff's safe fixes, `ruff format`, the
-  page lint's fixes and the engine's format (`tools/engine/lint.mjs --fix`), lists the files it changed, then lints again. `.dev/py/bin/ruff rule <CODE>` explains a rule.
-- Local checks reuse clean JavaScript results in `.dev/lint-page.json` and `.dev/lint-engine.json` when
+  page lint fixes and a final lint pass.
+- Local checks reuse clean JavaScript results in `.dev/lint-page.json` when
   source files, rules, settings, Node and pinned tools match. Fixes that change files require another pass.
-  CI, external tool locations, warnings, page exceptions and uncertain inputs bypass reuse. To run either
-  linter directly, use `node tools/bundle/lint-page.mjs` or `node tools/engine/lint.mjs`.
+  CI and uncertain inputs bypass reuse. Run `node tools/bundle/lint-page.mjs` to lint the page directly.
 - A deliberate exception is ruff's own `# noqa: <CODE>` on the line, followed by its reason after ` - ` or ` — `:
   `lock = open(path, "a+")  # noqa: SIM115 - a lock held until the process exits`. Prefer changing the code. A
   `noqa` that suppresses nothing, or names a rule not selected, fails the lint (`RUF100`). (The page's escape is
@@ -884,9 +704,6 @@ Mark missing evidence unknown. Passing the probe alone proves neither discovery 
 For a model-free check, `python tools/dev/bench/repair.py gbstudio NEW_FOLDER` (or `gbdk`) prepares
 the copy and prompt only. Build the copy, then run the toolchain's PyBoy Python with
 `-I tools/dev/bench/probe.py KIND ROM` for raw gameplay checks without library validation.
-To build and score the broken, partially fixed and clean examples together, run
-`GB_STUDIO_TOOLCHAIN_ROOT=<setup root>/toolchain node --import ./tests/engine/register.mjs --test tests/tools/dev/bench/repair-real.mjs`
-after `python tools/dev setup`. This uses no account.
 
 ### New games
 
@@ -1027,8 +844,8 @@ picture: a picture's cost would differ from one run to the next. Each run holds 
 ## Where tests live
 
 Tests mirror the code: `tests/backend/<feature>/test_*.py` for each backend feature, `tests/page/` for the page
-(`page-*.test.mjs`, the shared `harness.mjs` and the browser preview), `tests/engine/` for the engine (its modules
-with `node --test`, and in Python what it ships: its scripts, served files and tool contracts), `tests/tools/` for
+(`page-*.test.mjs`, the shared `harness.mjs` and the browser preview), `tests/engine/` for studio compatibility with released workers,
+`tests/tools/` for
 `tools/` (one folder per tool folder: `check/`, `ci/`, `dev/`, `engine/`, `py/`, `review/`), `tests/repo/` for repository-wide checks
 (names in lock step, the version, the folder map and file sizes, only listed documents, no personal paths) and
 `tests/acceptance/` for the real-engine run. Every backend feature has its folder in `tests/backend/`, every test
@@ -1039,11 +856,8 @@ folder of `tests/page/` with the path of the part of `page/` whose behaviour it 
 for `page/pages/build/transcript/`), as deep as `page/` has a folder with several tests of its own; tests of the bundler
 and the harness sit in `tests/page/tooling/`. A helper the tests of several folders share stays at the top of
 `tests/page/` (`harness.mjs`, `aliases.mjs`, `sdk-stub.mjs`, the shared fixtures); one that a single folder's tests
-use sits in that folder. `tests/repo/test_tests_mirror.py` checks the folders. `tests/engine/` is grouped
-the same way: a test sits in the folder of the part of the engine whose behaviour it asserts (a domain of `engine/src/`,
-`scripts/`, `contract/`, or `c-real/` for the C games the real toolchain builds), a test of the engine as a whole at
-the top beside the shared helpers (`register.mjs`, `support.mjs`, `expected.mjs`), and a helper or expected-copy folder
-of one folder's tests in that folder. Each folder holding Python tests is a package, so discovery runs from the root:
+use sits in that folder. `tests/repo/test_tests_mirror.py` checks the folders. Worker source tests run in the respective engine repositories.
+Each folder holding Python tests is a package, so discovery runs from the root:
 `python -m unittest discover -s tests -t .`; one file: `python -m unittest tests/backend/broker/test_leases.py`;
 one feature's tests: `python -m unittest discover -s tests/backend/<feature> -t .`. These run with your own home
 folder; only `python tools/check.py unit` gives the suite an empty one (and fails on anything written there), so

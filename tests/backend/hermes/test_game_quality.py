@@ -15,6 +15,9 @@ OTHER = "b" * 64
 class GameQuality(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         chat_state.reset()
         self.addCleanup(chat_state.reset)
         self.ids = {"session_id": "s", "conversation_id": "c"}
@@ -49,7 +52,7 @@ class GameQuality(unittest.TestCase):
                     "project_create",
                     {"format": "c"},
                     {"template": "c", "select": True, "foundation": foundation},
-                    engine=engines.HERMRETRO_V3,
+                    engine=engines.HERMRETRO,
                 )
                 notice = created["notice"]
                 self.assertIn("README.md and play-routes.json are absent", notice)
@@ -75,7 +78,7 @@ class GameQuality(unittest.TestCase):
                     self.assertEqual(tip in notice, foundation == "bare", notice)
 
     def test_only_v3_gets_text_screen_guidance_once_on_first_build(self):
-        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+        for engine in (engines.HERMRETRO,):
             self.call("project_create", {"format": "c"}, {"template": "c", "select": True}, engine=engine)
             data = {
                 "builder": "gbdk",
@@ -87,18 +90,18 @@ class GameQuality(unittest.TestCase):
                 notice = self.call("rom_build", data, engine=engine)["notice"]
                 self.assertIn("72 B", notice)
                 for text in ('"view":"screen"', '"view":"symbols"', "feedback:true", '{"romPath":"build/game.gbc"}'):
-                    self.assertEqual(text in notice, first and engine == engines.HERMRETRO_V3)
+                    self.assertEqual(text in notice, first and engine == engines.HERMRETRO)
 
-    def test_only_v2_opens_with_legacy_studio_game(self):
-        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):
-            with self.subTest(engine=engine):
-                created = self.call("project_create", {"format": "c"}, {"template": "c", "select": True}, engine=engine)
-                notice = created.get("notice", "")
-                for tip in ("studio.Game", "g.check", "assets/art/make.py"):
-                    self.assertEqual(tip in notice, engine == engines.HERMRETRO_V2, notice)
+    def test_default_opening_uses_the_runtime(self):
+        created = self.call(
+            "project_create", {"format": "c"}, {"template": "c", "select": True}, engine=engines.HERMRETRO
+        )
+        for tip in ("hr_run()", "assets/art/make.py"):
+            self.assertIn(tip, created["notice"])
+        self.assertNotIn("studio.Game", created["notice"])
 
     def test_changed_rom_warns_before_testing_the_previous_session_and_keeps_space_notice(self):
-        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+        for engine in (engines.HERMRETRO,):
             with self.subTest(engine=engine):
                 self.call("emulator_run", {"romSha256": SHA}, engine=engine)
                 build = {"builder": "gbdk", "success": True, "budget": {"fixedRemaining": 72}}
@@ -107,14 +110,14 @@ class GameQuality(unittest.TestCase):
                     notice = self.call("rom_build", data, engine=engine)["notice"]
                     self.assertIn("72 B", notice)
                     self.assertEqual(
-                        "chromatic_emulator_run" in notice, digest == OTHER and engine == engines.HERMRETRO_V3
+                        "chromatic_emulator_run" in notice, digest == OTHER and engine == engines.HERMRETRO
                     )
                 self.call("emulator_run", {"romSha256": OTHER}, engine=engine)
                 self.assertNotIn("chromatic_emulator_run", self.call("rom_build", data, engine=engine)["notice"])
 
     def test_v2_idle_play_keeps_the_measurement_without_prescribing_controls(self):
         def send(tool, data, args=None):
-            return self.call(tool, data, args, engine=engines.HERMRETRO_V2).get("notice", "")
+            return self.call(tool, data, args, engine=engines.HERMRETRO).get("notice", "")
 
         created = send("project_create", {"format": "c"}, {"template": "c", "select": True, "foundation": "bare"})
         self.assertNotIn("make.py", created)
@@ -128,7 +131,7 @@ class GameQuality(unittest.TestCase):
                 "budget": {"fixedRemaining": 4096},
             },
         )
-        self.assertIn("-:60", built)
+        self.assertIn("chromatic_emulator_run", built)
         self.assertNotIn("tryInput", built)
         send("emulator_run", {"romSha256": SHA})
         gaps = dict(romSha256=SHA, startFrame=120, frames=60, skipped=60, longestGap=60)

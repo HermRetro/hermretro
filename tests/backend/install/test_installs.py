@@ -49,6 +49,9 @@ class Workers:
 class Base(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         self.registry = Registry(paths.library_dir())
         self.games = paths.games_dir(create=True)
         self.repos = self.home.base / "repos"
@@ -402,7 +405,9 @@ class Updating(Base):
     def test_keep_both_makes_the_edited_copy_a_remix_with_its_chat_and_changelog(self):
         repo, link = make_game_repo(self.repos, source=True)
         root = Path(self.install(link)["root"])
-        self.registry.upsert(str(root), chat={"sessionId": "s1", "conversationId": "c1", "profile": "p"})
+        self.registry.upsert(
+            str(root), engine="original_modretro", chat={"sessionId": "s1", "conversationId": "c1", "profile": "p"}
+        )
         self.registry.bind(self.registry.library()[0]["id"], "st-1", "p")
         (root / "project" / "scene.gbsres").write_text('{"mine": true}')
         (root / "CHANGELOG.md").write_text("# Changelog\n\n## Mine\n\nMy levels.\n")

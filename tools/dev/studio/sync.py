@@ -7,14 +7,14 @@ from pathlib import Path
 TOP = Path(__file__).resolve().parents[3]
 DEV = "dev"
 # What the sandbox's gateway runs: a change means a restart. Page changes need none: the page reloads.
-BACKEND = ("__init__.py", "plugin.yaml", "backend", "engine/contract")
+BACKEND = ("__init__.py", "plugin.yaml", "backend")
 # What replays every state, whatever its own file says (snapshots.stamp adds that): a change means each state is
 # made again when it is next asked for. The backend and Hermes are not among them: each reads what an older version
 # of itself stored, as it does for a user who updates. The engine is, by the manifest that names it: a snapshot holds
 # the game tools' check for one engine, and after another the page opens on Setup, whose repair cannot run on the
 # sandbox's linked toolchain.
 SEED_INPUTS = (
-    "engine/contract/manifest.json",
+    "backend/system/gb-contract/manifest.json",
     "tools/dev/studio/__init__.py",
     "tools/dev/studio/inside.py",
     "tools/dev/studio/snapshots.py",

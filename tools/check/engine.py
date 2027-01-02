@@ -1,64 +1,35 @@
+"""Check the studio's privileged engine contracts. Worker builds run in their own repositories."""
+
 from __future__ import annotations
 
-import re
-import shlex
+import hashlib
+import json
+from pathlib import Path
 
-from check.common import ROOT, Skip, need, run, tail, test_files
+from check.common import ROOT
 
-ENGINE_TESTS = [
-    "--import",
-    "./tests/engine/register.mjs",
-    "--test",
-    "--test-reporter=spec",
-    # Node's default is no limit: a test that hangs would end only with the whole run, unnamed.
-    "--test-timeout=120000",
-    "tests/engine/**/*.test.mjs",
-]
-ENGINE_RUNNER = "tools/check/engine-runner.mjs"
-DEADLINE = 300
-UNFINISHED = re.compile(r"^unfinished after \d+ s: (.*)$", re.M)
+
+def inventory(entries: list[dict]) -> str:
+    seen = set()
+    for item in entries:
+        name = item["path"]
+        path = Path(name)
+        if path.is_absolute() or ".." in path.parts or path.as_posix() != name or name in seen:
+            raise ValueError("Invalid engine inventory path")
+        if item["type"] != "file" or len(bytes.fromhex(item["sha256"])) != 32:
+            raise ValueError("Invalid engine inventory item")
+        seen.add(name)
+    return hashlib.sha256(json.dumps(entries, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def check_engine(args) -> str:
-    selected = test_files(args, "engine", ENGINE_TESTS[-1])
-    every = sorted(path.relative_to(ROOT).as_posix() for path in ROOT.glob(ENGINE_TESTS[-1]))
-    files = every if selected == [ENGINE_TESTS[-1]] else selected
-    if not files:
-        raise AssertionError(
-            f"no engine tests match {ENGINE_TESTS[-1]}\nFIX: check ENGINE_TESTS in tools/check/engine.py"
-        )
-    node = need("node")
-    result = run([node, "tools/engine/bundle.mjs", "--check"])
-    output = (result.stdout + result.stderr).strip()
-    missing = next(
-        (line for line in output.splitlines() if line.startswith("esbuild and the engine's packages were not found")),
-        None,
-    )
-    if missing and result.returncode:
-        raise Skip(f"{missing}\nFIX: python tools/dev setup")
-    if result.returncode:
-        # The bundler's own FIX line names its --check run; this one names the command to run instead.
-        reason = "\n".join(line for line in output.splitlines() if not line.startswith("FIX:"))
-        raise AssertionError(
-            tail(reason) + "\nFIX: node tools/engine/bundle.mjs, then commit engine/dist/server.js "
-            "with the engine's modules (never edit it by hand)"
-        )
-    built = output.splitlines()[-1] if output else "ok"
-    return f"{built}; {run_tests(node, files, selected)}"
-
-
-def run_tests(node: str, files: list[str], selected: list[str]) -> str:
-    tested = run([node, ENGINE_RUNNER, str(DEADLINE), *files])
-    said = (tested.stdout + tested.stderr).strip()
-    counts = dict(re.findall(r"^\u2139 (pass|fail|skipped) (\d+)$", said, re.M))
-    if hung := UNFINISHED.search(said):
-        unfinished = hung[1].split()
-        raise AssertionError(
-            tail(said, 40) + f"\nFIX: {shlex.join(['node', *ENGINE_TESTS[:-1], *unfinished])} never ends: "
-            "close the server, child process, watcher or timer its tests leave open"
-        )
-    if tested.returncode:
-        command = ["node", *ENGINE_TESTS[:-1], *selected]
-        raise AssertionError(tail(said, 40) + f"\nFIX: {shlex.join(command)}, and fix what fails")
-    skipped = f", {counts['skipped']} skipped" if counts.get("skipped", "0") != "0" else ""
-    return f"{counts.get('pass', '?')} engine tests passed{skipped}"
+    records = ROOT / "backend/system/gb-contract"
+    manifest = json.loads((records / "manifest.json").read_text())
+    tools = json.loads((records / "tools.json").read_text())["tools"]
+    if (ROOT / "engine").exists():
+        raise AssertionError("FIX: keep engine sources in their own repositories")
+    if inventory(manifest["entries"]) != manifest["aggregate_sha256"]:
+        raise AssertionError("FIX: restore the exact reviewed package inventory")
+    if not tools or len({tool["name"] for tool in tools}) != len(tools):
+        raise AssertionError("FIX: restore unique tool names in the reviewed contract")
+    return f"HermRetro Engine {manifest['version']}, {len(tools)} tools, {len(manifest['entries'])} verified inventory entries"

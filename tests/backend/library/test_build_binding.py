@@ -21,9 +21,12 @@ PROFILE = "/profiles/studio"
 class Binding(unittest.TestCase):
     def setUp(self):
         self.base = isolated_home(self).base
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
         self.registry = games.Registry(self.base / "lib")
         self.root = make_project(self.base, "Frog Post")
-        self.game = self.registry.upsert(str(self.root))["id"]
+        self.game = self.registry.upsert(str(self.root), engine="original_modretro")["id"]
 
     def test_a_game_gets_one_conversation_and_keeps_it(self):
         self.registry.bind(self.game, "st-1", PROFILE)
@@ -37,7 +40,7 @@ class Binding(unittest.TestCase):
         self.assertEqual(self.registry.binding_for(PROFILE, ["st-2"])[0], "game")
 
     def test_a_conversation_belongs_to_one_game(self):
-        other = self.registry.upsert(str(make_project(self.base, "Comet Drift")))["id"]
+        other = self.registry.upsert(str(make_project(self.base, "Comet Drift")), engine="original_modretro")["id"]
         self.registry.bind(self.game, "st-1", PROFILE)
         with self.assertRaises(games.BindingError) as refused:
             self.registry.bind(other, "st-1", PROFILE)
@@ -102,15 +105,21 @@ class Binding(unittest.TestCase):
         self.assertEqual(entry.get("engineRelease"), pending.get("engineRelease"))
         for chat in ("st-plan", "st-live"):
             access = library.engine_access(self.registry, PROFILE, [chat])
-            self.assertEqual((access.engine, access.mode), (engines.MODRETRO_C, "build_it"))
+            self.assertEqual((access.engine, access.mode), (engines.ORIGINAL_C, "build_it"))
             self.assertFalse(access.visible("chromatic_plan_ask"))
             self.assertFalse(access.visible("chromatic_plan_review"))
 
     def test_build_it_without_a_delivery_flag_uses_the_last_presentation(self):
-        edit = workflow.preview(workflow.EDIT_GAME, "gbstudio")
-        build = workflow.preview(workflow.BUILD_BOUND, "gbstudio")
+        edit = workflow.preview(workflow.EDIT_GAME, "original_modretro")
+        build = workflow.preview(workflow.BUILD_BOUND, "original_modretro")
         for mode in ({"initialPlan": False}, {"session": {"plan": False}}):
-            game = {"projectRoot": "/g/robin", **mode, "presented": {"t": 2}}
+            game = {
+                "engine": "original_modretro",
+                "kind": "gbstudio",
+                "projectRoot": "/g/robin",
+                **mode,
+                "presented": {"t": 2},
+            }
             self.assertIn(edit, workflow.context("game", game, PROFILE))
             game["presented"]["unfinished"] = {"request": "Show me now"}
             self.assertIn(build, workflow.context("game", game, PROFILE, resuming=True))
@@ -339,7 +348,10 @@ class RpcAndContext(unittest.TestCase):
         self.addCleanup(patch.stop)
         self.rpc = build_rpcs.rpc_build(mock.Mock())
         self.frog = make_project(self.base, "Frog Post")
-        hermes_host.registry().upsert(str(self.frog))
+        from backend.system import official_engines
+
+        official_engines.choose(list(official_engines.catalog()))
+        hermes_host.registry().upsert(str(self.frog), engine="original_modretro")
         self.game = project.game_id(self.frog)
 
     def test_prepare_waits_before_accessing_the_library_and_only_for_a_new_chat(self):

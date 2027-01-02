@@ -21,7 +21,7 @@ class ProjectMoves(unittest.TestCase):
         self.old.write_text("pass\n")
         self.new = self.old.with_name("make-art.py")
         registry = host.registry()
-        row = registry.upsert(str(self.root), engine=engines.HERMRETRO_V3)
+        row = registry.upsert(str(self.root), engine=engines.HERMRETRO)
         registry.bind(row["id"], "chat", host.profile_identity())
         self.access = scope.current("chat")
 
@@ -73,7 +73,7 @@ class ProjectMoves(unittest.TestCase):
         sent = self.request(args)
         self.assertEqual(sent, {"patch": f"*** Move File: {self.old} -> {self.new}\n*** Move File: {source} -> {dest}"})
         self.assertIsNone(self.guard(sent))
-        for access in [replace(self.access, child=True), replace(self.access, engine=engines.HERMRETRO_V2)]:
+        for access in [replace(self.access, child=True), replace(self.access, engine=engines.ORIGINAL)]:
             self.assertIs(project_files.request("patch", args, access), args)
 
     def test_an_unresolved_move_never_falls_through_as_a_successful_update(self):

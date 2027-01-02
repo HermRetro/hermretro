@@ -7,7 +7,7 @@
 # can only read, and every action is pinned to a full commit SHA (the repository requires it).
 #
 # A pull request from a fork changes source files only: job `finish` makes the rest (the formats, the generated
-# files, the engine's manifest: python tools/check.py finish) and every other job tests the tree with that on it,
+# files: python tools/check.py finish) and every other job tests the tree with that on it,
 # so a change that works is green. A maintainer commits the same before the merge. This repository's own branches,
 # and dev, are tested as committed.
 
@@ -121,7 +121,7 @@ jobs:
   # In jobs of their own: on one runner the five checks shared its four cores, and the unit tests took three times
   # as long.
   unit:
-    name: ${{ matrix.python == '3.11' && 'Unit tests' || fromJSON(needs.gate.outputs.plan).partial && 'Selected tests' || 'Unit and engine tests' }} (Python ${{ matrix.python }})
+    name: ${{ matrix.python == '3.11' && 'Unit tests' || fromJSON(needs.gate.outputs.plan).partial && 'Selected tests' || 'Unit and contract tests' }} (Python ${{ matrix.python }})
     needs: [gate, finish]
     if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' }}
     runs-on: ubuntu-latest
@@ -163,6 +163,8 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
+      - name: Prepare the reviewed worker fixture
+        run: python -B tools/engine/test_package.py
       - name: Install the Node test tools
         run: |
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned repository test tools from tools/npm/package-lock.json"; exit 1; }

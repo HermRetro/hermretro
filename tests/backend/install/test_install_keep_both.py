@@ -2,11 +2,11 @@ import os
 from pathlib import Path
 from unittest import mock
 
+from tests.engine_fixture import ENGINE
 from backend.game import game_card, layout, play, release
 from backend.install.gateway import install_swap
 from backend.install.gateway.install_swap import SwapError
 from backend.library.gateway import announce
-from backend.system import paths
 from tests.backend.install.swap_fixture import FakeRegistry, SwapCase, files_everywhere
 
 
@@ -176,7 +176,7 @@ class FailingSteps(SwapCase):
         self.assertFalse((self.games / "Space Game (edited)").exists())
 
     def test_a_failure_making_the_remix_puts_its_records_back(self):
-        template = (paths.ENGINE_ROOT / "examples" / "starter" / "LICENSE").read_bytes()
+        template = (ENGINE / "examples" / "starter" / "LICENSE").read_bytes()
         (self.root / "LICENSE").write_bytes(template)  # the remix's ensure would write the card's licence over it
         game_card.set_fields(self.root, {"license": "MIT"})
         card = (self.root / "game.json").read_text()

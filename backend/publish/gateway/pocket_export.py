@@ -1,4 +1,4 @@
-"""Stage only a matched Analogue Pocket companion from a reviewed V3 build."""
+"""Stage only a matched Analogue Pocket companion from a reviewed HermRetro Engine build."""
 
 from __future__ import annotations
 

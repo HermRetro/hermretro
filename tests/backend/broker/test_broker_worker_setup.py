@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from tests.engine_fixture import ENGINE
 from contextlib import closing
 from pathlib import Path
 from unittest import mock
@@ -248,6 +249,7 @@ class AWorkerHoldsItsCopy(unittest.TestCase):
 
     def test_the_copy_is_in_use_until_the_worker_exits(self):
         home = isolated_home(self)
+        self.enterContext(mock.patch.object(paths, "ENGINE_ROOT", ENGINE))
         cache = self.enterContext(throwaway_deps(home.home))
         copy = paths.PREPARED_ENGINE
         cli = cache / "engine-cli-test"

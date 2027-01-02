@@ -299,6 +299,7 @@ class ToolsAndPresent(unittest.TestCase):
             patch.start()
         self.root = make_project(self.base, card=False)
         # This chat's game, built as it stands, with no card yet.
+        hermes_host.registry().upsert(str(self.root), engine="original_modretro")
         entry = record_build(self.root)
         hermes_host.registry().bind(entry["id"], "conv", hermes_host.profile_identity())
 

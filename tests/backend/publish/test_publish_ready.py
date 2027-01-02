@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.engine_fixture import ENGINE
 from backend.hermes import host
 from backend.game import game_card, game_files, layout, layout_check, licence, release
 from backend.library import build_record, shelf
@@ -31,6 +32,7 @@ def codes(findings: list[dict]) -> list[str]:
 class Base(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        self.enterContext(mock.patch.object(paths, "ENGINE_ROOT", ENGINE))
         self.toolchain = self.home.base / "toolchain"
         self.vendor = self.toolchain / "vendor" / "gb-studio"
         (self.toolchain / "receipts").mkdir(parents=True)
@@ -191,7 +193,7 @@ class Licence(Base):
         self.assertEqual(publish_ready.licence_problems(self.root, game_card.load(self.root)), [], "the user's own")
 
     def test_the_templates_gb_studio_licence_is_replaced_by_the_games_own(self):
-        template = (paths.ENGINE_ROOT / "examples" / "starter" / "LICENSE").read_text()
+        template = (ENGINE / "examples" / "starter" / "LICENSE").read_text()
         (self.root / "LICENSE").write_text(template)  # every new game starts with GB Studio's own licence
         game_card.set_fields(self.root, {"license": "CC-BY-4.0", "author": "Ada"})
         self.assertEqual(
@@ -206,7 +208,7 @@ class Licence(Base):
         self.assertEqual(publish_ready.licence_problems(self.root, game_card.load(self.root)), [])
 
     def test_an_installed_games_template_licence_is_its_authors_and_counts_toward_its_fingerprint(self):
-        template = (paths.ENGINE_ROOT / "examples" / "starter" / "LICENSE").read_text()
+        template = (ENGINE / "examples" / "starter" / "LICENSE").read_text()
         (self.root / "LICENSE").write_text(template)
         game_card.set_fields(self.root, {"license": "MIT", "author": "Ada"})
         layout.ensure(self.root, installing=True)  # an install's ensure runs before its record is written
@@ -256,7 +258,7 @@ class Readiness(Base):
         readme = self.root / "README.md"
         outside = self.home.base / "outside.md"
         outside.write_text("# Good words, kept elsewhere\n")
-        starter = (paths.ENGINE_ROOT / "examples" / "starter" / "README.md").read_text()
+        starter = (ENGINE / "examples" / "starter" / "README.md").read_text()
         for name, make in (
             ("missing", lambda: None),
             ("blank", lambda: readme.write_text("  \n\n")),

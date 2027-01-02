@@ -54,7 +54,7 @@ For live play or flash, use `chromatic_rom_inspect` on the intended file within 
 authorized project or workspace. Show the user the device, path, `sizeBytes`,
 and SHA-256. Pass those exact values.
 Never substitute a different ROM, digest, or device. If no project or workspace
-is authorized, follow [project selection](../../game-development/SKILL.md).
+is authorized, select the project using its engine’s authoring guide.
 
 ## Prepare a first write on a new computer
 

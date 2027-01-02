@@ -83,7 +83,7 @@ class ReleaseGate(unittest.TestCase):
     def test_every_required_job_must_be_present_once_and_successful(self):
         names = gate.required_release("fresh")
         self.assertIn("Audit / Dependency advisories", names)
-        self.assertIn("Apple unit and engine", names)
+        self.assertIn("Apple unit and contract", names)
         self.assertIn("Apple / Broker acceptance (macos-latest)", names)
         self.assertIn("Compatibility / Newest Hermes (macos-latest)", names)
         for system in ("ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"):
@@ -102,7 +102,7 @@ class ReleaseGate(unittest.TestCase):
 
     def test_linux_requires_both_python_versions_and_one_engine_suite(self):
         names = gate.required_linux(OLD)
-        suites = {"Unit tests (Python 3.11)", "Unit and engine tests (Python 3.14)"}
+        suites = {"Unit tests (Python 3.11)", "Unit and contract tests (Python 3.14)"}
         self.assertEqual({name for name in names if name.startswith("Unit")}, suites)
         for missing in suites:
             with self.subTest(missing=missing), self.assertRaisesRegex(ValueError, "missing required jobs"):
@@ -159,7 +159,7 @@ class ReleaseGate(unittest.TestCase):
 
             required = gate.required_release("fresh")
             self.assertIn("Apple / Broker acceptance (macos-latest)", required)
-            self.assertIn("Apple unit and engine", required)
+            self.assertIn("Apple unit and contract", required)
             fetch.return_value = jobs(required)
             with self.assertRaisesRegex(ValueError, "missing required jobs"):
                 rehearse("success")

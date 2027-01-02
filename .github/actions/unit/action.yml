@@ -1,4 +1,4 @@
-name: Unit and engine tests
+name: Unit and contract tests
 description: >-
   Runs `python tools/check.py unit engine --strict` on this runner with the Python it is given. ci.yml's
   jobs for each Python, macos.yml's job and nightly.yml's macOS jobs share these steps. Needs the checkout.
@@ -27,9 +27,9 @@ runs:
         package-manager-cache: false
         cache: ${{ github.event_name != 'pull_request' && 'npm' || '' }}
         cache-dependency-path: tools/npm/package-lock.json
-    # The repository unit tests use tools/npm's pinned packages. The engine's build tools let
-    # tests/tools/engine/test_engine_bundle.py build a small engine, and the engine check builds and tests
-    # dist/server.js.
+    - name: Prepare the reviewed worker fixture
+      shell: bash
+      run: python -B tools/engine/test_package.py
     - name: Install the Node test tools
       shell: bash
       run: |

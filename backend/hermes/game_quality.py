@@ -218,7 +218,7 @@ def observe(state, tool, args, data, *, response=None):
             if args.get("foundation") == "bare":
                 return (
                     start + 'Edit src/main.c. Create routes like {"idle":[["-:60",{"ready":1}]]}. '
-                    "Bare starts without art/, assets/art/ or src/baked/. See engine-v3 references/bare.md for kit:art. "
+                    "Bare starts without art/, assets/art/ or src/baked/. See engine-authoring references/bare.md for kit:art. "
                     "Tiles pair lo0,hi0,…,lo7,hi7, bit 7 left."
                 )
             return (

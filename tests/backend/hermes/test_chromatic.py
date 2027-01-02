@@ -17,8 +17,8 @@ from tests.support import isolated_home, make_project
 class Chromatic(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
-        self.direct = Access(engines.MODRETRO, mode=modes.BUILD)
-        self.unattended = Access(engines.MODRETRO, mode=modes.UNATTENDED)
+        self.direct = Access(engines.ORIGINAL, mode=modes.BUILD)
+        self.unattended = Access(engines.ORIGINAL, mode=modes.UNATTENDED)
 
     def test_published_tools_match_live_and_deferred_schemas(self):
         source = paths.PLUGIN_ROOT / "backend/system/chromatic-1.0.35.json"
@@ -34,7 +34,10 @@ class Chromatic(unittest.TestCase):
             live = catalog.request({"tools": raw})["request"]["tools"]
             self.assertEqual(
                 {s["name"] for s in live},
-                {contracts.hermes_name(n) for n in (*native, "project_resource", "graphics_grid")},
+                {
+                    contracts.hermes_name(n)
+                    for n in native.keys() - {"setup", "device_capture", "flash", "play", "toolchain_prepare", "device"}
+                },
             )
             deferred = catalog.discovery("tool_describe", {}, lambda _: json.dumps({"tools": registry}))
             self.assertEqual(json.loads(deferred)["tools"], {item["name"]: item for item in live})
@@ -51,8 +54,8 @@ class Chromatic(unittest.TestCase):
                 self.assertIn("destinationPath", fields)
                 self.assertNotIn("destinationPath", item["parameters"]["required"])
                 if name == "project_create":
-                    self.assertEqual(fields["template"]["enum"], ["starter", "c"])
-                    self.assertNotIn("templateSourcePath", fields)
+                    self.assertEqual(fields["template"]["enum"], ["starter", "wrecklight"])
+                    self.assertEqual(fields["templateSourcePath"]["enum"], [str(modretro.wrecklight())])
             elif name == "rom_build":
                 expected = contracts._resolve(schema, schema)
                 self.assertIn("Omit for a project build", fields["outputPath"]["description"])
@@ -74,9 +77,9 @@ class Chromatic(unittest.TestCase):
         for page in root.rglob("*.md"):
             skill, *path = page.relative_to(root).parts
             args = {"name": f"hermretro:{skill}", "file_path": "/".join(path)}
-            if not guides.allowed(engines.MODRETRO, args, mode=modes.BUILD):
+            if not guides.allowed(engines.ORIGINAL, args, mode=modes.BUILD):
                 continue
-            view = guides.filter_view({"content": page.read_text()}, args, engines.MODRETRO, True, modes.BUILD)
+            view = guides.filter_view({"content": page.read_text()}, args, engines.ORIGINAL, True, modes.BUILD)
             text = view["content"]
             for match in re.finditer(r"\b(chromatic_\w+) (\{)", text):
                 name = match[1]
@@ -98,14 +101,14 @@ class Chromatic(unittest.TestCase):
                 with self.subTest(page=page.name, name=name, values=values):
                     parameters = {**schema["parameters"], "additionalProperties": False}
                     self.assertIsNone(schema_problem(parameters, values, name))
-                    self.assertTrue(engines.permits(engines.MODRETRO, name.removeprefix("chromatic_"), values))
+                    self.assertTrue(engines.permits(engines.ORIGINAL, name.removeprefix("chromatic_"), values))
                     seen.add(name)
         self.assertTrue({"chromatic_rom_build", "chromatic_emulator_step", "chromatic_project_create"} <= seen)
 
     def test_sdk_image_results_reach_modretro_as_pixels_and_text_only_routes_keep_their_files(self):
         tool = "chromatic_emulator_step"
         raw = {"content": [{"type": "image", "mimeType": "image/png", "data": "aW1hZ2U="}]}
-        response = {"ok": True, "result": raw, "engine": engines.MODRETRO}
+        response = {"ok": True, "result": raw, "engine": engines.ORIGINAL}
         frames = self.home.base / "frames"
         envelope = results.encode(response, tool, frames, True)
         text = results.encode(response, tool, frames, False)
@@ -127,8 +130,8 @@ class Chromatic(unittest.TestCase):
                 encoded.replace("data:image", "https://example.com"),
             ):
                 self.assertIs(send(bad), bad)
-        with patch.object(catalog, "_policy", return_value=Access(engines.SCRATCH)):
-            self.assertIs(send(encoded), encoded)
+        with patch.object(catalog, "_policy", return_value=Access(engines.HERMRETRO)):
+            self.assertEqual(send(encoded), envelope)
 
     def test_modes_do_not_change_the_native_engine(self):
         for policy in (self.direct, self.unattended):
@@ -155,13 +158,13 @@ class Chromatic(unittest.TestCase):
             system = catalog._system(workflow.SYSTEM_PROMPT_SECTION, policy)
             self.assertEqual("hermretro:game-delivery" in system, policy == self.unattended)
             self.assertIn("hardware", system)
-        for engine in (engines.SCRATCH, engines.HERMRETRO):
+        for engine in (engines.HERMRETRO, engines.HERMRETRO):
             self.assertTrue(engines.permits(engine, "emulator_step", {"route": []}))
 
     def test_discovery_and_separate_rom_paths_are_scoped_to_this_game(self):
         root = make_project(self.home.base, "Garden")
         other = make_project(self.home.base, "Other")
-        policy = Access(engines.MODRETRO, root, mode=modes.BUILD)
+        policy = Access(engines.ORIGINAL, root, mode=modes.BUILD)
         (root / "probe.c").write_text("void main(void) {}")
         (root / "link").symlink_to(other, target_is_directory=True)
         for allowed, tool, args in (
@@ -186,32 +189,21 @@ class Chromatic(unittest.TestCase):
                 self.assertEqual(scope.permitted(policy, "tool_call", wrapped), allowed)
 
     def test_standalone_profile_preserves_chromatic_tools_and_defaults(self):
-        policy = Access(engines.MODRETRO_C, mode=modes.BUILD)
+        policy = Access(engines.ORIGINAL_C, mode=modes.BUILD)
         grid = contracts.hermes_schema(next(t for t in contracts.agent_tools() if t["name"] == "graphics_grid"))
-        standalone = catalog._schema(grid["name"], grid, policy)
-        self.assertNotIn("spritePalette", standalone["parameters"]["properties"])
-        self.assertIn("spritePalette", grid["parameters"]["properties"])
-        self.assertTrue(policy.visible(grid["name"]))
-        self.assertFalse(engines.permits(policy.engine, "graphics_grid", {"spritePalette": ["#071821"]}))
-        self.assertTrue(scope.permitted(self.direct, "chromatic_project_create", {"template": "c"}))
-        self.assertTrue(scope.permitted(self.direct, "chromatic_toolchain_doctor", {"tasks": ["cBuild"]}))
+        self.assertFalse(policy.visible(grid["name"]))
+        self.assertFalse(scope.permitted(self.direct, "chromatic_project_create", {"template": "c"}))
         for name in ("graphics_to_c", "component_add", "scene_apply", "project_resource", "playtest", "c_check"):
             self.assertFalse(policy.visible(contracts.hermes_name(name)), name)
-        for name, hidden in (("rom_build", "captureDebugArtifacts"), ("emulator_run", "debugMode")):
-            schema = catalog._schema(contracts.hermes_name(name), {"input_schema": {}}, policy)
-            self.assertEqual(
-                schema["input_schema"]["properties"].keys(),
-                modretro.tools()[name]["inputSchema"]["properties"].keys() - {hidden},
-            )
-            self.assertFalse(engines.permits(policy.engine, name, {hidden: True}))
-        chosen = engines.of(policy.engine)
-        self.assertEqual(chosen.worker_arguments("project_inspect", {}), {"summary": True})
-        self.assertEqual(chosen.worker_arguments("rom_build", {}), {"detail": "full"})
-        self.assertEqual(chosen.worker_arguments("emulator_step", {}), {"detail": "full", "sampleCount": 4})
+        run = catalog._schema("chromatic_emulator_run", {"input_schema": {}}, policy)
+        self.assertEqual(run["input_schema"]["properties"]["debugMode"]["enum"], ["rom"])
+        self.assertFalse(engines.permits(policy.engine, "emulator_run", {"debugMode": "source"}))
+        for tool in ("project_inspect", "rom_build", "emulator_step"):
+            self.assertEqual(engines.of(policy.engine).worker_arguments(tool, {}), {})
 
     def test_direct_and_unattended_keep_the_published_hold_contract(self):
         published = modretro.tools()["emulator_step"]["description"]
-        for policy in (self.direct, Access(engines.MODRETRO, mode=modes.UNATTENDED)):
+        for policy in (self.direct, Access(engines.ORIGINAL, mode=modes.UNATTENDED)):
             step = catalog._schema("chromatic_emulator_step", {}, policy)["description"]
             self.assertTrue(step.startswith(published))
             self.assertIn("different sampleCount", step.removeprefix(published))
@@ -235,22 +227,14 @@ class Chromatic(unittest.TestCase):
                 "content": [{"type": "text", "text": "Completed (frame: 8)."}],
                 "isError": error,
             }
-            response = {"ok": True, "result": result, "engine": "gbstudio" if native else "hermretro"}
+            response = {"ok": True, "result": result, "engine": engines.ORIGINAL if native else engines.HERMRETRO}
             return json.loads(results.encode(response, contracts.hermes_name(name), None, False))
 
         step = {"frame": 8, "samples": [1, 2, 3, 4]}
-        self.assertEqual(encode("emulator_step", step)["result"], "Completed (frame: 8).")
-        self.assertNotIn("result", encode("emulator_step", step, native=False))
+        self.assertEqual(encode("emulator_step", step)["structuredContent"], step)
         operations = {"operationResults": [{"resourceType": "actor", "resourceId": "x", "eventId": "y"}]}
-        public = encode("scene_apply", operations)["structuredContent"]
-        self.assertEqual(public, {"operationResults": [{"resourceId": "x", "eventId": "y"}]})
-        self.assertEqual(operations["operationResults"][0]["resourceType"], "actor")
+        self.assertEqual(encode("scene_apply", operations)["structuredContent"], operations)
         read = {"revision": "r", "projectRevision": "p", "resourceRevision": "r"}
-        self.assertEqual(encode("script_inspect", read)["structuredContent"], {"revision": "r"})
-        self.assertEqual(encode("script_inspect", read, native=False)["structuredContent"]["projectRevision"], "p")
+        self.assertEqual(encode("script_inspect", read)["structuredContent"], read)
         failed = {"code": "SOURCE_DEBUG_DISABLED", "error": "worker default", "nextStep": "worker tip"}
-        reply = encode("emulator_debug", failed, error=True)
-        self.assertIn("captureDebugArtifacts:true", reply["error"])
-        self.assertIn("debugMode:'source'", reply["error"])
-        self.assertNotIn("nextStep", reply["structuredContent"])
-        self.assertEqual(encode("emulator_debug", failed, error=True, native=False)["structuredContent"], failed)
+        self.assertEqual(encode("emulator_debug", failed, error=True)["structuredContent"], failed)

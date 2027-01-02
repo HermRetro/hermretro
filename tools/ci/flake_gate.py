@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from check import common, engine, page, unit_home
+from check import common, page, unit_home
 
 ROUNDS = 20
 BUDGET_S = 120
@@ -38,8 +38,6 @@ def command(path: str, modules: set[str]) -> list[str] | None:
     module = path.removesuffix(".py").replace("/", ".")
     if module in modules:
         return [sys.executable, "-B", "-m", "unittest", module]
-    if path.startswith("tests/engine/") and path.endswith(".test.mjs"):
-        return ["node", *engine.ENGINE_TESTS[:-1], path]
     if path.startswith("tests/page/") and path.endswith(".mjs") and "test" in Path(path).name:
         return ["node", *page.PAGE_COMMAND[:-1], path]
     return None

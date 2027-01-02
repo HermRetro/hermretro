@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.engine_fixture import ENGINE
 from backend.assets import rpcs as assets_rpcs
 from backend.assets import versions as assets_versions
 from backend.assets.writer_lock import project_writer_lock
@@ -302,7 +303,7 @@ class AssetRestore(unittest.TestCase):
         self.assertTrue(any(Path(call.args[1]) == self.cover for call in replace.call_args_list))
 
     def test_studio_lock_excludes_the_engine_even_without_a_configured_v3_install(self):
-        module = paths.PLUGIN_ROOT / "engine/src/project/project-locks.js"
+        module = ENGINE / "src/project/project-locks.js"
         script = """
             const {withProjectWriteLock} = await import(process.argv[1]);
             try {

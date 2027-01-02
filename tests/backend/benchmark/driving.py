@@ -11,13 +11,13 @@ from tests.support import isolated_home
 PREFIX = "Make a game.\n\n" + ON_ITS_OWN
 SENT = (
     PREFIX
-    + " Create its project with chromatic_project_create_blank or chromatic_project_create with template \"starter\" or \"c\". "
-    + rules("gbstudio")
+    + " Create its project with chromatic_project_create_blank or chromatic_project_create with template \"starter\". "
+    + rules("original_modretro")
 )
 OPUS = {"provider": "claude-sub", "model": "claude-opus-5-5[1m]"}
 SOL = {"provider": "openai-codex", "model": "gpt-6.1-sol"}
 # One model, its effort, turn limit and kind: what a GB Studio batch of Opus alone is started with.
-SETTINGS = ([OPUS], "high", 300, "gbstudio")
+SETTINGS = ([OPUS], "high", 300, "original_modretro")
 DONE = {
     "status": "terminal",
     "outcome": "completed",

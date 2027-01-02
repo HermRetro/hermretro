@@ -87,7 +87,7 @@ class DeferredForms(unittest.TestCase):
             params = deferred_forms.probe(name, self.schemas[name]["parameters"])
             problem = f"tool_call to '{name}' failed argument validation at arguments (oneOf): invalid"
             raw = json.dumps({"error": problem, "parameters": params})
-            result = deferred.validation(raw, Access(engines.HERMRETRO_V3), catalog._schema)
+            result = deferred.validation(raw, Access(engines.HERMRETRO), catalog._schema)
             message = json.loads(result)
             self.assertIn("did not run", message["error"])
             self.assertIn(field, message["error"])
@@ -97,6 +97,6 @@ class DeferredForms(unittest.TestCase):
         name = "chromatic_graphics_reduce"
         problem = f"tool_call to '{name}' is missing required argument(s): sourcePath, outputPath."
         raw = json.dumps({"error": problem, "parameters": self.schemas[name]["parameters"]})
-        message = json.loads(deferred.validation(raw, Access(engines.HERMRETRO_V3), catalog._schema))
+        message = json.loads(deferred.validation(raw, Access(engines.HERMRETRO), catalog._schema))
         for field in ("sourcePath", "outputPath", "assetPath", "did not run"):
             self.assertIn(field, message["error"])

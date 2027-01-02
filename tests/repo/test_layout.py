@@ -28,18 +28,8 @@ def files() -> list[str]:
     return sorted(name for name in out.split("\0") if name and (ROOT / name).is_file())
 
 
-def engine_module(name: str) -> bool:
-    return name.startswith(LAYOUT["size"]["engine"]["root"]) and name.endswith(".js")
-
-
-def engine_script(name: str) -> bool:
-    return name.startswith(LAYOUT["size"]["scripts"]["root"]) and name.endswith((".mjs", ".js", ".py"))
-
-
 def limit(name: str) -> int:
-    if engine_script(name):
-        return LAYOUT["size"]["scripts"]["fail"]
-    return LAYOUT["size"]["engine"]["fail"] if engine_module(name) else LAYOUT["size"]["fail"]
+    return LAYOUT["size"]["fail"]
 
 
 def line_count(name: str) -> int:
@@ -48,16 +38,12 @@ def line_count(name: str) -> int:
 
 def measured(name: str) -> bool:
     size = LAYOUT["size"]
-    return (
-        engine_module(name)
-        or engine_script(name)
-        or (name.endswith(tuple(size["extensions"])) and not name.startswith(tuple(size["exempt"])))
-    )
+    return name.endswith(tuple(size["extensions"])) and not name.startswith(tuple(size["exempt"]))
 
 
 class Layout(unittest.TestCase):
     def test_runtime_scripts_and_page_sources_are_measured(self):
-        for name in ("engine/scripts/start-mcp.mjs", "engine/scripts/emulator_worker/worker.py", "page/view.jsx"):
+        for name in ("backend/system/engine_api.py", "backend/system/engines.py", "page/view.jsx"):
             self.assertTrue(measured(name), name)
         self.assertFalse(measured("page/core/tool-words.js"))
 
@@ -68,7 +54,7 @@ class Layout(unittest.TestCase):
             lines = line_count(name)
             if lines > limit(name) and name not in exceptions:
                 too_big.append(f"{name}: {lines} lines (over {limit(name)})")
-            elif lines > size["warn"] and not engine_module(name) and not engine_script(name):
+            elif lines > size["warn"]:
                 warn(
                     f"{name} has {lines} lines (warning above {size['warn']}, failure above {size['fail']})"
                     + (f"; allowed: {exceptions[name]}" if name in exceptions else "")

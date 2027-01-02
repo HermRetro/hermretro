@@ -89,7 +89,7 @@ export function EngineManager({ flow, refresh }) {
   }
   const toggle = id => select(ids.includes(id) ? ids.filter(key => key !== id) : [...ids, id])
   const portable = catalog?.installed.some(row => row.kind === 'engine')
-  const changed = catalog?.legacy || JSON.stringify(ids) !== JSON.stringify(catalog?.selected)
+  const changed = JSON.stringify(ids) !== JSON.stringify(catalog?.selected)
   return <div className="cs-engines">
     {catalog && <>
       {catalog.official.map(({ name, pin, available, downloadable, bytes, source }) =>

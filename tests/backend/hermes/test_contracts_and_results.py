@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.engine_fixture import ENGINE
 from backend.hermes import contracts
 from backend.system import engine_check, engines, fingerprint, paths
 from backend.hermes import results
@@ -115,12 +116,13 @@ class ContractTests(unittest.TestCase):
         self.assertFalse(holds(schema, {"target": target, "branchPath": []}))
         self.assertEqual(schema["properties"]["target"]["required"], ["sceneId"])
 
-    def test_bundled_engine_matches_its_manifest(self):
-        check = engine_check.verify_engine()
-        self.assertTrue(
-            check["verified"],
-            f"{check}. FIX: after editing engine/, run python tools/engine/manifest.py write and commit the manifest",
-        )
+    def test_test_worker_matches_the_reviewed_manifest(self):
+        from unittest.mock import patch
+
+        self.assertFalse((paths.PLUGIN_ROOT / "engine").exists())
+        with patch.object(paths, "ENGINE_ROOT", ENGINE):
+            check = engine_check.check_installed_engine()
+        self.assertTrue(check["verified"], check)
         self.assertEqual(check["identity"], paths.ENGINE_IDENTITY)
 
     def test_the_broker_fingerprint_covers_sub_packages_but_not_caches(self):
@@ -139,11 +141,11 @@ class ContractTests(unittest.TestCase):
     def test_the_linux_capture_ffmpeg_builds_are_not_shipped(self):
         # LGPL builds from a source that is not public: left out, and the engine still verifies without them.
         for rel in paths.CAPTURE_FFMPEG:
-            self.assertFalse((paths.ENGINE_ROOT / rel).exists(), rel)
-            self.assertIn(
+            self.assertFalse((ENGINE / rel).exists(), rel)
+            self.assertNotIn(
                 rel,
                 {entry["path"] for entry in engine_check.loaded_entries()},
-                "still recorded, so a copy that has them is checked",
+                "proprietary binaries must be absent from the archive inventory",
             )
 
 
@@ -266,7 +268,7 @@ class ResultTests(unittest.TestCase):
             out = results.encode({"ok": True, "result": raw}, "t", Path(tmp), False)
             self.assertIsInstance(out, str)
             self.assertIn("saved to the listed files", json.loads(out)["imageDelivery"])
-            answer = {"ok": True, "result": raw, "engine": engines.HERMRETRO_V3}
+            answer = {"ok": True, "result": raw, "engine": engines.HERMRETRO}
             out = results.encode(answer, "chromatic_emulator_observe", Path(tmp), False)
             self.assertIn("view:screen", json.loads(out)["imageDelivery"])
             self.assertIn("images", json.loads(out))

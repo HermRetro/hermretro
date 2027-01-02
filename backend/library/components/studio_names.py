@@ -18,7 +18,7 @@ def title(value):
 def titles():
     # Only the packaged dictionary is shared. Capability and verification
     # information must still come from the selected conversion.
-    path = paths.PLUGIN_ROOT / "engine/src/events/gb-studio-events.json"
+    path = paths.ENGINE_ROOT / "src/events/gb-studio-events.json"
     try:
         data = json.loads(source_files.read(path, 1 << 20))
     except (OSError, ValueError, RecursionError):

@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 c5b608fbcf424829eda5e12b6d4a2ac447648d2b55951ae8c3264ba44f2bf2ac
- * body: sha256 e88d9b148e2eb719dfd086bcfeaabebf790ca0a9d1c1362bca973b568930844c
+ * sources: sha256 0e3bce2c2bfd25220e3ee19f77b1d3dd5241232bd1d7be823ac1160480d7eb32
+ * body: sha256 a14430c024589d93791b3f9fac66590375627ca544038d057e540f2fb91dbee2
  */
 (() => {
   // page/shared/player/protocol.js
@@ -39,6 +39,8 @@
     MARKS: "marks",
     TAKEN: "marks-taken",
     FLUSHED: "flushed",
+    PORTABLE_LOAD: "portable-load",
+    PORTABLE_SAVE: "portable-save",
     SAVE_RECOVERED: "save-recovered"
   });
   var VIEWS = Object.freeze(["full", "screen", "device"]);

@@ -24,7 +24,7 @@ class ImpactEvidence(unittest.TestCase):
     def setUpClass(cls):
         cls.files = {
             p.relative_to(ROOT).as_posix()
-            for folder in ("backend", "tests", "page", "art", "desktop", "tools/dev", "tools/ci", "engine/src")
+            for folder in ("backend", "tests", "page", "art", "desktop", "tools/dev", "tools/ci")
             for p in (ROOT / folder).rglob("*")
             if p.is_file() and "__pycache__" not in p.parts
         }
@@ -44,7 +44,7 @@ class ImpactEvidence(unittest.TestCase):
             self.assertTrue(any(name.startswith("tests.tools.dev." + tool + ".") for name in choice.modules))
         page = self.select("tests/page/harness.mjs")
         self.assertIsNone(page.page)
-        self.assertEqual(page.engine, [])
+        self.assertNotIn("engine", page.checks)
         self.assertEqual(page.parts, [])
 
     def test_desktop_install_follows_harness_inputs(self):
@@ -140,15 +140,9 @@ class ImpactEvidence(unittest.TestCase):
         self.assertIn("tests/page/pages/benchmark/page-benchmark-run.test.mjs", selected.page)
         self.assertNotIn("tests/page/pages/build/build-helpers-unit.test.mjs", selected.page)
         self.assertIsNone(self.select("page/core/background.js").page)
-        source = "engine/src/web-annotations/input-owner.js"
-        plan = self.select(source)
-        self.assertLess(len(plan.engine), plan.coverage()["engine"]["total"])
-        self.assertIn("tests/engine/entry.test.mjs", plan.engine)
-        self.assertIn(
-            "tests/page/frame/player-bootstrap.test.mjs", ownership.observe(ROOT, {source}, self.files)["tests"]
-        )
+        plan = self.select("backend/system/gb-contract/tools.json")
+        self.assertIn("engine", plan.checks)
         self.assertEqual(plan.parts, list(partition.PARTS))
-        self.assertIsNone(plan.page)
 
     def test_runtime_edges_do_not_require_an_import(self):
         edges = ownership.runtime_edges(ROOT, self.files)

@@ -140,7 +140,7 @@ def inventory(source):
     if files[CHART].read_bytes() != (paths.PLUGIN_ROOT / "skills" / CHART).read_bytes():
         raise ValueError(f"Template differs: {CHART}")
     if not guides.allowed(
-        engines.MODRETRO, {"name": "hermretro:pixel-art", "file_path": CHART.split("/", 1)[1]}, mode=modes.BUILD
+        engines.ORIGINAL, {"name": "hermretro:pixel-art", "file_path": CHART.split("/", 1)[1]}, mode=modes.BUILD
     ):
         raise ValueError(f"Template unavailable: {CHART}")
 
@@ -194,10 +194,15 @@ def compare_examples(name, expected, actual):
 
 def served(skill, page):
     args = {"name": f"hermretro:{skill}", "file_path": page}
-    if not guides.allowed(engines.MODRETRO, args, mode=modes.BUILD):
+    # Setup and device operations belong to Studio. Audit the archived guides without
+    # exposing them to an upstream chat.
+    if skill in {"deployment", "setup"}:
+        path = paths.PLUGIN_ROOT / "skills" / skill / ("references/chromatic.md" if page == "SKILL.md" else page)
+        return path.read_text(encoding="utf-8")
+    if not guides.allowed(engines.ORIGINAL, args, mode=modes.BUILD):
         raise ValueError(f"Unavailable in ModRetro Build It: {skill}/{page}")
     path = paths.PLUGIN_ROOT / "skills" / skill / page
-    return guides.filter_view({"content": path.read_text(encoding="utf-8")}, args, engines.MODRETRO, True, modes.BUILD)[
+    return guides.filter_view({"content": path.read_text(encoding="utf-8")}, args, engines.ORIGINAL, True, modes.BUILD)[
         "content"
     ]
 
@@ -212,7 +217,7 @@ def compare(plugin, show_diff=False):
     if installed != set(SKILLS):
         raise ValueError(f"Unexpected skill inventory difference: {sorted(installed ^ set(SKILLS))}")
     inventory(source)
-    labels = guides.descriptions(engines.MODRETRO)
+    labels = {**guides.descriptions(engines.ORIGINAL), **guides.descriptions(engines.ORIGINAL_C)}
     count = sections = calls = 0
     for original, skill in SKILLS.items():
         folder = source / original
@@ -261,8 +266,8 @@ def compare(plugin, show_diff=False):
         if action not in capture:
             raise ValueError(f"Missing capture action: {action}")
     grid = served("pixel-art", "references/chromatic-recoverable-grids.md")
-    if "chromatic_graphics_grid" not in grid:
-        raise ValueError("Missing grid diagnostic: chromatic_graphics_grid")
+    if "chromatic_graphics_grid" in grid:
+        raise ValueError("Unavailable grid tool in the upstream guide: chromatic_graphics_grid")
     print(
         f"{len(labels)} descriptions, {count} pages, {sections} ordered headings, "
         f"{sum(map(len, PROCEDURES.values()))} procedures, {calls} ordered examples, template and grid helper checked."

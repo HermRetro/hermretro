@@ -1,18 +1,17 @@
 {
-  "engine": {
-    "label": "Engine",
-    "type": "choice",
-    "default": "gbstudio",
-    "options": {
-      "gbstudio": "ModRetro",
-      "original_modretro": "Original ModRetro",
-      "hermretro": "HermRetro",
-      "hermretro_v2": "HermRetro V2",
-      "hermretro_v3": "HermRetro V3",
-      "gbdk": "From Scratch"
-    }
+  "discover": {
+    "label": "Show Discover",
+    "type": "toggle",
+    "default": false
   },
-  "discover": { "label": "Show Discover", "type": "toggle", "default": false },
-  "discover_hosting": { "label": "Discover hosting", "type": "toggle", "default": false },
-  "benchmark": { "label": "Show Benchmark", "type": "toggle", "default": false }
+  "discover_hosting": {
+    "label": "Discover hosting",
+    "type": "toggle",
+    "default": false
+  },
+  "benchmark": {
+    "label": "Show Benchmark",
+    "type": "toggle",
+    "default": false
+  }
 }

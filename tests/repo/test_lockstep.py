@@ -249,22 +249,13 @@ class LockStep(unittest.TestCase):
             "read Hermes's state.db only through backend/hermes/api_chats.py",
         )
 
-    def test_the_engine_has_one_name_and_no_version(self):
-        package = json.loads(read("engine/package.json"))
-        self.assertEqual(package["name"], "hermretro-engine")
-        self.assertEqual(
-            sorted(p.name for p in paths.ENGINE_PINS.iterdir()),
-            ["manifest.json", "schema-reconcile.json", "tools.json"],
-        )
-        manifest = json.loads((paths.ENGINE_PINS / "manifest.json").read_text())
-        self.assertEqual(manifest["package_name"], package["name"])
+    def test_the_reviewed_engine_has_its_own_release_and_tool_contract(self):
+        self.assertFalse((ROOT / "engine").exists())
+        manifest = json.loads(paths.ENGINE_MANIFEST.read_text())
+        self.assertEqual(manifest["package_name"], "hermretro-engine")
+        self.assertRegex(manifest["version"], r"^\d+\.\d+\.\d+$")
         server = json.loads(paths.PINNED_TOOLS.read_text())["initialize"]["serverInfo"]
-        self.assertEqual(server, {"name": package["name"], "title": "hermretro engine"})
-        runtime = json.loads(read("engine/scripts/runtime-package.json"))
-        lock = json.loads(read("engine/scripts/runtime-package-lock.json"))
-        self.assertEqual((runtime["name"], lock["name"], lock["packages"][""]["name"]), (package["name"],) * 3)
-        self.assertNotIn("version", package | manifest | server | runtime | lock | lock["packages"][""])
-        self.assertNotIn("package_version", manifest)
+        self.assertEqual(server, {"name": manifest["package_name"], "title": "HermRetro Engine"})
 
     def test_the_notices_name_the_release_the_engine_started_from(self):
         # ModRetro's 1.0.34 (the tag engine-upstream-1.0.34).

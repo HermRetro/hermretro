@@ -28,7 +28,7 @@ class RepairTest(unittest.TestCase):
     def test_c_copy_contains_both_faults_and_the_prompt_names_neither(self):
         source = repair.EXAMPLES / "c/src/main.c"
         original = source.read_text()
-        (prompt,) = repair.prepare(self.run, "gbdk")
+        (prompt,) = repair.prepare(self.run, "hermretro_engine")
         message = prompt.read_text()
         self.assertIn(str(self.game / "gbdk.json"), message)
         self.assertNotIn("invisible", message)
@@ -38,23 +38,23 @@ class RepairTest(unittest.TestCase):
         self.assertNotIn("RGB(31,23,8)", seeded)
         self.assertEqual(source.read_text(), original)
         with self.assertRaises(FileExistsError):
-            repair.prepare(self.run, "gbdk")
+            repair.prepare(self.run, "hermretro_engine")
 
     def test_hermretro_uses_c_files_and_its_own_trial_name(self):
-        (prompt,) = repair.prepare(self.run, "hermretro")
-        self.assertEqual(prompt.name, "repair-hermretro.txt")
+        (prompt,) = repair.prepare(self.run, "hermretro_engine")
+        self.assertEqual(prompt.name, "repair-hermretro_engine.txt")
         self.assertTrue((self.game / "gbdk.json").is_file())
         registry = bench_chat.library.Registry(repair.paths.library_dir())
         before = registry.load()
         with mock.patch.object(bench.hermes, "gateway_rpc", return_value={}), self.assertRaises(bench.BenchError):
-            bench_chat.prepare_session("hermretro", self.base, self.base, "hermretro", self.run)
+            bench_chat.prepare_session("hermretro", self.base, self.base, "hermretro_engine", self.run)
         self.assertEqual(registry.load(), before)
         self.assertEqual(bench_chat.command(prompt, "hermretro", "saved")[-2:], ["--resume", "saved"])
 
     def test_only_the_north_facing_frame_loses_its_tiles(self):
         sprite = Path("assets/sprites/workshop_player.png.gbsres")
         before = json.loads((repair.WORKSHOP / sprite).read_text())
-        (prompt,) = repair.prepare(self.run, "gbstudio")
+        (prompt,) = repair.prepare(self.run, "original_modretro")
         self.assertIn(str(self.game / "project.gbsproj"), prompt.read_text())
         self.assertNotIn("facing up", prompt.read_text())
         north = before["states"][0]["animations"][2]["frames"][0]
@@ -71,7 +71,7 @@ class RepairTest(unittest.TestCase):
         self.assertEqual(params["action"], "bind")
         registry = bench_chat.library.Registry(repair.paths.library_dir())
         game = registry.bind(params["game"], params["stored"], "studio")
-        self.assertEqual(game["engine"], "gbdk")
+        self.assertEqual(game["engine"], "hermretro_engine")
         return {"game": game["id"], "session": game["session"]}
 
     def test_cli_sends_one_prompt_for_the_switched_kind_outside_the_normal_run_history(self):
@@ -83,7 +83,7 @@ class RepairTest(unittest.TestCase):
             mock.patch.object(bench.hermes, "plugin_home", return_value=repair.paths.hermretro_home()),
             mock.patch.object(bench, "current_gateway"),
             mock.patch.object(bench, "no_other_copy_games"),
-            mock.patch.object(bench, "prepare_studio", return_value="gbdk"),
+            mock.patch.object(bench, "prepare_studio", return_value="hermretro_engine"),
             mock.patch.object(cli.shutil, "which", return_value="available"),
             mock.patch.object(bench_chat, "workspace", return_value=(home, None)),
             mock.patch.object(bench.hermes, "gateway_rpc", side_effect=self.gateway),
@@ -97,22 +97,27 @@ class RepairTest(unittest.TestCase):
             self.assertEqual(cli.main(["bench", "repair"]), 1)
         self.assertFalse(runs.exists())
         (trial,) = (self.base / "bench-repair").iterdir()
-        prompt = trial / "repair-gbdk.txt"
+        prompt = trial / "repair-hermretro_engine.txt"
         chat.assert_called_once_with(prompt, "hermretro", "one")
         score.assert_called_once_with(trial)
         record = bench.run_record(trial)
         self.assertEqual(record["kind"], "gbdk")
-        self.assertEqual(record["games"]["repair-gbdk"]["session"], "one")
-        self.assertEqual(record["games"]["repair-gbdk"]["prompt"], prompt.read_text())
+        self.assertEqual(record["games"]["repair-hermretro_engine"]["session"], "one")
+        self.assertEqual(record["games"]["repair-hermretro_engine"]["prompt"], prompt.read_text())
         self.assertTrue((trial / "game/gbdk.json").is_file())
 
     def built(self):
-        repair.prepare(self.run, "gbstudio")
+        repair.prepare(self.run, "original_modretro")
         (self.game / "build").mkdir()
         (self.game / "build/game.gbc").write_bytes(make_rom())
         record_build(self.game)
         bench.write_record(
-            self.run, {"kind": "gbstudio", "games": {"repair-gbstudio": {"exit": 0, "log": "repair-gbstudio.log"}}}
+            self.run,
+            {
+                "engine": "original_modretro",
+                "kind": "gbstudio",
+                "games": {"repair-original_modretro": {"exit": 0, "log": "repair-original_modretro.log"}},
+            },
         )
 
     def test_rescore_passes_the_verified_bytes_to_the_probe_without_a_chat(self):
@@ -132,7 +137,7 @@ class RepairTest(unittest.TestCase):
     def test_a_failed_chat_or_stale_build_never_reaches_pyboy(self):
         self.built()
         record = bench.run_record(self.run)
-        result = record["games"]["repair-gbstudio"]
+        result = record["games"]["repair-original_modretro"]
         with mock.patch.object(repair, "emulator") as emulator, redirect_stdout(io.StringIO()):
             result["exit"] = 3
             bench.write_record(self.run, record)

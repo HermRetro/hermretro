@@ -69,12 +69,7 @@ def replay(ref, count):
                 reason=plan.reason,
                 unit=plan.modules is None,
                 page=plan.page is None,
-                engine=plan.engine is None
-                or len(plan.engine)
-                == sum(
-                    p.startswith("tests/engine/") and p.endswith(".test.mjs")
-                    for p in git(ROOT, "ls-tree", "-rz", "--name-only", rev, "tests/engine/").split("\0")
-                ),
+                contracts="engine" in plan.checks,
                 parts=plan.parts,
                 hermes=selection.hermes_mode(plan, mode),
                 rehearsal=any(n.startswith(selection.REHEARSE) for n in names),
@@ -87,7 +82,7 @@ def report(ref, count, machine):
         raise ValueError("no first-parent history available")
     totals = Counter()
     for r in rows:
-        for key in ("unit", "page", "engine", "rehearsal"):
+        for key in ("unit", "page", "contracts", "rehearsal"):
             totals[key] += int(r[key])
         totals["full"] += int(r["areas"] == ["full"])
         totals["all acceptance"] += int(len(r["parts"]) == len(selection.impact.PARTS))

@@ -17,7 +17,7 @@ from . import engine_check, engine_tree, paths, safe_io
 
 API = 1
 CHROMATIC = "chromatic-stdio"
-BUNDLED = "hermretro-stdio"
+HERMRETRO_STDIO = "hermretro-stdio"
 PORTABLE = "portable-stdio"
 _DIGEST = re.compile(r"[a-f0-9]{64}")
 _NAME = re.compile(r"[a-z][a-z0-9.-]{0,63}")
@@ -115,7 +115,7 @@ class Manifest:
     sdk_worker: bool = False
 
     def __post_init__(self):
-        if type(self.api) is not int or self.api != API or self.adapter not in (CHROMATIC, BUNDLED, PORTABLE):
+        if type(self.api) is not int or self.api != API or self.adapter not in (CHROMATIC, HERMRETRO_STDIO, PORTABLE):
             raise ValueError("Unsupported engine API or adapter")
         if not (_NAME.fullmatch(self.id) and _VERSION.fullmatch(self.version) and _NAME.fullmatch(self.project)):
             raise ValueError("Invalid engine identity")
@@ -238,19 +238,20 @@ ORIGINAL = Manifest(
 )
 
 
-def _bundled() -> Manifest | None:
+def _hermretro() -> Manifest | None:
     # A damaged checkout must not prevent the plugin from loading to report it.
     try:
-        digest = json.loads(paths.ENGINE_MANIFEST.read_text())["aggregate_sha256"]
+        manifest = json.loads(paths.ENGINE_MANIFEST.read_text())
+        digest = manifest["aggregate_sha256"]
         tools = json.loads(paths.PINNED_TOOLS.read_text())["tools"]
         if digest[:12] != paths.ENGINE_IDENTITY:
             return None
         return Manifest(
-            "hermretro.v3",
-            "3+" + paths.ENGINE_IDENTITY,
+            "hermretro.engine",
+            manifest["version"],
             digest,
             contract_digest(tools),
-            BUNDLED,
+            HERMRETRO_STDIO,
             "gbdk",
             (*GAME_BOY, Target("analogue-pocket", "rom", ".pocket")),
             frozenset({"game-plugins", "emulator", "studio-metadata", "device", "prepare"}),
@@ -259,8 +260,8 @@ def _bundled() -> Manifest | None:
         return None
 
 
-V3 = _bundled()
-CATALOG = Registry(ORIGINAL, V3) if V3 else Registry(ORIGINAL)
+HERMRETRO = _hermretro()
+CATALOG = Registry(ORIGINAL, HERMRETRO) if HERMRETRO else Registry(ORIGINAL)
 
 
 def catalog() -> Registry:
@@ -280,14 +281,14 @@ def runtime(release: Manifest) -> Path:
 
 def retain(root: Path) -> None:
     """Record the host's verified inventory beside a leased copy, never from a project."""
-    if V3 is None or root != runtime(V3):
+    if HERMRETRO is None or root != runtime(HERMRETRO):
         raise ValueError("Wrong runtime for release")
     target = receipt(root)
     if not target.exists():
         entries = engine_check.loaded_entries()
-        if engine_tree.manifest_digest(entries) != V3.sha256:
+        if engine_tree.manifest_digest(entries) != HERMRETRO.sha256:
             raise ValueError("Runtime changed before retention")
-        safe_io.atomic_write_json(target, {"pin": V3.pin(), "entries": entries}, indent=None)
+        safe_io.atomic_write_json(target, {"pin": HERMRETRO.pin(), "entries": entries}, indent=None)
 
 
 def _inventory(release: Manifest) -> list[dict]:
@@ -302,16 +303,19 @@ def _inventory(release: Manifest) -> list[dict]:
 
 
 def resolve(pin) -> Manifest | None:
-    """Recognize older V3 releases only from host receipts. Never derive a path from an ID or version."""
+    """Recognize older HERMRETRO releases only from host receipts. Never derive a path from an ID or version."""
     registered = catalog().resolve(pin)
-    if registered or not V3 or not isinstance(pin, dict) or pin.get("id") != V3.id:
+    if registered or not HERMRETRO or not isinstance(pin, dict) or pin.get("id") != HERMRETRO.id:
         return registered
     digest = pin.get("sha256")
     if not isinstance(digest, str) or not _DIGEST.fullmatch(digest) or not isinstance(pin.get("contract"), str):
         return None
     try:
-        old = replace(V3, version="3+" + digest[:12], sha256=digest, contract=pin["contract"])
-        if type(pin.get("api")) is not int or pin != old.pin() or old.version == V3.version:
+        version = pin.get("version")
+        if not isinstance(version, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):
+            return None
+        old = replace(HERMRETRO, version=version, sha256=digest, contract=pin["contract"])
+        if type(pin.get("api")) is not int or pin != old.pin() or old.version == HERMRETRO.version:
             return None
         _inventory(old)
         return old

@@ -17,7 +17,7 @@ class FileHints(unittest.TestCase):
         self.home = isolated_home(self)
         self.root = make_c_game(self.home.base, "Beacon")
         registry = host.registry()
-        row = registry.upsert(str(self.root), engine=engines.HERMRETRO_V3)
+        row = registry.upsert(str(self.root), engine=engines.HERMRETRO)
         registry.bind(row["id"], "chat", host.profile_identity())
         self.access = scope.current("chat")
 
@@ -51,7 +51,7 @@ class FileHints(unittest.TestCase):
         self.assertNotIn("play-routes.json", json.dumps(project_feedback.summary(response, "", "chat")))
         self.assertEqual(project_feedback.optional_files(self.root, self.access.engine, "", "other"), {})
         self.assertEqual(project_feedback.optional_files(self.home.base, self.access.engine, "", "chat"), {})
-        response["engine"] = engines.HERMRETRO_V2
+        response["engine"] = engines.ORIGINAL
         self.assertNotIn("absentOptionalFiles", json.dumps(project_feedback.summary(response, "", "chat")))
 
     def test_png_example_requires_a_readable_output_and_preserves_the_script_result(self):
@@ -130,7 +130,7 @@ class FileHints(unittest.TestCase):
         args = {"patch": f"*** Update File: {path}\n@@\n }}\n+code"}
         for access in (
             replace(self.access, child=True),
-            Access(engines.HERMRETRO_V2, self.root),
+            Access(engines.ORIGINAL, self.root),
             Access(self.access.engine, make_c_game(self.home.base, "Other")),
         ):
             with patch("backend.library.source_files.read", side_effect=AssertionError):

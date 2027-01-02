@@ -259,7 +259,6 @@ class Scheduling(unittest.TestCase):
             "tests/__init__.py",
             "tests/repo/__init__.py",
             "tests/repo/test_layout.py",
-            *impact.CAPTURE_TESTS,
             "page/app/test-plan-view.jsx",
         }
         for name in self.files:

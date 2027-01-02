@@ -38,7 +38,7 @@ class FileFeedback(unittest.TestCase):
 
         def compact(enabled=True, child=False):
             with (
-                patch.object(catalog, "_policy", return_value=catalog.Access(engines.HERMRETRO_V3, components=enabled)),
+                patch.object(catalog, "_policy", return_value=catalog.Access(engines.HERMRETRO, components=enabled)),
                 patch.object(catalog.host, "is_child", return_value=child),
             ):
                 result = catalog.request({"messages": messages})["request"]["messages"]
@@ -170,32 +170,12 @@ class FileFeedback(unittest.TestCase):
 
         result = json.loads(outgoing(engines.HERMRETRO, True))
         self.assertEqual(result["notice"], "first build")
-        self.assertEqual(result["components"]["optional"][:3], ["pixel_art", "kit:tilemaps", "kit:composer"])
-        self.assertLessEqual(len(result["components"]["optional"]), 4)
+        self.assertNotIn("components", result)
         self.assertNotIn("secret", str(result))
         self.assertEqual(messages[-1]["content"], raw)
-        for engine, enabled, child in [
-            (engines.MODRETRO, True, False),
-            (engines.SCRATCH, True, False),
-            (engines.HERMRETRO, False, False),
-            (engines.HERMRETRO, True, True),
-            (engines.HERMRETRO_V2, True, False),
-        ]:
-            self.assertEqual(outgoing(engine, enabled, child), raw)
-        self.assertTrue(engines.permits(engines.HERMRETRO_V2, "component_search", {"query": "tilemaps"}))
-        native = [
-            {"role": "user", "content": [{"type": "text", "text": request}]},
-            {
-                "role": "assistant",
-                "content": [{"type": "tool_use", "id": "create", "name": "chromatic_project_create", "input": args}],
-            },
-            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "create", "content": raw}]},
-        ]
-        self.assertEqual(
-            json.loads(file_feedback.compact(native, components=True)[-1]["content"][0]["content"]), result
-        )
-        args["select"] = False
-        self.assertEqual(outgoing(engines.HERMRETRO, True), raw)
+        for engine in engines.PROFILES:
+            for child in (True, False):
+                self.assertEqual(outgoing(engine, True, child), raw)
 
     def test_only_identical_reads_with_the_original_still_in_context(self):
         raw = json.dumps({"content": "x" * 1500})
@@ -232,7 +212,7 @@ class FileFeedback(unittest.TestCase):
         for change in ({"success": False}, {"files_modified": ["a", "b"]}, {"error": "failed"}, {"warning": "inspect"}):
             original = pair("patch", json.dumps({**data, **change}))
             self.assertEqual(file_feedback.compact(original), original)
-        with patch.object(catalog, "_policy", return_value=catalog.Access(engines.SCRATCH)):
+        with patch.object(catalog, "_policy", return_value=catalog.Access(engines.ORIGINAL)):
             self.assertEqual(catalog.request({"messages": messages})["request"]["messages"], messages)
 
     def test_responses_and_content_blocks_keep_unrelated_results(self):
@@ -267,8 +247,8 @@ class SourceFeedback(unittest.TestCase):
         with patch.object(catalog, "_policy", return_value=catalog.Access(engines.HERMRETRO)):
             result = catalog.request({"messages": messages})["request"]["messages"]
         self.assertIn("chromatic_rom_build", result[3]["content"])
-        self.assertIn("chromatic_c_check", result[3]["content"])
-        self.assertIn("quickCheck", result[3]["content"])
+        self.assertIn("Verify the intended behavior", result[3]["content"])
+        self.assertNotIn("quickCheck", result[3]["content"])
         for item in (result[1], result[5], file_feedback.compact(pair("chromatic_rom_build", "{}") + loop)[-1]):
             self.assertNotIn("notice", item["content"])
         for props in ({"verified": False}, {"error": "failed"}, {"warning": "recheck"}):
@@ -607,7 +587,7 @@ class RequestFeedback(unittest.TestCase):
             "write_file", json.dumps({"verified": True, "files_modified": [path], "resolved_path": path}), path=path
         )
         messages[0]["tool_calls"][0]["function"]["arguments"] = {"path": path, "content": "void main(void) {}" * 800}
-        with patch.object(catalog, "_policy", return_value=catalog.Access(engines.MODRETRO)):
+        with patch.object(catalog, "_policy", return_value=catalog.Access(engines.ORIGINAL)):
             result = catalog.request({"messages": messages})["request"]["messages"]
         self.assertEqual(result, messages)
 

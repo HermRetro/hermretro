@@ -69,7 +69,13 @@ CAPABILITIES = (
 )
 ENDED = "ended normally"
 KIND = "game kind"
-MADE_IN = {"gbdk": "C", "gbstudio": "GB Studio", "hermretro": "HermRetro"}
+MADE_IN = {
+    "original_modretro": "Original ModRetro",
+    "hermretro_engine": "HermRetro Engine",
+    "gbdk": "C",
+    "gbstudio": "GB Studio",
+    "hermretro": "HermRetro",
+}
 NORMAL = "yes"
 MISSING = {"no session", "no such session"}
 

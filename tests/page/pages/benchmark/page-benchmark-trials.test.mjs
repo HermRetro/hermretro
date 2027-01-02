@@ -27,10 +27,10 @@ await runScenarios([{
       if (starts.length !== 3) return { ok: false, code: 'HERMES_UNREACHABLE', error: 'Unavailable' }
       const batch = {
         ...params, id: '2026-12-04_10-00-00', turns: 333, state: 'finished',
-        runs: ['gbdk', 'hermretro', 'gbstudio', 'hermretro_no_components'].map((condition, index) => ({
+        runs: ['original_modretro', 'hermretro_engine'].map((condition, index) => ({
           ...model, condition, folder: '0' + (index + 1) + '-game', place: index + 1,
-          state: index === 3 ? 'not_run' : 'failed', game: { made: false },
-          result: index === 3 ? null : { state: 'failed', seconds: 42, metrics: { partial: true, first: { build: 7 } } }
+          state: index === 1 ? 'not_run' : 'failed', game: { made: false },
+          result: index === 1 ? null : { state: 'failed', seconds: 42, metrics: { partial: true, first: { build: 7 } } }
         }))
       }
       batches.push(batch)
@@ -47,8 +47,8 @@ await runScenarios([{
     await click('Run', box())
     await until('the initial start is refused', () => starts.length === 1 && ready('Run'))
     await click('Compare engines', box())
-    await click('Run 4 chats', box())
-    await until('the comparison start is refused', () => starts.length === 2 && ready('Run 4 chats'))
+    await click('Run 2 chats', box())
+    await until('the comparison start is refused', () => starts.length === 2 && ready('Run 2 chats'))
     check('switching modes gives the same prompt a new request and sends the original lineup', () => {
       assert.notEqual(starts[0].request, starts[1].request)
       assert.equal(starts[0].trial, undefined)
@@ -62,16 +62,16 @@ await runScenarios([{
     check('the preset fills the prompt', () => assert.match(field.value, /skydiving/))
     const text = field.value + ' Add wind.'
     await typeInto(field, text)
-    await click('Run 4 chats', box())
+    await click('Run 2 chats', box())
     await until('the finished comparison opens', () => Boolean(trial()))
     check('the edited brief and measurements survive a failed run', () => {
       assert.deepEqual(starts[2].prompt, { name: null, text })
-      assert.match(trial().textContent, /ModRetro.*HermRetro.*no components.*From Scratch/)
+      assert.match(trial().textContent, /Original ModRetro.*HermRetro Engine/)
       assert.match(trial().textContent, /First build.*7 s/)
       assert.equal(document.querySelectorAll('.cs-bm-wins').length, 0)
-      assert.equal(new Set([...document.querySelectorAll('.cs-bm-board .cs-bm-model')].map(node => node.textContent)).size, 4)
+      assert.equal(new Set([...document.querySelectorAll('.cs-bm-board .cs-bm-model')].map(node => node.textContent)).size, 2)
     })
-    await click('Run again · 4 chats', document.querySelector('.cs-bm-batch'))
+    await click('Run again · 2 chats', document.querySelector('.cs-bm-batch'))
     await until('rerun requested', () => starts.length === 4)
     check('Run again expands once and preserves the mode and limits', () => {
       assert.deepEqual(starts[3].models, [model])

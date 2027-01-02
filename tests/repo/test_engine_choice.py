@@ -12,7 +12,7 @@ from backend.system import engines
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFINITIONS = {"backend/system/engines.py", "backend/hermes/authoring.py"}
-NAMES = {"ORIGINAL", "MODRETRO", "MODRETRO_C", "HERMRETRO", "HERMRETRO_V2", "HERMRETRO_V3", "SCRATCH"}
+NAMES = {"ORIGINAL", "ORIGINAL_C", "HERMRETRO"}
 # No file format is called this, so a string key can only be the engine.
 ONLY_AN_ENGINE = engines.HERMRETRO
 
@@ -52,7 +52,7 @@ def scattered(source: str) -> list[int]:
         if isinstance(node, ast.Dict):
             keys = [key for key in node.keys if key is not None]
             literal = {key.value for key in keys if isinstance(key, ast.Constant)}
-            if any(map(names_engine, keys)) or {ONLY_AN_ENGINE, engines.SCRATCH} <= literal:
+            if any(map(names_engine, keys)) or {ONLY_AN_ENGINE, engines.ORIGINAL} <= literal:
                 lines.append(node.lineno)
     return lines
 
@@ -71,18 +71,18 @@ class EngineChoice(unittest.TestCase):
 
     def test_the_check_sees_each_form(self):
         for source in (
-            "if access.engine == engines.MODRETRO: pass",
-            "if access.engine == engines.HERMRETRO_V2: pass",
-            "ok = engine in (engines.HERMRETRO, engines.SCRATCH)",
-            "if access.engine == 'hermretro': pass",
-            "ok = record.get('engine') in ('hermretro', 'gbdk')",
-            "ok = record['engine'] != 'gbstudio'",
-            "TEXT = {engines.MODRETRO: 'a'}",
-            "TEXT = {'gbstudio': 'a', 'hermretro': 'b', 'gbdk': 'c'}",
+            "if access.engine == engines.ORIGINAL: pass",
+            "if access.engine == engines.HERMRETRO: pass",
+            "ok = engine in (engines.HERMRETRO, engines.ORIGINAL)",
+            "if access.engine == 'hermretro_engine': pass",
+            "ok = record.get('engine') in ('hermretro_engine', 'original_modretro')",
+            "ok = record['engine'] != 'original_modretro'",
+            "TEXT = {engines.ORIGINAL: 'a'}",
+            "TEXT = {'original_modretro': 'a', 'hermretro_engine': 'b', 'gbdk': 'c'}",
         ):
             self.assertEqual(scattered(source), [1], source)
         for source in (
-            "engine = engines.MODRETRO",
+            "engine = engines.ORIGINAL",
             "NAMES = {'gbstudio': 'GB Studio', 'gbdk': 'GBDK'}",
             "ok = engines.of(access.engine).format == 'gbstudio'",
         ):

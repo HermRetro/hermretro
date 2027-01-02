@@ -2,9 +2,9 @@
 
 hermretro is one Hermes plugin with two halves. The **agent half** (Python, `__init__.py` + `backend/`) gives
 the agent the game-making tools; the **page half** (`desktop/plugin.js`, built from `page/`) is the
-hermretro page in Hermes Desktop. The broker routes each conversation to its own engine worker. V3 and legacy workflows use the bundled MCP server under
-`engine/`, started from ModRetro's 1.0.34 (how to read its changes: `engine/CHANGES.md`; what was left out:
-`THIRD_PARTY_NOTICES.md`; the files: `engine/contract/manifest.json`).
+hermretro page in Hermes Desktop. The broker routes each conversation to its own engine worker. An official worker
+comes from its own verified release. The plugin contains the SDK and the reviewed host contracts.
+See [third-party notices](../../../../THIRD_PARTY_NOTICES.md) for provenance.
 
 ```
 Hermes gateway (one process, every profile)                 per user, ~/.hermes/hermretro/
@@ -68,9 +68,9 @@ Every folder in the repository.
 | `player/` | The browser player served to the page, its device art and the generated frame script |
 | `player/web/` | ModRetro's web player (vendored) |
 | `player/skins/` | The emulator's device skins, one folder each (`skin.webp`, `skin.json`) (`hermretro-dev-skins`) |
-| `engine/` | hermretro's engine, started from ModRetro's; changed in its `src/` modules (`src/entry.js` is the server's own); `dist/server.js` is built from them (`node tools/engine/bundle.mjs`) |
-| `engine/CHANGES.md` | Where the engine came from and how to read hermretro's changes to it (`git log -- engine`); the engine has no version of its own |
-| `engine/contract/` | The engine's tool contracts and file manifest; with `engine/CHANGES.md`, the record of the engine, outside its manifest and copies |
+| `sdk/` | Engine and player authoring, package format and templates |
+| `backend/system/official_engines.py` | Official download catalog and archive pins |
+| `backend/system/gb-contract/` | Reviewed HermRetro Engine contracts and inventory |
 | `skills/` | Skills the plugin gives the agent |
 | `skills/game-development/` | Building GB Studio games and finding tool cards |
 | `skills/c-game-development/` | Building games in C with GBDK |
@@ -86,7 +86,7 @@ Every folder in the repository.
 | `tests/` | Tests, mirroring the code layout; support.py holds the shared temp-folder helpers |
 | `tests/backend/` | Python unit tests, one folder per backend feature |
 | `tests/page/` | Page tests in jsdom, each in the folder of `page/` whose behaviour it asserts; their harness and the browser preview |
-| `tests/engine/` | The engine's tests, run with `node --test`, and Python tests of what it ships, in a folder per part of the engine (`build/`, `scripts/`, `contract/` ...) |
+| `tests/engine/` | Studio compatibility with released engine contracts and fixtures |
 | `tests/tools/` | Tests of `tools/`, one folder per tool folder |
 | `tests/repo/` | Repository-wide checks: names in lock step, version, file sizes, portability, documents |
 | `tests/acceptance/` | The real-engine run through the broker |
@@ -94,11 +94,11 @@ Every folder in the repository.
 | `tools/check/` | check.py's modules: its command line, one module per check, and their helpers |
 | `tools/bundle/` | Builds page/ into the generated files and lints it (ESLint config and the boundary rules) |
 | `tools/ci/` | Clean install, toolchain preparation and Hermes API checks used by CI |
-| `tools/engine/` | Engine helpers: manifest, schema reconciliation (`--write`), the event catalog, the bundle built from the engine's modules (`bundle.mjs`) |
+| `tools/engine/` | Test package installation, release audits and compatibility checks |
 | `tools/debug/` | Debugging helpers for a running gateway |
 | `tools/dev/` | The development loop against the local Hermes: live checkout, plugin reload, page watch and live preview (python tools/dev); a folder per tool it runs: `bench/` (the benchmark), `studio/` (the sandbox: a private Hermes with a scripted model and a headless browser), `mockup/` (mockups shot in the sandbox) |
 | `tools/review/` | How a change is reviewed: the process, the rules, the review brief, and the code of `python tools/dev review` |
-| `tools/npm/` | Unified pinned npm tools for page bundling, engine bundling, ESLint, acorn, and jsdom |
+| `tools/npm/` | Unified pinned npm tools for page bundling, ESLint, acorn, and jsdom |
 | `tools/py/` | Pinned Python tools for development only (ruff) and their settings |
 | `.agents/skills/` | The development skills: how to work on hermretro (`.claude/skills` links here) |
 | `.github/` | CI workflows, templates and community files |
