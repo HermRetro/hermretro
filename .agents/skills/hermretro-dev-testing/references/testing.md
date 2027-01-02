@@ -253,7 +253,7 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
 
 - **Pull requests into `dev` and pushes to `dev`** (`.github/workflows/ci.yml`) run the selected unit
   tests on Linux with Python 3.14. Compatibility work adds Python 3.11. Both use Node for broker tests.
-  Only the 3.14 job runs selected engine tests. Bundle, lint and page checks share a job when selected.
+  Only the 3.14 job checks the reviewed engine contract. Bundle, lint and page checks share a job when selected.
   The install scan and credential check run separately so no test of the change can reach the scanner.
   The pinned Hermes runtime validates the shipped tree once (`sdk_admission.py`) and the studio package as its
   profile loads it (`plugins validate skills`), and runs CLI and Desktop Git installs and the update from the
@@ -270,8 +270,8 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   change made with a workflow's own token starts no run), so they wait for the contributor's next push. It runs with a token that can write to pull requests, and
   so never checks out or runs the pull request's code. Dependabot's pull requests (by its login) are left where they are.
 - **A pull request from a fork** is tested as a maintainer would finish it. A contributor changes source files
-  only, so job `finish` (forks only) runs `python tools/check.py finish` (the automatic fixes and formats, both
-  bundles, the engine's manifest) and hands what that changed to every other job as a patch.
+  only, so job `finish` (forks only) runs `python tools/check.py finish` (automatic formatting and
+  generated studio files) and hands what that changed to every other job as a patch.
   `.github/actions/finished` applies it and puts it in the checkout's commit, which keeps its parents; it refuses a
   patch that touches anything but the generated files and the files the pull request itself changes, so the
   checks a job runs are the checkout's. A change that works is green with or without its generated files
@@ -288,10 +288,9 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   fork's patch comes from the change's own tools, so a fork's green run is the contributor's to read and never
   proof for the maintainer; `dev`'s run after the merge is. The patch is kept 30 days, as long as a failed job can
   be run again.
-- **Integration** (`integration.yml`): toolchain install (cached), the engine's pinned packages (`tools/npm`,
-  for the engine tests in CG1, CG2 and CG3) and the selected Linux acceptance groups. A version-line-only pull
+- **Integration** (`integration.yml`): a cached toolchain install, both verified engine archives and the selected Linux acceptance groups. A version-line-only pull
   request skips acceptance. A sequential comparison always needs all four groups. Each selected group
-  has a job of its own. The night runs the suite whole on each system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1, CG2 and CG3 install Node test packages.
+  has a job of its own. The night runs the suite whole on each system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). The compiler group also exercises concurrent official workers.
   The toolchain action keys the installed tree by platform, Python and Node ABI, installer inputs and engine
   contract. Only trusted dev and main runs save it. The digest covers files, links and modes, and detects corruption.
   A bad restore uses a separate clean directory. The installer still checks readiness. Main warms missing Mac
@@ -321,7 +320,7 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   Release acceptance stops on failed repeatability prerequisites. An incomplete run fails. Only a first runner
   setup failure qualifies for an owner-requested infrastructure retry. Inspect compiler failures before retrying.
 - **Changed tests under load** (`tools/ci/flake_gate.py`, a job of its own when a pull request changes `tests/`):
-  each test file the pull request adds or edits (a unit module, an engine test, a page test) runs up to 20 rounds
+  each test file the pull request adds or edits (a unit module or a page test) runs up to 20 rounds
   beside two busy processes per logical CPU available to the process. No file starts after two minutes or
   after a failure, and a file still
   running two minutes after it started is stopped, with its process group, and fails. A test that passes by
@@ -359,8 +358,8 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   to list what would go.
 - **Nightly** (`nightly.yml`), the full run: the newest Hermes (validate, scan, CLI and Desktop Git installs, update)
   on Linux and macOS, the public GitHub link on both during the scheduled night, integration on Linux and Apple Silicon,
-  the unit, bundle, engine, lint and page checks on Linux, the unit and engine tests on Apple Silicon, and a live npm advisory audit of `dev`'s engine
-  runtime, engine build tools and repository tools plus `main`'s released engine runtime. The advisory job runs for a
+  the unit, bundle, engine, lint and page checks on Linux, unit and contract checks on Apple Silicon, and an npm advisory audit
+  of the plugin development dependencies. The advisory job runs for a
   `workflow_dispatch` on `dev` with `nightly=true`: the schedule normally sets that input, and a maintainer can set it
   in a manual `dev` dispatch. The release rehearsal queries the registry too. GitHub runs the
   schedule from `main`'s copy of the workflow, so the schedule only dispatches the night on `dev` (`nightly=true`),
@@ -376,7 +375,7 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   A new automatic rehearsal cancels the previous one on the same pull request. Each candidate push and manual
   retry runs in its own group, so neither can interrupt another run.
   Apple Silicon runs the whole suite. A candidate also needs Linux CI with the exact upgrade baseline and either
-  successful Apple Silicon unit and engine tests from that commit or a fresh run. The gate reads the individual
+  successful Apple Silicon unit and contract checks from that commit or a fresh run. The gate reads the individual
   jobs and attempts. Nightly and qualification use the same advisory audit and Hermes compatibility workflow. Both
   systems test a single Hermes revision. CLI, Desktop and upgrade use independent homes on each runner.
   The installed studio test (`desktop_install_check.py --studio`) creates a profile, prepares the tools,
@@ -988,7 +987,7 @@ it.
 
 - Compare DOM node or window identity and presence as booleans with a short message, for example
   `assert.ok(frame() === original, 'playback keeps the open iframe')`. Assert on primitive properties for content
-  checks. The page linter checks page and engine tests for DOM comparisons that could make Node format the
+  checks. The page linter checks page tests for DOM comparisons that could make Node format the
   entire jsdom and React object graph on failure.
 
 - Never the real Hermes home. In `setUp`, `isolated_home(self)` from `tests/support.py` points both

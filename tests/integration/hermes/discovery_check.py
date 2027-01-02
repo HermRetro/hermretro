@@ -28,7 +28,7 @@ from studio_timings import measure
 GAME_INFO = "chromatic_game_info"
 CHAT = "discovery-chat"
 MODRETRO_GAMES = {"saved-studio": "starter", "saved-standalone": "c"}
-STUDIO_EDITING = {"chromatic_scene_create", "chromatic_graphics_grid", "chromatic_project_resource"}
+STUDIO_EDITING = {"chromatic_scene_create", "chromatic_actor_create"}
 
 
 def bridge(tool, args, session=CHAT, *, restricted=False):
@@ -83,8 +83,7 @@ class Discovery(unittest.TestCase):
         visible = set()
         for session, guide in (
             ("direct", "game-development"),
-            ("gbdk", "from-scratch"),
-            ("hermretro", "c-game-development"),
+            ("hermretro", "engine-authoring"),
         ):
             payload = self.request(session, {"tools": raw})
             offered = {tool["function"]["name"] for tool in payload["tools"]}
@@ -93,7 +92,7 @@ class Discovery(unittest.TestCase):
             self.assertIn("error", planning)
             self.assertEqual("chromatic_graphics_to_c" in offered, guide != "game-development")
             self.assertEqual(offered & STUDIO_EDITING, STUDIO_EDITING if guide == "game-development" else set())
-            self.assertEqual("chromatic_component_add" in offered, guide == "c-game-development")
+            self.assertEqual("chromatic_component_add" in offered, guide == "engine-authoring")
             self.assertEqual("chromatic_project_discover" in offered, guide == "game-development")
             many = sorted(name for name in offered if name.startswith("chromatic_e"))
             self.assertGreater(len(many), 10)
@@ -121,7 +120,7 @@ class Discovery(unittest.TestCase):
             listing = next(t["function"] for t in tools if t["function"]["name"] == "tool_search")["description"]
             listed = set(re.findall(r"\bchromatic_\w+", listing))
             self.assertTrue(offered <= listed, offered - listed)
-            self.assertEqual(listed - offered, set() if guide == "game-development" else names - offered)
+            self.assertEqual(listed - offered, set())
             for name in sorted(offered - visible):
                 self.exact(name, session)
             visible.update(offered)
@@ -133,20 +132,21 @@ class Discovery(unittest.TestCase):
                     name in self.lookup("tool_describe", {"names": [name]}, session)["tools"], name in offered
                 )
             self.check_guides(session, guide)
-        self.assertEqual(
-            visible,
-            expected - {"chromatic_event_describe", "chromatic_music_compose", "chromatic_engine_call"},
-        )
-        print(
-            f"ok: searched and described {len(visible)} visible studio tools across all three engine choices",
-            flush=True,
-        )
+        # Neither initial profile offers the modified server's native helpers.
+        # Engine-specific operations require a selected project or a portable worker.
+        unavailable = {
+            "chromatic_engine_call",
+            "chromatic_event_describe",
+            "chromatic_graphics_grid",
+            "chromatic_music_compose",
+            "chromatic_project_resource",
+        }
+        self.assertEqual(visible, expected - unavailable)
+        print(f"ok: searched and described {len(visible)} tools across both engines", flush=True)
 
     def check_guides(self, session, guide):
-        for name in ("game-development", "from-scratch", "c-game-development"):
+        for name in ("game-development", "engine-authoring"):
             args = {"name": f"hermretro:{name}"}
-            if name == "c-game-development":
-                args["file_path"] = "templates/pieces/body.c"
             reply = bridge("skill_view", args, session)
             self.assertEqual("error" not in reply, guide == name, (name, session, reply.get("error")))
         if session == "direct":
@@ -155,32 +155,26 @@ class Discovery(unittest.TestCase):
     def chromatic_guides(self, session, *, standalone=False):
         index = self.lookup("skills_list", {}, session)
         descriptions = {item["name"]: item["description"] for item in index["skills"]}
-        for hidden in ("game-planning", "game-delivery", "from-scratch", "c-game-development"):
+        for hidden in ("game-planning", "game-delivery", "from-scratch", "engine-authoring"):
             self.assertNotIn(f"hermretro:{hidden}", descriptions)
         for name, heading in (
             ("game-development", "Standalone C with GBDK" if standalone else "ModRetro Chromatic authoring"),
             ("pixel-art", "Game Boy display limits" if standalone else "ModRetro Chromatic pixel art"),
             ("rom-debugging", "Play a standalone GBDK game" if standalone else "ModRetro Chromatic ROM debugging"),
-            ("setup", "Prepare game dependencies"),
-            ("deployment", "ModRetro Chromatic deployment"),
         ):
             key = f"hermretro:{name}"
             reply = self.lookup("skill_view", {"name": key}, session)
             self.assertTrue(reply["content"].startswith(f"# {heading}\n"), (session, name, reply["content"][:120]))
-            if not standalone or name in ("setup", "deployment"):
+            if not standalone:
                 self.assertGreater(len(descriptions[key]), 60)
             self.assertEqual(reply["description"], descriptions[key])
-            if name == "deployment":
-                self.assertNotIn("USB video", descriptions[key])
-                self.assertNotIn("chromatic_device_capture", reply["content"])
-                self.assertNotIn("chromatic-capture.md", reply["content"])
         for name, page, visible in (
             ("game-development", "project-authoring", not standalone),
             ("pixel-art", "chromatic-recoverable-grids", not standalone),
             ("rom-debugging", "emulation-and-regression", not standalone),
             ("rom-debugging", "standalone-c", standalone),
-            ("setup", "dependencies", True),
-            ("deployment", "recovery", True),
+            ("setup", "dependencies", False),
+            ("deployment", "recovery", False),
         ):
             args = {"name": f"hermretro:{name}", "file_path": f"references/{page}.md"}
             reply = self.lookup("skill_view", args, session)
@@ -203,41 +197,33 @@ class Discovery(unittest.TestCase):
                 {"names": ["chromatic_rom_build", "chromatic_graphics_to_c", *sorted(STUDIO_EDITING)]},
                 session,
             )["tools"]
-            visible = {"chromatic_rom_build", "chromatic_graphics_grid"}
+            visible = {"chromatic_rom_build"}
             if template == "starter":
                 visible.update(STUDIO_EDITING)
             self.assertEqual(set(tools), visible, session)
             build_fields = tools["chromatic_rom_build"]["parameters"]["properties"]
             self.assertEqual("captureDebugArtifacts" in build_fields, template == "starter")
-            grid = tools["chromatic_graphics_grid"]["parameters"]["properties"]
-            self.assertNotIn("sourcePng", grid)
-            self.assertEqual("spritePalette" in grid, template == "starter")
             self.image_delivery(session)
             if phase == "fresh":
                 db.sessions.end(session, "exit")
         print(f"ok: {phase} ModRetro GB Studio and standalone C guides and tools", flush=True)
 
     def runtime_games(self, db, phase):
-        """A V3 lookup survives a V2 return visit, a gateway restart and the actual deferred tool bridge."""
+        """Reopen an exact HermRetro Engine game after a gateway restart and native tool calls."""
         from persistence.conversation.sessions import NewSession
 
         home = Path(os.environ["HERMES_HOME"]).parents[1]
-        for version in (3, 2):
-            session = f"saved-v{version}"
-            if phase == "fresh":
-                selection = home / "hermretro-dev/dev.json"
-                selection.write_text(json.dumps({"engine": f"hermretro_v{version}", "flags": []}))
-                db.sessions.create(NewSession(session_id=session, source="cli"))
-                self.assertTrue(build("start", stored=session, plan=False)["ok"])
-                self.bind_fixture(session, "c")
-            else:
-                db.sessions.reopen(session)
-            guide = f"hermretro:engine-v{version}"
-            skill = self.lookup("skill_view", {"name": guide}, session)
-            self.assertTrue(skill.get("content"), skill.get("error"))
-            if phase == "fresh":
-                db.sessions.end(session, "exit")
-        session = "saved-v3"
+        session = "saved-runtime"
+        if phase == "fresh":
+            db.sessions.create(NewSession(session_id=session, source="cli"))
+            self.assertTrue(build("start", stored=session, engineRelease=self.pins["hermretro.engine"])["ok"])
+            self.bind_fixture(session, "c")
+        else:
+            db.sessions.reopen(session)
+        skill = self.lookup("skill_view", {"name": "hermretro:engine-authoring"}, session)
+        self.assertTrue(skill.get("content"), skill.get("error"))
+        if phase == "fresh":
+            db.sessions.end(session, "exit")
         shown, hidden = "chromatic_rom_build", "chromatic_emulator_debug"
         sent = []
         result = self.lookup("tool_describe", {"names": [shown, hidden]}, session, dispatched=sent)
@@ -248,13 +234,13 @@ class Discovery(unittest.TestCase):
         self.assertEqual(entry["name"], "hermretro:engine-authoring")
         self.assertNotIn("skill_dir", entry)
         self.assertIn("# HermRetro Engine", entry["content"])
-        self.v3_lookups(session)
+        self.runtime_lookups(session)
         self.image_delivery(session)
         self.project_files(session, home / "hermretro/games" / session)
         self.agent_requests(session)
-        print(f"ok: {phase} V3, V2 and returning V3 discovery", flush=True)
+        print(f"ok: {phase} HermRetro Engine discovery", flush=True)
 
-    def v3_lookups(self, session):
+    def runtime_lookups(self, session):
         names = [
             "chromatic_project_create",
             "chromatic_rom_build",
@@ -299,7 +285,7 @@ class Discovery(unittest.TestCase):
             envelope = {"calls": [{"name": name, "arguments": options}]}
             self.assertEqual(effective(name, options), expected)
             self.assertEqual(effective("tool_call", envelope), {"calls": [{"name": name, "arguments": expected}]})
-            self.assertEqual(effective("tool_call", envelope, "saved-v2"), envelope)
+            self.assertEqual(effective("tool_call", envelope, "saved-studio"), envelope)
         self.assertEqual(effective("chromatic_emulator_audio", {"view": "channels"}), {})
         self.assertEqual(effective("chromatic_emulator_step", {"inputs": ["a:1", "-:3"]}), {"inputs": "a:1 -:3"})
         call = {"name": "chromatic_emulator_inspect", "arguments": {"symbol": "hp"}}
@@ -331,8 +317,8 @@ class Discovery(unittest.TestCase):
             name = "chromatic_" + tool
             with self.subTest(probe=name):
                 self.assertEqual(effective(name, args), expected)
-                self.assertEqual(effective(name, args, "saved-v2"), args)
-                # Without V3 normalization the final SDK model or the studio guard must refuse.
+                self.assertEqual(effective(name, args, "saved-studio"), args)
+                # Without runtime normalization the final SDK model or the studio guard must refuse.
                 for form in (args, expected):
                     call = {"name": name, "arguments": form}
                     refused = bridge("tool_call", {"calls": [call]}, "probe-only")
@@ -347,7 +333,7 @@ class Discovery(unittest.TestCase):
         seen = []
         self.execute("tool_call", args, session, lambda payload: seen.append(payload) or "{}")
         self.assertEqual(seen, [{"calls": [call]}])
-        self.assertEqual(effective("tool_call", args, "saved-v2"), args)
+        self.assertEqual(effective("tool_call", args, "saved-studio"), args)
 
     def project_files(self, session, root):
         def call(name, args):
@@ -421,11 +407,21 @@ class Discovery(unittest.TestCase):
 
         studio = home.parents[1] / "hermretro"
         games = studio / "games"
+        if session == "saved-standalone":
+            registry = Registry(studio / "library")
+            profile = str(home / "plugin-data/hermretro")
+            _, pending = registry.binding_for(profile, [session])
+            folder = Path(pending["sourceWorkspace"])
+            folder.mkdir(parents=True)
+            (folder / "main.c").write_text("void main(void) {}")
+            registry.start_standalone(profile, session, [], folder, {"sourcePath": str(folder / "main.c")})
+            return
         if template == "c":
-            root = make_c_game(games, session, built=session == "saved-v3")
+            root = make_c_game(games, session, built=session == "saved-runtime")
         else:
             root = make_project(games, session, built=False, web=False, card=False)
-        entry = Registry(studio / "library").observe(
+        registry = Registry(studio / "library")
+        entry = registry.observe(
             "project_create",
             {"template": template, "select": True},
             {"projectRoot": str(root)},
@@ -522,19 +518,16 @@ class Discovery(unittest.TestCase):
         from persistence_assembly import open_persistence, profile_scope
 
         discover_plugins()
+        self.pins = {item["pin"]["id"]: item["pin"] for item in rpc("engines", action="list")["official"]}
         db = open_persistence(profile_scope())
         self.addCleanup(db.close)
         if phase == "fresh":
             self.assertTrue(build("prepare")["ok"])
             db.sessions.create(NewSession(session_id=CHAT, source="cli"))
             self.assertTrue(build("start", stored=CHAT)["ok"])
-            private = Path(os.environ["HERMES_HOME"]).parents[1] / "hermretro-dev"
-            (private.parent / "plugins/hermretro-dev").mkdir(parents=True, exist_ok=True)
-            private.mkdir(exist_ok=True)
-            (private / "config.json").write_text(json.dumps({"repository": str(ROOT)}))
-            for engine in ("gbdk", "hermretro", "gbstudio"):
-                (private / "dev.json").write_text(json.dumps({"engine": engine, "flags": []}))
-                self.assertTrue(build("start", stored="direct" if engine == "gbstudio" else engine, plan=False)["ok"])
+            for session, engine in (("direct", "modretro.chromatic"), ("hermretro", "hermretro.engine")):
+                started = build("start", stored=session, engineRelease=self.pins[engine])
+                self.assertTrue(started["ok"], started)
             self.catalog()
             self.concurrent()
             self.reload()
@@ -559,6 +552,13 @@ def main():
         home = Path(tmp).resolve() / ".hermes/profiles/hermretro"
         (home / "plugins").mkdir(parents=True)
         (home / "plugins/hermretro").symlink_to(ROOT, target_is_directory=True)
+        # Stage verified archives before measuring discovery. The two gateways share only this disposable home.
+        sys.path.insert(0, str(ROOT / "tools/engine"))
+        from test_package import prepare
+        from backend.system import official_engines
+
+        prepare(both=True, home=home.parents[1] / "hermretro")
+        official_engines.choose(["modretro.chromatic", "hermretro.engine"])
         headers = home.parents[1] / "hermretro/.cache/toolchain/toolchain/.local/gbdk/include/gb"
         headers.mkdir(parents=True)
         (headers / "gb.h").write_text("uint8_t joypad(void);\n")

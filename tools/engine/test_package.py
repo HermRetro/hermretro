@@ -20,14 +20,14 @@ def check_contract(worker: Path, pins: Path) -> None:
             raise ValueError(f"Reviewed {name} does not match the released worker")
 
 
-def prepare(archive=None, *, both=False):
-    home = ROOT / ".dev" / "engine-tests"
-    os.environ["HERMRETRO_HOME"] = str(home)
+def prepare(archive=None, *, both=False, home=None):
+    cache = ROOT / ".dev" / "engine-tests"
+    os.environ["HERMRETRO_HOME"] = str(home or cache)
     for release in official_engines.catalog().values():
         upstream = release.release == engine_api.ORIGINAL
         if upstream and not both:
             continue
-        cached = home / (release.repository + ".hre")
+        cached = cache / (release.repository + ".hre")
         local = archive if archive and not upstream else cached
         data = local.read_bytes() if local.is_file() else None
         refresh = local == cached and (data is None or hashlib.sha256(data).hexdigest() != release.archive)

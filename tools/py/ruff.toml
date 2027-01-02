@@ -3,8 +3,8 @@
 
 line-length = 120
 target-version = "py311"
-# Never ours to lint or reformat. The engine is linted but never reformatted ([format] below).
-extend-exclude = ["engine/third-party/gb-studio/", "player/web/", "tools/npm/", ".dev/", "skills/"]
+# Vendored files and local environments have their own checks.
+extend-exclude = ["player/web/", "tools/npm/", ".dev/", "skills/"]
 cache-dir = ".dev/ruff-cache"
 
 [lint]
@@ -14,5 +14,3 @@ ignore = ["B904", "SIM105", "SIM108", "UP015", "SIM117"]
 
 [format]
 quote-style = "preserve"
-# The engine keeps its own layout: reformatting would rewrite most of its lines and hide every real change in them.
-exclude = ["engine/**"]

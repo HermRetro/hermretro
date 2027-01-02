@@ -19,7 +19,8 @@ A change's tier comes from the paths it changes, against `origin/dev` (a moved f
     `backend/system/engine_check.py`;
   - the hardware approvals: `backend/hermes/hooks.py`;
   - the player's loopback server: `backend/player/server.py`;
-  - what runs on a user's machine from the engine: `engine/scripts/`;
+  - engine downloads and contracts in `backend/system/official_engines.py` and `backend/system/gb-contract/`
+  - package validation in `backend/system/extensions/` and worker isolation in `player/portable/` and `sdk/runtime/`
   - the plugin's entry point and manifest: `__init__.py`, `plugin.yaml`;
   - CI and the update and install checks: `.github/workflows/`, `.github/actions/`, `tools/ci/`, `tests/integration/`.
 - **Standard**: everything else.
