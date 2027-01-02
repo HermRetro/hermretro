@@ -210,9 +210,8 @@ def _chosen_engine(node: str, retained=None) -> tuple[dict, tuple[int, ...]]:
         if not selection["check"].get("verified") or not selection["prepared"]:
             raise Denied(
                 "ENGINE_NOT_VERIFIED",
-                "The installed engine does not match its recorded manifest: "
-                + (selection["check"].get("detail") or "unknown difference")
-                + ". Reinstall the plugin.",
+                "Reinstall HermRetro Engine. Verification failed: "
+                + (selection["check"].get("detail") or "unknown difference"),
             )
         leases = []
         try:

@@ -9,6 +9,18 @@ from tests.backend.broker.test_new_game_kind import BrokerCase
 
 
 class EngineInventory(BrokerCase):
+    def test_doctor_before_engine_selection_reports_no_ready_tasks_without_a_worker(self):
+        official_engines.choose([])
+        answer = self.broker.control({"op": "doctor", "probe": True})
+        self.assertTrue(answer["ok"])
+        self.assertEqual(answer["result"]["structuredContent"], {"tasks": {}, "components": []})
+        self.assertFalse(self.engines)
+
+        official_engines.choose(list(official_engines.catalog()))
+        self.broker.control({"op": "doctor"})
+        self.assertEqual(self.engines[0].calls[0][0], "toolchain_doctor")
+        self.assertTrue(self.engines[0].closed)
+
     def test_many_engines_share_one_player_and_expose_only_the_chosen_operations(self):
         official_engines.choose([])
         folder = shutil.copytree(paths.PLUGIN_ROOT / "sdk/templates/arcade", self.home.base / "sdk")

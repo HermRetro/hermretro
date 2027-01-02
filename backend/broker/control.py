@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
 
+from ..system import official_engines
 from . import leases, routing
 from .engine import EngineError, EngineProcess
 from .idle import shutdown_if_idle
@@ -92,6 +93,10 @@ class BrokerControl:
                 else broker.lifecycle.shutdown(bool(request.get("force")))
             )
         if op in ("doctor", "first_run_doctor"):
+            # An upgrade can reach diagnostics before the user selects any Game Boy tools.
+            # An explicit setup verification must still check its worker and operation.
+            if op == "doctor" and not official_engines.selected():
+                return {"ok": True, "result": {"structuredContent": {"tasks": {}, "components": []}}}
             arguments = {"tasks": ["authoring", "projectBuild", "cBuild", "play", "desktop"]}
             if request.get("probe"):
                 arguments["probes"] = ["cli-version", "gbdk-version", "emulator-import"]
