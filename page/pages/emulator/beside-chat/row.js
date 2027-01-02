@@ -3,6 +3,7 @@ import { leaveLive } from '#shared/player/live.js'
 import { openSideEmulator } from './tab.js'
 
 export function SideEmulatorRow({ ctx, game, canMovePlayer }) {
+  if (game?.kind === 'playback') return null
   const canOpen = typeof host.openWorkspace === 'function'
 
   return jsxs('div', {

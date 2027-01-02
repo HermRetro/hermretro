@@ -6,7 +6,7 @@ function Review({ review, accept, cancel, busy }) {
   const { players, components, name, size, sha256, source, official } = review
   const [selected, select] = useState(players?.length === 1 ? '0' : '')
   return <div className="cs-engine-review">
-    <strong>{name} · {formatBytes(size)}</strong>
+    <strong>{name} · {size < 1024 ? `${size} B` : formatBytes(size, { unit: size < 1e6 ? 'KB' : null })}</strong>
     <span>{source || 'Local file'}</span>
     {components?.map(item => <div key={item.sha256}>
       {item.name} {item.version} · {item.kind}

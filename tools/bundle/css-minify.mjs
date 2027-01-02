@@ -181,6 +181,7 @@ export const CRITICAL_CSS = new Set([
   'page/shared/ui/working.css.js',
   'page/app/shell.css.js',
   'page/app/reset/reset.css.js',
+  'page/areas/setup/engines/engines.css.js',
   'page/areas/setup/first-run/first-run.css.js',
   'page/areas/update/update.css.js',
   'page/backgrounds/platformer/platformer.css.js'

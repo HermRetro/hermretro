@@ -9,13 +9,19 @@ await runScenarios([{
     const { act, answered, check, click, dom, scenario } = helpers
     const { games, now2, studio } = await gamesStudio(helpers)
     const web = { sha256: 'level', buildId: 'game-player', builtAt: now2 }
-    const game = { ...games[0], kind: 'arcade', rom: null, webExport: true, web }
+    const playerRelease = { id: 'example.arcade-player', version: '1.0.0', sha256: 'a'.repeat(64) }
+    const game = { ...games[0], kind: 'playback', source: false, playerRelease, rom: null, webExport: true, web,
+      layout: { problems: [{ code: 'missing_project' }] } }
     scenario.games = answered({ games: [game], device: { hardwareEnabled: true, skipped: false } })
     scenario.player = answered({
       url: 'http://127.0.0.1:4567/tok/aaa111aaa111/portable-game-player/index.html',
       title: game.title, player: { id: 'example.arcade-player' }, buildId: web.buildId
     })
     await studio.rerender()
+    check('imported games show the player and import time without authoring actions', () => {
+      assert.match(studio.node.querySelector('.cs-gline').textContent, /imported .*example.arcade-player 1.0.0/)
+      assert.doesNotMatch(studio.node.textContent, /never built|Layout|Share/)
+    })
     await click('Play')
     const frame = studio.node.querySelector('.cs-rp-stage iframe')
     const bar = studio.node.querySelector('.cs-rp-bar')
@@ -31,6 +37,7 @@ await runScenarios([{
       assert.equal(frame.getAttribute('data-sandbox'), 'allow-scripts')
       assert.match(frame.title, /example.arcade-player/)
       assert.doesNotMatch(bar.textContent, /Captures|Chromatic|Install/)
+      assert.doesNotMatch(studio.node.textContent, /Open beside the chat/)
     })
     await act(async () => {
       bar.querySelector('[aria-label="Pause"]').click()

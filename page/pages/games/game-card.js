@@ -270,7 +270,7 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
         type: 'button',
         children: [jsx(Codicon, { name: 'edit', size: 14 }), 'Edit']
       }),
-      jsx(ShareButton, { ctx, game, busy: busy || pending, shelf: true, onShare: changes.share })
+      !game.playerRelease && game.kind !== 'playback' && jsx(ShareButton, { ctx, game, busy: busy || pending, shelf: true, onShare: changes.share })
     ]
   })
 }
@@ -363,7 +363,7 @@ export function GameCard({ ctx, game, job = null, changes = null, deviceOp = nul
               jsx('span', { children: built }),
               ...releases.map(pin => jsx('span', { title: pin.sha256, children: pin.id + ' ' + pin.version }, pin.sha256)),
               jsx(ChangeTag, { deviceOp, game, job, canUpdate }),
-              jsx(LayoutTag, { layout: game.layout }),
+              !game.playerRelease && jsx(LayoutTag, { layout: game.layout }),
               jsx(DuplicateTag, { folders: game.duplicateId })
             ]
           })

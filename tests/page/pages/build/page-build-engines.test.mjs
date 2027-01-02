@@ -11,7 +11,7 @@ await runScenarios([{
     const pin = { api: 1, id: 'example.arcade', version: '1.0.0', sha256: 'b'.repeat(64), contract: 'c'.repeat(64) }
     const status = { ...scenario.status.data, flags: ['guided'], default_engine: 'gbstudio' }
     const choices = [{ name: 'Default', pin: null }, { name: 'Arcade', pin }]
-    scenario.status = answered({ ...status, engine_choices: choices })
+    scenario.status = answered({ ...status, engine_choices: [] })
     const starts = []
     scenario.byMethod['session.create'] = info => ({ info, session_id: 'rt', stored_session_id: 'st', messages: [] })
     scenario.byMethod['plugin.hermretro.build'] = params => { if (params.action === 'start') starts.push(params); return { ok: true } }
@@ -20,6 +20,13 @@ await runScenarios([{
     const engine = () => form().querySelector('.cs-b-engine select')
     await render()
     await settle()
+    check('a player-only studio offers installation and cannot start a chat', () => {
+      assert.match(form().textContent, /Install an engine/)
+      assert.ok(form().querySelector('.cs-b-send').disabled)
+      assert.ok(!engine())
+    })
+    scenario.status = answered({ ...status, engine_choices: choices })
+    await render()
     assert.ok(form().querySelector('.cs-b-opts'))
     await act(async () => {
       engine().value = pin.sha256

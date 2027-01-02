@@ -25,7 +25,7 @@ export function BuildNewGame({ ctx, onStart, modelReady = false, options, picker
   // A saved draft or default may predate the flag. Keep the preference, but only start a visible mode.
   const guided = useFlag('guided') && !engineRelease
   const mode = guided && draft.plan ? 'plan' : 'build'
-  const setIdea = value => edit({ idea: value, engineRelease })
+  const setIdea = value => edit(engineRelease ? { idea: value, engineRelease } : { idea: value })
   const setMode = value => edit({ plan: value === 'plan' })
   const busy = useValue(starting)
   const box = useRef(null)

@@ -12,10 +12,12 @@ export const GAME_STATES = {
 }
 
 export function gameMeta(game, { kind = true, now = Date.now() } = {}) {
+  const time = game.rom?.builtAt ?? game.web?.builtAt
+  const action = game.kind === 'playback' ? 'imported' : 'built'
   return [
     kind ? KIND_LABELS[game.kind] ?? game.kind ?? null : null,
     game.rom?.size ? formatBytes(game.rom.size, { unit: 'KB' }) : null,
-    game.rom?.builtAt ? `built ${ago(game.rom.builtAt, now)}` : 'never built'
+    time ? `${action} ${ago(time, now)}` : 'never built'
   ].filter(Boolean)
 }
 

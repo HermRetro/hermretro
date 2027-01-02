@@ -147,6 +147,7 @@ await (async () => {
     assert.doesNotMatch(bundle, /\.cs-fr \{ color:var\(--ui-text-primary\); /)
     assert.doesNotMatch(bundle, /\.cs-b-chat\{display:flex/)
     assert.match(bundle, /\.cs-b-new\{box-sizing:border-box/)
+    assert.match(bundle.replaceAll('\\\n', ''), /\.cs-engines \.cs-engine-line\{display:flex/)
     assert.match(bundle, /\.cs-b-mp-pop\{/)
     assert.doesNotMatch(deferred, /\.cs-b-new\{box-sizing:border-box/)
     assert.match(deferred, /\.cs-b-chat\{display:flex/)
