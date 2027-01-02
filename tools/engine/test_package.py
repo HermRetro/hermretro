@@ -10,7 +10,14 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from backend.system import engine_api, engine_check, official_engines, safe_io
+from backend.system import engine_api, engine_check, official_engines, paths, safe_io
+
+
+def check_contract(worker: Path, pins: Path) -> None:
+    """Reject contract drift even when the package itself has a valid release digest."""
+    for name in ("manifest.json", "tools.json"):
+        if (worker / "contract" / name).read_bytes() != (pins / name).read_bytes():
+            raise ValueError(f"Reviewed {name} does not match the released worker")
 
 
 def prepare(archive=None, *, both=False):
@@ -32,8 +39,10 @@ def prepare(archive=None, *, both=False):
         if refresh or local != cached:
             safe_io.atomic_write_bytes(cached, data)
         official_engines.install(data)
-        if not upstream and not engine_check.check_installed_engine()["verified"]:
-            raise ValueError("Unable to prepare the verified test worker")
+        if not upstream:
+            check_contract(release.folder, paths.ENGINE_PINS)
+            if not engine_check.check_installed_engine()["verified"]:
+                raise ValueError("Unable to prepare the verified test worker")
         print("Verified", release.title, release.release.version)
 
 

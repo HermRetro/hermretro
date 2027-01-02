@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import contextvars
 import hashlib
 import json
 import os
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 from unittest.mock import patch
@@ -142,45 +140,24 @@ def setup():
     begun = time.monotonic()
     session, operation = started["session"], started["operation"]
     measure(f"{mode.lower()} begin", begun - start)
-    started = install_engines(started)
-    if not started["prepare_tools"] or not session or not operation:
-        raise SystemExit("fresh setup did not offer early installation")
-    params = {"session": session, "operation": operation, "snapshot": started["snapshot"]}
+    if not started["choosing_engines"] or started["prepare_tools"] or not session or not operation:
+        raise SystemExit("fresh setup did not offer engine selection before tool installation")
     modules = installer_modules()
-
-    def publish():
-        created = rpc("first_run", {**params, "action": "profile"})
-        return created, time.monotonic()
-
-    # Launch the same two independent requests as the page, preserving the SDK context.
-    with profile_timings(), ThreadPoolExecutor(max_workers=1) as pool:
-        pending = pool.submit(contextvars.copy_context().run, publish)
-        download = rpc("first_run", {**params, "action": "install"})
-        admitted = time.monotonic()
-        if download["install"]["run_id"] != operation or download["install"]["state"] != "running":
-            raise SystemExit("setup did not start its download")
-        created, published = pending.result()
-    measure("installer admission", admitted - begun)
-    measure("profile publication", published - start)
-    if not created["admitted"]:
-        created = rpc("first_run")
-    print(
-        f"{mode} first_run through begin {(begun - start) * 1000:.1f} ms, "
-        f"installer admission {(admitted - begun) * 1000:.1f} ms, {modules} backend modules at begin, "
-        f"{installer_modules()} after profile publication",
-        flush=True,
-    )
+    with profile_timings():
+        created = rpc(
+            "first_run",
+            {"action": "profile", "session": session, "operation": operation, "snapshot": started["snapshot"]},
+        )
+    measure("profile publication", time.monotonic() - start)
+    print(f"{modules} backend modules at begin, {installer_modules()} after profile publication", flush=True)
     if (
         created["studio_route"]
         or created["profile_state"] != "owned"
-        or not created["admitted"]
+        or created["admitted"]
+        or not created["choosing_engines"]
         or created["operation"] != operation
     ):
-        raise SystemExit("studio creation lost the original installation")
-    print(
-        f"From consent to running installer {admitted - start:.2f}s, profile published at {published - start:.2f}s",
-        flush=True,
-    )
+        raise SystemExit("studio creation lost the engine selection step")
     exercise_studio(start, session)
 
 
@@ -233,6 +210,24 @@ def play():
         studio.close()
 
 
+def start_install(status):
+    # Engine operations belong to the new studio gateway. The installer only publishes the profile.
+    if not status["studio_route"] or not status["choosing_engines"] or status["admitted"]:
+        raise SystemExit("the studio did not inherit the engine selection step")
+    started = time.monotonic()
+    selected = install_engines(status)
+    print(f"Studio engine downloads and verification took {time.monotonic() - started:.2f}s", flush=True)
+    params = {key: selected[key] for key in ("session", "operation", "snapshot")}
+    if selected["choosing_engines"] or selected["play_only"] or selected["operation"] != status["operation"]:
+        raise SystemExit("the studio lost the chosen engines")
+    started = time.monotonic()
+    download = rpc("first_run", {**params, "action": "install"})
+    measure("installer admission", time.monotonic() - started)
+    if download["install"]["run_id"] != params["operation"] or download["install"]["state"] != "running":
+        raise SystemExit("setup did not start its download")
+    return rpc("first_run")
+
+
 def finish_install(status):
     from install_progress import wait_for_completion
 
@@ -268,6 +263,7 @@ def lifecycle(action, session):
         if action == "play":
             consent = float(os.environ["HERMRETRO_TEST_CONSENT"])
             print(f"First installed studio RPC at {time.monotonic() - consent:.2f}s", flush=True)
+            status = start_install(status)
             finish_install(status)
             identity = {"session": session, "operation": status["operation"], "snapshot": status["snapshot"]}
             start = time.monotonic()

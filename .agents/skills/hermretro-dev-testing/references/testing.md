@@ -589,7 +589,9 @@ runs the newest-Hermes checks without this
 matrix or scheduled maintenance.
 `tests/integration/hermes/studio_timings.py` sets warning targets and hard ceilings in seconds for
 first contact, installer admission, profile publication, setup, reopening a saved game and tool discovery.
-Cold setup includes network transfers. Default-plugin preflight is timed separately.
+First-run setup publishes the profile before the studio downloads and verifies both engine archives.
+Time installer admission from the studio's toolchain request. Cold setup includes all network transfers.
+Default-plugin preflight is timed separately.
 The parallel setup and download tests inject disk, network, checksum and cancellation failures and check retry.
 
 Run `"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --studio` for installation,

@@ -36,6 +36,10 @@ class ReconcileSchemas(unittest.TestCase):
         ):
             return self.main()
 
+    def test_write_requires_an_explicit_destination(self):
+        with mock.patch.object(sys, "argv", [str(self.script), "--write"]), redirect_stdout(io.StringIO()):
+            self.assertEqual(self.main(), 2)
+
     def test_same_tools_give_identical_files(self):
         self.assertEqual(self.generate(["one", "two"]), 0)
         before = self.pin.read_bytes(), self.report.read_bytes()

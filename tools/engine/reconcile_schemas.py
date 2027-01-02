@@ -6,7 +6,10 @@ description, inputSchema, outputSchema and annotations against the pinned file.
 The server's name and title are pinned there too.
 Exits non-zero on any missing, extra, duplicate or altered contract.
 
-    python tools/engine/reconcile_schemas.py [--write] [engine/contract/tools.json] [report.json]
+    python tools/engine/reconcile_schemas.py [baseline.json] [report.json]
+    python tools/engine/reconcile_schemas.py --write notes/tools.json [notes/report.json]
+
+Read the worker staged by tools/dev setup. No installed runtime is a writable baseline.
 """
 
 from __future__ import annotations
@@ -95,16 +98,14 @@ def main() -> int:
     argv = list(sys.argv[1:])
     write_mode = "--write" in argv
     argv = [a for a in argv if a != "--write"]
-    if len(argv) > 2:
+    if len(argv) > 2 or (write_mode and not argv):
         print(__doc__)
         return 2
-    pinned_path = Path(argv[0]) if argv else paths.ENGINE_ROOT / "contract" / "tools.json"
-    report_path = (
-        Path(argv[1])
-        if len(argv) == 2
-        else (paths.ENGINE_ROOT / "contract" / "schema-reconcile.json" if write_mode and not argv else None)
-    )
-    live = live_contracts(paths.ENGINE_ROOT)
+    pinned_path = Path(argv[0]) if argv else paths.PINNED_TOOLS
+    report_path = Path(argv[1]) if len(argv) == 2 else None
+    from tests.engine_fixture import ENGINE
+
+    live = live_contracts(ENGINE)
     if write_mode:
         names = [tool["name"] for tool in live["tools"]]
         if not names or len(set(names)) != len(names):
